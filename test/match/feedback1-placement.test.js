@@ -235,13 +235,17 @@ test('#9 swaps: a summon dragged onto its tactician, or an operator onto the sum
   assert.deepEqual(move(m, wolf.uid, board(10, 4)), { ok: true }, 'swap with the owner, still in range');
   assert.equal(ps.board.get('10,4'), wolf);
   assert.equal(ps.board.get('11,4'), vigil);
-  // another operator dragged onto the wolf would send the wolf to that operator's tile: outside → refused
+  // another operator dragged onto the wolf sends the wolf to that operator's tile when it is inside the range
   const other = give(m, ps, chessOfTier(1, MELEE).find((x) => m.pool.has(x)));
-  assert.deepEqual(move(m, other.uid, board(12, 3)), { ok: true });
-  assert.equal(move(m, other.uid, board(10, 4)).error, ERR.BAD_TILE, '(12,3) is outside 伺夜\'s range (she stands on (11,4) now)');
   assert.deepEqual(move(m, other.uid, board(12, 5)), { ok: true });
   assert.deepEqual(move(m, other.uid, board(10, 4)), { ok: true }, '(12,5) is inside: the wolf moves there');
   assert.equal(ps.board.get('12,5'), wolf);
+  // … and outside it — [CUSTOM 2026-11-23] (owner: "just have the swapped unit retreat to bench") — the wolf goes back
+  // onto its stack instead of a refusal: (12,3) is outside 伺夜's range (she stands on (11,4))
+  assert.deepEqual(move(m, other.uid, board(12, 3)), { ok: true });
+  assert.deepEqual(move(m, other.uid, board(12, 5)), { ok: true });
+  assert.equal(ps.board.get('12,5'), other);
+  assert.ok(![...ps.board.values()].includes(wolf) && !ps.board.has('12,3'), 'the wolf went back to the bench');
   checkInvariants(m);
   m.dispose();
 });
@@ -424,9 +428,7 @@ test('高台 swaps: 歌蕾蒂娅 (normal, no module) trades with a ranged operat
   assert.deepEqual(move(m, tank.uid, board(9, 3)), { ok: true });
   assert.deepEqual(move(m, ranged.uid, board(11, 4)), { ok: true });
   let ctx = clientCtx(m, ps);
-  // swapping 歌蕾蒂娅 (高台) with the 重装 (ground) would put the 重装 on the 高台
-  assert.equal(clientCanPlace(ctx, glad.uid, board(9, 3)).ok, false);
-  assert.equal(move(m, glad.uid, board(9, 3)).error, ERR.BAD_TILE);
+  // the 重装 (ground) dragged onto 歌蕾蒂娅 (高台) may not stand there
   assert.equal(clientCanPlace(ctx, tank.uid, board(10, 4)).ok, false);
   assert.equal(move(m, tank.uid, board(10, 4)).error, ERR.BAD_TILE);
   assert.equal(clientCanPlace(ctx, glad.uid, board(11, 4)).ok, true);
@@ -438,6 +440,14 @@ test('高台 swaps: 歌蕾蒂娅 (normal, no module) trades with a ranged operat
   assert.equal(clientCanPlace(ctx, tank.uid, board(12, 5)).ok, true);
   assert.deepEqual(move(m, tank.uid, board(12, 5)), { ok: true });
   assert.equal(ps.board.get('9,3'), glad);
+  // swapping 歌蕾蒂娅 (高台) with the 重装 (ground) would put the 重装 on the 高台: [CUSTOM 2026-11-23] (owner: "just have the
+  // swapped unit retreat to bench") the 重装 goes to the bench instead of a refusal
+  assert.deepEqual(move(m, glad.uid, board(10, 4)), { ok: true });
+  ctx = clientCtx(m, ps);
+  assert.deepEqual(clientCanPlace(ctx, glad.uid, board(12, 5)), { ok: true, action: 'move' });
+  assert.deepEqual(move(m, glad.uid, board(12, 5)), { ok: true });
+  assert.equal(ps.board.get('12,5'), glad);
+  assert.ok(ps.hand.some((p) => p === tank) && !ps.board.has('10,4'), 'the 重装 went to the bench, the 高台 stays empty');
   checkInvariants(m);
   m.dispose();
 });

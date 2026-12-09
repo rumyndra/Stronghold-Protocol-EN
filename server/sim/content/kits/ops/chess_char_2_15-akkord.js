@@ -20,7 +20,10 @@ export default {
           if (!(sc > 0)) return;
           for (const a of alliesInGridOf(battle, unit)) {
             if (a === unit || a.kind !== 'op') continue;
-            battle.fx('sonic', { x: a.x, y: a.y, radius: rad, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own boom on that operator, not the generic
+            // sonic ring: akkord_s_2[aoe] puts akkord_s_2[aoe_damage] on the allies in range, whose AOEDamage is followed by
+            // CreateEffect akkord_skill_02_range_01 on its owner (buff_template_holder)
+            battle.fx('ofx', { x: a.x, y: a.y, radius: rad, id: unit.id, on: a.id, name: 'akkord_skill_02_range_01' });
             for (const e of battle.foesInRadius(a.x, a.y, rad)) {
               if (!e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * sc, type: 'arts', isSkill: true, isSplash: true, tags: ['sonic'] });
             }

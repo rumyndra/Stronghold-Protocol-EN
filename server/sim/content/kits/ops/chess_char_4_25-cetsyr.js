@@ -2,6 +2,7 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import { COLS } from '../../../constants.js';
+import { hypot, sin, cos } from '../../../detmath.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { aggregateMods } from '../../../buffs.js';
 import {
@@ -38,6 +39,7 @@ export default withDefaults({
     const redistIv = Math.max(0.5, num(bb['attack@cetsyr_s_3[cal_hp_ratio].interval'], 2));
     const S1 = isSel(def, 'skchr_cetsyr_1'), S2 = isSel(def, 'skchr_cetsyr_2'), S3 = isSel(def, 'skchr_cetsyr_3');
     const baseCnt = Math.max(0, Math.floor(num(t0.cnt, 3)));
+    const MOTE_HIT_R = 0.4; // T1 微尘's collision radius (PRTS 备注; the hidden 5★ kit's MOTE_HIT_RADIUS)
     const MOTE_GAP = 0.5; // [ASSUMED] minimal time between two motes hitting the same enemy (s)
     const setTrait = (unit, v) => { unit.mem.bardBase ??= unit.profile.auraRatio; unit.profile.auraRatio = num(v, unit.mem.bardBase); };
     const resetTrait = (unit) => { if (unit.mem.bardBase != null) unit.profile.auraRatio = unit.mem.bardBase; };
@@ -46,7 +48,9 @@ export default withDefaults({
         skchr_cetsyr_1: () => ({
           kind: 'toggle',
           trigger: 'SP_FULL', // 自动触发 (no 技能策略: the 吟游者 row is for MANUAL skills): on as soon as it is ready
-          onStart({ battle, unit }) { setTrait(unit, bb['attack@atk_to_hp_recovery_ratio']); battle.fx('mote', { x: unit.x, y: unit.y, id: unit.id }); },
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S1 effect stands for the generic glow: her
+          // skill buff cetsyr_s_1[trigger_talent] → cetsyr_skill_01_buff_01 (bindings skchr_cetsyr_1, played by ofx skill())
+          onStart({ battle, unit }) { setTrait(unit, bb['attack@atk_to_hp_recovery_ratio']); battle.fx('mote', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
           onEnd({ unit }) { resetTrait(unit); },
         }),
         skchr_cetsyr_2: () => ({
@@ -55,7 +59,10 @@ export default withDefaults({
             // “微尘”上限+3，立刻获得6枚“微尘”
             unit.mem.motes = new Array(baseCnt + 3).fill(-Infinity);
             unit.mem.moteHit = new Map();
-            battle.fx('reweave', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.motes.length });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's S2 has no start effect (cetsyr_s_2 EV 0 only
+            // re-arms the mote ability): the six motes it refills show on her mote ring (render/motes.js, her own
+            // C_Eff_Moire art) — nothing generic
+            battle.fx('reweave', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.motes.length, nofx: true });
           },
           onTick({ battle, unit }) { // 鼓舞: other allies in range ATK + x % of her ATK
             for (const a of battle.alliesInGrid(unit)) if (a !== unit) inspire(battle, a, unit.s.atk * num(bb['attack@atk'], 0.65), unit);
@@ -87,7 +94,10 @@ export default withDefaults({
           if (!(max > 0) || pool.length < 2) return;
           const ratio = Math.min(1, hp / max);
           for (const a of pool) a.hp = Math.max(1, Math.min(a.s.maxHp, a.s.maxHp * ratio));
-          battle.fx('redistribute', { x: unit.x, y: unit.y, id: unit.id, ratio: Math.round(ratio * 1000) / 1000 });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own burst: cetsyr_s_3[collect_hp_ratio]
+          // (buff_template_holder.ab) CreateEffect cetsyr_skill_03_burst_01 on her at each redistribution
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'cetsyr_skill_03_burst_01' });
+          battle.fx('redistribute', { x: unit.x, y: unit.y, id: unit.id, ratio: Math.round(ratio * 1000) / 1000, nofx: true });
         },
         onEnd({ unit }) { if (unit.mem.bardBase != null) unit.profile.auraRatio = unit.mem.bardBase; },
       },
@@ -97,7 +107,19 @@ export default withDefaults({
           unit.mem.noInspire = true; // trait: 自身不受鼓舞影响 (another bard's 鼓舞 skips her)
           // The orbiting 「微尘」 for the client (render/motes.js; snapshot.js moteView): how many are out right now and
           // whether S2's 旋转半径扩大 is up. Display only — the mote logic below stays the sim's own.
-          unit.moteRing = () => [unit.mem.motes.reduce((k, t) => k + (t <= battle.time + 1e-9 ? 1 : 0), 0), S2 && skillActive(unit) ? 1 : 0];
+          // [CUSTOM] (owner's report 2026-11-14: "the orb should disappear when it collides with an operator … that orb just goes
+          // through operators") each mote is a slot on her orbit (as the hidden 5★'s kit: range_radius tiles, dynamic_spd °/s,
+          // the PRTS collision radius 0.4), and one vanishes where it touches an operator; the ring tells the client which
+          // slots are out (`mask` of `total`) and where slot 0 is (`ang`, radians in the board's col/row plane) so it draws
+          // them where the sim has them
+          const orbitR = num(t0.range_radius, 1.15), spd = (num(t0.dynamic_spd, 30) * Math.PI) / 180;
+          const moteAngle = () => spd * Math.max(0, battle.time - num(unit.deployedAt));
+          unit.moteRing = () => {
+            const m = unit.mem.motes;
+            let n = 0, mask = 0;
+            for (let k = 0; k < m.length; k++) if (m[k] <= battle.time + 1e-9) { n++; mask |= 1 << k; }
+            return [n, S2 && skillActive(unit) ? 1 : 0, m.length, mask, moteAngle() % (2 * Math.PI)];
+          };
           const cooldown = () => (S1 && skillActive(unit) ? num(bb.talent_cool_down, 3) : num(t0.cooldown, 6)); // S1: 重生速度加快
           const takeMote = () => {
             const i = unit.mem.motes.findIndex((t) => t <= battle.time + 1e-9);
@@ -115,18 +137,40 @@ export default withDefaults({
                 if ((hitAt.get(e.id) ?? -Infinity) > battle.time + 1e-9) continue;
                 if (!takeMote()) break;
                 hitAt.set(e.id, battle.time + MOTE_GAP);
+                // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the mote is the game's own S2 projectile
+                // projectile_chr_cetsyr_talent_s2 (skill projRefs; cetsyr_s_2 sets it as the mote ability's
+                // next_projectile_key): its flight cetsyr_skill_02_trail_01 and hit cetsyr_skill_02_hit_01 on the enemy
+                battle.fx('shot', { x: e.x, y: e.y, id: unit.id, proj: 'projectile_chr_cetsyr_talent_s2', to: e.id });
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 2.2), type: 'true', isSkill: true, tags: ['skill', 'mote'] });
-                if (e.alive) battle.applyStatus(e, 'bind', { duration: num(bb.unmoveable_duration, 3), source: unit });
-                battle.fx('mote', { x: e.x, y: e.y, id: e.id });
+                const bound = e.alive && battle.applyStatus(e, 'bind', { duration: num(bb.unmoveable_duration, 3), source: unit });
+                // (its bind: cetsyr_s_2 EV 11 CreateBuff cetsyr_s_2[unmoveable] → cetsyr_skill_02_tie for unmoveable_duration)
+                if (bound) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'cetsyr_skill_02_tie', dur: num(bb.unmoveable_duration, 3) });
               }
               return;
             }
             const keep = S3 && skillActive(unit); // S3: “微尘”不再消失
-            for (const a of battle.alliesInRadius(unit.x, unit.y, num(t0.range_radius, 1.15), unit.ownerId)) {
-              if (a === unit || a.kind !== 'op' || a.findBuff(`cetsyr:mote:${unit.id}`)) continue;
-              if (!keep && !takeMote()) break;
+            const motes = unit.mem.motes, total = motes.length, a0 = moteAngle();
+            const cands = battle.alliesInRadius(unit.x, unit.y, orbitR + MOTE_HIT_R + 0.01, unit.ownerId)
+              .filter((a) => a !== unit && a.kind === 'op');
+            for (let k = 0; k < total && cands.length; k++) {
+              if (motes[k] > battle.time + 1e-9) continue;
+              const ang = a0 + (2 * Math.PI * k) / total;
+              const mx = unit.x + orbitR * cos(ang), my = unit.y + orbitR * sin(ang);
+              let a = null, ad = Infinity;
+              for (const c of cands) {
+                if (c.findBuff(`cetsyr:mote:${unit.id}`)) continue;   // (one under a mote's effect is passed by)
+                const d = hypot(c.x - mx, c.y - my);
+                if (d <= MOTE_HIT_R + 1e-9 && d < ad) { ad = d; a = c; }
+              }
+              if (!a) continue;
+              if (!keep) motes[k] = battle.time + cooldown();
               battle.addBuff(a, { key: `cetsyr:mote:${unit.id}`, duration: num(t0.talent_duration, 6), visible: true, source: unit });
-              battle.fx('mote', { x: a.x, y: a.y, id: a.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the mote is the game's own talent projectile
+              // (charpack projRefs projectile_chr_cetsyr_talent; while S1 / S3 runs that skill's _s1 / _s3 — skill
+              // projRefs), whose flight cetsyr_trail_01 is the orb circling her (render/ofx battle.js moteFx): it ends where
+              // it touches the operator, with its hit cetsyr_hit_01 there (owner's report 2026-11-14: no second orb flying
+              // out from her any more)
+              battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, on: a.id, name: 'cetsyr_hit_01', mount: 'hit' });
             }
           });
           // "受到魔王特性效果提升至1.5倍": her trait's 生命回复速度 on that operator (professions.js bardRegen hook)

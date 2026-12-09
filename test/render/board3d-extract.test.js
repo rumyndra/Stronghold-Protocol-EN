@@ -191,11 +191,9 @@ describe('extracted board files (when a local client was extracted)', { skip: !m
       assert.ok(e && e.path, `${slot}: ${g}/${n}`);
       if (hasFiles) assert.ok(existsSync(onDisk(e.path)), `${slot} file`);
     }
-    const prefab = JSON.parse(readFileSync(onDisk(manifest.groups['map/fx'].prefab.path), 'utf8'));
-    for (const node of Object.values(GATE_NODES)) {
-      const rec = prefab.find((p) => p.name === node && (node !== 'Start_back' || p.parent === '[opt]start_box'));
-      assert.ok(rec && manifest.groups['map/fx'][rec.mesh], `${node} → ${rec?.mesh}`);
-    }
+    // ([CUSTOM 2026-12-06] the gates: battle/prefabs/effects/tile.ab tile_start / tile_end's meshes, by name)
+    for (const mesh of Object.values(GATE_NODES)) assert.ok(manifest.groups['map/fx'][mesh], mesh);
+    assert.equal(manifest.groups['map/fx'].Start_back.verts, 20, 'the tiles\' Start_back (not the map art box\'s 16-vertex one)');
     const mats = JSON.parse(readFileSync(onDisk(manifest.groups['map/fx'].materials.path), 'utf8'));
     assert.equal(mats['[opt]start_end_add'].shader, 'Torappu/Particles/Additive');
     assert.equal(mats['[opt]start_end_ab'].shader, 'Torappu/Particles/AlphaBlend');

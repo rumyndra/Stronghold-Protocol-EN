@@ -64,7 +64,8 @@ describe('UnitView.land — the Start clip again and the landing sound, once (PR
     assert.equal(h.v.actor.mode, 'base');
     assert.equal(h.v.land(), true);
     assert.equal(h.v.actor.mode, 'deploy', 'the Start clip plays');
-    assert.equal(h.v.fadeIn, 0, 'and the piece fades in with it, like a deploy');
+    // [CUSTOM] (owner's report 2026-11-15) an operator never fades in (the game has no such tween for it)
+    assert.equal(h.v.fadeIn, 1, 'and the piece is shown at once, like a deploy');
     assert.deepEqual(h.cues, [{ def: 'char_x', defId: 'chess_char_x', kind: 'op', key: 'p:7' }], 'the model id picks the sound, the kind its class');
     h.v.destroy();
   });

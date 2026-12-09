@@ -79,7 +79,22 @@ export const BROTLI_QUALITY = 5;
 // content-hashed URL whose hash names the file is immutable (static.js, media.js).
 export const LONG_CACHE = 'public, max-age=86400';          // 1 day
 export const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
-const LONG_CACHE_DIRS = ['assets', 'fonts', 'vendor']; // first path segment under public/
+// [CUSTOM] assets/ is not here: its files (effect JSON, bindings, art) get rewritten while developing, so a plain asset
+// URL revalidates on every load (a 304 when unchanged) and a plain reload picks up the new ones
+const LONG_CACHE_DIRS = ['fonts', 'vendor']; // first path segment under public/
+/**
+ * [CUSTOM 2026-11-30] (owner: "What changes would need to happen where the server is only needed to download fresh data
+ * … and not have to check with server when it's needed" → "Do 1") a plain public/assets/ URL (the same for /media/,
+ * served from assets/audio): the copy the browser holds is used at once and checked again behind it — `max-age=0`
+ * keeps "a reload picks up the new ones" one load late instead of never, `stale-while-revalidate` (30 days) lets the
+ * browser answer from its cache without waiting on the server (a slow or broken connection held every effect / sound /
+ * map file on first use until its 304 came back: `no-cache` asks first). Browsers without stale-while-revalidate read
+ * it as `no-cache`, as before. A hashed URL stays `immutable`; html, code and game data stay `no-cache` (they must
+ * match each other).
+ */
+export const SWR_ASSET_CACHE = 'public, max-age=0, stale-while-revalidate=2592000';
+/** [CUSTOM 2026-11-30] the served asset lists (static.js: data/assets.json …, data/ofx-hashes.json): as SWR_ASSET_CACHE, 7 days. */
+export const SWR_LIST_CACHE = 'public, max-age=0, stale-while-revalidate=604800';
 
 const gzipAsync = promisify(zlib.gzip);
 const brotliAsync = promisify(zlib.brotliCompress);
@@ -269,6 +284,7 @@ function cacheControlFor(ext, mountName, segments, query) {
   if (ext === '.html' || ext === '.htm') return 'no-cache';
   if (/(^|&)v=/.test(query)) return IMMUTABLE_CACHE;
   if (mountName === 'public' && segments.length > 1 && LONG_CACHE_DIRS.includes(segments[0])) return LONG_CACHE;
+  if (mountName === 'public' && segments.length > 1 && segments[0] === 'assets') return SWR_ASSET_CACHE;
   return 'no-cache';
 }
 

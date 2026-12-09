@@ -19,6 +19,7 @@ import { t } from '../../../shared/i18n.js';
 import { serverNow } from '../store.js';
 import { data, useData, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
+import { fieldFrames, fpsCap } from '../render/fpsCap.js';
 
 /**
  * h() for htm with its static-subtree cache switched off. htm keeps the vnode it built for a fully static subtree in
@@ -55,9 +56,16 @@ export const ICONS = {
   users: { d: 'M9 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM2 20a7 6.5 0 0 1 14 0zM16.5 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm.9 8.1A6.5 6 0 0 1 22.5 20H18a8.6 8 0 0 0-2.4-6.1 6 6 0 0 1 1.8-.8z' },
   rook: { d: 'M5 3h3v2h2V3h4v2h2V3h3v5l-2 2v7l2 2v2H5v-2l2-2v-7L5 8z' },
   signal: { d: 'M2 17h3v4H2zm6-4h3v8H8zm6-4h3v12h-3zm6-4h3v16h-3z' },
+  gauge: { d: 'M12 4A10 10 0 0 0 2 14v4h3v-4a7 7 0 0 1 14 0v4h3v-4A10 10 0 0 0 12 4zm4.2 4.4-4.6 5.2a1.7 1.7 0 1 0 2 1.8z' },
   // 统计 (the stats page's entry): three columns on a baseline — apart from `signal`, the ping bars
   chart: { d: 'M4 12h4v7H4zm6-6h4v13h-4zm6 3h4v10h-4zM3 20h18v2H3z' },
   refresh: { d: 'M12 4a8 8 0 0 1 7.4 5H17v2h6V5h-2v2.3A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8zm0 16a8 8 0 0 1-7.4-5H7v-2H1v6h2v-2.3A10 10 0 0 0 22 12h-2a8 8 0 0 1-8 8z' },
+  // [CUSTOM 2026-11-28] (owner: "make the switching button maybe like a shirt icon") the cards' outfit switch
+  // (owner: "increase the t shirt sleeves length so it looks more rounded than vertical") long sleeves out to the sides,
+  // a wider body: the shape about as wide as it is tall
+  // [CUSTOM 2026-11-28] (owner: "the swithc button make the icon two arrows, one up one down")
+  updown: { d: 'M8 3.6 3.4 8.2l1.4 1.4L7 7.4V20h2V7.4l2.2 2.2 1.4-1.4z M16 20.4l4.6-4.6-1.4-1.4-2.2 2.2V4h-2v12.6l-2.2-2.2-1.4 1.4z' },
+  shirt: { d: 'M8 3.2 1 7.4l2.6 5.4 2.6-1.3V21h11.6v-9.5l2.6 1.3L23 7.4l-7-4.2c-.6 1.8-2.2 3-4 3s-3.4-1.2-4-3z' },
   snow: { d: 'M11 2h2v4.2l2.3-2.3 1.4 1.4-3.7 3.7v2h2l3.7-3.7 1.4 1.4-2.3 2.3H22v2h-4.2l2.3 2.3-1.4 1.4-3.7-3.7h-2v2l3.7 3.7-1.4 1.4-2.3-2.3V22h-2v-4.2l-2.3 2.3-1.4-1.4 3.7-3.7v-2H9l-3.7 3.7-1.4-1.4L6.2 13H2v-2h4.2L3.9 8.7l1.4-1.4L9 11h2V9L7.3 5.3l1.4-1.4L11 6.2z' },
   chevronRight: { d: 'M8.6 5 7.2 6.4 12.8 12l-5.6 5.6L8.6 19l7-7z' },
   chevronLeft: { d: 'M15.4 5l1.4 1.4-5.6 5.6 5.6 5.6-1.4 1.4-7-7z' },
@@ -76,6 +84,8 @@ export const ICONS = {
   wifiOff: { d: 'M2 17h3v4H2zm6-4h3v8H8zm6-4h3v12h-3zm6-4h3v16h-3zM2.4 1 23 21.6 21.6 23 1 2.4z' },
   expand: { d: 'M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z' },
   collapse: { d: 'M8 3h2v7H3V8h5zm6 0h2v5h5v2h-7zM3 14h7v7H8v-5H3zm11 0h7v2h-5v5h-2z' },
+  // [CUSTOM 2026-11-22] 设置: a gear in the line weight of the icons beside it (the lobby / room toolbar)
+  gear: { d: 'M10.16 4.32L10.75 2.08L13.25 2.08L13.84 4.32L16.13 5.26L18.13 4.10L19.90 5.87L18.74 7.87L19.68 10.16L21.92 10.75L21.92 13.25L19.68 13.84L18.74 16.13L19.90 18.13L18.13 19.90L16.13 18.74L13.84 19.68L13.25 21.92L10.75 21.92L10.16 19.68L7.87 18.74L5.87 19.90L4.10 18.13L5.26 16.13L4.32 13.84L2.08 13.25L2.08 10.75L4.32 10.16L5.26 7.87L4.10 5.87L5.87 4.10L7.87 5.26ZM10.79 6.94L11.07 4.66L12.93 4.66L13.21 6.94L14.72 7.57L16.54 6.15L17.85 7.46L16.43 9.28L17.06 10.79L19.34 11.07L19.34 12.93L17.06 13.21L16.43 14.72L17.85 16.54L16.54 17.85L14.72 16.43L13.21 17.06L12.93 19.34L11.07 19.34L10.79 17.06L9.28 16.43L7.46 17.85L6.15 16.54L7.57 14.72L6.94 13.21L4.66 12.93L4.66 11.07L6.94 10.79L7.57 9.28L6.15 7.46L7.46 6.15L9.28 7.57ZM8.60 12a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0ZM10.70 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z', eo: true },
   // 添加到桌面 (add to home screen): a house outline with a + inside
   homePlus: { d: 'M12 2 22 10.5V21H2V10.5zm0 2.6-8 6.8V19h16v-7.6zM11 10h2v2.5h2.5v2H13V17h-2v-2.5H8.5v-2H11z', eo: true },
   rotate: { d: 'M7 2h8a2 2 0 0 1 2 2v7h-2V4H7v16h4v2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 12h5a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm0 2v4h5v-4z', eo: true },
@@ -83,7 +93,13 @@ export const ICONS = {
   // 观战 (spectator seats; the same eye as gameComponents.js GIcon 'eye')
   eye: { d: 'M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z', eo: true },
   // 大厅背景与音乐 (ui/lobbyMedia.js): a framed picture (ridges and a sun) and a beamed pair of notes
+  // [CUSTOM 2026-11-20] a hanging banner on its rod (the seat card's 更换名片 — the name card banner, since 2026-11-22)
+  banner: { d: 'M3 2h18v2H3zM6 5h12v17l-6-4.5L6 22z' },
+  // [CUSTOM 2026-11-22] an operator's portrait card — a bust in a frame (the seat card's 更换立绘, the assistant)
+  assistant: { d: 'M5 2h14v20H5zM7 4v16h10V4zM12 6.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM8 18c0-2.5 1.8-4.5 4-4.5s4 2 4 4.5z', eo: true },
   image: { d: 'M3 4h18v16H3zM5 6v9.6l4-4.6 3.5 4 2.5-3 4 4.4V6zM16 7.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z', eo: true },
+  // [CUSTOM 2026-12-04] the 主盟约 star on a bond's bookmark (BondMarks)
+  star: { d: 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z' },
   music: { d: 'M18 3h2v13h-2zM8 5.4h2V18H8zM8 5.4 20 3v3L8 8.4zM14 16a3 3 0 1 1 6 0 3 3 0 1 1-6 0zM4 18a3 3 0 1 1 6 0 3 3 0 1 1-6 0z' },
 };
 
@@ -211,6 +227,19 @@ export function TierChip({ tier, golden = false, size = 'md', class: cls }) {
 }
 
 /**
+ * [CUSTOM 2026-11-26] (owner: "Give a discernable look to elite equipment. Right now I cannot tell apart tier 5 and elite
+ * tier 5 equipment in one look") the elite (进阶, isGolden) item's corner mark: a solid gold tab in the icon's top-right
+ * corner with a dark four-point star — the DOM twin of render/textures.js drawEliteCorner (same geometry: the star 34 %
+ * in from the corner, half the tab wide). A shape rather than a colour, since tier 5's colour is the elite gold; a golden
+ * operator never carries it. Put it inside a positioned icon box; `--em` sets its width (default 42 %).
+ * @param {{ class?: string }} props
+ */
+export function EliteMark({ class: cls } = {}) {
+  // ([CUSTOM 2026-12-01] owner: "I want only the magenta, no gold corner or anything": the magenta border alone)
+  return html`<span class=${cx('elitemark', cls)} aria-hidden="true"></span>`;
+}
+
+/**
  * Bond disc: round glyph disc with segmented tier ring, stack count and name.
  * @param {{ name?: string, icon?: string, count?: number, layers?: number, tier?: number, maxTier?: number,
  *   active?: boolean, disabled?: boolean, layersDisabled?: boolean, size?: 'sm'|'md'|'lg', showName?: boolean,
@@ -218,28 +247,40 @@ export function TierChip({ tier, golden = false, size = 'md', class: cls }) {
  */
 export function BondDisc({
   name = '', icon, count, layers, tier = 0, maxTier = 3, active = false, disabled = false, layersDisabled = false,
-  size = 'md', showName = true, onClick, class: cls, title,
+  size = 'md', showName = true, onClick, class: cls, title, segments = null, segFilled = null, segOver = 0, mark = null,
 }) {
   // Remember which URL failed (a per-URL flag can't race a reset effect).
   const [badSrc, setBadSrc] = useState(null);
   const imgOk = !!icon && badSrc !== icon;
-  const n = Math.max(1, Math.min(8, maxTier | 0 || 3));
-  const filled = Math.max(0, Math.min(n, tier | 0));
+  // `segments` / `segFilled` [CUSTOM 2026-11-20] (owner: the game's ring has one bar per operator its first tier needs,
+  // lit by the operators it has): the in-match strip passes them (ui/bondStrip.js ringOf: the tier being worked toward);
+  // elsewhere the ring keeps one bar per tier. [CUSTOM 2026-11-22] (owner) no golden glow on a reached tier.
+  const n = segments != null ? Math.max(1, Math.min(12, segments | 0)) : Math.max(1, Math.min(8, maxTier | 0 || 3));
+  const filled = Math.max(0, Math.min(n, (segFilled != null ? segFilled : tier) | 0));
   const R = 46;
   const C = 2 * Math.PI * R;
   const gap = n > 1 ? 5 : 0;
   const seg = C / n - gap;
+  // [CUSTOM 2026-11-25] (owner) the operators past the last threshold light a second ring just outside the first: always
+  // 3 bars (ui/bondStrip.js ringOf `over`), drawn only when there is at least one such operator; no third ring
+  const over = Math.max(0, Math.min(3, segOver | 0));
+  const R2 = R + 7;
+  const C2 = 2 * Math.PI * R2;
+  const seg2 = C2 / 3 - gap;
   const stack = layers ?? count;
   const glyph = (name || '?').trim().charAt(0) || '?';
   const Tag = onClick ? 'button' : 'div';
   return html`<${Tag} type=${onClick ? 'button' : undefined}
-      class=${cx('bond', `bond--${size}`, active && 'is-active', disabled && 'is-disabled', layersDisabled && 'is-frozen', onClick && 'is-clickable', cls)}
+      class=${cx('bond', `bond--${size}`, active && 'is-active', disabled && 'is-disabled', layersDisabled && 'is-frozen', onClick && 'is-clickable', mark && 'has-mark', cls)}
       onClick=${onClick} title=${title || name}>
     <span class="bond__disc">
       <svg class="bond__ring" viewBox="-50 -50 100 100" aria-hidden="true">
         ${Array.from({ length: n }, (_, i) => html`<circle key=${i} r=${R}
           class=${i < filled ? 'on' : 'off'} stroke-dasharray=${`${seg} ${C - seg}`}
           stroke-dashoffset=${-(i * C) / n - gap / 2} transform="rotate(-90)" />`)}
+        ${over > 0 ? html`<g class="bond__over">${Array.from({ length: 3 }, (_, i) => html`<circle key=${`o${i}`} r=${R2}
+          class=${i < over ? 'on' : 'off'} stroke-dasharray=${`${seg2} ${C2 - seg2}`}
+          stroke-dashoffset=${-(i * C2) / 3 - gap / 2} transform="rotate(-90)" />`)}</g>` : null}
       </svg>
       <span class="bond__core">
         ${imgOk
@@ -248,9 +289,25 @@ export function BondDisc({
       </span>
       ${stack != null ? html`<span class="bond__count">${stack}</span>` : null}
       ${disabled ? html`<span class="bond__ban" aria-label=${t('禁用')}><${Icon} name="close" /></span>` : null}
+      ${mark}
     </span>
     ${showName && name ? html`<span class="bond__name">${name}</span>` : null}
   <//>`;
+}
+
+/**
+ * [CUSTOM 2026-12-04] (owner: "the star will be a little bookmark on the top right of the circle") the 主盟约 bookmarks
+ * on a bond disc (BondDisc `mark`): one ribbon per player who starred the bond, in the player's seat colour, the viewer's
+ * own first (and outlined), at most 4.
+ * @param {{ players?: Array<{ playerId: string, seat?: number, name?: string, isBot?: boolean }>, myId?: string|null }} props
+ */
+export function BondMarks({ players = [], myId = null }) {
+  if (!players.length) return null;
+  const list = players.slice().sort((a, b) => (b.playerId === myId) - (a.playerId === myId) || (a.seat | 0) - (b.seat | 0)).slice(0, 4);
+  return html`<span class="bond-marks" aria-label=${t('{names} 的主盟约', { names: list.map((p) => p.name || '').join('、') })}>
+    ${list.map((p, i) => html`<i key=${p.playerId} class=${cx('bond-mark', p.playerId === myId && 'is-me', p.isBot && 'is-bot')}
+      style=${`--seat-hue:${SEAT_HUES[((p.seat | 0) % 4 + 4) % 4]};--i:${i}`}><${Icon} name="star" /></i>`)}
+  </span>`;
 }
 
 // ---- seven-segment display & countdown ---------------------------------------------------------
@@ -323,8 +380,20 @@ export function useTicker(ms) {
     let tk = tickers.get(ms);
     if (!tk) {
       tk = { subs: new Set(), id: null };
-      tk.id = setInterval(() => { for (const fn of [...tk.subs]) fn(); }, ms);
+      // [CUSTOM] (owner's request 2026-11-05: lower power) no re-render while the page is hidden (another app, screen
+      // off): the countdowns catch up the moment it is shown again
+      tk.id = setInterval(() => {
+        if (globalThis.document?.hidden) { tk.missed = true; return; }
+        for (const fn of [...tk.subs]) fn();
+      }, ms);
       tickers.set(ms, tk);
+      if (!tickers.hooked && globalThis.document?.addEventListener) {
+        tickers.hooked = true;
+        globalThis.document.addEventListener('visibilitychange', () => {
+          if (globalThis.document.hidden) return;
+          for (const t of tickers.values()) if (t.missed) { t.missed = false; for (const fn of [...t.subs]) fn(); }
+        });
+      }
     }
     tk.subs.add(force);
     return () => {
@@ -360,10 +429,19 @@ export function secondsLeft(deadline) {
  *   size?: 'sm'|'md'|'lg', gauge?: boolean, onExpire?: Function, class?: string }} props
  *   deadline: server epoch ms (live); seconds: static value (overrides deadline); total: seconds for the gauge.
  */
-export function Countdown({ deadline, seconds, total, warnAt = 10, label = 'COUNTDOWN', size = 'md', gauge = true, onExpire, class: cls }) {
+/*
+ * [CUSTOM 2026-11-27] (owner: "Make sure all battles end not at 0, but when 0 shows for a full second. Make sure all battles
+ * start at the number below the set timer by 1 … The boss battle is 120 seconds, but number should start 119, stay there
+ * for one second, then 118. All the way until 0 shows for one full second") `battle`: the clock of a battle shows the
+ * whole seconds left below the remaining time — ⌈remaining⌉ − 1: 119 through the first second of a 120 s battle, 0
+ * through its last, the battle ending as that 0 has shown a full second (the deadline). Other phases keep ⌈remaining⌉.
+ */
+export function Countdown({ deadline, seconds, total, warnAt = 10, label = 'COUNTDOWN', size = 'md', gauge = true, onExpire, battle = false, class: cls }) {
   const live = seconds == null && hasDeadline(deadline);
-  useTicker(live ? 200 : 0);
-  const remain = seconds != null && Number.isFinite(Number(seconds)) ? Math.max(0, Math.floor(Number(seconds))) : live ? secondsLeft(deadline) : null;
+  // (a battle's clock turns over on the second: ticked faster so the number changes on its boundary, with the LP drain)
+  useTicker(live ? (battle ? 50 : 200) : 0);
+  const base = seconds != null && Number.isFinite(Number(seconds)) ? Math.max(0, Math.floor(Number(seconds))) : live ? secondsLeft(deadline) : null;
+  const remain = base == null ? null : battle ? Math.max(0, base - 1) : base;
   const warn = remain != null && remain <= warnAt;
   const text = remain == null ? '--' : String(Math.min(999, remain)).padStart(2, '0');
   const bars = 5;
@@ -394,6 +472,16 @@ export function Countdown({ deadline, seconds, total, warnAt = 10, label = 'COUN
 // ---- Modal & dialogs ---------------------------------------------------------------------------
 
 const modalStack = []; // open modals, topmost last: only the topmost handles keyboard focus / Escape
+// [CUSTOM 2026-11-26] (owner: "what is the cause of gpu usage going up … when settings is open in front of map" — "can it
+// just be rendered at a lower resolution? rendering full then blurring it seems silly") whether a dialog with the usual
+// blurred veil covers the screen: the match screen then draws the field at a quarter of its resolution and a few times
+// a second, and drops the veil's blur — the stretched low-resolution field is the blur (screens/game.js). A dialog with a
+// veil of its own (`veilClass`, e.g. the downed plate's, which leaves the field sharp) does not count.
+const coverListeners = new Set();
+const covering = () => modalStack.some((t) => t.cover);
+const notifyCover = () => { const on = covering(); for (const fn of coverListeners) { try { fn(on); } catch { /* a listener's own error */ } } };
+/** @param {(covered: boolean) => void} fn called at once and on every change; returns the unsubscribe */
+export function onFieldCover(fn) { coverListeners.add(fn); fn(covering()); return () => { coverListeners.delete(fn); }; }
 
 /**
  * Modal dialog (declarative). Esc / backdrop click call onClose.
@@ -407,8 +495,9 @@ export function Modal({ open, title, micro, tone = 'mint', onClose, actions, wid
   closeRef.current = onClose;
   useLayoutEffect(() => {
     if (!open) return undefined;
-    const token = {};
+    const token = { cover: !veilClass };
     modalStack.push(token);
+    notifyCover();
     const prevFocus = typeof document !== 'undefined' ? document.activeElement : null;
     const box = boxRef.current;
     // The independent guide can open above SettingsModal (its z-index is higher than --z-modal).
@@ -447,6 +536,7 @@ export function Modal({ open, title, micro, tone = 'mint', onClose, actions, wid
       window.removeEventListener('focusin', onFocus);
       const i = modalStack.indexOf(token);
       if (i >= 0) modalStack.splice(i, 1);
+      notifyCover();
       prevFocus?.focus?.();
     };
   }, [open]);
@@ -525,12 +615,14 @@ export function DialogHost() {
   const onKey = (e) => {
     if (e.key === 'Enter' && e.target?.tagName !== 'BUTTON') { e.preventDefault(); closeDialog(d.id, true); }
   };
+  // [CUSTOM 2026-11-27] (owner: "make button presses have audio feedback in the menus") data-sfx: the two buttons sound
+  // as the dialog's answer ('back' / 'confirm'), whatever their labels say (ui/buttonSfx.js)
   return html`<div onKeyDown=${onKey}>
     <${Modal} key=${d.id} open=${true} title=${title} micro=${micro} tone=${tone || (danger ? 'red' : 'mint')}
       onClose=${() => closeDialog(d.id, isConfirm ? false : true)}
       actions=${html`
-        ${isConfirm ? html`<${Button} variant="secondary" onClick=${() => closeDialog(d.id, false)}>${cancelText}<//>` : null}
-        <${Button} variant=${danger ? 'danger' : 'primary'} icon="check" data-autofocus onClick=${() => closeDialog(d.id, true)}>${okText}<//>`}>
+        ${isConfirm ? html`<${Button} variant="secondary" data-sfx="back" onClick=${() => closeDialog(d.id, false)}>${cancelText}<//>` : null}
+        <${Button} variant=${danger ? 'danger' : 'primary'} icon="check" data-autofocus data-sfx="confirm" onClick=${() => closeDialog(d.id, true)}>${okText}<//>`}>
       ${typeof text === 'string' ? html`<p class="modal__text">${text}</p>` : text}
     <//>
   </div>`;
@@ -542,6 +634,24 @@ let tipState = null; // { id, content, aside, rect, placement, tipClass, bounds,
 let tipSeq = 0;
 const tipListeners = new Set();
 const setTip = (s) => { tipState = s; for (const fn of [...tipListeners]) fn(); };
+
+// [CUSTOM 2026-11-27] (owner: "I like the dark window with a green line on the left instead of the generic browser one. Is
+// it feasible and practical to make that the style of all tooltips") a small imperative door into the same single tooltip
+// layer, for ui/titleTips.js: the native `title="…"` texts shown in this box (same look, placement and clamping) instead
+// of the browser's own tooltip. One tooltip at a time as before: a <Tooltip> showing later simply replaces it.
+/** @param {{ anchor: Element, content: any, rect: TipRect, placement?: 'top'|'bottom', hide?: () => void }} spec @returns {number} its id */
+export function openTip({ anchor, content, rect, placement = 'top', hide }) {
+  const id = ++tipSeq;
+  setTip({ id, tipId: undefined, tap: false, anchor, content, aside: null, rect, placement, tipClass: null, bounds: null, avoid: [],
+    hold: () => {}, hide: hide || (() => closeTip(id)) });
+  return id;
+}
+/** New text for the tooltip `id` if it is still the one on screen. @param {number} id @param {any} content */
+export function updateTip(id, content) { if (tipState && tipState.id === id) setTip({ ...tipState, content }); }
+/** Hides the tooltip `id` if it is still the one on screen. @param {number} id */
+export function closeTip(id) { if (tipState && tipState.id === id) setTip(null); }
+/** @returns {number|null} the id of the tooltip on screen */
+export function activeTipId() { return tipState ? tipState.id : null; }
 
 /** @typedef {{ left: number, top: number, right: number, bottom: number, width: number, height: number }} TipRect */
 
@@ -701,7 +811,9 @@ export function Tooltip({ text, aside = null, placement = 'top', delay = 120, bl
     if (text == null || text === '') setTip(null);
     else setTip({ ...tipState, content: text, aside: asideRef.current });
   }, [text, aside]);
-  return html`<span ref=${ref} class=${cx('tt-anchor', block && 'tt-anchor--block', cls)}
+  // [CUSTOM 2026-11-27] (owner: "…make that the style of all tooltips") data-tt-on: this anchor has a tooltip of its own,
+  // so ui/titleTips.js shows no `title` text inside it (the component's wins; the native one is still kept off)
+  return html`<span ref=${ref} class=${cx('tt-anchor', block && 'tt-anchor--block', cls)} data-tt-on=${text != null && text !== '' ? '' : undefined}
       onMouseEnter=${onMouseEnter} onMouseLeave=${onLeave} onFocusIn=${onFocusIn} onFocusOut=${onLeave} onPointerDown=${onPointerDown}
       onPointerUp=${onPointerEnd} onPointerCancel=${onPointerEnd} onClick=${onClick} onContextMenu=${(e) => { if (Date.now() - touchAt.current < 900) e.preventDefault(); }}>
     ${children}
@@ -821,7 +933,7 @@ const SEAT_HUES = [162, 196, 38, 280];
  * @param {{ name?: string, src?: string, size?: 'sm'|'md'|'lg'|'xl', seat?: number, host?: boolean, bot?: boolean,
  *   self?: boolean, ready?: boolean, offline?: boolean, dead?: boolean, empty?: boolean, class?: string }} props
  */
-export function AvatarFrame({ name = '', src, size = 'md', seat = 0, host, bot, self, ready, offline, dead, empty, class: cls }) {
+export function AvatarFrame({ name = '', src, size = 'md', seat = 0, host, bot, self, ready, offline, dead, empty, class: cls, media = null }) {
   const [badSrc, setBadSrc] = useState(null);
   const imgOk = !!src && badSrc !== src;
   const hue = SEAT_HUES[((seat | 0) % 4 + 4) % 4];
@@ -830,13 +942,16 @@ export function AvatarFrame({ name = '', src, size = 'md', seat = 0, host, bot, 
       ready && 'is-ready', offline && 'is-offline', dead && 'is-dead', empty && 'is-empty', cls)} style=${`--seat-hue:${hue}`}>
     <div class="avatar__img">
       ${empty ? html`<${Icon} name="plus" class="avatar__empty" />`
+        : media ? media
         : imgOk ? html`<img src=${src} alt="" draggable=${false} onError=${() => setBadSrc(src)} />`
         : bot ? html`<${Icon} name="robot" class="avatar__bot" />`
         : html`<span class="avatar__glyph">${glyph}</span>`}
     </div>
     ${host ? html`<span class="avatar__badge avatar__badge--host" title=${t('创建者')}><${Icon} name="crown" /></span>` : null}
     ${self ? html`<span class="avatar__badge avatar__badge--self" title=${t('你')}><${Icon} name="user" /></span>` : null}
-    ${bot && !empty ? html`<span class="avatar__tag">AI</span>` : null}
+    ${/* [CUSTOM 2026-11-27] (owner: "In team selection, remove the small ai on bottom right of portrait") the portrait's
+      "AI" corner tag went (.avatar__tag): the seat's 「AI 队友」 badge says it (screens/room.js rseat__bot), as the match's
+      player list has the robot chip after the name */ ''}
   </div>`;
 }
 
@@ -929,7 +1044,58 @@ export function PingPill({ ms, online = true, class: cls }) {
   const tier = !ok ? 'off' : ms < 60 ? 'low' : ms < 200 ? 'medium' : 'high';
   return html`<span class=${cx('ping', `ping--${tier}`, cls)} title=${ok ? t('当前延迟 {ms}ms', { ms }) : t('未连接')}>
     <${Icon} name=${ok ? 'signal' : 'wifiOff'} class="ping__icon" />
-    <span class="ping__value">${ok ? Math.min(9999, Math.round(ms)) : '--'}</span><span class="ping__unit">ms</span>
+    ${/* [CUSTOM 2026-11-23] (owner: "cap them at 999 so 3 digit only, when it goes over that just hold 999 for both") */ null}
+    <span class="ping__value">${ok ? Math.min(999, Math.round(ms)) : '--'}</span><span class="ping__unit">ms</span>
+  </span>`;
+}
+
+/**
+ * [CUSTOM 2026-11-22] (owner: "beside the ping button, have a similar looking one to the right of it that shows number of
+ * players online on the server") the players online now (the server's pong `n`, net.js), in the ping's style; -- while
+ * unknown or offline.
+ * @param {{ n: number|null, online?: boolean, class?: string }} props
+ */
+export function PlayersPill({ n, online = true, class: cls }) {
+  const ok = online && Number.isInteger(n);
+  return html`<span class=${cx('ping', 'ping--players', !ok && 'ping--off', cls)} title=${ok ? t('服务器在线玩家：{n}', { n }) : t('未连接')}>
+    <${Icon} name="users" class="ping__icon" />
+    <span class="ping__value">${ok ? Math.min(999, n) : '--'}</span><span class="ping__unit">${t('在线')}</span>
+  </span>`;
+}
+
+/**
+ * [CUSTOM] (owner's request 2026-11-19) The frame rate beside the ping, in the ping's style: frames counted over each half
+ * second — the frames the battle field drew (render/fpsCap.js fieldFrames: what 设置「帧率上限」 holds it to), else the
+ * browser's animation frames (no field drawing: the 2D fallback); green from 5/6 of the target (50 of 60; under a cap
+ * below 60, of the cap), amber from half of it, red below. Shows -- until the first count.
+ * @param {{ class?: string }} props
+ */
+export function FpsPill({ class: cls }) {
+  const [fps, setFps] = useState(null);
+  useEffect(() => {
+    const raf = globalThis.requestAnimationFrame;
+    if (typeof raf !== 'function') return undefined;
+    let id = 0, n = 0, from = 0, f0 = fieldFrames(), live = true;
+    const tick = (now) => {
+      if (!live) return;
+      if (!from) from = now;
+      n++;
+      if (now - from >= 500) {
+        const drawn = fieldFrames() - f0;
+        setFps(Math.round(((drawn > 0 ? drawn : n) * 1000) / (now - from)));
+        n = 0; from = now; f0 = fieldFrames();
+      }
+      id = raf(tick);
+    };
+    id = raf(tick);
+    return () => { live = false; globalThis.cancelAnimationFrame?.(id); };
+  }, []);
+  const ok = Number.isFinite(fps);
+  const cap = fpsCap(), aim = cap > 0 && cap < 60 ? cap : 60;
+  const tier = !ok ? 'off' : fps >= aim * 5 / 6 ? 'low' : fps >= aim / 2 ? 'medium' : 'high';
+  return html`<span class=${cx('ping', 'ping--fps', `ping--${tier}`, cls)} data-testid="fps-pill">
+    <${Icon} name="gauge" class="ping__icon" />
+    <span class="ping__value">${ok ? Math.min(999, fps) : '--'}</span><span class="ping__unit">fps</span>
   </span>`;
 }
 

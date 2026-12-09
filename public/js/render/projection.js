@@ -37,6 +37,8 @@
 // otherwise panned and, only when the band is taller than the space, zoomed out (844×390: ×0.90, 756×366: ×0.84,
 // 800×360: ×0.83): a 2D pan / zoom of the image (principal point and focal length), so the perspective and the
 // three.js camera stay the official ones.
+// [CUSTOM] (owner's report 2026-11-19) presetCamera now passes only the bottom band: the official zoom stays, the camera
+// pans up off the shop bar and the field's back row may sit under the top bar / bond strip as in the official recording.
 
 export const DEG = Math.PI / 180;
 
@@ -65,6 +67,43 @@ export const OFFICIAL_PARAMS = Object.freeze({
   right_boss_shop_camera_param: '(5.83,-8.73,-3.77,1)',
   enemy_camera_param: '(0,7.86,0.9,1)',
 });
+
+/**
+ * The game's side-by camera (CameraController.CameraPosition.SIDE_BY): opening an operator's info card
+ * (UICharacterInfoPanel.ShowCharacter) moves the camera rig's Offset onto the `SideBy` placeholder — battle/[pack]common.ab
+ * CameraController / LegacyCameraController: Placeholders/SideBy local position (−0.75, −0.5, −1), rotation (0, −10, 0),
+ * tween `_moveTime` 0.2 s with `_easeType` 12 (DOTween OutQuart). The rig's origin is the level's centred Unity frame
+ * (col 10, row 9 — OFFICIAL.center); Unity (x, y, z) = board (x − 10, y − 9, −z), so the −10° turn about Unity y is a
+ * turn of the whole view about the board's row axis (the scene "tilts" sideways) and the shift is (−0.75, −0.5, +1)
+ * in board units. `dir` −1 mirrors it (the card docked on the right: [ASSUMED] — the game's card is always on the left).
+ */
+// [CUSTOM] (owner's report 2026-11-10 "when you click on an operator, the board looks like it zooms out along with a tilt.
+// remove the zoom out effect. it should only be a tilt") the placeholder's lift (+1 up) and pull (−0.5 along the rows)
+// are left out — they shrank the board ~8 % on screen; the turn and the sideways step (−0.75) stay. GAME_SIDE_BY_SHIFT
+// keeps the placeholder's own values.
+export const GAME_SIDE_BY_SHIFT = Object.freeze([-0.75, -0.5, 1]);
+export const SIDE_BY = Object.freeze({
+  shift: Object.freeze([-0.75, 0, 0]),    // board frame (x, y, up)
+  yaw: -10,                               // degrees about Unity y
+  pivot: Object.freeze([10, 9]),          // the level's centred Unity frame (Camera.update turns about the rig root instead — 2026-11-20)
+  ms: 200,
+});
+
+/** DOTween Ease.OutQuart (the side-by tween). */
+export const easeOutQuart = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 4));
+
+/**
+ * The side-by pose at blend `k` (0…1): `rot` = { c, s } of the turn in the board's (x, up) plane — Unity's Ry(θ)
+ * (x, z) → (x cosθ + z sinθ, −x sinθ + z cosθ) with z = −up becomes (x, up) → (x cosθ − up sinθ, x sinθ + up cosθ) —
+ * and `shift` in board units.
+ */
+export function sideByPose(k, dir = 1) {
+  const m = dir === -1 ? -1 : 1;
+  const th = SIDE_BY.yaw * DEG * k * m;
+  const c = Math.cos(th), s = Math.sin(th);
+  // board (x, up) turn written as v' = (x·c' + up·s', −x·s' + up·c') with c' = c, s' = −s
+  return { rot: { c, s: -s }, shift: [SIDE_BY.shift[0] * k * m, SIDE_BY.shift[1] * k, SIDE_BY.shift[2] * k] };
+}
 
 /** Default optics of the fitted (non-official) cameras: the official pitch; dist is a moderate lens. */
 export const DEFAULT_OPTICS = Object.freeze({ tilt: OFFICIAL.pitch, dist: 16 });
@@ -113,7 +152,8 @@ export const CAMERA_PRESETS = Object.freeze({
 });
 
 const EPS = 1e-6;
-const MIN_DEPTH = 0.05;
+/** The nearest depth a point is projected at (Camera.project); render/ofx/player.js VS_INST clamps to the same. */
+export const MIN_DEPTH = 0.05;
 
 const finite = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -135,6 +175,10 @@ export class Camera {
     this.scale = Math.max(EPS, finite(o.scale, 64));
     this.cx = finite(o.cx, 0);
     this.cy = finite(o.cy, 0);
+    // the official side-by camera (SIDE_BY below): 0 = off … 1 = fully side-by; `sbDir` +1 = the game's own (card on
+    // the left), −1 mirrored
+    this.sb = clamp(finite(o.sb, 0), 0, 1);
+    this.sbDir = o.sbDir === -1 ? -1 : 1;
     /** bumped by update(); lets consumers cache projections */
     this.version = 0;
     this.update();
@@ -149,14 +193,40 @@ export class Camera {
     this._py = this.ty - this.dist * this._s;
     this._pz = this.tz + this.dist * this._c;
     this._k = this.scale * this.dist;
+    // view basis (board frame): right r, up u, forward f — the plain pitched camera, then the side-by turn about the
+    // board's row axis (y) through the rig root plus its shift (sideByPose)
+    const S = this._s, C = this._c;
+    let r = [1, 0, 0], u = [0, C, S], f = [0, S, -C];
+    if (this.sb > 0) {
+      const pose = sideByPose(this.sb, this.sbDir);
+      const q = pose.rot;
+      const turn = (v) => [v[0] * q.c + v[2] * q.s, v[1], -v[0] * q.s + v[2] * q.c];
+      // [CUSTOM] (owner's report 2026-11-20, the official boss-round recording: the board's top-left tile goes down and
+      // right to about the next alliance icon) the turn pivots on the camera rig's root, not the level's centre: the
+      // game's CameraController root sits at the camera param (AutoChessCameraPlugin moves it), Offset (the SideBy
+      // placeholder's pose) is its child and the Camera hangs under Offset at OFFICIAL.base — so the rig root is the
+      // camera minus base: board (x, y + 4.81, up − 7.76). Pivoting on col 10 / row 9 moved the view about half as far
+      // sideways and pushed it down instead of up.
+      const piv = [this._px - OFFICIAL.base[0], this._py - OFFICIAL.base[1], this._pz + OFFICIAL.base[2]];
+      const P = turn([this._px - piv[0], this._py - piv[1], this._pz - piv[2]]);
+      this._px = P[0] + piv[0] + pose.shift[0];
+      this._py = P[1] + piv[1] + pose.shift[1];
+      this._pz = P[2] + piv[2] + pose.shift[2];
+      r = turn(r); u = turn(u); f = turn(f);
+    }
+    this._r = r; this._u = u; this._f = f;
     this.version++;
     return this;
   }
+
+  /** The view basis in the board frame: `{ r, u, f }` (unit vectors: screen right, screen up, view direction). */
+  basis() { return { r: this._r, u: this._u, f: this._f }; }
 
   /** Copy every parameter from another camera. */
   copy(o) {
     this.tx = o.tx; this.ty = o.ty; this.tz = o.tz; this.tilt = o.tilt; this.dist = o.dist;
     this.scale = o.scale; this.cx = o.cx; this.cy = o.cy;
+    this.sb = o.sb || 0; this.sbDir = o.sbDir === -1 ? -1 : 1;
     return this.update();
   }
 
@@ -164,7 +234,7 @@ export class Camera {
 
   /** Plain parameter object (serialisable). */
   params() {
-    return { tx: this.tx, ty: this.ty, tz: this.tz, tilt: this.tilt, dist: this.dist, scale: this.scale, cx: this.cx, cy: this.cy };
+    return { tx: this.tx, ty: this.ty, tz: this.tz, tilt: this.tilt, dist: this.dist, scale: this.scale, cx: this.cx, cy: this.cy, sb: this.sb, sbDir: this.sbDir };
   }
 
   /** World position of the camera (the pinhole). */
@@ -175,7 +245,8 @@ export class Camera {
 
   /** Depth of a world point along the view axis (≥ MIN_DEPTH). */
   depthOf(x, y, z = 0) {
-    const d = (y - this._py) * this._s - (z - this._pz) * this._c;
+    const f = this._f;
+    const d = (x - this._px) * f[0] + (y - this._py) * f[1] + (z - this._pz) * f[2];
     return d > MIN_DEPTH ? d : MIN_DEPTH;
   }
 
@@ -185,11 +256,12 @@ export class Camera {
    */
   project(x, y, z = 0, out = { x: 0, y: 0, s: 0, depth: 0 }) {
     const vx = x - this._px, vy = y - this._py, vz = z - this._pz;
-    let depth = vy * this._s - vz * this._c;
+    const r = this._r, u = this._u, f = this._f;
+    let depth = vx * f[0] + vy * f[1] + vz * f[2];
     if (!(depth > MIN_DEPTH)) depth = MIN_DEPTH;
-    const up = vy * this._c + vz * this._s;
+    const up = vx * u[0] + vy * u[1] + vz * u[2];
     const k = this._k / depth;
-    out.x = this.cx + vx * k;
+    out.x = this.cx + (vx * r[0] + vy * r[1] + vz * r[2]) * k;
     out.y = this.cy - up * k;
     out.s = k;
     out.depth = depth;
@@ -206,14 +278,15 @@ export class Camera {
    * about half its length.
    */
   liftFor(x, y, z, px) {
-    const vy = y - this._py, vz = z - this._pz;
-    let depth = vy * this._s - vz * this._c;
+    const vx = x - this._px, vy = y - this._py, vz = z - this._pz;
+    const u = this._u, f = this._f;
+    let depth = vx * f[0] + vy * f[1] + vz * f[2];
     if (!(depth > MIN_DEPTH)) depth = MIN_DEPTH;
-    const up = vy * this._c + vz * this._s;
-    // screen y = cy − k·up/depth; raising z by h: up += h·sin, depth −= h·cos — solve for the wanted up/depth ratio
+    const up = vx * u[0] + vy * u[1] + vz * u[2];
+    // screen y = cy − k·up/depth; raising z by h: up += h·u.z, depth += h·f.z — solve for the wanted up/depth ratio
     const ratio = up / depth + px / this._k;
-    const den = this._s + ratio * this._c;
-    if (!(den > 1e-6)) return px / Math.max(1e-6, (this._k / depth) * Math.max(this._s, 0.1));
+    const den = u[2] - ratio * f[2];
+    if (!(den > 1e-6)) return px / Math.max(1e-6, (this._k / depth) * Math.max(u[2], 0.1));
     return (ratio * depth - up) / den;
   }
 
@@ -225,9 +298,10 @@ export class Camera {
     // Ray direction for screen point: d = f + r·a + u·b with a = (sx−cx)/k, b = −(sy−cy)/k.
     const a = (sx - this.cx) / this._k;
     const b = -(sy - this.cy) / this._k;
-    const dx = a;
-    const dy = this._s + b * this._c;
-    const dz = -this._c + b * this._s;
+    const r = this._r, u = this._u, f = this._f;
+    const dx = f[0] + a * r[0] + b * u[0];
+    const dy = f[1] + a * r[1] + b * u[1];
+    const dz = f[2] + a * r[2] + b * u[2];
     if (Math.abs(dz) < EPS) return null;
     const t = (z - this._pz) / dz;
     if (!(t > 0) || !Number.isFinite(t)) return null;
@@ -251,13 +325,14 @@ export class Camera {
 export function threeCameraParams(cam, width, height, opts) {
   const o = opts && typeof opts === 'object' ? opts : {};
   const W = Math.max(1, finite(width, 1)), H = Math.max(1, finite(height, 1));
-  const t = cam.tilt * DEG, s = Math.sin(t), c = Math.cos(t);
   const fovY = 2 * Math.atan(H / 2 / Math.max(EPS, cam.scale * cam.dist)) / DEG;
-  const pos = [cam.tx, cam.ty - cam.dist * s, cam.tz + cam.dist * c];
+  const P = cam.position();
+  const { u, f } = cam.basis();
+  const pos = [P.x, P.y, P.z];
   return {
     fov: fovY, aspect: W / H,
     near: Math.max(0.01, finite(o.near, cam.dist * 0.05)), far: Math.max(1, finite(o.far, cam.dist + 80)),
-    position: pos, up: [0, c, s], target: [cam.tx, cam.ty, cam.tz],
+    position: pos, up: [u[0], u[1], u[2]], target: [P.x + f[0] * cam.dist, P.y + f[1] * cam.dist, P.z + f[2] * cam.dist],
     view: { fullWidth: W, fullHeight: H, offsetX: W / 2 - cam.cx, offsetY: H / 2 - cam.cy, width: W, height: H },
   };
 }
@@ -294,6 +369,7 @@ export function lerpCamera(a, b, t, out = new Camera()) {
   out.tilt = L(a.tilt, b.tilt); out.dist = L(a.dist, b.dist);
   out.scale = Math.exp(L(Math.log(Math.max(EPS, a.scale)), Math.log(Math.max(EPS, b.scale))));
   out.cx = L(a.cx, b.cx); out.cy = L(a.cy, b.cy);
+  out.sb = L(a.sb || 0, b.sb || 0); out.sbDir = (u < 0.5 ? a.sbDir : b.sbDir) === -1 ? -1 : 1;
   return out.update();
 }
 
@@ -454,9 +530,25 @@ export function presetCamera(kind, viewport, options) {
     const table = opts.half && preset.half ? preset.half : opts.shop === false && preset.officialNoShop ? preset.officialNoShop : preset.official;
     const key = table[side];
     const cfg = opts.config && typeof opts.config === 'object' ? opts.config : null;
-    const param = (cfg && parseCameraParam(cfg[key])) || parseCameraParam(OFFICIAL_PARAMS[key]);
+    let param = (cfg && parseCameraParam(cfg[key])) || parseCameraParam(OFFICIAL_PARAMS[key]);
+    // [CUSTOM] the game's CUSTOM_CHARACTER camera (decompiled AutoChessCameraPlugin._RefreshPositionInNoBattleState,
+    // 2026-11-19): a selected piece puts the rig at the piece's Unity (x, y) — board (x − 10, y − 9) — keeping the rig's
+    // height (z) and size 1. `opts.focus` = the piece's board position. [ASSUMED] the height is the camera's own (the
+    // game reads the rig's current z, which is the camera it last moved to)
+    const fo = (k === 'prep' || k === 'bossPrep') && opts.focus && Number.isFinite(opts.focus.x) && Number.isFinite(opts.focus.y) ? opts.focus : null;
+    if (fo && param) param = [fo.x - OFFICIAL.center[0], fo.y - OFFICIAL.center[1], param[2], 1];
     const cam = officialCamera(param, { width: W, height: H }, opts);
-    return preset.keep && opts.hud ? clearHud(cam, opts.hud, preset.keep, { width: W, height: H }) : cam;
+    // [CUSTOM] (owner's report 2026-11-19, the official recording side by side: "every object looks smaller in ours, and
+    // ours is clearly showing a lot more of the enemies at the top") the official zoom is kept: the camera only pans up to
+    // keep the bench clear of the shop bar, and the field's back row may sit under the top bar / bond strip as in the
+    // game (our rem-floored top HUD is a quarter of a phone's height — the zoom-out that cleared it shrank everything)
+    // (a selected piece's camera is the game's as it is: the shop-clearing pan would push a back-row piece to the top edge)
+    // [CUSTOM] (owner's report 2026-11-20, the official boss-round recording: "the camera clearly pans the map downward")
+    // the boss prep's shop-collapsed camera (`shop: false` — a drag's fold, a hand-made 收起, 准备就绪) is the game's own as
+    // well: the HUD-clearing pan lifted it back up by ~7 % of the screen, so the board came down about half as far as the
+    // game's (the normal prep keeps its bench clear of the folded HUD — public issue #5)
+    const clear = preset.keep && opts.hud && !fo && !(k === 'bossPrep' && opts.shop === false);
+    return clear ? clearHud(cam, { top: 0, bottom: opts.hud.bottom }, preset.keep, { width: W, height: H }) : cam;
   }
   if (!rect) {
     rect = { ...preset.rect };
@@ -500,6 +592,46 @@ export function pickTile(cam, sx, sy, heightAt, levels = [0], rows = 19, cols = 
     if (h === 0 || Math.abs(th - h) < 1e-3) return { row, col, x: p.x, y: p.y };
   }
   return null;
+}
+
+/**
+ * [CUSTOM 2026-11-23] (owner: "clicking anywhere on the tile brings up tile banner, taller tiles like barricade would have a
+ * bigger hitbox than flat tile due to its height") the tile under a screen point as a solid: a raised tile is the box from
+ * the ground up to its top, so a press on its visible sides picks it as well as one on its top. The pointer's ray is
+ * walked from the camera down: the first box it enters (the highest entry point along it) wins, else the ground tile it
+ * meets at height 0. Returns `{ row, col, x, y }` (the entry point, world tiles) or null (off-grid).
+ */
+export function pickTileSolid(cam, sx, sy, heightAt, levels = [0], rows = 19, cols = 21) {
+  const top = Math.max(0, ...levels.filter(Number.isFinite));
+  if (!(top > 0) || !heightAt) return pickTile(cam, sx, sy, heightAt, levels, rows, cols);
+  const a = { x: 0, y: 0 }, b = { x: 0, y: 0 };
+  if (!cam.unproject(sx, sy, 0, a) || !cam.unproject(sx, sy, top, b)) return pickTile(cam, sx, sy, heightAt, levels, rows, cols);
+  // the ray at height z: a + (b − a) · z / top
+  const dx = (b.x - a.x) / top, dy = (b.y - a.y) / top;
+  const at = (z) => ({ x: a.x + dx * z, y: a.y + dy * z });
+  // the heights z in [lo, hi] at which the ray's coordinate (p0 + d·z) lies in [c − 0.5, c + 0.5]
+  const span = (p0, d, c, lo, hi) => {
+    if (Math.abs(d) < 1e-12) return Math.abs(p0 - c) <= 0.5 ? [lo, hi] : null;
+    let z0 = (c - 0.5 - p0) / d, z1 = (c + 0.5 - p0) / d;
+    if (z0 > z1) [z0, z1] = [z1, z0];
+    const l = Math.max(lo, z0), h = Math.min(hi, z1);
+    return l <= h ? [l, h] : null;
+  };
+  let best = null, bz = -Infinity;
+  const r0 = Math.max(0, Math.floor(Math.min(a.y, b.y) - 1)), r1 = Math.min(rows - 1, Math.ceil(Math.max(a.y, b.y) + 1));
+  const c0 = Math.max(0, Math.floor(Math.min(a.x, b.x) - 1)), c1 = Math.min(cols - 1, Math.ceil(Math.max(a.x, b.x) + 1));
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      const h = finite(heightAt(r, c), 0);
+      if (!(h > 0)) continue;
+      const sx2 = span(a.x, dx, c, 0, h);
+      const sy2 = sx2 && span(a.y, dy, r, sx2[0], sx2[1]);
+      if (sy2 && sy2[1] > bz) { bz = sy2[1]; best = { row: r, col: c, ...at(sy2[1]) }; }
+    }
+  }
+  if (best) return best;
+  const col = Math.round(a.x) + 0, row = Math.round(a.y) + 0;
+  return row >= 0 && row < rows && col >= 0 && col < cols ? { row, col, x: a.x, y: a.y } : null;
 }
 
 /** Screen-space quad (4 projected corners, counter-clockwise from near-left) of a tile top at height z. */

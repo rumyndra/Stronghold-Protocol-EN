@@ -151,6 +151,13 @@ function typewriterKit(t, owner, chess) {
         const seq = unit.deploySeq;
         battle.after(life, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
       }, { owner: unit });
+      // [CUSTOM 2026-12-04] (owner: "If you found a rule that didn't read before, apply to all") her passive bgsnow_c[kill]
+      // (die_to_kill_token, charpack char_4055_bgsnow: KillTokens when she leaves): a standing typewriter leaves with her —
+      // the piece waits for her return, as below
+      battle.on('death', (ctx) => {
+        if (ctx.unit !== owner || !unit.alive || battle.finished) return;
+        battle.retreat(unit, { reason: 'expired', permanent: true });
+      }, { owner: unit });
       // 拥有独立的再部署时间: back on its tile after its redeploy time, paying its cost, while 鸿雪 stands (the piece is kept:
       // `removed` false, as content/tokens.js enableRespawn)
       battle.on('death', (ctx) => {

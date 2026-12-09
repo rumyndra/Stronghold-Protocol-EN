@@ -87,11 +87,12 @@ describe('自选编队 picker: reselecting retains the draft (real server, no ar
         await pickRow(c, operator);
         await c.shot('empty-reselected');
         assert.deepEqual(await choices(), { skill: '0', module: 'none' }, 'an empty slot retains its edited draft');
-        // Hide the current operator, then find and reselect it through the filter/search controls.
-        await c.click(`${picker} [data-filter="proto"]`);
+        // Hide the current operator, then find and reselect it through the bottom row's search ([CUSTOM 2026-11-23] the
+        // picker has no filters of its own).
+        await c.click('.lo-foot .lo-search input');
+        await c.page.keyboard.type('no such operator');
         assert.equal(await c.page.$(operator), null);
-        await c.click(`${picker} [data-filter="owned"]`);
-        await c.click(`${picker} .lo-search input`);
+        await c.page.click('.lo-foot .lo-search input', { clickCount: 3 });
         await c.page.keyboard.type('推进');
         await pickRow(c, operator);
         assert.deepEqual(await choices(), { skill: '0', module: 'none' });
@@ -152,7 +153,7 @@ describe('自选编队 picker: Esc closes only the picker (real server, no art n
         await c.click(`.diy-slot[data-slot="${slot}"] .diy-slot__fill`);
         await c.page.waitForSelector(picker, { visible: true, timeout: 8000 });
         if (search) {
-          await c.click(`${picker} .lo-search input`);
+          await c.click('.lo-foot .lo-search input');
           await c.page.keyboard.type('推进');
         }
         await c.page.keyboard.press('Escape');

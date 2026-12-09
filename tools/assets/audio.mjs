@@ -65,6 +65,25 @@ export function bankMix(sounds, path) {
  * Keep the bank id: unrelated banks may use the same file, and aliases share their target's pool.
  * [ASSUMED] Sparse/custom banks default to the legacy cap 2, no takeover, pitch 1 and no delay.
  */
+/**
+ * [CUSTOM] (owner's report 2026-11-07: "something about sound effects sound off … match the game") The game's mixer:
+ * each bank plays through its customMixerGroup, whose default-snapshot volume (dB, MainMixer — the table of
+ * tools/assets/unitsfx.py MIX_DB, read 2026-11-03) sets the loudness between kinds of sound. As there, a gain over
+ * Battle_P_NAtk (the operators' normal attack, what the client's volumes were tuned against): an ordinary enemy's hit
+ * (Battle_E_NImp) 0.59, an elite's / boss's (Battle_BE_NImp) 0.94 — 强壮囚犯's mace lands 4 dB over a 普通囚犯's rod.
+ */
+export const MIX_DB = Object.freeze({
+  Battle_P_NAtk: -9.3, Battle_P_NImp: -9.61, Battle_E_NAtk: -15.91, Battle_E_NImp: -13.89, Battle_P_Field: -11.6,
+  Battle_UI_Important: -4.38, Battle_Skill_Important: -6.64, Battle_UI_Boost: -3.62, Battle_BE_NImp: -9.84,
+  Battle_BE_NAtk: -9.42, Battle_P_SAtk: -7.5, Battle_P_SImp: -9.31, Battle_E_SAtk: -11.43, Battle_E_SImp: -10.12,
+  Battle_A_Global: -3.28, Fx_BattlenoUI: -3.28,
+});
+/** A mixer group's gain over Battle_P_NAtk (3 decimals; null for a group not in the table). */
+export function mixerGain(group) {
+  const db = MIX_DB[group];
+  return db == null ? null : Math.round(10 ** ((db - MIX_DB.Battle_P_NAtk) / 20) * 1000) / 1000;
+}
+
 export function bankPool(bank) {
   const sounds = {};
   for (const s of bank.sounds || []) {
@@ -72,7 +91,8 @@ export function bankPool(bank) {
     if (!path || sounds[path]) continue;
     sounds[path] = { minPitch: s.minPitch ?? 1, maxPitch: s.maxPitch ?? 1, delay: s.delay ?? 0 };
   }
-  return { id: bank.name, maxSoundAllowed: bank.maxSoundAllowed ?? 2, popOldest: bank.popOldest ?? false, sounds };
+  const mixer = mixerGain(bank.customMixerGroup);
+  return { id: bank.name, maxSoundAllowed: bank.maxSoundAllowed ?? 2, popOldest: bank.popOldest ?? false, sounds, ...(mixer != null ? { mixer } : {}) };
 }
 
 /**
@@ -87,8 +107,10 @@ export function indexAudio(audioData) {
   const banks = new Map();
   const mixes = new WeakMap(); // a bank's path list (the very array every lookup hands out) → bankMix
   const pools = new WeakMap();
+  const groups = new Map();     // bank name → its customMixerGroup
   for (const b of Array.isArray(audioData?.soundFXBanks) ? audioData.soundFXBanks : []) {
     if (!b || typeof b.name !== 'string') continue;
+    if (!groups.has(b.name)) groups.set(b.name, b.customMixerGroup ?? null);
     const paths = (Array.isArray(b.sounds) ? b.sounds : []).map((s) => assetToPath(s?.asset)).filter(Boolean);
     if (!banks.has(b.name)) banks.set(b.name, []);
     const list = banks.get(b.name);
@@ -123,6 +145,18 @@ export function indexAudio(audioData) {
       const skillId = parts.slice(2).join('.');
       if (!skillBanks.has(skillId)) skillBanks.set(skillId, new Map());
       skillBanks.get(skillId).set(parts[1], paths);
+      return;
+    }
+    // [CUSTOM] (owner's report 2026-11-17: 流星's skill shots were all but silent) the banks of an ability named after its
+    // skill (battle.ON_ABILITY_ON.skchr_shotst_1: her S1 shot's p_atk_arrow_h) — kept as the skill's `ability:<event>`
+    // when it plays through an attack / impact mixer group (Battle_P_* / E_* / BE_*): those ring with each of its
+    // attacks; an activation-like group (Battle_UI_* / Skill_Important: S2's b_char_atkboost on its ability's start) is
+    // the skill's activation, not its attacks
+    if (/^ON_ABILITY_(START|ON|HIT)$/.test(parts[1]) && /^sk/.test(parts[2]) && parts.length === 3) {
+      const g = groups.get(name) ?? groups.get(alias[name]) ?? null;
+      if (!/^Battle_(P|E|BE)_/.test(String(g))) return;
+      if (!skillBanks.has(parts[2])) skillBanks.set(parts[2], new Map());
+      skillBanks.get(parts[2]).set(`ability:${parts[1]}`, paths);
       return;
     }
     const unit = parts[2];
@@ -553,6 +587,10 @@ export const UI_SFX = Object.freeze({
   draft: { bank: 'ui.ON_ACT1AUTOCHESS_STRATEGY' },
   yourTurn: { bank: 'ui.ON_ACT1AUTOCHESS_YOURTURN' },
   yourTurnCircle: { bank: 'ui.ON_ACT1AUTOCHESS_YOURTURN_CIRCLE' },
+  // [CUSTOM] (owner's request 2026-11-16) the 机变 pick screen's enter sound: AutoChessBattleEffectChoosePanel
+  // _PlayEnterAnim plays UiInternalSoundType.PopupMessagebox = ui.ON_MSGBOX_POPUP (general/g_ui/g_ui_popup; only the cn
+  // branch of the dump has it: `cn`)
+  popup: { path: 'general/g_ui/g_ui_popup.mp3', cn: true },
   target: { bank: 'ui.ON_ACT1AUTOCHESS_TARGET' },
   broadcast: { bank: 'ui.ON_ACT1AUTOCHESS_BROADCASTHINT' },
   danger: { bank: 'battle.ON_ACT1AUTOCHESS_ENTER_DANGER' },

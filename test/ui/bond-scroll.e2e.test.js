@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHROME, hasChrome } from '../e2e/client.mjs';
-test('all bonds remain reachable by arrows, keyboard and native scrolling', { skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 90000 }, async () => {
+test('all bonds remain reachable by dragging, keyboard and native scrolling (no arrows)', { skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 90000 }, async () => {
   const { startServer } = await import('../../server/index.js');
   const puppeteer = (await import('puppeteer-core')).default;
   const srv = await startServer({ port: 0, host: '127.0.0.1', quiet: true });
@@ -28,16 +28,18 @@ test('all bonds remain reachable by arrows, keyboard and native scrolling', { sk
       await page.waitForFunction(n => document.querySelectorAll('.bslot').length === n, {}, count);
       const bounds = await page.$eval('.bstrip', el => ({ width: el.clientWidth, all: el.scrollWidth }));
       assert.ok(bounds.all > bounds.width);
-      await page.click('.bstrip-scroll__arrow:last-child');
+      // (user request 2026-10-30) no arrow buttons: a mouse drag scrolls the strip
+      assert.equal(await page.$('.bstrip-scroll__arrow'), null, 'no arrows');
+      const box = await page.$eval('.bstrip', el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x - 120, box.y, { steps: 6 }); await page.mouse.up();
       await page.waitForFunction(() => document.querySelector('.bstrip').scrollLeft > 0);
+      assert.equal(await page.$('.bpop'), null, 'a drag does not open a bond');
       await page.$eval('.bstrip', el => { el.scrollLeft = el.scrollWidth; });
-      await page.waitForFunction(() => document.querySelector('.bstrip-scroll__arrow:last-child').disabled);
       const last = '.bslot:last-child .bond';
       await page.click(last); await page.waitForSelector('.bpop');
-      await page.click('.bpop__close');
+      await page.keyboard.press('Escape');   // (no ✕ since 2026-11-26)
       // Reset native scroll separately; only ArrowRight below is a keyboard assertion.
       await page.$eval('.bstrip', el => { el.scrollLeft = 0; });
-      await page.waitForFunction(() => document.querySelector('.bstrip-scroll__arrow:first-child').disabled);
       await page.focus('.bstrip');
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction(() => document.querySelector('.bstrip').scrollLeft > 0);
@@ -77,9 +79,9 @@ test('all bonds remain reachable by arrows, keyboard and native scrolling', { sk
         }
       });
       assert.equal(frozen.all, count); assert.ok(frozen.width <= 300 && frozen.scroll > frozen.width);
-      assert.equal(frozen.initial, 1);
-      assert.deepEqual(frozen.afterUpdate, { created: 1, disconnected: 0 }, 'layer updates reuse the observer');
-      assert.equal(frozen.afterUnmount, 1, 'unmount disconnects the observer');
+      // (user request 2026-10-30) no arrows to keep in step: the strip watches no sizes (its drag checks the overflow itself)
+      assert.equal(frozen.initial, 0);
+      assert.deepEqual(frozen.afterUpdate, { created: 0, disconnected: 0 });
       assert.deepEqual(await page.evaluate(() => globalThis.__bondResizeErrors), [], 'resizing the strip must not loop during observer delivery');
       assert.deepEqual(errors, []);
       await page.close();

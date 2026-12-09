@@ -2,8 +2,8 @@
 //
 //   const THREE = await loadThree()            // '/vendor/three.module.js' (tools/vendor.mjs), null when missing
 //   const pack = await loadBoardPack(assets)   // null when the board art is not installed (→ 2D board)
-//   → { key, images: { D, N?, R?, E?, common?, commonE?, BG?, wind?, gate?, waterN?, caustics?, noise?, platform?, crate? },
-//       meshes: { crate?, box?, platform?, blower?, bgPlane?, gate: { startDown?, startUp?, startBack?, endDown?, endUp? } },
+//   → { key, images: { D, N?, R?, E?, common?, commonE?, BG?, wind?, gate?, waterN?, caustics?, noise?, smoothWaves?, waterNoise?, promoteFlow?, promoteMask?, platform?, crate? },
+//       meshes: { crate?, box?, platform?, blower?, bgPlane?, gate: { startDown?, startUp?, startBack?, endUp? } },
 //       tiles, uv, materials: { theme?, fx?, trap? } }
 //   const scene = await loadScenePack(assets, stageId)   // the stage's official scene (tools/local-extract/scenes.py),
 //   → { key, stage, doc, chunks: [{ material, lightmap, group, bounds, position, uv, uv1, normal, color, index }],
@@ -66,9 +66,17 @@ export const PACK_IMAGES = Object.freeze({
   BG: ['map/autochess', 'TX_autochessi_BG'],
   wind: ['map/common', 'TX_wind_device'],
   gate: ['map/fx', '[opt]merged_textures'],
+  // ([CUSTOM 2026-12-06] (owner: "dump the game install and match") tile_end's base parts draw with end_02: T_ending_A)
+  gateEnd: ['map/fx', 'T_ending_A'],
   waterN: ['map/water', '[ucp]TX_water_normal'],
   caustics: ['map/water', 'TX_Caustics256'],
   noise: ['map/water', 'T_noise_clouds_01'],
+  // StylizedWater's own maps (materials.js stylizedWaterMaterial): _BumpMap, _WaterNoiseTex
+  smoothWaves: ['map/water', 'TX_SmoothWaves'],
+  waterNoise: ['map/water', 'TX_WaterNoise'],
+  // the 活性源石 tile effect map_promote_01's two maps (materials.js promoteMaterial)
+  promoteFlow: ['map/infection_flow', 'flow_26'],
+  promoteMask: ['map/infection_mask', 'mask_123'],
   platform: ['mesh/trap_110', 'TX_trap_1106_achplat'],
   crate: ['mesh/trap_110', 'TX_trap_1105_accrate'],
 });
@@ -81,9 +89,15 @@ export const PACK_MESHES = Object.freeze({
   platform: ['mesh/trap_110', 'trap_1106_achplat'],
 });
 
-/** The official gate / objective boxes: prefab node → pack slot (meshes resolved through map/fx/prefab.json). */
+/**
+ * The official gate / objective boxes: pack slot → map/fx mesh. [CUSTOM 2026-12-06] (owner: "dump the game install and match")
+ * the battle's own tiles (battle/prefabs/effects/tile.ab tile_start / tile_end, their Meshes children) — was the map
+ * art's [opt]start_box / [opt]end_box, another prefab: tile_start draws Start_down, Start_up and Start_back (the 20-vertex
+ * one) additive and Start_up again alpha-blended; tile_end draws Start_back and Start_down with end_02 (T_ending_A),
+ * Start_up1 additive and alpha-blended.
+ */
 export const GATE_NODES = Object.freeze({
-  startDown: 'Start_down', startUp: 'Start_up', startBack: 'Start_back', endDown: 'Start_down1', endUp: 'Start_up1',
+  startDown: 'Start_down', startUp: 'Start_up', startBack: 'Start_back', endUp: 'Start_up1',
 });
 
 let cached = null;
@@ -99,11 +113,15 @@ export async function boardArtListed(assets) {
   return typeof u === 'string' && u.length > 0;
 }
 
+// [CUSTOM 2026-11-30] (owner: "Or the map loads slowly … What is causing client playback to stall with a bad connection" →
+// "Do 1") the scene files follow the server's cache policy (a hashed URL kept a year; a plain one used at once and
+// checked behind it, server/http/files.js SWR_ASSET_CACHE) — was `cache: 'no-cache'`, which made every map wait on the
+// server's answer even with the file on the phone
 async function fetchText(url) {
-  try { const r = await fetch(url, { cache: 'no-cache' }); return r.ok ? await r.text() : null; } catch { return null; }
+  try { const r = await fetch(url); return r.ok ? await r.text() : null; } catch { return null; }
 }
 async function fetchJson(url) {
-  try { const r = await fetch(url, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; }
+  try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; }
 }
 
 /**
@@ -143,13 +161,12 @@ export function loadBoardPack(assets) {
       if (m) meshes[k] = m;
     }));
     const prefab = Array.isArray(fxPrefab) ? fxPrefab : [];
-    await Promise.all(Object.entries(GATE_NODES).map(async ([slot, node]) => {
-      const rec = prefab.find((p) => p && p.name === node && (node !== 'Start_back' || p.parent === '[opt]start_box'));
-      const key = rec && typeof rec.mesh === 'string' ? rec.mesh : node;
+    void prefab;   // (the map art's box prefab: no longer the gates' source)
+    await Promise.all(Object.entries(GATE_NODES).map(async ([slot, key]) => {
       const u = url('map/fx', key);
       const text = u ? await fetchText(u) : null;
       const m = text ? parseObj(text) : null;
-      if (m) meshes.gate[slot] = { mesh: m, material: rec && Array.isArray(rec.materials) ? rec.materials[0] || null : null };
+      if (m) meshes.gate[slot] = { mesh: m, material: '[opt]start_end_add' };
     }));
     return {
       key: `${dUrl}#${tiles?.version || 0}`,
@@ -301,7 +318,7 @@ export function sceneGroupRects(chunks) {
 }
 
 async function fetchBuffer(url) {
-  try { const r = await fetch(url, { cache: 'no-cache' }); return r.ok ? await r.arrayBuffer() : null; } catch { return null; }
+  try { const r = await fetch(url); return r.ok ? await r.arrayBuffer() : null; } catch { return null; }
 }
 
 const sceneCache = new Map();

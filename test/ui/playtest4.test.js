@@ -37,7 +37,6 @@ globalThis.fetch = async (url) => {
 
 const { ChoiceView, spTap, armedCard, cardPickable } = await import('../../public/js/ui/choiceOverlay.js');
 const { ChessDetail, ItemDetail, statTone, liveStat } = await import('../../public/js/ui/detailPanel.js');
-const { Button } = await import('../../public/js/ui/components.js');
 const { data } = await import('../../public/js/data.js');
 
 /** Every vnode of a preact tree (htm output), depth first; `expand` names components rendered in place (hook-free). */
@@ -91,7 +90,7 @@ describe('2: 机变 cards take two taps (select → confirm), like buying in the
     assert.equal(armedCard(null, s, me), null);
   });
 
-  test('ChoiceView: the selected card lifts with a 确认选择 · 再次点击 strip, the header offers 确认选择; taps go through onTap', () => {
+  test('ChoiceView: the selected card rises with the official 确认 bar under it (card_small_select, [CUSTOM] 2026-11-16); taps go through onTap', () => {
     const s = sp();
     const taps = [];
     let confirmed = 0;
@@ -104,9 +103,10 @@ describe('2: 机变 cards take two taps (select → confirm), like buying in the
     assert.deepEqual(cards.map((c) => hasClass(c, 'is-armed')), [false, true, false]);
     assert.equal(cards[1].props['aria-pressed'], 'true');
     assert.match(cards[1].props['aria-label'], /已选中，再次点击确认/);
-    assert.equal(textOf(nodes.find((n) => hasClass(n, 'spcard__confirm'))), '确认选择再次点击');
-    const btn = nodes.find((n) => n.type === Button);
-    assert.ok(btn && textOf(btn.props.children).includes('确认选择'), 'the header confirm');
+    const btn = nodes.find((n) => hasClass(n, 'spov__confirm'));
+    assert.ok(btn && textOf(btn.props.children).includes('确认'), 'the 确认 bar (btn_certain)');
+    assert.equal(btn.props['data-testid'], 'sp-confirm');
+    assert.ok(nodes.some((n) => hasClass(n, 'spslot') && hasClass(n, 'is-armed')), 'the selected card\'s slot');
     btn.props.onClick();
     assert.equal(confirmed, 1);
     cards[0].props.onClick();
@@ -116,8 +116,7 @@ describe('2: 机变 cards take two taps (select → confirm), like buying in the
     assert.equal(cards[2].props.disabled, true);
     // nothing selected: no strip, no confirm button, the hint says how it works
     const idle = [...walk(ChoiceView({ pub: { players: [] }, sp: s, ...me }))];
-    assert.ok(!idle.some((n) => hasClass(n, 'spcard__confirm')));
-    assert.ok(!idle.some((n) => n.type === Button));
+    assert.ok(!idle.some((n) => hasClass(n, 'spov__confirm')));
     assert.match(textOf(idle.find((n) => hasClass(n, 'spov__sub'))), /点击卡牌选中，再次点击确认/);
   });
 
@@ -144,7 +143,7 @@ describe('2: 机变 cards take two taps (select → confirm), like buying in the
       assert.equal(!!clock, deadline > 0);
       if (clock) { assert.equal(clock.props.deadline, deadline); assert.equal(clock.props.total, 74); }
       assert.match(textOf(nodes.find((n) => hasClass(n, 'spov__sub'))), deadline ? /休整期结束时未选择将自动选定/ : /无时间限制/);
-      const btn = nodes.find((n) => n.type === Button);
+      const btn = nodes.find((n) => hasClass(n, 'spov__confirm'));
       btn.props.onClick();
       assert.ok(confirmed);
       assert.match(btn.props.title, /确认选择「A」/);
@@ -158,8 +157,8 @@ describe('2: 机变 cards take two taps (select → confirm), like buying in the
     assert.match(src, /e\.key === 'Escape'/);
     assert.match(src, /closest\('\.spcard, \.spov__confirm'\)/);
     const css = read('public/css/screens/game-panels.css');
-    assert.match(css, /\.spcard\.is-armed/);
-    assert.match(css, /\.spcard__confirm \{/);
+    assert.match(css, /\.spov--ac \.spcard\.is-armed/);
+    assert.match(css, /\.spov--ac \.spov__confirm \{/);
   });
 });
 

@@ -330,7 +330,7 @@ describe('BoardScene (three.js scene graph, stub renderer)', () => {
     board.destroy();
   });
 
-  test('render syncs the three camera from the projection camera (identical pixels) and animates the gates', () => {
+  test('render syncs the three camera from the projection camera (identical pixels); the gates steady', () => {
     const R = stubRenderer();
     const board = new BoardScene(THREE, fakePack(), { renderer: R });
     board.setStage(stages.act2autochess_m03);
@@ -343,12 +343,12 @@ describe('BoardScene (three.js scene graph, stub renderer)', () => {
       const a = new THREE.Vector3(x, y, z).project(board.camera), b = new THREE.Vector3(x, y, z).project(ref);
       assert.ok(near(a.x, b.x, 1e-9) && near(a.y, b.y, 1e-9));
     }
-    const p0 = board.mat.gateStartAdd.uniforms.uAlpha.value;
     board.render(cam, 2.25);
-    assert.notEqual(board.mat.gateStartAdd.uniforms.uAlpha.value, p0, 'gate pulse animates');
-    board.flashObjective(9, 2);
+    assert.equal(board.mat.gateStartAdd.uniforms.uAlpha.value, GATE_TINT.start.alpha[0], '([CUSTOM 2026-12-06] the gates steady at their colour script\'s alpha)');
+    // ([CUSTOM 2026-12-06] no leak flash: the official end box only glows)
+    assert.equal(board.flashObjective, undefined);
+    assert.equal(board.mat.gateEndAb.uniforms.uFlash, undefined);
     board.render(cam, 2.4);
-    assert.ok(board.mat.gateEndAb.uniforms.uFlash.value.r > 0.5, 'leak flash');
     board.setFocus({ r0: 9, r1: 12, c0: 0, c1: 10 });
     for (let i = 0; i < 60; i++) board.render(cam, 2.4 + i / 30);
     const F = board.focus.uFocus.value;
@@ -360,16 +360,17 @@ describe('BoardScene (three.js scene graph, stub renderer)', () => {
     board.destroy();
   });
 
-  test('gate pulse follows the official 2 s curve; device outlets turn with their dir', () => {
-    let lo = Infinity, hi = -Infinity;
-    for (let t = 0; t < 2; t += 0.01) { const v = gatePulse(t); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-    assert.ok(near(lo, 0.134, 1e-3) && near(hi, 0.229, 1e-3));
-    assert.ok(near(gatePulse(0.3), gatePulse(2.3), 1e-9), 'periodic');
-    // the objective's curve falls while the start's rises (the client's clip: 0.16 → 0.097 → 0.16)
-    assert.ok(near(gatePulse(0, GATE_TINT.end.alpha), 0.16, 1e-9) && near(gatePulse(1, GATE_TINT.end.alpha), 0.097, 1e-9));
-    assert.deepEqual(GATE_TINT.start.rgb, [1, 0, 0], 'the start gate is tinted red, not white');
-    // the clip's cubic keys (flat ends): 0.134 + 0.095 · smoothstep(0.25) at 0.25 s, mirrored on the way back
-    assert.ok(near(gatePulse(0.25), 0.134 + 0.095 * 0.15625, 1e-9) && near(gatePulse(1.75), gatePulse(0.25), 1e-9));
+  test('the gates steady at their parts\' colour scripts; device outlets turn with their dir', () => {
+    // ([CUSTOM 2026-12-06] (owner: "the boxes have an opacity setting that ours doesnt do yet, find it") tile.ab's
+    // per-part MonoBehaviour `_color`, steady)
+    assert.deepEqual(GATE_TINT.start, { rgb: [1, 0.0275, 0.0275], alpha: [0.1608, 0.1608] });
+    assert.deepEqual(GATE_TINT.startAb, { rgb: [1, 0.051, 0.051], alpha: [0.1333, 0.1333] });
+    assert.deepEqual(GATE_TINT.end, { rgb: [0.1725, 0.2196, 1], alpha: [0.3529, 0.3529] });
+    assert.deepEqual(GATE_TINT.endAb, { rgb: [0.3176, 0.5333, 0.7882], alpha: [0.2392, 0.2392] });
+    for (let t = 0; t < 2; t += 0.1) assert.equal(gatePulse(t), 0.1608);
+    // (the curve itself still eases between two values over a 2 s loop)
+    assert.ok(near(gatePulse(0, [0.16, 0.097]), 0.16, 1e-9) && near(gatePulse(1, [0.16, 0.097]), 0.097, 1e-9));
+    assert.ok(near(gatePulse(0.3, [0.1, 0.2]), gatePulse(2.3, [0.1, 0.2]), 1e-9), 'periodic');
     assert.deepEqual(new Set(Object.values(DIR_TURNS)), new Set([0, 1, 2, 3]));
     assert.ok(LIGHTING.key.intensity > 0 && LIGHTING.bg.z < 0);
   });
@@ -443,4 +444,33 @@ describe('asset pack loader (fake store)', () => {
       resetBoardPack();
     }
   });
+});
+
+// [CUSTOM 2026-12-06] (owner: "if the tiles in front of it obviously block it!!!" / "just decomp the game install") the
+// game's own depth state — the gate materials' _ZTest 4 (LEqual), no depth written: a plain test, nothing pulled nearer
+test('the gate boxes: plainly depth-tested against the board (the game\'s _ZTest On), writing none', async () => {
+  const mats = await import('../../public/js/render/board3d/materials.js');
+  assert.equal(mats.GATE_DEPTH_BIAS, undefined, 'no bias any more');
+  for (const additive of [true, false]) {
+    const m = mats.gateMaterial(THREE, new THREE.Texture(), { additive });
+    assert.deepEqual([m.depthTest, m.depthWrite, m.polygonOffset], [true, false, false]);
+    assert.equal(m.uniforms.uDepthBias, undefined);
+    assert.match(m.vertexShader, /vec4 mvPosition = modelViewMatrix \* vec4\(position, 1\.0\);\n\s*gl_Position = projectionMatrix \* mvPosition;/);
+    assert.doesNotMatch(m.vertexShader + m.fragmentShader, /uDepthBias|gl_FragDepth|mvPosition\.xyz \+=/);
+  }
+});
+
+// [CUSTOM 2026-12-06] (owner: "dump the game install and match") the gates as the battle's tile_start / tile_end
+test('the gates: tile_start = 3 additive parts + Start_up alpha-blended over them; tile_end = 2 base parts (T_ending_A) + Start_up1 both ways; 2 · tint · texture', async () => {
+  const { gateMaterial } = await import('../../public/js/render/board3d/materials.js');
+  const { GATE_NODES } = await import('../../public/js/render/board3d/load.js');
+  assert.deepEqual({ ...GATE_NODES }, { startDown: 'Start_down', startUp: 'Start_up', startBack: 'Start_back', endUp: 'Start_up1' });
+  const m = gateMaterial(THREE, new THREE.Texture(), { additive: false });
+  assert.match(m.fragmentShader, /vec3 c = 2\.0 \* uTint \* t\.rgb;/);
+  assert.match(m.fragmentShader, /float a = clamp\(2\.0 \* uAlpha \* t\.a, 0\.0, 1\.0\);/);
+  const src = readFileSync(new URL('../../public/js/render/board3d/scene.js', import.meta.url), 'utf8');
+  assert.match(src, /put\(parts\.startDown, startAdd\); put\(parts\.startUp, startAdd\); put\(parts\.startBack, startAdd\);\n\s+put\(parts\.startUp, startAb\);/);
+  assert.match(src, /put\(parts\.startBack, endBase\); put\(parts\.startDown, endBase\);\n\s+put\(parts\.endUp, endAdd\); put\(parts\.endUp, endAb\);/);
+  assert.match(src, /this\.mat\.gateStartAb, \{ \.\.\.opt, order: 5\.5 \}/);
+  assert.match(src, /gateEnd: makeTexture\(T, img\.gateEnd, \{ srgb: false \}\)/);
 });

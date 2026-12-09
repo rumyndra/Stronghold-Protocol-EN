@@ -19,9 +19,17 @@ function arena({ elite = true, skillIndex, beforeCast = null, res = 0, allies = 
   if (beforeCast) beforeCast({ h, b, u, e });
   const atk = u.s.atk;
   assert.ok(u.skill.activate('test', { free: true }));
-  h.step();
+  untilLanded(h, u);
   const w = e.findBuff('tinman:wither')?.data.mul ?? 1;
   return { h, b, u, e, w, atk };
+}
+/** (owner 2026-11-05) The flask is thrown at the skill clip's event and the unit opens where it lands: run to the tick
+ *  it landed (then one more, as the cast's own tick used to be followed by one). */
+function untilLanded(h, u) {
+  const zones = u.mem.tinZones ?? 0, t0 = h.b.time;
+  while ((u.mem.tinZones ?? 0) === zones && h.b.time < t0 + 4) h.step();
+  assert.ok((u.mem.tinZones ?? 0) > zones, 'the flask landed');
+  h.step();
 }
 function done({ b }) { checkInvariants(b); assert.deepEqual(b.errors, []); }
 const approx = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≈ ${b}`);
@@ -111,7 +119,7 @@ test('overlapping real Tinman units stack their damage, not their BUFF amplifica
   const f = arena(), { h, b, u, e, w } = f;
   const held = e.findBuff('tinman:wither'), seq = held.seq;
   assert.ok(u.skill.activate('test', { free: true }));
-  h.step();
+  untilLanded(h, u);
   assert.equal(e.buffs.filter(buff => buff.key === 'tinman:wither').length, 2);
   approx(b.dealDamage({ target: e, amount: 100, type: 'true', attackType: 'BUFF' }), 100 * w);
   h.run(1.1);
@@ -199,14 +207,15 @@ test('overlapping Tinman S2 units keep independent regeneration pools and expire
   const value = zone()[0].mods.hpRegen;
   h.run(0.3);
   assert.ok(u.skill.activate('test', { free: true }));
-  h.step();
+  untilLanded(h, u);
   assert.equal(zone().length, 2);
   approx(zone().reduce((sum, buff) => sum + buff.mods.hpRegen, 0), 2 * value);
   b.kill(u, null);
   assert.ok(h.runUntil(() => u.mem.tinZones === 1, u.skill.bb.projectile_delay_time + 1));
   assert.equal(zone().length, 1);
   approx(zone()[0].mods.hpRegen, value);
-  assert.ok(h.runUntil(() => u.mem.tinZones === 0, 1));
+  // (the second landed one throw + flight after the first: 0.3 s + ≈ 1.2 s)
+  assert.ok(h.runUntil(() => u.mem.tinZones === 0, 2));
   assert.equal(zone().length, 0);
   done(f);
 });

@@ -172,6 +172,9 @@ export function formModes(idx, unitKey) {
     const sw = (n.switchMode || []).find((x) => hasMode(x?.mode));
     if (fatal && sw) out.doll ??= sw.mode;
   }
+  // [CUSTOM 2026-11-20] (owner: Specter the Unchained's 替身 had no effects) 归溟幽灵鲨's 替身 comes from her trait, no
+  // talent node: her prefab's own 替身 mode (Stand: ghost2_beidong_buff_01 / _02) is the doll form's
+  if (!out.doll && hasMode('Stand')) out.doll = 'Stand';
   return out;
 }
 

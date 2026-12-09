@@ -44,7 +44,10 @@ export default withDefaults({
                 .sort((a, b) => b.deploySeq - a.deploySeq || a.id - b.id);
               if (!cand[0] || !(n > 0)) return;
               cand[0].skill.addAmmo(n);
-              battle.fx('reload', { x: cand[0].x, y: cand[0].y, id: cand[0].id, n });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own reload tip on that operator, not the generic
+              // sparkle: rmixer_sk1[ammo-recover] — AmmoSkillCountModifier (charge), then CreateEffect rmixer_skill_01_tip_01
+              // on its owner (buff_template_holder)
+              battle.fx('ofx', { x: cand[0].x, y: cand[0].y, id: unit.id, on: cand[0].id, name: 'rmixer_skill_01_tip_01', n });
             },
           },
         }),
@@ -52,7 +55,9 @@ export default withDefaults({
         skchr_rmixer_2: () => ({
           kind: 'ammo', ammo: num(bb['attack@trigger_time'], 42),
           mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
-          onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id }); },
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's own buff effect plays — [uc]skills
+          // skchr_rmixer_2 rmixer_sk2[attr] overrideEffectKey rmixer_skill_02_buff_01 (ofx skill())
+          onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
         }),
       }),
       skill: {
@@ -78,13 +83,20 @@ export default withDefaults({
               if (targets.length) battle.forceAttack(unit, targets);
               else { unit.stats.attacks++; unit.skill.onAttackPerformed([], true); } // a counter into nothing: its bullet goes
             } finally { unit.mem.inCounter = false; }
-            battle.fx('counter', { x: unit.x, y: unit.y, id: unit.id, n: targets.length });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the counter is his S3 mode's attack (forceAttack:
+            // Sk3 S3Attack casts rmixer_skill_03_range_01) — nothing generic on top
+            battle.fx('counter', { x: unit.x, y: unit.y, id: unit.id, n: targets.length, nofx: true });
           } });
           for (const a of battle.allies(unit.ownerId)) {
             if (a === unit || a.kind !== 'op' || nationOf(a) !== 'laterano') continue;
-            if (a.skill && a.skill.active && a.skill.kind === 'ammo') { a.skill.addAmmo(num(bb.ammo, 0)); battle.fx('reload', { x: a.x, y: a.y, id: a.id, n: num(bb.ammo, 0) }); }
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own reload tip on that operator, not the generic
+            // sparkle: rmixer_sk3[ammo-recover] — AmmoSkillCountModifier (ammo), then CreateEffect rmixer_skill_01_tip_01 on
+            // its owner (buff_template_holder)
+            if (a.skill && a.skill.active && a.skill.kind === 'ammo') { a.skill.addAmmo(num(bb.ammo, 0)); battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, on: a.id, name: 'rmixer_skill_01_tip_01', n: num(bb.ammo, 0) }); }
           }
-          battle.fx('sermon', { x: unit.x, y: unit.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's own effects play — bindings
+          // skchr_rmixer_3 buffs rmixer_skill_03_buff_01 / _02 / _03 (ofx skill())
+          battle.fx('sermon', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
         },
         onEnd({ battle, unit }) { battle.removeBuff(unit, 'rmixer:counter'); },
       },
@@ -104,7 +116,9 @@ export default withDefaults({
             if (unit.findBuff('rmixer:shield') || battle.time - since() < num(t1.interval, 8) - 1e-9) return;
             battle.addBuff(unit, { key: 'rmixer:shield', shield: unit.s.maxHp * num(t1.shield, 0.15), visible: true,
               onRemove: () => { unit.mem.shieldLostAt = battle.time; } });
-            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the game draws no effect of its own for this
+            // barrier (rmixer_t2 creates rmixer_t2[shield], no overrideEffectKey / CreateEffect)
+            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
           });
         } },
       ],
@@ -126,7 +140,10 @@ export default withDefaults({
             unit.hp = pre && pre.dmg === c.dmg ? Math.max(1, Math.min(unit.s.maxHp, pre.hp)) : 1;
             const spent = Math.min(cost, sk.ammoLeft);
             sk.ammoLeft -= spent;
-            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, n: spent });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own block effect, not the generic shield:
+            // rmixer_sk2 (ON 27: ConsumeTrySetHpZeroModifier, AmmoSkillCountModifier ammo_cost, CreateEffect
+            // rmixer_skill_02_start_02 on him) — a one-shot on him
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'rmixer_skill_02_start_02', n: spent });
             if (sk.ammoLeft <= 0) sk.end('ammo');
           }, { owner: unit });
         }

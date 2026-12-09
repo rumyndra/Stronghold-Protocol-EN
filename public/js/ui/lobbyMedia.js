@@ -516,9 +516,10 @@ export function LobbyMediaDialog({ onClose }) {
 }
 
 /** The lobby's entry: a square button that opens the dialog. */
-export function LobbyMediaButton({ class: cls = '' }) {
+export function LobbyMediaButton({ class: cls = '', placement = 'bottom' }) {
   const [open, setOpen] = useState(false);
-  return html`<${Tooltip} text=${t('大厅背景与音乐')} placement="bottom">
+  // ([CUSTOM 2026-11-22] `placement`: the hub's bottom-left toolbar puts the tooltip above)
+  return html`<${Tooltip} text=${t('大厅背景与音乐')} placement=${placement}>
       <${Button} variant="secondary" size="sm" square=${true} icon="image" class=${`lobby-media ${cls}`.trim()} data-testid="lobby-media"
         onClick=${() => setOpen(true)} aria-label=${t('大厅背景与音乐')} />
     <//>

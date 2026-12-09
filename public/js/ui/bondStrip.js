@@ -31,74 +31,127 @@
 // operator too, with the 「同构」 tag (#846: it showed the empty slot's 「甄」).
 
 import { cloneElement } from '../../vendor/preact.module.js';
-import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, BondDisc, Icon, MicroLabel, Tooltip } from './components.js';
+import { useEffect, useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
+import { html, BondDisc, BondMarks, Icon, MicroLabel, Tooltip } from './components.js';
 import { RichText, UnitThumb, BondGlyph, GIcon } from './gameComponents.js';
-import { sortBonds, bondMembers, nextThreshold, bondTier, harmonyMembers, HARMONY_BOND, memberHeadCount, briefingBondTip, diyGetter, diyRecordFor, memberStandIn, standInForText } from './gameLogic.js';
+import { sortBonds, bondMembers, nextThreshold, bondTier, harmonyMembers, HARMONY_BOND, briefingBondTip, diyGetter, diyRecordFor, memberStandIn, standInForText } from './gameLogic.js';
 import { formatBondEffect } from './richText.js';
 import { bondIconUrl } from './assetUrls.js';
-import { data } from '../data.js';
-import { t, tc, tParts, tName } from '../../../shared/i18n.js';
+import { data, localAsset } from '../data.js';
+import { t, tParts, tName } from '../../../shared/i18n.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
-/** The "👁 name" tag of a teammate's strip (DESIGN §20.15). */
-function OwnerTag({ owner }) {
-  return html`<span class="bstrip__owner" title=${t('正在查看 {owner} 的盟约', { owner })} data-owner=${owner}>
-    <${GIcon} name="eye" class="bstrip__eye" /><${MicroLabel}>${owner}</${MicroLabel}>
-  </span>`;
-}
-
+/**
+ * [CUSTOM] (user request 2026-10-30) the bond strip scrolls by dragging it sideways — no arrow buttons — and only while
+ * the bonds do not fit: a touch pans it natively (touch-action pan-x), a mouse / pen drag moves it here. A drag of
+ * more than a few pixels does not also open the bond it started on.
+ */
 function BondScroller({ count, children }) {
   const viewport = useRef(null);
-  const [edges, setEdges] = useState({ left: false, right: false });
   useEffect(() => {
     const el = viewport.current;
-    if (!el) return;
-    const update = () => {
-      const left = el.scrollLeft > 1, right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-      setEdges((old) => old.left === left && old.right === right ? old : { left, right });
+    if (!el) return undefined;
+    let drag = null;
+    const over = () => el.scrollWidth > el.clientWidth + 1;
+    const down = (e) => {
+      if (e.pointerType === 'touch' || e.button !== 0 || !over()) return;
+      drag = { x: e.clientX, left: el.scrollLeft, moved: false, id: e.pointerId };
     };
-    // A render can resize the observed slots too. Update after observer delivery, so those changes are measured in the
-    // next frame rather than producing "ResizeObserver loop completed with undelivered notifications" during prep.
-    let frame = null;
-    const observer = new ResizeObserver(() => {
-      if (frame !== null) return;
-      frame = requestAnimationFrame(() => { frame = null; update(); });
-    });
-    observer.observe(el);
-    for (const child of el.children) observer.observe(child);
-    el.addEventListener('scroll', update, { passive: true });
-    update();
+    const move = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) < 5) return;
+      if (!drag.moved) { drag.moved = true; try { el.setPointerCapture(e.pointerId); } catch { /* released already */ } }
+      el.scrollLeft = drag.left - dx;
+    };
+    const up = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const moved = drag.moved;
+      drag = null;
+      try { el.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
+      if (moved) {
+        // the click that follows a drag does not open a bond
+        const eat = (c) => { c.stopPropagation(); c.preventDefault(); };
+        el.addEventListener('click', eat, { capture: true, once: true });
+        setTimeout(() => el.removeEventListener('click', eat, { capture: true }), 0);
+      }
+    };
+    const wheel = (e) => {
+      // a mouse wheel over an overflowing strip scrolls it sideways
+      if (!over() || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      el.scrollLeft += e.deltaY;
+      e.preventDefault();
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', wheel, { passive: false });
     return () => {
-      observer.disconnect();
-      if (frame !== null) cancelAnimationFrame(frame);
-      el.removeEventListener('scroll', update);
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('wheel', wheel);
     };
   }, [viewport, count]);
-  const scroll = direction => viewport.current?.scrollBy({ left: direction * Math.max(80, viewport.current.clientWidth * .75), behavior: 'smooth' });
-  return html`<div class="bstrip-scroll">
-    <button type="button" class="bstrip-scroll__arrow" disabled=${!edges.left} aria-label=${t('向左滚动盟约')} onClick=${() => scroll(-1)}>‹</button>
-    ${cloneElement(children, { ref: viewport })}
-    <button type="button" class="bstrip-scroll__arrow" disabled=${!edges.right} aria-label=${t('向右滚动盟约')} onClick=${() => scroll(1)}>›</button>
-  </div>`;
+  return html`<div class="bstrip-scroll">${cloneElement(children, { ref: viewport })}</div>`;
+}
+
+/**
+ * [CUSTOM 2026-11-22] (owner: "i want the ring to show its tier 1 requirement … when you reach 3, stay at that. when you
+ * have 4, change the ring to its t2 requirement, and when [it] hits 7, change to t3 requirement. this way people don't
+ * have to open the banner to check") the strip ring has one bar per operator of the tier being worked toward: the first
+ * threshold the member count has not passed (reached, it stays full until one more member), the last one past them all.
+ * [CUSTOM 2026-11-25] (owner: "when the board has operators over the max operator count, for example 3/2 for swift, have
+ * a second ring that sits just outside the first ring. This ring always has 3 segments … 4/2 swift is 2 segments first
+ * ring completes. 2/3 segments for outer second ring lights up. Anything over that will not have a third ring") `over`:
+ * the operators past the last threshold, at most RING_OVER_SEGS (the outer ring's lit bars; 0 = no outer ring).
+ * → { segments, filled, over } (segments and filled null for a bond without thresholds, over 0).
+ */
+export const RING_OVER_SEGS = 3;
+export function ringOf(count, th) {
+  const ts = (Array.isArray(th) ? th : []).filter((n) => n > 0);
+  if (!ts.length) return { segments: null, filled: null, over: 0 };
+  const c = Math.max(0, Number(count) || 0);
+  const last = ts[ts.length - 1];
+  const goal = ts.find((n) => c <= n) ?? last;
+  return { segments: goal, filled: Math.min(goal, c), over: Math.min(RING_OVER_SEGS, Math.max(0, c - last)) };
 }
 
 /**
  * @param {{ bonds: any[], layersDisabled?: boolean, onOpen:(bondId:string)=>void, openId?: string|null,
- *   owner?: string|null }} props — owner: the watched teammate's name (null = your own bonds)
+ *   owner?: string|null, star?: any, myId?: string|null }} props — owner: the watched teammate's name (null = your own
+ *   bonds); star: the m.public player whose board this is when they starred a 主盟约 (players[].star)
+ * [CUSTOM 2026-12-04] (owner: "the star will be a little bookmark on the top right of the circle, persists … in game as
+ * well, when you view their board") the strip's owner's 主盟约 carries the bookmark (components.js BondMarks); while the
+ * board has no member of it yet, it leads the strip as a dim disc (0/its first threshold, nothing to open) so the plan
+ * still shows.
  */
-export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null, owner = null }) {
+export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null, owner = null, star = null, myId = null }) {
   const sorted = sortBonds(bonds, (id) => data.lookup('bonds', id));
-  if (!sorted.length) {
-    return html`<div class=${cx('bstrip', 'bstrip--empty', owner && 'is-other')} data-owner=${owner || null}>
-      ${owner ? html`<${OwnerTag} owner=${owner} />` : html`<${MicroLabel}>BONDS</${MicroLabel}>`}<span>${owner ? t('{owner} 尚未激活盟约', { owner }) : t('部署干员以激活盟约')}</span></div>`;
+  const starId = star && typeof star.star === 'string' ? star.star : null;
+  const starRec = starId ? data.lookup('bonds', starId) : null;
+  const mark = (id) => (starId && id === starId ? html`<${BondMarks} players=${[star]} myId=${myId} />` : null);
+  const plan = starRec && !sorted.some((b) => b.bondId === starId) ? starRec : null;
+  if (!sorted.length && !plan) {
+    // [CUSTOM] (user request 2026-10-30) a watched teammate's strip names nobody: empty, it takes no space
+    if (owner) return null;
+    return html`<div class=${cx('bstrip', 'bstrip--empty')}>
+      <${MicroLabel}>ALLIANCES</${MicroLabel}><span>${t('部署干员以激活盟约')}</span></div>`;
   }
   const m = data.get('assets');
   const shown = sorted;
   const strip = html`<div tabindex="0" class=${cx('bstrip', layersDisabled && 'is-frozen', owner && 'is-other')} role="list"
       aria-label=${owner ? t('{owner} 的盟约', { owner }) : t('我的盟约')} data-owner=${owner || null}>
-    ${owner ? html`<${OwnerTag} owner=${owner} />` : null}
+    ${plan ? html`<div key=${`plan-${starId}`} role="listitem" data-bond=${starId} data-plan="1" class="bslot is-plan"
+        title=${t('主盟约：{name}', { name: plan.name || starId })}>
+      <${BondDisc} name=${plan.name || starId} icon=${bondIconUrl(m, starId)} tier=${0} maxTier=${Math.max(1, (plan.thresholds || []).length)}
+        active=${false} size="sm" showName=${true} segments=${ringOf(0, plan.thresholds || []).segments} segFilled=${0}
+        title=${t('主盟约：{name}', { name: plan.name || starId })} mark=${mark(starId)} />
+      <span class="bslot__count num">0<small>/${(plan.thresholds || [])[0] ?? '-'}</small></span>
+    </div>` : null}
     ${shown.map((b) => {
       const rec = data.lookup('bonds', b.bondId);
       const th = Array.isArray(b.thresholds) && b.thresholds.length ? b.thresholds : rec?.thresholds || [];
@@ -108,7 +161,8 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
         return html`<div key=${b.bondId} role="listitem" data-bond=${b.bondId} data-off="1"
             class=${cx('bslot', 'is-off', openId === b.bondId && 'is-open')}>
           <${BondDisc} name=${name} icon=${bondIconUrl(m, b.bondId)} tier=${0} maxTier=${Math.max(1, th.length)} active=${false}
-            disabled=${true} size="sm" showName=${true} layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
+            segments=${ringOf(b.count, th).segments} segFilled=${ringOf(b.count, th).filled} segOver=${ringOf(b.count, th).over}
+            disabled=${true} size="sm" showName=${true} layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)} mark=${mark(b.bondId)}
             title=${t('{tip} · {n} 名成员', { tip: briefingBondTip(name, 'off'), n: b.count ?? 0 })} />
           <span class="bslot__count bslot__off">${t('本局禁用')}</span>
         </div>`;
@@ -118,15 +172,228 @@ export function BondStrip({ bonds, layersDisabled = false, onOpen, openId = null
           class=${cx('bslot', b.active && 'is-active', openId === b.bondId && 'is-open')}>
         <${BondDisc} name=${rec?.name || b.bondId} icon=${bondIconUrl(m, b.bondId)} layers=${rec?.noStack ? undefined : b.layers ?? 0}
           tier=${b.tier ?? 0} maxTier=${Math.max(1, th.length)} active=${!!b.active} size="sm" showName=${true}
-          layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)}
+          segments=${ringOf(b.count, th).segments} segFilled=${ringOf(b.count, th).filled} segOver=${ringOf(b.count, th).over}
+          layersDisabled=${layersDisabled} onClick=${() => onOpen(b.bondId)} mark=${mark(b.bondId)}
           title=${`${rec?.name || b.bondId} ${b.count ?? 0}/${next ?? th[th.length - 1] ?? '-'}${b.harmony > 0 ? t('（含调和 +{harmony}）', { harmony: b.harmony }) : ''}`} />
         <span class=${cx('bslot__count', 'num', next == null && 'is-max')}>${b.count ?? 0}<small>/${next ?? th[th.length - 1] ?? '-'}</small></span>
       </div>`;
     })}
   </div>`;
-  const content = html`<${BondScroller} count=${sorted.length}>${strip}<//>`;
+  const content = html`<${BondScroller} count=${sorted.length + (plan ? 1 : 0)}>${strip}<//>`;
   return layersDisabled ? html`<${Tooltip} text=${t('层数叠加已禁用')} placement="bottom">${content}<//>` : content;
 }
+
+// [CUSTOM 2026-11-26] (owner: "make alliance banner open like the image shown, aligning left of it with the exit button's
+// left border … make the banner non movable but scrollable vertically") the popup is no longer dragged (ui/cardDrag.js is
+// not bound any more): the 'left' place docks under the top-left chrome with its left edge on the exit button's left edge,
+// every place is capped to the HUD's height and scrolls inside (css .bpop overflow-y / touch-action pan-y).
+/** gap (rem) between the top-left chrome's bottom and the docked popup; the popup keeps BPOP_BOTTOM_GAP rem from the bottom */
+export const BPOP_DOCK_GAP = 0.2;
+export const BPOP_BOTTOM_GAP = 0.3;
+/**
+ * Where the 'left' bond popup docks, in the HUD layer's px: left = the exit button's left edge, top = under the lowest
+ * piece of the top-left chrome (+ BPOP_DOCK_GAP rem), maxHeight = down to BPOP_BOTTOM_GAP rem above the HUD's bottom.
+ * Without the exit button (no chrome measured) left / top are null (the css place stays).
+ * [CUSTOM 2026-11-27] (owner: "have alliance banner only scrollable when it would cover the shop otherwise") `shop`: the
+ * open shop bar's measured parts (prep: its card row and tools, or the folded tab); a part under the popup's columns
+ * (`left` / `width`: its css left before docking and its width) ends it BPOP_BOTTOM_GAP rem above that part's top
+ * instead — the cap that makes it scroll. No shop (combat, settle) or none under it: the HUD's bottom, as before.
+ * (owner: "alliance banner and chat: yes same for that too") the bottom-left corner's pieces (交流 …: CORNER_PARTS) are
+ * in `shop` too, in every phase.
+ * @param {{ exit: {left:number,top:number,bottom:number}|null, parts: {bottom:number}[], top: number, hostH: number, rem: number,
+ *   left?: number, width?: number, shop?: {left:number,right:number,top:number}[] }} g
+ *   `top`: the popup's current top when there is nothing to dock under
+ * @returns {{ left: number|null, top: number|null, maxHeight: number }}
+ */
+export function bondPopupDock({ exit, parts = [], top, hostH, rem, left: left0 = null, width = 0, shop = [] }) {
+  const R = rem > 0 ? rem : 100;
+  let left = null, y = null;
+  if (exit && Number.isFinite(exit.left)) {
+    left = Math.max(0, exit.left);
+    y = Math.max(exit.bottom, ...parts.map((p) => p.bottom).filter(Number.isFinite)) + R * BPOP_DOCK_GAP;
+  }
+  const t = y ?? top ?? 0;
+  let floor = hostH - R * BPOP_BOTTOM_GAP;
+  const x0 = left ?? left0;
+  if (Number.isFinite(x0) && width > 0) {
+    for (const s of shop || []) {
+      // (a part that starts above the popup's own top cannot be kept clear: it is left out rather than squash the popup)
+      if (!s || !(s.right > x0 && s.left < x0 + width) || !(s.top > t)) continue;
+      floor = Math.min(floor, s.top - R * BPOP_BOTTOM_GAP);
+    }
+  }
+  return { left, top: y, maxHeight: Math.max(R, floor - t) };
+}
+/** el's box in `host`'s coordinates through the offsetParent chain (no transforms: the HUD's entry animations do not count) */
+function boxIn(el, host) {
+  let x = 0, y = 0, n = el;
+  while (n && n !== host) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+  if (n !== host) {
+    // host is not on el's offsetParent chain: fall back to client rects
+    const a = el.getBoundingClientRect(), h = host.getBoundingClientRect();
+    return { left: a.left - h.left, right: a.right - h.left, top: a.top - h.top, bottom: a.bottom - h.top };
+  }
+  return { left: x, right: x + el.offsetWidth, top: y, bottom: y + el.offsetHeight };
+}
+/** the top-left chrome the docked popup sits under (css/screens/game.css .gtop__left: exit, the pill grid, marks) */
+const CHROME = '.gtop__left .gtop__exit, .gtop__left .gtop__grid, .gtop__left .gtop__test, .gtop__left .gtop__mod, .gtop__left .gtop__rules';
+/** [CUSTOM 2026-11-27] (owner: "…only scrollable when it would cover the shop otherwise") the shop bar's visible parts
+ * (ui/shopBar.js: the card row, 剩余可放置角色 / 冻结 / 刷新, or the folded tab) — not the bar's box, which spans the empty
+ * space left of the tools */
+export const SHOP_PARTS = '.shopbar .shopbar__row, .shopbar .shopbar__tools > *, .shopbar-tab';
+/** [CUSTOM 2026-11-27] (owner: "alliance banner and chat: yes same for that too") the bottom-left corner's pieces
+ * (screens/game.js .gm__corner: the 交流 button — not its open panel —, the effects beside it, the AI 协作 entry, the
+ * loadout button above them): kept clear the same way as the shop */
+export const CORNER_PARTS = '.gm__corner .ewheel__btn, .gm__corner-row > :not(.ewheel), .gm__corner-tools > *';
+/** everything under the popup it ends above (dockPopup) and re-measures on (PopupFit) */
+export const BELOW_PARTS = `${SHOP_PARTS}, ${CORNER_PARTS}`;
+export function dockPopup(el, at) {
+  const host = el.offsetParent;
+  if (!host) return;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
+  const root = el.closest('.gm') || document;
+  const exitEl = at === 'left' ? root.querySelector('.gtop__left .gtop__exit') : null;
+  const exit = exitEl && exitEl.offsetWidth > 0 ? boxIn(exitEl, host) : null;
+  const parts = exit ? [...root.querySelectorAll(CHROME)].filter((e) => e.offsetWidth > 0 && e.offsetHeight > 0).map((e) => boxIn(e, host)) : [];
+  // (the drawn boxes: the game-skinned bar is scaled up from its bottom-right corner — game-shop.css --shop-k — so its
+  // offset boxes are smaller than what is seen; its entry slide ends with an animationend PopupFit re-measures on)
+  const hr = host.getBoundingClientRect();
+  const shop = [...root.querySelectorAll(BELOW_PARTS)].filter((e) => e.offsetWidth > 0 && e.offsetHeight > 0).map((e) => {
+    const r = e.getBoundingClientRect();
+    return { left: r.left - hr.left, right: r.right - hr.left, top: r.top - hr.top };
+  });
+  el.style.left = ''; el.style.top = '';
+  const d = bondPopupDock({ exit, parts, top: el.offsetTop, left: el.offsetLeft, width: el.offsetWidth, shop, hostH: host.clientHeight, rem });
+  if (d.left != null) el.style.left = `${d.left}px`;
+  if (d.top != null) el.style.top = `${d.top}px`;
+  el.style.maxHeight = `${d.maxHeight}px`;
+}
+/**
+ * [CUSTOM 2026-11-27] (owner: "have alliance banner only scrollable when it would cover the shop otherwise") the popup
+ * scrolls only when its content is taller than the cap dockPopup set: then `is-scroll` (overflow, the reserved scrollbar
+ * gutter), otherwise `is-fit` (natural height, no scrolling, no gutter). Decided without the gutter first, so a popup
+ * that fits never flips; the member names are fitted to the columns of the state chosen.
+ * @param {HTMLElement} el
+ */
+export function fitPopupScroll(el) {
+  const y = el.scrollTop;   // a re-fit (resize, the shop folding) keeps the reader's place
+  el.classList.remove('is-scroll');
+  el.classList.add('is-fit');
+  fitMemberNames(el);
+  if (el.scrollHeight > el.clientHeight + 1) {
+    el.classList.remove('is-fit');
+    el.classList.add('is-scroll');
+    fitMemberNames(el);
+    el.scrollTop = y;
+  } else el.scrollTop = 0;
+}
+
+// [CUSTOM 2026-11-26] (owner: "Use a skinner text for operator names, so that all operator names can fit in two lines no
+// '...'" / "Only long names shrink.") the member names use a condensed face (css .bpop__mname: Rajdhani / Roboto
+// Condensed …) at their original size and never clamp: only a name that would need a third line or split a word is
+// stepped down here, just enough to fit two lines.
+/** the smallest a member name is stepped down to (px) */
+export const MNAME_MIN_PX = 4;
+/** a name's display text: a break opportunity after '/' (Alliance/Supportive Operator) */
+export const mnameText = (s) => String(s ?? '').replace(/\/(?=\S)/g, '/\u200b');
+/**
+ * [CUSTOM 2026-11-26] (owner: "Only long names shrink.") a name that fits two lines at the css size keeps it; one that
+ * would need a third line (or split a word) gets the largest inline font-size that fits two (a binary search between
+ * MNAME_MIN_PX and the css size, to 0.05 px).
+ * @param {HTMLElement} root
+ */
+export function fitMemberNames(root, again = true) {
+  const w0 = root.clientWidth;
+  for (const n of root.querySelectorAll('.bpop__mname')) {
+    n.style.fontSize = '';
+    const cs = getComputedStyle(n);
+    const base = parseFloat(cs.fontSize) || 10;
+    const lh = parseFloat(cs.lineHeight);
+    const ratio = Number.isFinite(lh) && base > 0 ? lh / base : 1.15;
+    const pad = parseFloat(cs.paddingBottom) || 0;
+    const fits = (fs) => {
+      n.style.fontSize = `${fs}px`;
+      return n.scrollWidth <= n.clientWidth + 0.5 && n.scrollHeight - pad <= 2 * ratio * fs + 1;
+    };
+    n.style.fontSize = '';
+    if (n.scrollWidth <= n.clientWidth + 0.5 && n.scrollHeight - pad <= 2 * ratio * base + 1) continue;
+    let lo = MNAME_MIN_PX, hi = base;
+    while (hi - lo > 0.05) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+    // rounded down (and a hair under): a size rounded up can land back over the edge it was searched to stay under
+    n.style.fontSize = `${Math.max(MNAME_MIN_PX, Math.floor(lo * 100) / 100 - 0.02).toFixed(2)}px`;
+  }
+  // shrinking can take the scrollbar away (or bring it): the columns change width, so fit once more
+  if (again && root.clientWidth !== w0) fitMemberNames(root, false);
+}
+
+/**
+ * [CUSTOM 2026-11-27] (owner: "The battle analytics banner will open similar position to alliance banner, goes down to chat,
+ * only scrollable if blocking") the alliance popup's re-measuring, shared with the 作战统计 panel (ui/combatMetrics.js):
+ * runs `run` now and again whenever the HUD, the popup, the shop parts or the bottom-left corner change size, the shop
+ * bar opens / folds / goes, its slide-in ends, the fonts arrive or the window resizes. Returns the cleanup.
+ * @param {HTMLElement} el @param {() => void} run
+ */
+export function observeDock(el, run) {
+  run();
+  const fonts = typeof document !== 'undefined' ? document.fonts : null;
+  let live = true;
+  // [CUSTOM 2026-11-27] (owner: "have alliance banner only scrollable when it would cover the shop otherwise") measured,
+  // never assumed: the cap follows the HUD's size, the popup's own content (text size, a member joining) and the shop
+  // bar — its parts resizing, and it opening, folding (收起 / a deploy fold) or going away (combat) while the popup is
+  // open (a MutationObserver on the HUD's children re-binds the ResizeObserver to the shop parts there now)
+  let raf = 0;
+  const later = () => {
+    if (!live || raf) return;
+    raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => { raf = 0; if (live) run(); }) : (run(), 0);
+  };
+  const host = el.offsetParent;
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(later) : null;
+  const bind = () => {
+    if (!ro) return;
+    ro.disconnect();
+    ro.observe(el);
+    if (host) ro.observe(host);
+    const root = el.closest('.gm') || document;
+    for (const p of root.querySelectorAll(BELOW_PARTS)) ro.observe(p);
+    // (the corner itself: a piece appearing in it — the AI 协作 entry, an effect — resizes it)
+    const corner = root.querySelector('.gm__corner');
+    if (corner) ro.observe(corner);
+  };
+  bind();
+  const mo = host && typeof MutationObserver === 'function' ? new MutationObserver(() => { bind(); later(); }) : null;
+  mo?.observe(host, { childList: true });
+  host?.addEventListener('animationend', later);   // the shop bar's slide-in (shop-up) ends where it is measured
+  fonts?.ready?.then(() => { if (live) run(); });
+  fonts?.addEventListener?.('loadingdone', run);
+  addEventListener('resize', later);
+  return () => {
+    live = false;
+    if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
+    ro?.disconnect(); mo?.disconnect(); host?.removeEventListener('animationend', later);
+    fonts?.removeEventListener?.('loadingdone', run); removeEventListener('resize', later);
+  };
+}
+
+/**
+ * [CUSTOM 2026-11-26] (owner: "aligning left of it with the exit button's left border … non movable but scrollable
+ * vertically" / "operator names can fit in two lines no '...'") a hidden marker inside the popup that docks it, caps its
+ * height and fits the member names (dockPopup / fitMemberNames) — again on resize and once the web fonts arrive (the
+ * condensed face changes every name's width). Its own component so BondPopup stays a hook-free function.
+ */
+function PopupFit({ at, bondId, memberKey, owner, art }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const el = ref.current?.parentElement;
+    if (!el) return undefined;
+    const run = () => { try { dockPopup(el, at); fitPopupScroll(el); } catch { /* detached */ } };
+    el.scrollTop = 0;
+    return observeDock(el, run);
+  }, [bondId, at, memberKey, owner, art]);
+  return html`<i ref=${ref} class="bpop__fit" hidden aria-hidden="true"></i>`;
+}
+
+/** [CUSTOM 2026-11-21] the alliance card's art from the game (autochess_hud_bond_detail_dialog). */
+const BPOP_ART = ['detail_bg', 'title_char_icon', 'active_icon', 'bond_active_bg', 'bond_inactive_bg', 'active_stack_bg', 'stack_bg'];
 
 /**
  * Bond detail popup.
@@ -171,36 +438,44 @@ export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember,
   const harmonyName = data.lookup('bonds', HARMONY_BOND)?.name || tName('调和');
   const harmonyText = harmonyBy.length ? t('{names} 在场：核心盟约激活人数 +{harmony}', { names: harmonyBy.map((x) => x.name), harmony })
     : t('{harmonyName}已激活：核心盟约激活人数 +{harmony}', { harmonyName, harmony });
-  return html`<div class=${cx('bpop', 'brackets', `bpop--${at}`, over && 'is-over', owner && 'is-other')} data-place=${at} data-owner=${owner || null}
+  // the game's dialog art (ui/battle), as CSS variables — or null without it (the look-alike stays)
+  const art = BPOP_ART.every((n) => localAsset('ui/battle', n))
+    ? BPOP_ART.map((n) => `--s-${n.replace(/_/g, '-')}:url("${localAsset('ui/battle', n)}")`).join(';') : null;
+  return html`<div class=${cx('bpop', 'brackets', `bpop--${at}`, over && 'is-over', owner && 'is-other', art && 'is-official')} style=${art || undefined} data-place=${at} data-owner=${owner || null}
       role="dialog" aria-label=${owner ? t('{owner} 的盟约：{name}', { owner, name: b.name }) : t('盟约：{name}', { name: b.name })}>
-    <button type="button" class="bpop__close" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
+    ${/* [CUSTOM 2026-11-26] (owner: "remove the x on top right of the banner, move the stack and operator count to the right. x
+      isn't necessary because banner closes when you click anywhere else on the field") — a tap elsewhere, the disc again or
+      Escape closes it (screens/game.js) */ ''}
+    ${art && active ? html`<i class="bpop__glow" aria-hidden="true"></i>` : null}
+    <${PopupFit} at=${at} bondId=${bondId} memberKey=${members.map((mb) => mb.id).join(',')} owner=${owner} art=${art} />
     <header class="bpop__head">
       <div class=${cx('bpop__disc', active && 'is-active')}><${BondGlyph} bondId=${bondId} /></div>
       <div class="bpop__titles">
-        <${MicroLabel} tone="mint">${b.isCore ? t('CORE BOND // 核心盟约') : t('ADD-ON BOND // 附加盟约')}</${MicroLabel}>
+        <${MicroLabel} tone="mint">${b.isCore ? 'CORE ALLIANCE' : 'ADD-ON ALLIANCE'}</${MicroLabel}>
         ${owner ? html`<span class="bpop__owner"><${GIcon} name="eye" />${tParts('{owner} 的盟约', { owner: html`<b>${owner}</b>` })}</span>` : null}
         <h3 class="bpop__name">${b.name}</h3>
-        <div class="bpop__facts">
-          ${off ? null : html`<span>${t('在场')} <b class="num">${count}</b>${next != null ? html`<small class="num">/${next}</small>` : null}${countsHand ? html`<small>${t('（含整备区）')}</small>` : null}${harmony ? html`<small class="bpop__hnote" data-harmony=${harmony}>${t('（含{harmonyName} +{harmony}）', { harmonyName, harmony })}</small>` : null}</span>`}
-          ${b.noStack ? html`<span>${t('层数不显示')}</span>` : html`<span>${t('层数')} <b class="num t-mint">${layers}</b></span>`}
-          <span class=${active ? 't-mint' : 't-lo'}>${active ? (th.length > 1 ? t('已激活 · {tier} 阶', { tier }) : t('已激活')) : off ? t('本局禁用') : t('未激活')}</span>
-        </div>
+      </div>
+      ${/* [CUSTOM 2026-11-21] (owner) the operator count and the stacks at the top right, in the game's look
+        (autochess_hud_bond_detail_dialog active_group / inactive_group: title_char_icon, the count, active_icon on
+        bond_active_bg / bond_inactive_bg; stack_group on stack_bg) */ ''}
+      <div class="bpop__facts">
+        ${off ? html`<span class="t-lo">${t('本局禁用')}</span>` : html`<span class=${cx('bpop__cnt', active && 'is-active')} title=${t('在场')}>
+          <i class="bpop__cnt-icon" aria-hidden="true"></i><b class="num">${count}</b>${/* [CUSTOM 2026-11-23] (owner: "When alliances reach the 6/6 or 7/6 or above, the /6 part is removed. Do not do that just say 7/6") the top tier's count once it is reached */ ''}${next != null || th.length ? html`<small class="num">/${next ?? th[th.length - 1]}</small>` : null}
+          ${active ? html`<i class="bpop__cnt-ok" aria-hidden="true"></i>` : null}</span>`}
+        ${b.noStack ? html`<span class="bpop__stack"><span>${t('层数不显示')}</span></span>` : html`<span class="bpop__stack"><span>${t('层数')}</span><b class="num">${layers}</b></span>`}
+        ${!off && (countsHand || harmony) ? html`<span class="bpop__fnote">${countsHand ? html`<small>${t('（含整备区）')}</small>` : null}${harmony ? html`<small class="bpop__hnote" data-harmony=${harmony}>${t('（含{harmonyName} +{harmony}）', { harmonyName, harmony })}</small>` : null}</span>` : null}
       </div>
     </header>
     ${off ? html`<p class="bpop__off" role="note">${t('本模式下该盟约不会激活（其干员仍可能因所属的其他盟约出现）')}</p>` : null}
-    <div class="bpop__tiers">
-      ${th.map((n, i) => html`<span key=${i} class=${cx('bpop__tier', i < tier && 'is-on')}><b class="num">${n}</b><small>${b.maxCount != null ? t('名及以下') : tc('bond-threshold', '名')}</small></span>`)}
-    </div>
     ${hasNow ? html`<section class="bpop__sec bpop__sec--now">
       <h4>${t('当前效果')} ${b.noStack ? null : html`<small class="num">${t('（{layers} 层）', { layers })}</small>`}</h4>
       <${RichText} as="p" text=${formatBondEffect(b, layers)} class="bpop__desc" />
     </section>` : null}
-    <section class="bpop__sec">
+    ${hasNow ? null : html`<section class="bpop__sec">
       <h4>${t('盟约效果')}</h4>
       <${RichText} as="p" text=${b.descRaw || b.desc} class="bpop__desc" />
-    </section>
+    </section>`}
     <section class="bpop__sec">
-      <h4>${t('成员')} <small>${memberHeadCount(members, countsHand)}/${members.length}</small></h4>
       ${harmony ? (harmonyBy.length
         ? html`<button type="button" class="bpop__harmony" data-harmony=${harmony} title=${harmonyText} onClick=${() => onMember?.(harmonyBy[0].id, null)}>
           <${BondGlyph} bondId=${HARMONY_BOND} /><b>${harmonyName} +${harmony}</b><span>${harmonyText}</span></button>`
@@ -216,7 +491,7 @@ export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember,
               data-granted=${mb.granted ? '1' : null} data-standin=${si ? si.charId : null} data-diy=${mb.diy ? mb.rec?.charId || '1' : null}
               title=${`${name}${si ? t('（{note}）', { note: standInForText(mb.name) }) : ''}${mb.granted ? t('（变形同构体：视为本盟约成员）') : ''}${mb.banned ? t('（本局禁用）') : mb.onBoard ? t('（在场）') : mb.owned ? t('（整备区）') : ''}`}>
             <${UnitThumb} kind="chess" id=${mb.id} ownerId=${ownerId ?? priv?.playerId} size="sm" dim=${!mb.owned || mb.banned} rec=${si || mb.rec || null} title=${name} />
-            <span class="bpop__mname">${name}</span>
+            <span class="bpop__mname">${mnameText(name)}</span>
             ${mb.banned ? html`<span class="bpop__ban"><${Icon} name="close" /></span>` : null}
             ${mb.granted ? html`<span class="bpop__iso" aria-hidden="true">${t('同构')}</span>` : null}
             ${mb.diy ? html`<span class="bpop__iso bpop__diy" data-diy="1" aria-hidden="true">${t('自选')}</span>` : null}

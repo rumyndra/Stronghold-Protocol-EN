@@ -88,7 +88,7 @@ test('荒芜拉普兰德 S3 ① ②: the drones spread attack@times s (evenly, o
   }
 });
 
-test('荒芜拉普兰德 S3 ③: a drone on its target attacks every attack interval of hers for ATK × its own funnel ramp; she makes no attack; neither attack nor skill damage; 缴械 does not stop it', () => {
+test('荒芜拉普兰德 S3 ③: a drone on its target attacks every attack interval of hers for ATK × its own funnel ramp; [CUSTOM] her own hit goes on; neither attack nor skill damage; 缴械 does not stop it', () => {
   for (const id of BOTH) {
     const h = wolf(id, [{ key: 'e', pos: [10, 6] }]);
     const u = h.unit(id), bb = u.def.skill.bb;
@@ -102,7 +102,8 @@ test('荒芜拉普兰德 S3 ③: a drone on its target attacks every attack inte
     h.run(8);
     assert.ok(u.skill.active);
     const f = u.profile.funnel, e = h.enemies()[0];
-    assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t >= t0).length, 0, 'no normal attack of hers during S3');
+    // [CUSTOM] (the owner's account) her own attacks go on during S3, without a drone addition
+    assert.ok(!h.hooksOf('damaged').some((c) => c.source === u && c.t >= t0 && (c.dmg?.tags || []).includes('funnel')), 'no drone addition on her attacks during S3');
     const hits = droneHits(h, u);
     assert.ok(hits.length >= 3 * 8, `${hits.length} drone hits in 14 s`);
     for (const c of hits) {
@@ -134,12 +135,15 @@ test('荒芜拉普兰德 S3 ③: a drone on its target attacks every attack inte
 
 test('荒芜拉普兰德 S3: every drone picks the enemy nearest to itself; a dead target sends it to the 1.5 square around it, the next lock restarts its ramp; nothing left → it circles (0.9, 1 tile/s, counter-clockwise)', () => {
   for (const id of BOTH) {
-    const h = wolf(id, [{ key: 'weak', pos: [10, 6], rec: dummy('weak', { hp: 900 }) }, { key: 'e', pos: [12, 9] }]);
+    const h = wolf(id, [{ key: 'weak', pos: [10, 6], rec: dummy('weak', { hp: 1900 }) }, { key: 'e', pos: [12, 9] }]);   // (+ her one hit: disarmed below)
     const u = h.unit(id);
     const log = watchDrones(h, u);
     let deadAt = null, deadPos = null;
     h.b.on('death', (c) => { if (c.unit.defId === 'enemy_weak' || c.unit.defId === 'weak') { deadAt = h.b.time; deadPos = { x: c.unit.x, y: c.unit.y }; } });
     assert.ok(h.runUntil(() => u.skill.active, 5));
+    // ([CUSTOM] her own hit goes on during S3: disarmed so that only the drones decide who falls when; the one hit she had
+    // already started lands — the weak one has that much more HP)
+    h.b.applyStatus(u, 'disarm', { duration: 60, source: null });
     const D = u.mem.drones;
     const weak = h.enemies().find((x) => /weak/.test(x.defId)), far = h.enemies().find((x) => !/weak/.test(x.defId));
     h.step(Math.round(u.def.skill.bb['attack@times'] / TICK));

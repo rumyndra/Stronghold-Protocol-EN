@@ -24,7 +24,9 @@ export const ATTACK_PAUSE = 0.35;
  * "关于碰撞体积与远程索敌，碰撞箱碰撞是为最常用的方式，索敌抬手等均使用碰撞箱"; the Ifrit 0.1 collider example). A ranged enemy's
  * normal attack takes an ally whose collider touches its range circle: centre distance ≤ rangeRadius + this
  * (ai.js enemyAttack; user playtest #6 follow-up — 萨卡兹枯朽战车's 2.2 reaches 2.45). [ASSUMED] every ally, summons
- * included; enemy skills / zones of content keep their own (point) radius.
+ * included. [CUSTOM 2026-12-09] an enemy kit's own target search (an attack's or a skill's selector or trigger: content
+ * enemies/helpers.js targetsNear) takes it too — the game's selectors keep the target's hit range (`_ignoreHitRange` 0 on
+ * 2614 of the install's 2615 enemy selectors); an effect's area (areaAllies: a blast, a zone) keeps its own point radius.
  */
 export const ALLY_COLLIDER_RADIUS = 0.25;
 /**
@@ -60,7 +62,9 @@ export const PROJECTILE_SPEED = 12;
  * BOOMERANG_RETURN_SPEED (ai.js throwBoomerang). `droneBomb` = 暴鸰's bomb (the official projectile_bombd `_speed` 5;
  * content/enemies/fly.js kitBombd).
  */
-export const PROJECTILE_SPEEDS = Object.freeze({ arrow: 14, bolt: 11, bomb: 8, lob: 8, orb: 10, drone: 16, enemy: 10, boomerang: 15, droneBomb: 5 });
+/** [CUSTOM 2026-11-24] `shell` = 灰毫's cannon shell (owner: her shell flew at the generic arrow's 14; the official
+ *  projectile_chr_ashlok / _s2 `_speed` 5, a paracurve): the shot lands when the shell does. */
+export const PROJECTILE_SPEEDS = Object.freeze({ arrow: 14, bolt: 11, bomb: 8, lob: 8, orb: 10, drone: 16, enemy: 10, boomerang: 15, droneBomb: 5, shell: 5 });
 /** 回环射手: speed (tiles/s) of a boomerang flying back from its hit point to its thrower (PRTS "返回时飞行速度3.75"). */
 export const BOOMERANG_RETURN_SPEED = 3.75;
 
@@ -153,6 +157,15 @@ export const PUSH_DIRECTIONAL_MIN_DIST = 0.25;
  */
 export const PUSH_UNBALANCE = Object.freeze({ '-2': 0.2, '-1': 0.4, 0: 0.8, 1: 0.9, 2: 32 / 30, 3: 35 / 30 });
 export const PULL_UNBALANCE = 1;
+/**
+ * [CUSTOM 2026-11-25] (owner: "something about her s2 and the way enemies are pulled in seems off") the pull's own force by
+ * 受力等级, for the client's drawing of the slide (render/units.js pullProfile): gamedata_const pullForces [0, 2, 10, 40,
+ * 42, 44, 46] at pullForceZeroIndex 3 (BattleFormula.CalculatePullForce: index level + 3, clamped) — the force the
+ * game's pull (HarpoonProjectile / Enemy.StillPull → Rigidbody2D.AddForce every physics step, mass 1) puts on the enemy,
+ * i.e. its acceleration in tiles/s², × (distance left / distance at the start)^4 (BattleUtil.CalculatePullAttenuationFactor).
+ */
+export const PULL_FORCES = Object.freeze([0, 2, 10, 40, 42, 44, 46]);
+export const PULL_FORCE_ZERO = 3;
 export const PULL_UNBALANCE_WEAK = 0.5;
 export const UNBALANCE_MIN = 0.1;
 
@@ -172,6 +185,13 @@ export const FREEZE_RES_DOWN = 15;
 
 /** Default DP rules (DESIGN §5.5), overridable by Battle opts.flags. */
 export const DP_DEFAULTS = Object.freeze({ dpInit: 10, dpPerSec: 1, dpMax: 99 });
+/**
+ * Battle seconds between two units of the battle-start deployment: the game's AutoChessBattleTrigger runs every
+ * AUTO_TRIGGER_INTERVAL = 0.2 s (GameAssembly il2cpp: AsyncUtil.WaitForFixedSeconds(0.2f)) and deploys one card per run,
+ * the first 0.2 s after the start (battle/lifecycle.js start; battle flag `deployInterval`).
+ * (owner's call 2026-11-12: back to the game's 0.2 s, after the 0.1 s tried from 2026-11-06)
+ */
+export const DEPLOY_INTERVAL = 0.2;
 /**
  * Cooldown of the automatic skill operations (PRTS 卫戍协议/帮助 §作战阶段 技能操作: "自动操作具有3s冷却，在完成一次操作或作战
  * 开始时部署的单位将进入冷却"), in battle seconds [ASSUMED: the game clock, like every skill timer]: the engine auto-casts

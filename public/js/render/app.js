@@ -5,6 +5,7 @@
 //   Optional playbackTime: () => gameSeconds drives animations from an external simulation clock (studio stepping).
 //   view.setStage(stage)                        procedural tiles + devices (data/stages.json entry)
 //   view.setCamera(kind, { rect, side, padding, instant, shop })   'prep'|'normal'|'unite'|'boss'('hidden'); animated
+//   view.setSideBy(on, { dir, instant })   the game's side-by camera while an operator card is open (projection.js SIDE_BY)
 //                                               — the prep cameras (own board / Final Assault half) keep the bench
 //                                               and the field clear of `hud(kind, size, { shop })` = { top, bottom } px
 //                                               of DOM HUD along the top / bottom edge (projection.js clearHud; user
@@ -33,7 +34,8 @@
 //                                               operators on the field under a redeploy ring and `elem` draws the
 //                                               element gauges (user playtest #4 items 8 / 9, render/units.js); a
 //                                               'die' with reason FORCED_EXIT (an operator entering 联防 knocked out,
-//                                               user playtest #5 item 2) goes straight to the held pose, no burst; an
+//                                               user playtest #5 item 2) falls with its death clip (held at once when
+//                                               late — [CUSTOM 2026-12-08]), no burst, no sound; an
 //                                               fx with a `form` (shared/protocol.js fxForm) switches the enemy's
 //                                               model to that clip set (render/units.js FORMS)
 //   view.setLocalFeed({ on, speed })            frames come from the local sim every frame (client-side combat):
@@ -44,6 +46,11 @@
 //        pieceDragStart { uid, piece, from } · pieceDrop { uid, piece, from, target } · pieceDragEnd {uid, dropped}
 //        pieceClick { uid, piece, button, detail, clientX, clientY } (battle units: { unitId, uid, unit, … })
 //        pieceDetail (right-click / long-press) · pieceHover { uid } | { uid: null } (battle: + unitId, unit)
+//        itemClick { itemId, itemUid, holderUid, focus } — [CUSTOM 2026-11-26] an equipped item's plate in the slot row under
+//        the SELECTED operator (view.setItemFocus; an unselected operator's plates take no press)
+//        skillRangeClick { focus } — [CUSTOM 2026-11-26] the skill-range toggle, that row's third slot
+//   view.setItemFocus({ uid } | { uid, mapChar: true } | { unitId } | null, { on, icons: { on, off } } | null)
+//        [CUSTOM 2026-11-26] the tapped operator whose slot row (items + skill-range toggle) takes presses
 //        tileClick { row, col, x, y } — the ground itself was tapped and nothing stands there (GitHub issue #184:
 //        a special terrain tile's own tip; the screen resolves it with gameLogic.terrainInfo)
 //        tileHover { row, col, area, idx } | null (while dragging: the drop target — the tile under the pointer)
@@ -52,10 +59,13 @@
 //   view.pieceArt(uid) → { picture, pictureState, model, shown } | null (dev / E2E: the picture URL a piece's view draws
 //                        and its state, the model the manifest named and the one shown — test/ui/plugins.e2e.test.js)
 // Picking (user playtest #4 item 1: the ground is drawn as tiles — a press on a tile is a press on the unit standing
-// there): every "which unit is under the pointer" — prep press / click / detail / drag start / hover (pieceAt), battle
-// clicks and hover (battleUnitAt), the pen (penUnitAt) — is render/pick.js over the tile under the pointer (groundTile:
-// raised tops first); battle enemies, which walk between tiles, by their ground position (flying ones by their drawn
-// body; a huge boss also anywhere on its hit area — data/enemies.json `hitArea`, user playtest #5). A dragged piece
+// there): every "which unit is under the pointer" — prep press / click / detail / drag start / hover (pieceAt), the pen
+// (penUnitAt), battle clicks and hover (battleUnitAt) — is render/pick.js over the tile under the pointer (groundTile: raised
+// tops first). This is the game's own rule (2026-11-23, from the install's GameAssembly: UIController.OnBottomMaskClicked →
+// Map.GetTileByScreenPos — the camera ray against a highland plane at 0.405 and a lowland plane at 0.005, the highland
+// point kept when its tile is a highland — → BattleController.OnTileClicked; AutoChessHighlightState._OnTileClicked
+// selects the character on that tile: AutoChessDummyManager.GetCharacter / Tile.GetCharacter). The game taps no enemy
+// at all; ours (battle, pen, leader) keep render/pick.js's ground rule [CUSTOM]. A dragged piece
 // drops on the tile under the pointer (render/drag.js). A dragged unit stands on that tile while it is a legal target
 // (a board tile or a bench slot: drag.js dragStandTile; the official deploy drag, the owner's recording of 2026-10-09,
 // PR #403's report) and is held under the pointer elsewhere — its drawn feet DRAG_HOLD_TILES below it, the pointer on
@@ -65,11 +75,11 @@
 //   view.holdPiece(uid, {row,col} | null)       keep a dropped prep piece standing on a tile while its direction is
 //                                               chosen / the move is in flight (null releases; setPrep then settles it)
 //   view.setPieceDir(uid, dir)                  show a prep piece facing UP|RIGHT|DOWN|LEFT (wheel preview / stored dir)
-//   view.setSettings({ damageNumbers, officialDamageNumbers, ammoEnergyCount, officialFx, quality: 'high'|'medium'|'low' }) ; view.resize() ; view.destroy()
+//   view.setSettings({ damageNumbers, officialDamageNumbers, ammoEnergyCount, graphics, gfx, resolution }) ; view.resize() ; view.destroy()
 //                                               (ammoEnergyCount: 设置「显示弹药与能量数量」, the count under an ammo skill's
 //                                                bar and a 秘术师's stored/cap — PR #552 / PR #636, one switch since 0.3.1;
-//                                                officialFx: 设置「官方特效」 'auto'|'off'|'lite'|'full', the official battle
-//                                                effects on the 3D board — render/vfx, DESIGN §9 "Official battle effects")
+//                                                graphics / gfx / resolution: 设置「画面预设」, its features and
+//                                                「渲染分辨率」 — public/js/graphics.js)
 //   view.stats() → { fps, frameMs, cpuMs, renderMs, units, particles, impostor, impostorAtlas, boardArt, pen, penHidden, … }
 //                                               (dev / perf; pen = the pen's figures, penHidden = the camera hides them)
 //
@@ -137,45 +147,90 @@
 // The helpers live in public/js/render/app/*.js and are re-exported below, so existing imports keep
 // working. createFieldView stays here: it is one closure over the view's own state.
 
+import { leakStats } from './leakWatch.js';
+import { GPU_SKIN, gpuSkinStats } from './gpuSkin.js';   // [CUSTOM 2026-11-29] the unit models drawn by the GPU
+import { POSE_WORKER, poseRemote } from './poseRemote.js';   // [CUSTOM 2026-12-02] … and posed in a worker
 import { attackRateEvents } from './attackRate.js';
 import { GEO, ANIM } from '../../../shared/constants.js';
 import { fxForm } from '../../../shared/protocol.js';
-import { Camera, presetCamera, lerpCamera, easeInOutCubic, pickTile, normRect } from './projection.js';
+import { Camera, presetCamera, lerpCamera, easeInOutCubic, pickTile, pickTileSolid, normRect, SIDE_BY, easeOutQuart } from './projection.js';
 import { SnapshotBuffer, frameTime } from './interp.js';
 import { BattlePresentation } from './battlePresentation.js';
 import { TileField } from './tiles.js';
 import { UnitView, ItemView, DeviceView, FORMS, syncView } from './units.js';
 import { FxSystem, ensureDamageFonts, projSpeed } from './fx.js';
-import { OfficialFx } from './vfx/system.js';
-import { FxWiring } from './vfx/wiring.js';
 import { PluginFxPlayer } from './vfx/pluginPlayer.js';
-import { resolveOfficialFx } from './vfx/tier.js';
+import { GFX_DEFAULT, gfxOf, sanitizeGraphics } from '../graphics.js';
+import { createWindUpLookahead } from './app/windup.js';
 import { createDragController, pieceTile, dragStandTile } from './drag.js';
-import { backdropTextures, shadowTexture, refreshTierChips, refreshDownLabels, silhouetteTexture } from './textures.js';
-import { TILE_H, TIER_COLORS, COLORS } from './style.js';
+import { backdropTextures, shadowTexture, refreshTierChips, refreshDownLabels, silhouetteTexture, setTierChipArt } from './textures.js';
+import { TILE_H, TIER_COLORS, ELITE_ITEM_COLOR, COLORS } from './style.js';
 import { loadBoardArt } from './boardArt.js';
 import { ImpostorAtlas } from './impostor.js';
+import { HalfLayer } from './halfLayer.js';
 import { stepClipBounds } from './spine.js';
 import { loadThree, loadBoardPack, loadScenePack, webgl2Available, boardArtListed } from './board3d/load.js';
+import { PLATFORM_BLOCK, loadPlatformBlockFiles } from './board3d/platformClone.js';   // [CUSTOM]
+import { parseSceneChunks, SCENE_TEX_GROUP } from './board3d/load.js';   // [CUSTOM]
 import { BoardScene } from './board3d/scene.js';
+import { OfxBattle, BOND_ANCHOR_UP, PULSE_OFFICIAL } from './ofx/battle.js';   // [CUSTOM] official operator effects
+import { OFX_INST, OFX_FAST } from './ofx/player.js';   // [CUSTOM 2026-11-30] 设置 特效实例化; [CUSTOM 2026-12-01] 特效快速绘制
+import { OFX_WORKER } from './ofx/remote.js';   // [CUSTOM 2026-12-02] 设置 特效后台模拟
+import { DroneLayer } from './drones.js';   // [CUSTOM] 荒芜拉普兰德 S3's wolf heads
+import { unionAreas } from './board3d/layout.js';
+import { Occluders, tileBoxes } from './occlusion.js';   // [CUSTOM 2026-11-27] barricades hide the units behind them (3D board)
 import { layoutPen, penSignature } from './pen.js';
 import { IDENTITY, bossPrepField, tilesToDisp, leaderStand } from './prepfield.js';
-import { pickOnTile, pickBattle, hitTiles } from './pick.js';
+import { pickOnTile, pickBattle, hitTiles, pickPriority } from './pick.js';
 import { promotionsOf } from './promote.js';
 import { ensurePixi } from './app/pixi.js';
-import { advanceEffectClock } from './app/playback.js';
-import { createWindUpLookahead } from './app/windup.js';
 import { pieceDirOf, pickUnitOf } from './app/pick.js';
+import { oneAttackPerVolley } from './app/volley.js';
 import { CAMERA_MS, BOARD3D_STABLE_MS, BOARD3D_RETRY_MS, PEN_CAMERA_MS, RANGE_GROUPS, LEADER_HIT_STYLE, DRAG_HOLD_TILES, CHAIN_KINDS, DROP_PENDING_MS, DEPLOY_REPLAY_MS } from './app/tune.js';
 import { boardPreference, switchableBox, bandFor, fieldRows, boardArea, viewKind, restView, flightView } from './app/view.js';
 import { renderInfo, FORCED_EXIT, showsDeathFx } from './app/info.js';
-import { resolveAssets, makeData, withTimeout, QUALITY_RES, BOARD_RES, releaseGl } from './app/host.js';
+import { resolveAssets, makeData, withTimeout, releaseGl } from './app/host.js';
 import { t } from '../../../shared/i18n.js';
+import { PerfHud, perfHudWanted } from './perfHud.js';
+import { perfStatsOn, countGl, countLayer, takePerf } from './perfStats.js';   // [CUSTOM 2026-12-01] the meter's outside-the-loop counters
+import { capTicker, fpsCap, setFieldIdleProbe } from './fpsCap.js';   // [CUSTOM] 设置「帧率上限」
+
+/**
+ * [CUSTOM] Passive-skill actions that play a skill clip of their unit (the skill flag of a passive never turns on, so
+ * its clip had no other way to play): 琳琅诗怀雅 S1's coin heal starting (fx 'coinHeal') → Skill_1;
+ * her S2 champagne bomb thrown (fx 'bombThrow' of token_10031_swire2_gdtrap, `id` her) → Skill_2.
+ */
+/**
+ * [CUSTOM] (owner's report 2026-11-17) The melee clip of an enemy with a ranged attack too whose official ability bindings
+ * the local effects index may not carry: “巨大的丑东西” — its blocked hit is the saw's Attack_1 (its attack, the cannon's
+ * Attack_2: tools/assets/spine.mjs PREFAB_SPINE_ROLES). Used when ofx.meleeAnim names none.
+ */
+const ENEMY_MELEE_CLIPS = Object.freeze({ enemy_1512_mcmstr: 'Attack_1' });
+
+const CLIP_ON_FX = Object.freeze([
+  // [CUSTOM 2026-12-05] (owner: "what about s1 timings") her S1 heal's clip starts with the heal (sim fx 'coinHeal'),
+  // fitted to her attack interval (Skill_1's prefab limits [0.1, -1]: 1 s clip, the heal at its 0.2 s OnAttack — the
+  // sim's 'coin' then); was played as the heal landed
+  { kind: 'coinHeal', when: () => true, who: (x) => x.id, clip: 'Skill_1', speed: (x, d) => (Number(x.interval) > 0 && d > 0 ? Math.min(10, d / Number(x.interval)) : 1) },
+  // [CUSTOM 2026-12-05] (owner: "swire the elegant wit shouldn't be able to rapid fire s2, find timing and animation") the
+  // clip starts with the throw (sim fx 'bombThrow'), fitted to her attack interval like the game's (Skill_2's prefab
+  // limits [0.1, -1]: 1 s clip, the bomb at its 0.333 s OnAttack — the sim's 'summon' then); was played as the bomb landed
+  { kind: 'bombThrow', when: (x) => /swire2_gdtrap/.test(String(x.token || '')), who: (x) => x.id, clip: 'Skill_2', speed: (x, d) => (Number(x.interval) > 0 && d > 0 ? Math.min(10, d / Number(x.interval)) : 1) },
+  // [CUSTOM 2026-11-22] 乌尔比安 S3's RespawnEnd (sim fx 'anchorLeave'): its clip Skill_3_End before he is redeployed
+  { kind: 'anchorLeave', when: () => true, who: (x) => x.id, clip: 'Skill_3_End' },
+  // [CUSTOM 2026-12-04] 斯卡蒂的海嗣 casting its hidden sktok_skadi2_N as her skill starts (sim fx 'ofx' with its
+  // token_skadi2_skill_0N_buff): its battle prefab's Skill clip, once
+  { kind: 'ofx', when: (x) => /^token_skadi2_skill_0\d_buff$/.test(String(x.name || '')) && !x.stop, who: (x) => x.id, clip: 'Skill' },
+]);
+
+/** [CUSTOM 2026-11-26] The field's resolution behind a dialog (setCovered): half (owner: a quarter was "tooooo bad"). */
+export const COVER_SCALE = 0.5;
+/** [CUSTOM 2026-11-26] After the camera last changed, the prep idle half rate waits this long (ms). */
+export const IDLE_GRACE_MS = 400;
 
 export { ensurePixi } from './app/pixi.js';
 
 /** fx.damage / fx.heal option: the official effect drew the hit (no procedural spark, slash or glow; numbers stay). */
-const NO_SPARK = Object.freeze({ noSpark: true });
 export { PEN_CAMERA_MS, LEADER_HIT_STYLE, DRAG_HOLD_TILES, DEPLOY_REPLAY_MS } from './app/tune.js';
 export { viewKind, boardArea, bandFor, fieldRows, penShown, showsPen, leaderShown, restView, flightView, boardPreference, switchableBox } from './app/view.js';
 export { FORCED_EXIT, showsDeathFx, renderInfo } from './app/info.js';
@@ -199,14 +254,19 @@ export async function createFieldView(host, options = {}) {
   const P = await withTimeout(ensurePixi(), null, signal);
   signal?.throwIfAborted();
   const assets = resolveAssets(opts.assets);
+  // the game's tier chips over the pieces (textures.js tierChip) when the local client's art lists them
+  setTierChipArt((n) => (typeof assets?.localUrl === 'function' ? assets.localUrl('ui/battle', `autochess_level_${n}`) : null));
   const data = makeData(opts.data);
-  const settings = { damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, quality: 'high', officialFx: 'auto', ...(opts.settings || {}) };
+  const settings = { damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, gfx: GFX_DEFAULT, resolution: 1, ...(opts.settings || {}) };
   // 设置「显示其他玩家的皮肤」 (docs/SKINS.md), on unless the caller said off: kept out of the literal above so the shape
   // the other settings the units read every frame are pinned by stays one line (test/ui/ammo-count.test.js)
   settings.otherSkins = settings.otherSkins !== false;
+  // a caller of the old shape (studio / dev pages: { quality, officialFx }) gets that quality's preset and resolution step
+  if (!opts.settings?.gfx && (opts.settings?.quality || opts.settings?.officialFx)) Object.assign(settings, sanitizeGraphics(opts.settings));
   // the 3D board (three.js + the official art) loads in parallel with everything else
   const boardPref = boardPreference(opts.board);
-  const want3d = boardPref !== '2d' && webgl2Available(boardPref === '3d');
+  // (设置「画面预设」 3D 棋盘 off — public/js/graphics.js board3d — is the flat board, unless the page asks for 3d)
+  const want3d = boardPref === '3d' ? webgl2Available(true) : boardPref !== '2d' && gfxOf(settings).board3d !== false && webgl2Available(false);
   // three.js (~2 MB) is fetched only when the local-art manifest lists the board atlas (in parallel with the art)
   const artListed = want3d ? boardArtListed(assets).catch(() => false) : Promise.resolve(false);
   const threePromise = artListed.then((ok) => (ok ? loadThree() : null)).catch(() => null);
@@ -221,8 +281,13 @@ export async function createFieldView(host, options = {}) {
   signal?.throwIfAborted();
 
   const size = () => ({ width: Math.max(1, host.clientWidth || 1), height: Math.max(1, host.clientHeight || 1) });
-  const dpr = () => Math.min(globalThis.devicePixelRatio || 1, QUALITY_RES[settings.quality] || 2);
-  const boardDpr = () => Math.min(globalThis.devicePixelRatio || 1, BOARD_RES[settings.quality] || 2);
+  // 设置「渲染分辨率」 (public/js/graphics.js RESOLUTIONS): a share of the screen's own density, 1 = native — the field and the
+  // board alike
+  // [CUSTOM 2026-11-26] while a dialog covers the field (setCovered): half the resolution — stretched, it is the dialog's
+  // softening (components.js onFieldCover)
+  let coverScale = 1;
+  const dpr = () => (globalThis.devicePixelRatio || 1) * (settings.resolution > 0 ? settings.resolution : 1) * coverScale;
+  const boardDpr = dpr;
   const s0 = size();
   // Construction is synchronous until the complete view can own cancellation. If setup throws,
   // dispose only the resources acquired by this attempt, never another view's host contents.
@@ -236,14 +301,67 @@ export async function createFieldView(host, options = {}) {
   // own scissor rect, GitHub #542), and with those flushes the re-uploads stalled Apple GPUs — on an Apple M4 (Chrome,
   // ANGLE Metal) a 120-unit crowd at 1920 × 1080 ran at 42–58 fps instead of 60 (DPR 1 and 2, by the machine's load);
   // a buffer per flush costs ≈ 0.3 ms of render CPU there
-  if (P.BatchRenderer && 'canUploadSameBuffer' in P.BatchRenderer) P.BatchRenderer.canUploadSameBuffer = false;
+  // [CUSTOM 2026-11-28] (owner, Windows + RTX 5070: a busy fight bound by the CPU, a buffer allocated for nearly every
+  // draw) the one shared buffer is updated in place on desktop PCs (PIXI's default there) …
+  // [CUSTOM 2026-11-29] (owner, RedMagic 11 Air: idle prep fell from 120 to ~35 fps the day this was turned on, back to
+  // 120 the moment it was off again — measured from the phone's console) … but never on a phone or tablet: their tiled
+  // GPUs (Adreno, Mali, Apple) stall when one buffer is re-uploaded several times in a frame, and the prep field's impostor
+  // refreshes (the upcoming wave's figures, one flush each) do exactly that. Apple desktops keep it off as before.
+  const nav = globalThis.navigator || {};
+  const apple = /Mac|iPhone|iPad|iPod/.test(nav.platform || '') || /iPhone|iPad|iPod|Macintosh/.test(nav.userAgent || '');
+  const mobile = nav.userAgentData?.mobile === true || /Android|Mobi|iPhone|iPad|iPod|Tablet/i.test(nav.userAgent || '') || !!P.utils?.isMobile?.any;
+  if (P.BatchRenderer && 'canUploadSameBuffer' in P.BatchRenderer) P.BatchRenderer.canUploadSameBuffer = !apple && !mobile;
+  // [CUSTOM 2026-11-29] (owner's phone, round 9, 43 units: snapshots 'fast' on → 50–70 fps, off → 66–95, the frame's JS lower too)
+  // a tiled GPU (phones, Apple) loads and stores a whole 2048² snapshot page each time it is drawn into — every frame, the
+  // refreshes being spread over the frames — a cost no render resolution changes. There, 'fast' snapshots stay off and the
+  // waiting enemies' half rate poses them every other frame drawn directly (units.js) instead of through the snapshot pages.
+  const tiledGpu = apple || mobile;
+  // [CUSTOM 2026-11-29] (owner: "isn't it something about drawing units per unit that is really inefficient?" — then "if it
+  // simplifies the code go for it") each frame's batch flushes write into one of BATCH_FRAMES geometry pools in turn, so a
+  // frame never rewrites a buffer the GPU may still be reading from the frame before (a tiled GPU draws a frame behind: the
+  // driver waited or copied once per flush — the owner's phone 50–70 → 120 fps on a 43-unit prep). Every device: harmless
+  // where the driver renames buffers itself (desktop).
+  rotateBatchPools(P);
+  // [CUSTOM 2026-12-06] (owner: "remove anti aliasing and fxaa, fxaa is always on now") no MSAA: the canvases are made
+  // without multisampling (it cost real fill on a desktop GPU, and the board's cache — which the always-on FXAA runs
+  // through — cannot work on a multisampled canvas). `opts.antialias` (a dev page) still asks for it.
+  const aaOn = opts.antialias === true;
   const app = new P.Application({
     // MSAA only where it pays: dense (DPR ≥ 1.5) screens are sharp enough without it and it would cost 4× the fill
     // transparent: the 3D board canvas shows through (the 2D board paints an opaque backdrop itself)
-    width: s0.width, height: s0.height, antialias: opts.antialias ?? (settings.quality === 'high' && (globalThis.devicePixelRatio || 1) < 1.5), backgroundColor: 0x0a0e0d, backgroundAlpha: 0,
+    width: s0.width, height: s0.height, antialias: aaOn, backgroundColor: 0x0a0e0d, backgroundAlpha: 0,
     resolution: dpr(), autoDensity: true, powerPreference: 'high-performance',
   });
   const canvas = app.view;
+  // [CUSTOM] (owner's request 2026-11-19) 设置「帧率上限」: the field draws at most that many frames a second
+  setupCleanup.push(capTicker(app.ticker, { count: true }));
+  // [CUSTOM 2026-11-26] 设置「准备阶段闲置时半帧率」 (render/fpsCap.js idleCap): the field is idle in preparation while nothing
+  // on it moves — no camera flight or side-by turn, no drag, no one-off effect (ours or official), nothing touched for
+  // IDLE_GRACE_MS. The idle loops (breathing, the board's water) look the same at half the refresh rate.
+  let lastTouch = 0;
+  const touched = () => { lastTouch = performance.now(); };
+  function fieldIdle() {
+    // (the side-by turn is done once it has reached its target: `u` only advances for a turn of its own, not one synced to a
+    // camera flight — reading it left the field busy for good after a drop's direction wheel, owner 2026-11-26)
+    if (destroyed || mode !== 'prep' || camTo || drag.dragging || sideBy.k !== sideBy.to) return false;
+    if (performance.now() - lastTouch < IDLE_GRACE_MS) return false;
+    if (fx.parts.length || fx.projs.length || fx.nums.length) return false;
+    for (const v of views.values()) if (v.deploying?.()) return false;   // (a piece landing: its Start clip)
+    if ((ofx.bondFlies || []).length || (ofx.pending || []).length) return false;
+    return true;
+  }
+  setFieldIdleProbe(fieldIdle);
+  // (dev pages: which condition keeps the field busy)
+  if (typeof location !== 'undefined' && /\/dev\//.test(location.pathname)) {
+    globalThis.__fieldIdle = () => ({ idle: fieldIdle(), mode, camTo: !!camTo, dragging: !!drag.dragging, sideBy: [sideBy.k, sideBy.to], touchedAgo: Math.round(performance.now() - lastTouch),
+      parts: fx.parts.length, projs: fx.projs.length, nums: fx.nums.length, bondFlies: (ofx.bondFlies || []).length, pending: (ofx.pending || []).length });
+  }
+  // [CUSTOM 2026-11-26] (owner: "cursor movement counts as interaction …" / "a click that does nothing still kicks it into
+  // full fps") no input counts by itself — what the field shows does: a camera change (a zoom, a pinch, a flight, the
+  // side-by turn: the camera's version, checked each frame) or a piece landing (its Start clip)
+  let camSeen = null, camSeenV = -1;
+  const watchCamera = () => { if (cam !== camSeen || cam?.version !== camSeenV) { camSeen = cam; camSeenV = cam?.version; touched(); } };
+  setupCleanup.push(() => setFieldIdleProbe(null));
   setupCleanup.push(() => {
     releaseGl(app.renderer);
     try { app.destroy(true, { children: true, texture: false, baseTexture: false }); }
@@ -261,6 +379,9 @@ export async function createFieldView(host, options = {}) {
 
   // ---- layers ---------------------------------------------------------------------------------------------
   const stage = app.stage;
+  // ([CUSTOM 2026-11-29] render/app/pixi.js quietPixiEvents: and no PIXI hit test walks the tree from the stage)
+  stage.eventMode = 'none';
+  stage.interactiveChildren = false;
   const backdrop = new P.Container();
   const world = new P.Container();
   const layers = {
@@ -272,6 +393,20 @@ export async function createFieldView(host, options = {}) {
   };
   layers.units.sortableChildren = true;
   world.addChild(layers.ground, layers.anim, layers.overlay, layers.shadow, layers.groundFx, layers.vfxGround, layers.fxNormal, layers.units, layers.fxAdd, layers.vfxOver, layers.bars, layers.text);
+  // [CUSTOM] virtual drones (b.snap `drones`): the official wolf heads of 荒芜拉普兰德 S3
+  const droneSlashes = new P.Container();   // (the wolf hit slashes, over the units)
+  world.addChildAt(droneSlashes, world.getChildIndex(layers.units) + 1);
+  const droneLayer = new DroneLayer(P, layers.units, layers.fxNormal, droneSlashes);   // (trails below the heads)
+  setupCleanup.push(() => droneLayer.destroy());
+  // [CUSTOM] official operator effects (render/ofx): upright ones just above the units, ground ones with the ground fx
+  const ofxChar = new P.Container(), ofxGround = new P.Container();
+  world.addChildAt(ofxChar, world.getChildIndex(droneSlashes) + 1);
+  layers.groundFx.addChild(ofxGround);
+  // [CUSTOM 2026-11-27] (owner: "barricade should hide part of the operator placed on the tile above, to show depth
+  // properly") the units' occlusion masks (units.js UnitView._occlude): world coordinates, never drawn themselves
+  layers.occMask = new P.Container();
+  layers.occMask.renderable = false;
+  world.addChild(layers.occMask);
   stage.addChild(backdrop, world, layers.screen);
 
   const bg = backdropTextures();
@@ -315,6 +450,52 @@ export async function createFieldView(host, options = {}) {
   let stageRec = null;
   let cam = presetCamera('prep', { width: s0.width, height: s0.height, padding: defaultPadding('prep', s0) }, { hud: hudBands('prep', s0) });
   let camFrom = null, camTo = null, camT0 = 0, camKind = 'prep', camOpts = {}, camMs = CAMERA_MS;
+  // the game's side-by camera while an operator's card is open (projection.js SIDE_BY): eased 0 → 1 over 0.2 s
+  // (OutQuart) on top of whatever camera is shown, back to 0 when the card closes
+  // [CUSTOM] (owner's report 2026-11-09 "the tilt and zoom in are awkwardly mistimed … i want these two to be
+  // simultaneous") a turn that starts together with a camera flight (within SIDE_BY_SYNC_MS, either order — a deploy's
+  // shop-fold zoom) takes that flight's start, length and easing, so the tilt and the zoom move as one
+  const SIDE_BY_SYNC_MS = 120;
+  // [CUSTOM] (owner's report 2026-11-12/13: "the field tilt is very laggy or choppy on phone … it's still laggy when it
+  // tilts") a turn of its own is paced by the frames drawn — each frame moves it on by its time but by SIDE_BY_STEP_MS at
+  // most — so the slow frame or two of the card opening at the same moment (its first layout, its art) do not eat the
+  // 0.2 s turn and leave a jump; a turn synced to a camera flight keeps the flight's clock (`synced`)
+  const SIDE_BY_STEP_MS = 34;
+  const sideBy = { k: 0, from: 0, to: 0, t0: 0, dir: 1, ms: SIDE_BY.ms, ease: easeOutQuart, u: 1, last: 0, synced: false };
+  function syncSideByTo(t0, ms) {
+    sideBy.from = sideBy.k; sideBy.t0 = t0; sideBy.ms = ms; sideBy.ease = easeInOutCubic; sideBy.synced = true;
+  }
+  function setSideBy(on, options) {
+    const o = options && typeof options === 'object' ? options : {};
+    const to = on ? 1 : 0;
+    const dir = o.dir === -1 ? -1 : 1;
+    if (to === sideBy.to && (to === 0 || dir === sideBy.dir)) return false;
+    if (to === 1 && sideBy.k > 0 && dir !== sideBy.dir) sideBy.k = 0; // flips sides: start over from the plain camera
+    const now = performance.now();
+    sideBy.from = sideBy.k; sideBy.to = to; sideBy.t0 = now; sideBy.ms = SIDE_BY.ms; sideBy.ease = easeOutQuart;
+    sideBy.u = 0; sideBy.last = now; sideBy.synced = false;
+    if (camTo && camMs > 0 && now - camT0 < SIDE_BY_SYNC_MS) syncSideByTo(camT0, camMs);
+    if (to === 1) sideBy.dir = dir;
+    if (o.instant) sideBy.from = sideBy.k = to;
+    return true;
+  }
+  function stepSideBy(now) {
+    if (sideBy.k !== sideBy.to) {
+      let u;
+      if (sideBy.synced) u = sideBy.ms > 0 ? Math.min(1, Math.max(0, (now - sideBy.t0) / sideBy.ms)) : 1;
+      else {
+        const dt = Math.min(SIDE_BY_STEP_MS, Math.max(0, now - sideBy.last));
+        sideBy.u = sideBy.ms > 0 ? Math.min(1, sideBy.u + dt / sideBy.ms) : 1;
+        u = sideBy.u;
+      }
+      sideBy.k = u >= 1 ? sideBy.to : sideBy.from + (sideBy.to - sideBy.from) * sideBy.ease(u);
+    }
+    sideBy.last = now;
+    if (cam && (cam.sb !== sideBy.k || (sideBy.k > 0 && cam.sbDir !== sideBy.dir))) {
+      cam.sb = sideBy.k; cam.sbDir = sideBy.dir; cam.update();
+    }
+  }
+
   let pendingView = null;     // tile band/focus to apply when the camera transition ends
   const views = new Map();    // key → view (prep: 'p:'+uid; battle: unit id)
   let prepPieces = [];        // { uid, piece, area, idx, row, col, key }
@@ -340,6 +521,9 @@ export async function createFieldView(host, options = {}) {
   let canPlaceFn = null;
   let editable = false;
   let dragState = null;       // { uid, key, view, from, home: {x,y,z} }
+  // [CUSTOM 2026-11-26] the selected operator whose slot row takes presses (view.setItemFocus, isItemFocus): { uid, unitId,
+  // mapChar } | null, its skill-range toggle { on, icons } | null, and a counter the frame loop hands changes on by
+  let itemFocus = null, itemSrange = null, itemFocusGen = 0;
   const pending = new Map();  // key → { t, home } dropped pieces awaiting the server
   const held = new Map();     // uid → world { x, y, z }: prep pieces pinned to a tile by the direction step (holdPiece)
   let hoverUnit = null;
@@ -362,15 +546,22 @@ export async function createFieldView(host, options = {}) {
   let leaderHidden = true;    // shown only by the boss-field prep camera (leaderShown)
 
   const heightAt = (r, c) => (tiles ? tiles.heightAt(r, c) : 0);
+  // [CUSTOM 2026-11-27] (owner: "barricade should hide part of the operator placed on the tile above, to show depth
+  // properly") the 3D board's raised pieces as world boxes (render/occlusion.js): on while the 3D board draws (syncOcclusion)
+  const occlusion = new Occluders();
+  let occSig = null;
   const ctx = {
-    P, layers, assets, settings, fx: null, shadowTex: shadowTexture(),
+    P, layers, assets, settings, fx: null, shadowTex: shadowTexture(), occlusion,
     audio: opts.audio || null,   // the prep landings' sound (UnitView.land → audio.deployCue)
     // 设置「显示其他玩家的皮肤」 (docs/SKINS.md): whose pieces count as this player's. Held here rather than read per
     // frame, because it is a preference of the page (ui/fieldHost.js passes the settings it already subscribes to).
     myPlayerId: typeof opts.myPlayerId === 'string' ? opts.myPlayerId : null,
     cam: () => cam, heightAt,
-    animRate: () => (mode === 'battle' ? interp.rate : 1),
-    timeScale: () => (opts.playbackTime ? 1 : mode === 'battle' ? interp.rate : 1),
+    deepWaterAt: (r, c) => !!tiles?.deepWaterAt?.(r, c),
+    // [CUSTOM] (owner's report 2026-11-20) a teammate's board scouted in preparation (battleMeta.prep: one still snapshot)
+    // runs at the preparation's own speed — the battle's default game rate (2×) sped up its idles and golden shimmer
+    animRate: () => (mode === 'battle' && !battleMeta?.prep ? interp.rate : 1),
+    timeScale: () => (opts.playbackTime ? 1 : mode === 'battle' && !battleMeta?.prep ? interp.rate : 1),
     // (a chess fighting as its 补位 stand-in — `standInFor` — reads the stand-in's record: its attack interval)
     lookupDef: (info) => {
       const rec = info.side === 'enemy' ? data.enemy(info.defId)
@@ -381,10 +572,13 @@ export async function createFieldView(host, options = {}) {
     renderer: app.renderer,
     frameNo: () => frameNo,
     impostorInterval: () => impInterval,
+    tiledGpu,
+    // [CUSTOM 2026-11-26] (owner: "when the enemy preview button is clicked, that limit is lifted") the enemy preview camera
+    // looks at the pen (units.js: its enemies at full rate then)
+    penFocus: () => viewKind(camKind, camOpts) === 'pen',
     impostorSlot: () => impSlot++,
     clipAllowed: () => clipAllowed,
     viewport: () => vp,
-    loadLevel: () => loadLevel,
     surfaceLayer: (row) => tiles.surfaceLayer(row),
   };
   // the prep landings' generic sounds ahead of the first round start (audio.js warmLandings: a download would bunch the
@@ -395,7 +589,6 @@ export async function createFieldView(host, options = {}) {
   const fx = new FxSystem({
     P, layers, cam: () => cam, settings, assets, heightAt, redVignette: bg.red, surfaceLayer: ctx.surfaceLayer,
     timeScale: () => ctx.timeScale(),
-    loadLevel: () => loadLevel,
     fieldRect: () => (mode === 'battle' && battleMeta ? battleMeta.rect : null),
     subProfOf: (defId, info = null) => ((info && info.standInFor && data.standIn(defId)) || (info && info.diy && data.diy(defId, info.diy)) || data.chess(defId))?.subProfessionId || null,
     view: (id) => views.get(id) || null,
@@ -407,38 +600,63 @@ export async function createFieldView(host, options = {}) {
     },
   });
   setupCleanup.push(() => fx.destroy());
-  ctx.fx = fx;
-  // the official battle effects (设置「官方特效」, render/vfx): drawn on the 3D board only (the 2D board fallback keeps the
-  // procedural fx), on the battle clock; their files load on demand (data/local-fx.json)
-  const ofx = new OfficialFx({ P, renderer: app.renderer, assets, cam: () => cam, heightAt, fieldRect: fx.ctx.fieldRect });
-  setupCleanup.push(() => ofx.destroy());
-  layers.vfxGround.addChild(ofx.ground);
-  layers.vfxOver.addChild(ofx.over);
-  const wiring = new FxWiring(ofx, {
-    speed: projSpeed,
-    // the index unit of a battle unit: the drawn operator (a stand-in's, a 自选 pick's), the chess' operator, the enemy / token
-    unitKey: (info) => {
-      if (!info) return null;
-      const c = info.side === 'ally' && info.kind === 'op' && !info.standInFor && !info.diy ? data.chess(info.defId) : null;
-      return [info.diy?.charId, info.spine, c?.charId, info.defId].filter(Boolean);
-    },
-    // the unit's data record (its skill: render/vfx/skills.js resolves the official skill and its plan from it)
-    record: (info) => (info ? ctx.lookupDef(info) : null),
-    // a battle view by id (the skill effects a kit fx stands for may land on its target)
-    view: (id) => views.get(id) || null,
+  // [CUSTOM] official operator effects (render/ofx/battle.js): the game's own start / projectile / hit / skill effects
+  // ([CUSTOM 2026-12-02] simulated in a worker with 设置「画面预设」 特效后台模拟 — graphics.js fxWorker; known before the
+  // player is made)
+  OFX_FAST.enabled = gfxOf(settings).gpuAccel !== false;   // ([CUSTOM 2026-12-05] GPU加速)
+  OFX_WORKER.enabled = gfxOf(settings).cpuThreads !== false;   // ([CUSTOM 2026-12-05] CPU多线程)
+  const ofx = new OfxBattle(P, app.renderer, { char: ofxChar, ground: ofxGround, units: layers.units }, {
+    cam: () => cam,
+    timeScale: () => ctx.timeScale(),
+    projSpeed: (kind) => projSpeed(kind),
+    subProf: (v) => (v?.info ? fx.ctx?.subProfOf?.(v.info.defId, v.info) ?? null : null),
+    heightAt,
   });
-  ctx.ofx = ofx;
-  // Read the index only after the existing effects path loads it; role selection never calls ready()/index().
-  ctx.skillAttackIndex = () => wiring.index;
-  const pluginFx = new PluginFxPlayer({ P, layer: layers.vfxOver, assets, cam: () => cam, enabled: () => settings.officialFx !== 'off',
-    record: info => info ? ctx.lookupDef(info) : null, speed: projSpeed, ofx });
+  // 设置「画面预设」 官方特效叠加 (public/js/graphics.js fxStacking — the stack rule of ofx/player.js); the official effects
+  // always on — [CUSTOM 2026-12-06] (owner: "remove the official effects toggle, and all fallback effect and particle settings from the game")
+  ofx.enabled = true;
+  ofx.player.stackRule = gfxOf(settings).fxStacking === true;
+  ofx.player.lite = gfxOf(settings).liteFx === true;   // [CUSTOM 2026-12-07] (owner: "Sorry not low, lite") 设置「精简特效」 (ofx/player.js liteOf)
+  // [CUSTOM 2026-11-30] (owner: "Add the 2 togglables for effect and units") 设置「画面预设」 GPU蒙皮 / 特效实例化 (public/js/graphics.js gpuSkin, fxInstancing): the unit models
+  // follow at their next pose, the effects that start from now on (a running effect keeps its way until it ends)
+  function applyGpuFeatures() {
+    const g = gfxOf(settings);
+    // ([CUSTOM 2026-12-05] (owner: "have one toggle for GPU acceleration") the one GPU加速 switch: graphics.js gpuAccel)
+    GPU_SKIN.enabled = g.gpuAccel !== false;
+    OFX_INST.enabled = g.gpuAccel !== false;
+    OFX_FAST.enabled = g.gpuAccel !== false;   // [CUSTOM 2026-12-01] the effects' own renderer (render/ofx/stream.js)
+    // ([CUSTOM 2026-12-05] (owner: "one toggle for CPU Multi-Threading") the one CPU多线程 switch: graphics.js cpuThreads)
+    OFX_WORKER.enabled = g.cpuThreads !== false;   // [CUSTOM 2026-12-02] the effects simulated in a worker (render/ofx/remote.js): off at once, on from the next battle view
+    POSE_WORKER.enabled = g.cpuThreads !== false;   // [CUSTOM 2026-12-02] 角色姿势后台计算: the models posed in a worker (render/poseRemote.js), live
+  }
+  applyGpuFeatures();
+  if (typeof location !== 'undefined' && /\/dev\//.test(location.pathname)) { globalThis.__ofx = ofx; globalThis.__views = views; globalThis.__interp = interp; globalThis.__layers = { ...layers, ofx: ofxChar, ofxGround, drones: droneSlashes, backdrop }; }   // dev pages: inspect it
+  setupCleanup.push(() => ofx.clear());
+  // [CUSTOM 2026-11-26] 设置「画面预设」 特效分辨率 (public/js/graphics.js halfFx, render/halfLayer.js): the effect layers that do
+  // not sort with the units drawn at half resolution — the official ground / over-the-units effects (composited
+  // premultiplied: their additive leaves alpha alone) and the field's own normal / additive layers
+  const halfLayers = [
+    new HalfLayer(P, app.renderer, ofxGround, { blend: P.BLEND_MODES.NORMAL }),
+    new HalfLayer(P, app.renderer, ofxChar, { blend: P.BLEND_MODES.NORMAL }),
+    new HalfLayer(P, app.renderer, layers.fxNormal, { blend: P.BLEND_MODES.NORMAL }),
+    new HalfLayer(P, app.renderer, layers.fxAdd, { blend: P.BLEND_MODES.ADD }),
+  ];
+  const syncHalfFx = () => { const on = gfxOf(settings).halfFx === true; for (const h of halfLayers) h.set(on); };
+  syncHalfFx();
+  setupCleanup.push(() => { for (const h of halfLayers) h.destroy(); });
+  ctx.fx = fx;
+  // [CUSTOM] the official effects are render/ofx (OfxBattle above); upstream's render/vfx system (OfficialFx / FxWiring)
+  // is not wired — it draws the same effects a second way. The plugin effects (shared/plugins fx flipbooks) play here;
+  // a plugin effect that names an official prefab needs that system and is skipped (`active` false)
+  const pluginFx = new PluginFxPlayer({ P, layer: layers.vfxOver, assets, cam: () => cam, enabled: () => true,
+    record: info => info ? ctx.lookupDef(info) : null, speed: projSpeed, ofx: { active: false, lib: null } });
   setupCleanup.push(() => pluginFx.destroy());
   let ofxPrevT = null;        // renderT of the last effects step (the battle clock)
-  /** The tier the effects run at now: the setting (auto: 精简 on touch devices) while the 3D board draws. */
+  /** The official effects' stack rule, by the settings (设置「画面预设」 官方特效叠加). */
   function syncOfficialFx() {
-    ofx.setTier(board3d ? resolveOfficialFx(settings.officialFx, ofx.available) : 'off');
+    ofx.player.stackRule = gfxOf(settings).fxStacking === true;
+    ofx.player.lite = gfxOf(settings).liteFx === true;   // (the effects that start from now on)
   }
-  ofx.init().then((ok) => { if (!destroyed && ok) { syncOfficialFx(); wiring.ready(); } }, () => {});
   // battle devices (crates / turrets as sim units): the official crate mesh in the 3D scene, else a Pixi box
   ctx.createBox = (spec) => switchableBox({ board: () => board3d, pixi: () => tiles.createBox(), spec });
   const impostors = new ImpostorAtlas(app.renderer);
@@ -459,13 +677,27 @@ export async function createFieldView(host, options = {}) {
   // lost-context recovery: the THREE module + art pack of the last 3D board, the pending retry, failures so far
   const recover = { THREE: null, pack: null, timer: 0, tries: 0, since: 0, off: false, count: 0 };
   setupCleanup.push(() => { clearTimeout(recover.timer); disable3d(); });
+  /** [CUSTOM] public/assets/scene-tops.json (tools/local-extract/scene_tops.py), fetched once: { stage: [[z | null]] } or null. */
+  let sceneTopsReq = null;
+  const sceneTops = () => (sceneTopsReq || (sceneTopsReq = fetch('/assets/scene-tops.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)));
   /** The stage's official scene, once loaded (the procedural board shows meanwhile and when there is none). */
   function useOfficialScene(st) {
     const id = st && typeof st.id === 'string' ? st.id : '';
     if (!id || !board3d) return;
     loadScenePack(assets, id).then((scene) => {
-      if (scene && !destroyed && board3d && stageRec && stageRec.id === id) board3d.setScenePack(id, scene);
+      if (scene && !destroyed && board3d && stageRec && stageRec.id === id) {
+        board3d.setScenePack(id, scene);
+        // [CUSTOM] (owner's request 2026-11-18) the highlights on the scene's real tile tops (tiles.js highlightAt)
+        sceneTops().then((all) => { if (!destroyed && board3d && stageRec && stageRec.id === id) tiles.setHighlightTops(all?.[id] || null); });
+      }
     }).catch(() => {});
+    // [CUSTOM] a stage with 远程位 platforms: the platform block asset (tools/cut-platform.mjs; board3d/platformClone.js)
+    // — the one official block, cut once, not a second battlefield; without it the procedural slab stays
+    if (Array.isArray(st.devices) && st.devices.some((d) => d && d.role === 'platform') && typeof board3d.setPlatformDonor === 'function') {
+      loadScenePack(assets, PLATFORM_BLOCK).then((donor) => donor || loadPlatformBlockFiles(assets, parseSceneChunks, SCENE_TEX_GROUP)).then((donor) => {
+        if (donor && !destroyed && board3d) board3d.setPlatformDonor(donor);
+      }).catch(() => {});
+    }
   }
   function enable3d(THREE, pack) {
     if (destroyed || board3d || !THREE || !pack) return false;
@@ -478,11 +710,17 @@ export async function createFieldView(host, options = {}) {
       host.insertBefore(c3, canvas);
       board3dCanvas = c3;
       const b = new BoardScene(THREE, pack, {
-        canvas: c3, antialias: settings.quality !== 'low' && (globalThis.devicePixelRatio || 1) < 2, shadows: settings.quality !== 'low',
+        canvas: c3, antialias: aaOn, shadows: true,   // (as the field)
+        // [CUSTOM 2026-12-06] 设置「省电模式」 棋盘缓存 (graphics.js boardCache): the still parts drawn once and reused, or
+        // the whole board drawn every frame; smoothed by FXAA either way (always on)
+        reuse: gfxOf(settings).boardCache !== false,
       });
       const sz = size();
       b.resize(sz.width, sz.height, boardDpr());
+      b.setAnimMode?.(gfxOf(settings).boardAnim);   // [CUSTOM 2026-11-26] 棋盘动画 (设置「省电模式」)
       board3d = b;
+      if (typeof location !== 'undefined' && /\/dev\//.test(location.pathname)) globalThis.__board3d = b;   // dev pages: inspect it
+      tiles.externalHighlights = (groups) => { try { board3d?.setHighlights(groups); } catch { /* cosmetic */ } };
       tiles.setExternal(true);
       backdrop.visible = false;
       b.setArea(boardArea(viewKind(camKind, camOpts)));
@@ -501,12 +739,30 @@ export async function createFieldView(host, options = {}) {
       return false;
     }
   }
+  /**
+   * [CUSTOM 2026-11-27] (owner: "barricade should hide part of the operator placed on the tile above, to show depth
+   * properly") the pieces that hide the units behind them (render/occlusion.js), once per frame: only while the 3D board
+   * draws (the 2D board's raised rows and boxes sort with the units by row, tiles.js rowDepthKey). Rebuilt when the board
+   * (stage, area, battle rect: occGen), the scene's tile tops or the tile grid changed: the raised tiles' tops
+   * (tiles.highlightAt — the official scene's, else the stage's heights) and the scene's device models.
+   */
+  function syncOcclusion() {
+    const b = board3d;
+    occlusion.enabled = !!b;
+    if (!b) { if (occSig) { occSig = null; occlusion.setStatic([]); } return; }
+    if (occSig && occSig[0] === b && occSig[1] === b.occGen && occSig[2] === tiles.highlightTops && occSig[3] === tiles.grid) return;
+    occSig = [b, b.occGen, tiles.highlightTops, tiles.grid];
+    let boxes;
+    try { boxes = [...tileBoxes((r, c) => tiles.highlightAt(r, c)), ...(typeof b.occluders === 'function' ? b.occluders() : [])]; } catch { boxes = []; }
+    occlusion.setStatic(boxes, (r, c) => tiles.highlightAt(r, c));
+  }
   function disable3d() {
     const b = board3d;
     board3d = null;
     try { b?.destroy(); } catch { /* ignore */ }
     try { board3dCanvas?.remove(); } catch { /* ignore */ }
     board3dCanvas = null;
+    try { tiles.setHighlightTops(null); } catch { /* ignore */ }   // (the 2D board draws the stage's own heights)
     if (!destroyed) {
       tiles.setExternal(false); backdrop.visible = true; tiles.project(cam, true);
       for (const [g, r] of hlReq) drawHighlight(r.tiles, r.style, g);
@@ -622,9 +878,12 @@ export async function createFieldView(host, options = {}) {
     // — `shop: false` (the folded shop, public issue #5) = the official shop-collapsed camera, clear of the folded
     // shop's HUD band (re-evaluated on resize: camOpts keep the flag)
     const vk = viewKind(kind, o); // (a 'prep' camera on the boss rows = the Final Assault prep)
+    // [CUSTOM] the game's selected-piece camera (gameLogic prepDeployCamera focusUid): the piece's board position
+    const fv = o.focusUid != null && (k === 'prep' || k === 'bossPrep') ? views.get('p:' + o.focusUid) : null;
+    const focus = fv ? { x: fv._home?.x ?? fv.x, y: fv._home?.y ?? fv.y } : null;
     return presetCamera(k, { width: sz.width, height: sz.height, padding: o.padding || defaultPadding(k, sz) }, {
-      rect, side: o.side, half: !!o.half, shop: o.shop, fit: !!o.fit, config: stageRec?.config || null,
-      hud: hudBands(vk, sz, { shop: o.shop !== false }),
+      rect, side: o.side, half: !!o.half, shop: o.shop, fit: !!o.fit, config: stageRec?.config || null, focus,
+      hud: hudBands(vk, sz, { shop: o.shop !== false, deploy: !!o.deploy }),
     });
   }
 
@@ -666,6 +925,8 @@ export async function createFieldView(host, options = {}) {
       camFrom = cam.clone();
       camTo = target;
       camT0 = performance.now();
+      // a side-by turn that has just started goes with this flight (setSideBy)
+      if (sideBy.k !== sideBy.to && camT0 - sideBy.t0 < SIDE_BY_SYNC_MS) syncSideByTo(camT0, camMs);
       // keep both fields drawn (and lit) while the camera flies between them; the pen as flightView says (a flight from
       // the prep camera into a battle drops it at once)
       const fly = flightView(prevView, vk);
@@ -740,10 +1001,22 @@ export async function createFieldView(host, options = {}) {
 
   // ---- stage ----------------------------------------------------------------------------------------------
 
+  // [CUSTOM] (user report 2026-10-17) 余 S3's fire wall is a line across the whole map (the sim's wall is unbounded): it
+  // runs over the stage's full height / width — out to the separator rows ('X') around the field, not the 4 playable
+  // rows alone (the official effect is laid on every grid of its line)
+  function wallRect(rect, axis) {
+    if (!rect) return rect;
+    const rows = Array.isArray(tiles.stage?.rows) ? tiles.stage.rows : null;
+    const nR = rows ? rows.length : 19, nC = rows ? Math.max(...rows.map((l) => (typeof l === 'string' ? l.length : 0))) : 21;
+    // the whole map along its line, end to end (user report 2026-10-17: the official wall runs off the screen)
+    return axis === 'row' ? { ...rect, c0: 0, c1: Math.max(rect.c1, nC - 1) } : { ...rect, r0: 0, r1: Math.max(rect.r1, nR - 1) };
+  }
+
   function setStage(st) {
     if (!st || typeof st !== 'object' || !Array.isArray(st.rows)) return false;
     stageRec = st;
     tiles.setStage(st);
+    tiles.setHighlightTops(null);   // (the new stage's scene tops come with its scene: useOfficialScene)
     tiles.setBattleRect(mode === 'battle' && battleMeta ? battleMeta.rect : null);
     if (board3d) { board3d.setStage(st); board3d.setBattleRect(mode === 'battle' && battleMeta ? battleMeta.rect : null); useOfficialScene(st); }
     tiles.project(cam, true);
@@ -774,15 +1047,21 @@ export async function createFieldView(host, options = {}) {
     // board pieces face their stored dir (the server default RIGHT when absent), drawn through the prep field (mirrored
     // on the right half of the Final Assault prep); bench pieces face right
     const dir = area === 'board' ? dispDir(pieceDirOf(piece) || 'RIGHT') : undefined;
+    // ([CUSTOM] 2026-11-20) an UP / DOWN piece faces the side its piece faced (`face`, server board.js pieceFace), mirrored
+    // on the mirrored half; UnitView keeps it until a LEFT / RIGHT turns it
+    const bf = piece.face === -1 ? -1 : 1;
+    const facing = dir && dir !== 'LEFT' && dir !== 'RIGHT' ? (prepXf.dirToDisp('RIGHT') === 'LEFT' ? -bf : bf) : undefined;
     if (kind === 'item') {
       const rec = data.item(piece.id);
       const tier = rec?.tier || piece.tier || 1;
       const url = assets.itemIcon ? assets.itemIcon(rec ? { trapId: rec.trapId, iconId: rec.iconId } : piece.id) : null;
-      return { kind: 'item', defId: piece.id, icon: url, color: (piece.golden || rec?.isGolden) ? 0xffc600 : TIER_COLORS[tier] || TIER_COLORS[1] };
+      // [CUSTOM 2026-11-26] (owner: "Give a discernable look to elite equipment") `golden`: ItemView draws the elite marks
+      const golden = !!(piece.golden || rec?.isGolden);
+      return { kind: 'item', defId: piece.id, icon: url, golden, color: golden ? ELITE_ITEM_COLOR : TIER_COLORS[tier] || TIER_COLORS[1] };
     }
     if (kind === 'token') {
       const rec = data.token(piece.id);
-      return { kind: 'token', side: 'ally', defId: piece.id, spine: rec?.assets?.spine || piece.id, avatar: rec?.assets?.avatar || piece.id, tier: piece.tier || 1, golden: false, dir };
+      return { kind: 'token', side: 'ally', defId: piece.id, spine: rec?.assets?.spine || piece.id, avatar: rec?.assets?.avatar || piece.id, tier: piece.tier || 1, golden: false, dir, facing };
     }
     const chess = data.chess(piece.id);
     // 0.2.0 补位: a piece of a chess the player does not own (m.private.standIns) is its stand-in's model, in the hand,
@@ -795,7 +1074,7 @@ export async function createFieldView(host, options = {}) {
     return {
       kind: 'op', side: 'ally', defId: piece.id,
       spine: rec?.assets?.spine || rec?.charId || null, avatar: rec?.assets?.avatar || rec?.charId || null,
-      tier: chess?.tier || piece.tier || 1, golden: !!(piece.golden || chess?.isGolden), dir,
+      tier: chess?.tier || piece.tier || 1, golden: !!(piece.golden || chess?.isGolden), dir, facing,
       // 皮肤 (docs/SKINS.md): the appearance this player chose for the piece's operator. It rides on the piece itself
       // (server/match/player/views.js pieceView) — the prep board, the hand and the 临时整备区 used to ignore it and draw
       // the default model until the first battle (the snapshot's UnitInfo.skin), while a teammate scouting the same
@@ -883,6 +1162,12 @@ export async function createFieldView(host, options = {}) {
       const key = 'p:' + e.uid;
       e.key = key;
       const info = pieceInfo(e.piece, e.area);
+      // [CUSTOM 2026-11-28] a summon piece wears its summoner's outfit (skin_table tokenSkinMap), as it will in battle
+      if (info.kind === 'token' && e.piece.ownerUid != null) {
+        const own = list.find((x) => x.uid === e.piece.ownerUid && x.piece?.kind === 'chess');
+        const oi = own && own.piece.skin ? pieceInfo(own.piece, own.area) : null;
+        if (oi && oi.skin) { info.skin = oi.skin; info.skinOf = oi.diy?.charId || oi.spine; }
+      }
       // (the model is part of it: a piece whose body changes — a merge, an own 补位 / 自选 setting arriving — is rebuilt)
       // 皮肤 (docs/SKINS.md): the appearance belongs to the model too — a view already up keeps the model its info named
       // when it was built (render/units.js `_modelEntry` reads it once) — so a changed skin rebuilds the piece. It is
@@ -900,6 +1185,7 @@ export async function createFieldView(host, options = {}) {
         v._sig = sig;
         v.setWorld(w.x, w.y, w.z);
         views.set(key, v);
+        ofx.holdWeapon?.(v);   // [CUSTOM] (owner's report 2026-11-02) a 回环射手's weapon in hand on the bench too (跃跃)
         if (promoFrom.has(e.uid)) {
           // a merge's elite: on the tile of the deployed copy it replaced, or on its bench slot — it lands there (PR #416)
           landPiece(v, 'merge');
@@ -936,10 +1222,11 @@ export async function createFieldView(host, options = {}) {
       v.dimmed = false;
       if (info.kind === 'item' && v.setIcon) v.setIcon(info.icon); // an icon the manifest named late (onAssets)
       if (v.setCount) v.setCount(e.piece.kind === 'token' ? e.piece.count : 0);
-      if (v.setItems) v.setItems(Array.isArray(e.piece.items) ? e.piece.items.map((it) => { const r = data.item(it?.id); return assets.itemIcon ? assets.itemIcon(r ? { trapId: r.trapId, iconId: r.iconId } : it?.id) : null; }) : []);
+      v._pipItems = Array.isArray(e.piece.items) ? e.piece.items : []; v._pipHolder = e.piece.uid;   // (itemPipAt)
+      if (v.setItems) v.setItems(Array.isArray(e.piece.items) ? e.piece.items.map((it) => { const r = data.item(it?.id); return assets.itemIcon ? assets.itemIcon(r ? { trapId: r.trapId, iconId: r.iconId } : it?.id) : null; }) : [], pipElite(e.piece.items));
       v._showFacing = e.area === 'board';
       // the stored facing (a piece held by the direction step shows the wheel's preview instead)
-      if (e.area === 'board' && info.dir && !held.has(e.uid) && typeof v.setDir === 'function') v.setDir(info.dir);
+      if (e.area === 'board' && info.dir && !held.has(e.uid) && typeof v.setDir === 'function') { v.setDir(info.dir); v.setFaceSide?.(info.facing); }
     }
     for (const k of [...views.keys()]) if (String(k).startsWith('p:') && !seen.has(Number(String(k).slice(2)))) dropView(k);
     // The 外勤医疗 reserve medic is visible before battle and can be inspected, but is not a movable board piece.
@@ -1029,10 +1316,12 @@ export async function createFieldView(host, options = {}) {
       v = new UnitView(ctx, { ...info, maxHp: 1 }, { prep: true });
       v._sig = sig;
       v.setWorld(info.x, info.y, heightAt(info.y, info.x));
+      ofx.holdWeapon?.(v);
       if (info.dir && typeof v.setDir === 'function') v.setDir(info.dir);
       v._showFacing = true;
       if (v.setItems && Array.isArray(info.items) && info.items.length) {
-        v.setItems(info.items.map((it) => { const r = data.item(it); return assets.itemIcon ? assets.itemIcon(r ? { trapId: r.trapId, iconId: r.iconId } : it) : null; }));
+        v._pipItems = info.items; v._pipHolder = null;   // (itemPipAt)
+        v.setItems(info.items.map((it) => { const r = data.item(it); return assets.itemIcon ? assets.itemIcon(r ? { trapId: r.trapId, iconId: r.iconId } : it) : null; }), pipElite(info.items));
       }
       views.set(info.id, v);
     }
@@ -1055,6 +1344,7 @@ export async function createFieldView(host, options = {}) {
 
   function enterPrepMode() {
     mode = 'prep';
+    ofx.preloadBondFly?.();   // [CUSTOM 2026-11-26] the stack ball's files before the first gain (ofx/battle.js preloadBondFly)
     held.clear();
     cancelReplay();
     clearViews();
@@ -1063,7 +1353,7 @@ export async function createFieldView(host, options = {}) {
     battleMeta = null;
     interp.reset();
     fx.clear();
-    ofx.clear(); wiring.clear(); pluginFx.clear(); ofxPrevT = null;
+      ofx.clear(); pluginFx.clear(); ofxPrevT = null;
     meleePending.clear();
     consumedIds.clear();
     tiles.setBattleRect(null);
@@ -1165,7 +1455,7 @@ export async function createFieldView(host, options = {}) {
   function syncLeaderHits() {
     if (!tiles) return;
     const on = !!leader && !leaderHidden && mode === 'prep' && prepXf.kind === 'bossPrep' && [...hlReq.keys()].some((g) => RANGE_GROUPS.has(g));
-    if (on) tiles.setHighlights(leader.stand.tiles, LEADER_HIT_STYLE, LEADER_HIT_STYLE.group);
+    if (on) tiles.setHighlights(leader.stand.tiles, LEADER_HIT_STYLE, LEADER_HIT_STYLE.group, { stripes: true });
     else tiles.clearHighlights(LEADER_HIT_STYLE.group);
   }
   /** The leader under a canvas point (its drawn body or hit area, like a battle enemy), or null. */
@@ -1175,12 +1465,24 @@ export async function createFieldView(host, options = {}) {
     return u && pickBattle([u], groundTile(x, y), x, y) ? leader.view : null;
   }
 
-  /** The pen enemy under a canvas point: a figure on the tile under it (render/pick.js; ≤ 3 idle per pen tile). */
+  /**
+   * The pen enemy under a canvas point (render/pick.js; ≤ 3 idle per pen tile).
+   * [CUSTOM 2026-11-26] (owner: "when I view enemies upcoming, sometimes the banner not opening?") picked like a battle
+   * enemy — within ENEMY_REACH of its feet or of its drawn body — not by the tile under the finger only: a figure is
+   * drawn over the tile behind it (≈ 1 tile tall in the pen camera), so a tap on its body or head found that tile —
+   * usually an empty pen tile or the unused row 16 — and opened nothing (the owner's recording 21615: only taps at the
+   * feet opened the card). Elites / bosses before normal enemies (pickPriority).
+   * [CUSTOM 2026-11-27] (owner: "enemy tap hitbox is a little bit bigger than their drawings … Decrease to 1x") now only
+   * inside its drawn model's screen box (UnitView.drawnBox via pickUnitOf; render/pick.js header) — still its whole body.
+   */
   function penUnitAt(x, y) {
     if (penHidden) return null;
     const units = [];
-    for (const v of penViews.values()) { const u = pickUnitOf(v); if (u) units.push(u); }
-    const hit = pickOnTile(units, groundTile(x, y));
+    for (const v of penViews.values()) {
+      const u = pickUnitOf(v, true, null, pickPriority(v.info, data.enemy(v.info?.defId)?.rank));
+      if (u) units.push(u);
+    }
+    const hit = pickBattle(units, groundTile(x, y), x, y);
     return hit ? hit.ref : null;
   }
 
@@ -1202,7 +1504,8 @@ export async function createFieldView(host, options = {}) {
     if (mode !== 'prep') return null;
     const units = [];
     for (const e of prepPieces) {
-      const u = pickUnitOf(views.get(e.key));
+      // ([CUSTOM 2026-11-26] tap priority: an operator before a summon before an item sharing the tile — pickPriority)
+      const u = pickUnitOf(views.get(e.key), false, null, pickPriority({ kind: e.piece?.kind === 'chess' ? 'op' : e.piece?.kind, side: 'ally' }));
       if (u) { u.entry = e; units.push(u); }
     }
     const best = pickOnTile(units, groundTile(x, y))?.entry;
@@ -1210,7 +1513,7 @@ export async function createFieldView(host, options = {}) {
     return { uid: best.uid, kind: best.piece.kind, id: best.piece.id, area: best.area, idx: best.idx, row: best.row, col: best.col, piece: best.piece, draggable: true };
   }
 
-  /** The owner's read-only preparation map character under a canvas point (never a drag target). */
+  /** The owner's read-only preparation map character under a canvas point (never a drag target): the one on its tile. */
   function mapCharAt(x, y) {
     if (mode !== 'prep') return null;
     const units = [];
@@ -1264,9 +1567,11 @@ export async function createFieldView(host, options = {}) {
     const key = hlKey(style, group);
     const range = RANGE_GROUPS.has(key) || style === 'range';
     let t = tilesToDisp(IDENTITY, list);
-    if (range) t = t.filter(([r]) => r !== GEO.HAND_ROW && r !== GEO.TEMP_ROW);
+    // [CUSTOM] (owner's reports 2026-11-07 / 2026-11-09) the game lights every map tile of the range
+    // (Character.attackRangeTiles, a List<Tile> of the map) — in prep the bench row below the board too
     if (mode === 'prep' && prepXf !== IDENTITY) t = tilesToDisp(prepXf, t);
-    tiles.setHighlights(t, style, key, { stripes: range && key !== 'rangeStand' && !board3d });
+    // [CUSTOM] (owner's report 2026-11-08) striped on both boards: the 3D one draws its stripes in its scene
+    tiles.setHighlights(t, style, key, { stripes: range && key !== 'rangeStand' });
   }
   function clearHl(group) {
     if (group) hlReq.delete(group); else hlReq.clear();
@@ -1366,24 +1671,56 @@ export async function createFieldView(host, options = {}) {
     clearHl('dragFrom'); clearHl('dragTarget'); clearHl('legal');
   }
 
+  /**
+   * [CUSTOM 2026-11-22] The bond bar's point on the map (ofx/battle.js bondFly, BOND_FLY_FX): the game's BoundBarAnchor —
+   * the screen's centre column, BOND_ANCHOR_UP of the screen height above its middle — brought down to the ground
+   * (AutoChessUIPlugin.HookPredefinedUILocation → ScreenPointToWorldPositionAtMapHeight). [ASSUMED] the UI scales with
+   * the screen height (on a 16:9 screen width and height agree).
+   */
+  /** [CUSTOM 2026-11-25] The canvas's page box (getBoundingClientRect), kept until a resize / scroll drops it (rectCache). */
+  let rectCache = null;
+  function canvasRect() {
+    if (!rectCache) { const r = canvas.getBoundingClientRect(); rectCache = { left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom }; }
+    return rectCache;
+  }
+
+  function bondAnchorBoard() {
+    if (destroyed || typeof window === 'undefined') return null;
+    const r = canvasRect();
+    const w = cam.unproject(window.innerWidth / 2 - r.left, window.innerHeight * (0.5 - BOND_ANCHOR_UP) - r.top, 0);
+    return w && Number.isFinite(w.x) && Number.isFinite(w.y) ? { x: w.x, y: w.y, z: 0 } : null;
+  }
+
   function canvasPoint(e) {
-    const r = canvas.getBoundingClientRect();
+    const r = canvasRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
   function evPayload(e) {
     const p = canvasPoint(e);
-    return { pointerId: e.pointerId, pointerType: e.pointerType, button: e.button, x: p.x, y: p.y, clientX: e.clientX, clientY: e.clientY };
+    return { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, button: e.button, x: p.x, y: p.y, clientX: e.clientX, clientY: e.clientY };
   }
 
-  /** The battle unit under a canvas point (render/pick.js: an ally on the tile under it, an enemy near its ground). */
+  /**
+   * The battle unit under a canvas point (render/pick.js pickBattle): an ally (operator, summon) on the tile under it — the
+   * game's Tile.GetCharacter —, an enemy within ENEMY_REACH of the pointer's ground point or of its drawn body [CUSTOM: the
+   * game taps no enemy]; nothing → the tile (emitTileClick).
+   * [CUSTOM 2026-11-26] (owner: "make tap banner hitbox priority operator, token, enemies (by rank like boss leader normal
+   * that kind of thing), tile") of everything the press reaches, the highest class wins (render/pick.js pickPriority):
+   * operator > summon > item > boss > elite > normal enemy; distance only decides within a class.
+   * [CUSTOM 2026-11-27] (owner: "enemy tap hitbox is a little bit bigger than their drawings … Decrease to 1x") an enemy
+   * (a huge boss too) only inside its drawn model's screen box (UnitView.drawnBox), no ENEMY_REACH around it.
+   */
   function battleUnitAt(x, y) {
     const units = [];
     for (const v of views.values()) {
       if (!v.info || v.info.kind === 'device') continue;
       const enemy = v.info.side !== 'ally';
+      const rec = enemy ? data.enemy(v.info.defId) : null;
+      const prio = enemy ? pickPriority({ kind: 'enemy', side: 'enemy', boss: v.info.boss, elite: v.info.elite }, rec?.rank) : pickPriority(v.info);
       // a huge boss: its hit area (data/enemies.json `hitArea`, the sim's hit rectangle) is pickable too
-      const u = pickUnitOf(v, enemy, enemy ? data.enemy(v.info.defId)?.hitArea ?? null : null);
+      // ([CUSTOM 2026-12-01] the point: a unit far from it is not measured — render/app/pick.js pickUnitOf `pt`)
+      const u = pickUnitOf(v, enemy, enemy ? rec?.hitArea ?? null : null, prio, { x, y });
       if (u) units.push(u);
     }
     const hit = pickBattle(units, groundTile(x, y), x, y);
@@ -1400,14 +1737,88 @@ export async function createFieldView(host, options = {}) {
    * (review on #185).
    */
   function emitTileClick(ev, e) {
-    const t = pickBoardTile(ev.x, ev.y);
+    // [CUSTOM] (owner's report 2026-11-20) a tile outside the lit field (a lone helper's 联防: the other half hidden) is
+    // not part of what is shown: tapping where it would be opens nothing
+    // [CUSTOM 2026-11-20] (owner: "When I click on a part of the map that's supposed to be hidden, the tiles banner still pops
+    // up") in every view: the prep board too (a tap in the water past the own field found the hidden half's tiles)
+    // (the game's Map.GetTileByScreenPos: the raised top where the ray meets a raised tile's top, else the ground — never a
+    // raised tile's side)
+    const battle = mode === 'battle';
+    const d = pickTile(cam, ev.x, ev.y, heightAt, tiles.levels);
+    const F = d ? (battle ? tiles.focus : null) || camRect() : null;
+    // [CUSTOM 2026-11-26] (owner: "the tile that has wind coming out of it … should be able to be clicked on and have a banner
+    // popup") a drawn blower stands on the separator row just outside the lit field (act2 m01's row 13): its tile answers
+    const blower = !!d && tiles.blowers.some((b) => b.row === d.row && b.col === d.col && b.visible !== false);
+    if (F && !blower && !(d.row >= F.r0 && d.row <= F.r1 && d.col >= F.c0 && d.col <= F.c1)) return;
+    const t = battle ? d : pickBoardTile(ev.x, ev.y);
     if (!t || !(t.row >= 0) || !(t.col >= 0)) return;    // outside the board this field draws
     emit('tileClick', { row: t.row, col: t.col, button: e.button, clientX: e.clientX, clientY: e.clientY });
   }
 
+  /**
+   * [CUSTOM 2026-11-26] (owner: "make that bigger and able to click on the items equipped and bring up … item banner") the
+   * equipped-item pip under a canvas point (units.js itemPipAt — [CUSTOM 2026-11-27] the slot row under the operator's
+   * feet, prep surfaces only): 'itemClick' { itemId, itemUid, holderUid } — `holderUid` the own piece wearing it, null on
+   * a scouted board.
+   */
+  // [CUSTOM 2026-11-26] (owner: "For items equipped by operator, make them non tappable. When the operator is tapped, that's
+  // when the item is tappable") only the selected operator's slot row answers (UnitView.itemPipAt / slotAt, the focus
+  // view.setItemFocus gives): an unselected operator's plates let the press through to the operator under them. Its row
+  // also holds the skill-range toggle (slot 3: 'skillRangeClick') and empty item slots (the press stops there). The
+  // itemClick payload carries that focus, so the item banner it opens keeps the wearer's row live (screens/game.js).
+  // [CUSTOM 2026-11-27] split into focusSlotAt (the hit test, also view.itemSlotAtClient: the screen's field-press
+  // listener keeps the selection for a press on this row, as for the underframe's own buttons) and the emitter
+  function focusSlotAt(x, y) {
+    if (!itemFocus) return null;
+    for (const v of views.values()) {
+      if (!v || typeof v.itemPipAt !== 'function' || !v._itemFocus) continue;
+      const i = v._pipItems?.length ? v.itemPipAt(x, y) : -1;
+      if (i >= 0) {
+        const it = v._pipItems[i];
+        const itemId = typeof it === 'string' ? it : it?.id;
+        if (itemId) return { kind: 'item', v, it, itemId };
+      }
+      const slot = typeof v.slotAt === 'function' ? v.slotAt(x, y) : null;
+      if (slot) return { kind: slot, v };
+    }
+    return null;
+  }
+  function emitItemPip(ev, e) {
+    const hit = focusSlotAt(ev.x, ev.y);
+    if (!hit) return false;
+    if (hit.kind === 'item') {
+      const { it, v } = hit;
+      emit('itemClick', { itemId: hit.itemId, itemUid: Number.isInteger(it?.uid) ? it.uid : null, holderUid: Number.isInteger(v._pipHolder) ? v._pipHolder : null,
+        focus: { ...itemFocus }, button: e.button, clientX: e.clientX, clientY: e.clientY });
+    } else if (hit.kind === 'srange') emit('skillRangeClick', { focus: { ...itemFocus }, button: e.button, clientX: e.clientX, clientY: e.clientY });
+    return true;   // ('empty': an empty item slot's frame — the press stops there)
+  }
+
+  /** [CUSTOM 2026-11-26] Is the view under `key` the operator view.setItemFocus named? (own piece 'p:<uid>', read-only map
+   * character 'm:<uid>', battle / teammate unit by its id) */
+  function isItemFocus(key, f = itemFocus) {
+    if (!f) return false;
+    if (f.unitId != null) return key === f.unitId;
+    return key === (f.mapChar ? 'm:' : 'p:') + f.uid;
+  }
+
+  // [CUSTOM 2026-11-27] (owner: "Sometimes when I drag an operator, it does a little stutter and rejects the drag … still
+  // happens [with palm rejection off]") the selected operator's item slots / skill-range button lie on its own tile, round
+  // its feet (SLOT_ROW) — where a drag of it starts. A press there was taken by the slot at once (an item card opening and
+  // the side camera turning: the stutter) and the drag never began. Now a press on a slot over a piece the drag controller
+  // takes is held back: moved past the drag threshold it is the piece's drag; released without moving it is the slot's
+  // tap (pendingPip). A slot with no piece of ours under it (a read-only unit) still answers at once.
+  let pendingPip = null;   // { pointerId, ev, e } — a slot press waiting to see whether it becomes a drag
   const onPointerDown = (e) => {
     if (destroyed) return;
     const ev = evPayload(e);
+    pendingPip = null;
+    if (mode !== 'battle' && focusSlotAt(ev.x, ev.y) && drag.pointerDown(ev)) {
+      pendingPip = { pointerId: e.pointerId, ev, e: { button: e.button, clientX: e.clientX, clientY: e.clientY } };
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      return;
+    }
+    if (emitItemPip(ev, e)) return;
     if (mode === 'battle') {
       const v = battleUnitAt(ev.x, ev.y);
       if (v) {
@@ -1451,8 +1862,17 @@ export async function createFieldView(host, options = {}) {
     }
     drag.pointerMove(ev);
   };
-  const onPointerUp = (e) => { if (!destroyed && mode !== 'battle') drag.pointerUp(evPayload(e)); try { canvas.releasePointerCapture(e.pointerId); } catch { /* ignore */ } };
-  const onPointerCancel = (e) => { if (!destroyed) drag.pointerCancel(evPayload(e)); };
+  const onPointerUp = (e) => {
+    const pip = pendingPip && pendingPip.pointerId === e.pointerId ? pendingPip : null;
+    pendingPip = null;
+    if (!destroyed && mode !== 'battle') {
+      // a slot press that never became a drag: the slot's tap, not the piece's click (a long press already showed the card)
+      if (pip && !drag.dragging) { const tap = drag.pressed; drag.reset(); if (tap) emitItemPip(pip.ev, pip.e); }
+      else drag.pointerUp(evPayload(e));
+    } else if (!destroyed) drag.pointerCancel(evPayload(e));   // [CUSTOM 2026-12-02] a prep press lifted in battle: let go of it (drag.js pointerDown)
+    try { canvas.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+  };
+  const onPointerCancel = (e) => { pendingPip = null; if (!destroyed) drag.pointerCancel(evPayload(e)); };
   const onPointerLeave = (e) => { if (!destroyed && !drag.dragging) drag.pointerLeave(evPayload(e)); if (hoverUnit) { hoverUnit = null; emit('pieceHover', { uid: null, unitId: null }); } };
   const onContext = (e) => e.preventDefault();
   // A finger is handled through the pointer events above only. The compatibility mouse events + click of a tap come
@@ -1506,6 +1926,8 @@ export async function createFieldView(host, options = {}) {
     if (destroyed || !meta || typeof meta !== 'object') return false;
     holdScene(true); // before the prep views go: the cache is never "quiet" across the switch
     presentation.reset();
+    ofx.preloadColdWind?.();   // [CUSTOM] 谢拉格's storm comes once a battle: its files ahead
+    ofx.preloadBondFly?.();    // [CUSTOM 2026-11-26] the stack ball (a battle 'layer' with its tile) — no late first ball
     drag.reset();
     endDragVisual(false);
     cancelReplay();  // the round start's replay is a prep-board thing: none of it reaches a battle (or a scouted board)
@@ -1517,7 +1939,7 @@ export async function createFieldView(host, options = {}) {
     gone.clear();
     interp.reset();
     fx.clear();
-    ofx.clear(); wiring.clear(); pluginFx.clear(); ofxPrevT = null;
+      ofx.clear(); pluginFx.clear(); ofxPrevT = null;
     meleePending.clear();
     consumedIds.clear();
     clearHl();
@@ -1537,12 +1959,6 @@ export async function createFieldView(host, options = {}) {
     tiles.setBattleRect(rect);
     board3d?.setBattleRect(rect);
     for (const u of Array.isArray(meta.units) ? meta.units : []) applyInfo(u);
-    // the official effects of this battle's units load now (the prep → battle switch), the board's heights for their
-    // depth-tested materials
-    if (ofx.active && !battleMeta.prep) {
-      ofx.setGround(heightAt, stageRec?.id ?? null);
-      wiring.begin([...infos.values()].map((info) => ({ id: info.id, info }))).catch(() => {});
-    }
     return true;
   }
 
@@ -1560,6 +1976,9 @@ export async function createFieldView(host, options = {}) {
     let skin = info.sourceSkin === undefined ? info.skin : info.sourceSkin;
     if (info.kind === 'op' && playerSkins.has(info.ownerId)) {
       skin = playerSkins.get(info.ownerId)[info.diy?.charId || info.spine] || null;
+    } else if (info.kind === 'token' && info.skinOf && playerSkins.has(info.ownerId)) {
+      // ([CUSTOM 2026-11-28] a summon follows its summoner's outfit — the owner's latest public choice for that operator)
+      skin = playerSkins.get(info.ownerId)[info.skinOf] || null;
     }
     if (!skin) return null;
     if (info.ownerId == null || !myId || info.ownerId === myId) return skin;
@@ -1615,6 +2034,11 @@ export async function createFieldView(host, options = {}) {
     if (mode === 'prep' && lastPrep) setPrep(lastPrep.ps, lastPrep.o);
   }
 
+  /** [CUSTOM 2026-11-26] (owner: "Give a discernable look to elite equipment") per equipped item (an { id } piece or an
+   *  item id), whether it is an elite (进阶) one: UnitView.setItems draws its pip with the elite marks */
+  function pipElite(items) {
+    return Array.isArray(items) ? items.map((it) => !!(it?.golden || data.item(typeof it === 'string' ? it : it?.id)?.isGolden)) : [];
+  }
   // a hand item on a scouted prep board (UnitInfo kind 'item'): the plate's icon and colour resolve client-side,
   // exactly like the own prep bench (pieceInfo)
   function scoutItemInfo(info) {
@@ -1622,7 +2046,8 @@ export async function createFieldView(host, options = {}) {
     const tier = rec?.tier || info.tier || 1;
     return { ...info,
       icon: assets.itemIcon ? assets.itemIcon(rec ? { trapId: rec.trapId, iconId: rec.iconId } : info.defId) : null,
-      color: (info.golden || rec?.isGolden) ? 0xffc600 : TIER_COLORS[tier] || TIER_COLORS[1] };
+      golden: !!(info.golden || rec?.isGolden),   // [CUSTOM 2026-11-26] elite marks (ItemView)
+      color: (info.golden || rec?.isGolden) ? ELITE_ITEM_COLOR : TIER_COLORS[tier] || TIER_COLORS[1] };
   }
 
   function battleView(id) {
@@ -1636,12 +2061,15 @@ export async function createFieldView(host, options = {}) {
     // a teammate's operator shows its equipped items like the own prep bench does (item pips; user playtest #2:
     // at the unit, not only in the detail card) — prep surfaces only, the battle HUD stays as it is
     if (v.setItems && battleMeta?.prep && Array.isArray(info.items) && info.items.length) {
-      v.setItems(info.items.map((it) => { const r = data.item(it); return assets.itemIcon ? assets.itemIcon(r ? { trapId: r.trapId, iconId: r.iconId } : it) : null; }));
+      v._pipItems = info.items; v._pipHolder = null;   // (itemPipAt)
+      v.setItems(info.items.map((it) => { const r = data.item(it); return assets.itemIcon ? assets.itemIcon(r ? { trapId: r.trapId, iconId: r.iconId } : it) : null; }), pipElite(info.items));
     }
     v.setWorld(info.x, info.y, 0);
     v._seen = false;
     v._born = performance.now();
     views.set(id, v);
+    if (info.side === 'ally' && (info.kind === 'op' || info.kind === 'token')) ofx.prepare(v);   // [CUSTOM] load its official effects (a summon's too)
+    else if (info.side === 'enemy') ofx.prepare(v);   // [CUSTOM] (user request 2026-10-23) an enemy's (tools/ofx/enemies.py)
     return v;
   }
 
@@ -1661,30 +2089,43 @@ export async function createFieldView(host, options = {}) {
     if (!Array.isArray(list)) return 0;
     // spawn infos are needed as soon as possible (a snapshot may reference the unit first); a placeholder view made
     // for a snapshot unit nobody announced is rebuilt with the real info
-    let fresh = null;
     for (const e of list) {
       if (!Array.isArray(e) || e[0] !== 'spawn') continue;
       const info = applyInfo(e[1]);
       if (info && views.get(info.id)?._unknown) dropView(info.id);
-      if (info && ofx.active) (fresh || (fresh = [])).push({ id: info.id, info });
     }
-    // the official effects of units joining the battle load ahead of their first attack (render/vfx/wiring.js more)
-    if (fresh) wiring.more(fresh);
     return interp.pushEvents(attackRateEvents(list), performance.now() / 1000, t);
   }
 
   // attack wind-ups: an 'atk' still queued in the buffer starts its Spine clip early enough for the strike frame to
-  // land when the event is rendered (app/windup.js; the official cast effects play with the clip — vfx/wiring.js castStart)
-  const lookahead = createWindUpLookahead({ views, woundUp, castStart: (v, tv, kind, o) => wiring.castStart(v, tv, kind, o) });
+  // land when the event is rendered (app/windup.js; [CUSTOM] the official cast effects start with the clip through
+  // render/ofx's 'swing' instead of upstream's vfx castStart)
+  // [CUSTOM] a melee 'atk' (kind 'none') of a unit with a ranged attack too winds up on its melee clip (拉普兰德's Combat)
+  // (UnitView.windUp plays `meleeClip` for a kind-'none' attack)
+  const meleeWind = (v, e) => {
+    if (e[3] !== 'none' || !v.actor) return;
+    v.meleeClip = ofx.meleeAnim?.(v) || ENEMY_MELEE_CLIPS[v.info?.defId] || null;
+  };
+  const lookahead = createWindUpLookahead({ views, woundUp, castStart: () => {}, prepare: meleeWind });
   function windUpAttacks(renderT) { lookahead.run(interp, renderT); }
 
   const EVS = [];
   /** State events handed out more than 1.5 game s late (a stall, a hidden tab, a field entered late) → how late. */
   const LATE = new Map();
+  /** [CUSTOM] fn(events) given each batch the board plays, as it plays it (setEventSink): the battle sounds. */
+  let eventSink = null;
   function processEvents(renderT) {
     EVS.length = 0;
     LATE.clear();
     interp.takeEvents(renderT, EVS, renderT - 1.5, LATE);
+    oneAttackPerVolley(EVS, (id) => infos.get(id));   // [CUSTOM 2026-12-06] (render/app/volley.js)
+    // [CUSTOM] (owner's report 2026-11-18: the sounds rang a little before their strikes) the events reach the sounds as
+    // the board plays them, on its render clock (it trails the stream by interp.delay) — not as they arrive. A late batch
+    // (LATE: a stall, a hidden tab) rings nothing but its spawns, which the sounds need to know their units
+    if (eventSink && EVS.length) {
+      const list = LATE.size ? EVS.filter((e) => e[0] === 'spawn' || !LATE.has(e)) : EVS.slice();
+      if (list.length) { try { eventSink(list); } catch (err) { if (!processEvents.sinkWarned) { processEvents.sinkWarned = true; console.warn('[render] event sink failed', err); } } }
+    }
     for (const e of EVS) {
       try { handleEvent(e, renderT); } catch (err) { if (!handleEvent.warned) { handleEvent.warned = true; console.warn('[render] event failed', e, err); } }
     }
@@ -1699,28 +2140,88 @@ export async function createFieldView(host, options = {}) {
         const reused = views.get(info.id);   // a 重生 / a second life keeps the view: re-seed its pacing (#729)
         const v = battleView(info.id);
         if (v && reused) v.respawn?.(info);
-        if (v && info.side === 'enemy' && renderT0Battle != null && now - renderT0Battle > 0.2) fx.ring(info.x, info.y, 0, 0.1, 0.7, 0xff5a4a, 0.4);
-        // an enemy's or a summon's deploy talents (render/vfx/talentfx.js: auras, birth effects — once per life)
-        if (v) wiring.spawned(v);
+        // [CUSTOM 2026-12-05] (owner: "when enemies spawn in the game, do they have a red ring? if not remove ours") no
+        // spawn ring: the game plays only the enemy's own birth effect (its _startEffect, below), none for most
+        // [CUSTOM] (user request 2026-10-23) an enemy's official birth effect (_startEffect) and always-on effects
+        if (v && info.side === 'enemy') ofx.deploy?.(v);
         break;
       }
       case 'deploy': {
         gone.delete(e[1]);
         const v = battleView(e[1]);
-        if (v) { v.onDeploy?.(); if (v.info?.kind !== 'device' && !wiring.deploy(v)) fx.deploy(v); }
+        // [CUSTOM] (owner's report 2026-11-10) a skill on from the deployment ('skill' comes first: 缄默德克萨斯's passive
+        // S3) deploys with its own Start clip (ofx deployClip)
+        // [CUSTOM] + its official deploy effect; (owner's report 2026-11-15) the generic pillar only where the game draws none
+        if (v) { v.onDeploy?.(ofx.deployClip?.(v, !!v._skillFxOn) ?? null); const own = ofx.deploy?.(v); if (!own && v.info?.kind !== 'device') fx.deploy(v); }
+        break;
+      }
+      case 'swing': {
+        // [CUSTOM] a committed operator attack starts: its whole clip plays (sim ai.js resolveSwing)
+        const src = views.get(e[1]) || battleView(e[1]);
+        const tgt = views.get(e[2]) || battleView(e[2]);
+        // [CUSTOM] (user report 2026-10-30) e[4] 1: a melee swing of a unit with a ranged attack too (a 领主 on the enemy she
+        // blocks): its melee clip (拉普兰德's Combat) plays for this attack, with that ability's effects
+        const melee = Number(e[4]) === 1;
+        // [CUSTOM 2026-12-04] (owner: "when she uses s1 and attacking, sometimes s1 animation has two animations") e[5] 1 on
+        // an operator's swing (e[4] not a clip name): it carries its instant skill's attack (古米 备用军粮's heal throw) — the
+        // skill's clip is pinned for this swing, so a snapshot turning the skill on a beat later cannot start it on the
+        // normal attack clip (then cut to the resting clip at the strike when the skill turned off)
+        if (src?.actor && typeof e[4] !== 'string' && Number(e[5]) === 1 && src.info?.skillOnAttack) src.actor.castStrike?.(src.actor.skillStrikeClip?.());
+        const mclip = melee && src ? ofx.meleeAnim?.(src) : null;
+        if (src) src.meleeClip = mclip || src.meleeClip || null;
+        if (mclip && src?.actor?.has?.(mclip)) src.actor.castStrike({ begin: null, loop: mclip, end: null });
+        // [CUSTOM] (owner's report 2026-11-14) e[4] a clip name: the enemy's Combat clip for this swing (sim ai.js
+        // ENEMY_ATTACK_NO_PRE — 萨卡兹大剑手's draw, Attack, on the first attack of a fight, Attack_NoPre after), e[5] the
+        // clip it holds after the strike (Attack_Idle)
+        if (typeof e[4] === 'string' && src?.actor?.has?.(e[4])) {
+          const clip = { begin: null, loop: e[4], end: typeof e[5] === 'string' ? e[5] : null, holds: typeof e[5] === 'string' };
+          src.actor.castStrike(clip);
+          src.combatStrike = { clip, t: now, lead: Number(e[3]) || 0 };   // (kept through its 'atk': UnitView.onAttack)
+        }
+        src?.onSwing?.(tgt, now, Number(e[3]) || 0);
+        // ([CUSTOM] 2026-11-15) an enemy swing naming its clip (e[4]): the ability of that clip (萨卡兹骸骨拷打者's Combat /
+        // Attack — sim ai.js ENEMY_ATTACK_SPLIT)
+        if (src && tgt) ofx.swing(src, tgt, Number(e[3]) || 0, melee, typeof e[4] === 'string' ? e[4] : null);   // [CUSTOM] the official start effect starts with the clip
+        break;
+      }
+      case 'swingCut': {
+        // [CUSTOM] (owner's report 2026-11-17) the swing's targets all died before its strike (sim ai.js resolveSwing): the
+        // attack clip stops where it is; a new swing on a new target may follow at once
+        const src = views.get(e[1]) || battleView(e[1]);
+        if (src?.actor?.cutAttack?.() && src.imp) src.imp.dirty = true;
+        if (src) ofx.swingCut?.(src);
+        break;
+      }
+      case 'chg': {
+        // a 秘术师 stored an attack energy (sim professions.js mystic): the game's charge action — its clip (Attack_Charge)
+        // and the energy it shows on the staff, held until the next attack fires it (render/ofx charge())
+        const v = views.get(e[1]) || battleView(e[1]);
+        if (!v) break;
+        const n = Number(e[2]) || 0, iv = Number(e[3]) || 0;
+        const run = () => {
+          const lead = v.onCharge?.(iv, ofx.chargeAnim?.(v) || null);
+          ofx.charge?.(v, n, Number.isFinite(lead) ? lead : null);
+        };
+        // (the first one comes at the deployment tick: shown once the model is in and its Start clip over)
+        if (v.chargeReady && !v.chargeReady() && v.deferCharge) v.deferCharge(run); else run();
         break;
       }
       case 'atk': {
         const src = views.get(e[1]) || battleView(e[1]);
         const tgt = views.get(e[2]) || battleView(e[2]);
         // chain / chainHeal bounces: the "source" is the previous target of the bounce, not an attacker
-        if (src && !CHAIN_KINDS.has(e[3])) src.onAttack?.(tgt, now, e[3]);
+        // [CUSTOM] (user request 2026-10-17) e[5]: the round of an attack in rounds — a later one (≥ 1) is a shot / strike
+        // within the swing already playing: no new swing, only its projectile (the sim sends it at the official time)
+        const round = Number(e[5]) > 0 ? Number(e[5]) : 0;
+        if (src && !CHAIN_KINDS.has(e[3]) && !round) src.onAttack?.(tgt, now, e[3]);
         if (e[3] === 'none' || !e[3]) { if (tgt && src) meleePending.set(tgt.id, { src, t: now }); }
-        // the unit's official attack (casts, projectile, melee hits — render/vfx/wiring.js) or a chain's bounce (the line of
-        // the official shot that opened the chain: wiring.chain), else the procedural one
-        const custom = !CHAIN_KINDS.has(e[3]) && pluginFx.attack(src, tgt, e[3]);
-        const drew = custom || !!src && (CHAIN_KINDS.has(e[3]) ? wiring.chain(src, tgt, e[3], now) : wiring.attack(src, tgt, e[3], now, woundUp.has(e)));
-        if (!drew) fx.attack(src, tgt, e[3]);
+        // [CUSTOM] the official start effect (+ projectile) of an operator replaces the generic projectile; a plugin's own
+        // attack effect first (e[6] 1: an attack the sim made at once, with no wind-up — a counter, an extra attack)
+        const custom = !round && !CHAIN_KINDS.has(e[3]) && pluginFx.attack(src, tgt, e[3]);
+        // [CUSTOM 2026-11-27] (owner: "the heal arc looks like a fallback but i'm not sure") a chain's bounce: the official
+        // chain line of the shot that opened it (莎草's papyrs_line_01 — ofx chainBounce), the generic arc only without one
+        const bounced = CHAIN_KINDS.has(e[3]) && !!src && !!tgt && !!ofx.chainBounce?.(src, tgt, e[3]);
+        if (!custom && !bounced && !(src && !CHAIN_KINDS.has(e[3]) && ofx.attack(src, tgt, e[3], round, Number(e[6]) === 1))) fx.attack(src, tgt, e[3]);
         break;
       }
       case 'dmg': {
@@ -1730,40 +2231,64 @@ export async function createFieldView(host, options = {}) {
         const m = meleePending.get(v.id);
         let src = null;
         if (m && now - m.t < 0.35) { src = m.src; meleePending.delete(v.id); fx._slashAt = src.id; }
-        // an official hit drawn for this damage replaces the procedural spark / slash (the numbers stay)
-        const official = pluginFx.hit(src, v) || wiring.damage(v, e[3], src, now);
-        fx.damage(v, amt, e[3], src, e[4], official ? NO_SPARK : undefined);
+        // [CUSTOM] the hitter's official hit effect replaces the generic glow / sparks / slash (the number stays); a
+        // plugin's own hit effect first
+        // (attack/health.js: 5th 'r' the official red number, 6th the hitter, 7th 1 a splash victim / 2 no ability hit —
+        // a periodic tick, a ground zone, an enemy's non-attack damage: no hit effect at all —, 8th 'd' a drone's hit)
+        const hitter = e[5] != null ? views.get(e[5]) || null : src;
+        const noHit = Number(e[6]) === 2;
+        // [CUSTOM] (user report 2026-10-25) a drone's hit: its drone's own official strike
+        const official = !noHit && (pluginFx.hit(hitter, v) || (e[7] === 'd' && Number(e[6]) !== 1 && ofx.droneHit?.(v, hitter)) || ofx.damage(v, hitter, { splash: Number(e[6]) === 1 }));
+        if (official && src) fx._slashAt = null;
+        fx.damage(v, amt, e[3], src, e[4], official || noHit ? { noHitFx: true } : undefined);
         break;
-      }
-      case 'heal': { const v = views.get(e[1]); if (v) fx.heal(v, Number(e[2]) || 0, wiring.heal(v, now) ? NO_SPARK : undefined); break; }
-      // the skill's official effects (render/vfx/skillfx.js: start / range / loop on, end off) stand for the procedural
-      // activation burst and aura when the official layer shows the skill
-      case 'skill': {
-        const v = views.get(e[1]);
-        if (v) { const custom = pluginFx.skill(v, !!e[2]); v.setSkill?.(!!e[2]); if ((!wiring.skill(v, !!e[2]) && !custom) || !e[2]) fx.skill(v, !!e[2]); }
+        }
+        // [CUSTOM 2026-11-27] (owner: "the heal arc looks like a fallback but i'm not sure") a heal an official hit draws
+        // (莎草's chain: papyrs_hit_01 — ofx officialHeal) shows only its number
+        case 'heal': { const v = views.get(e[1]); if (v) fx.heal(v, Number(e[2]) || 0, ofx.officialHeal?.(v) ? { noSpark: true } : undefined); break; }
+        case 'skill': {
+        // (a skill on from the deployment — 宴's passive S2 — may come before the unit's first snapshot made its view)
+        const v = views.get(e[1]) || battleView(e[1]);
+        // [CUSTOM] official skill start / buff / range effects (the generic burst / aura only where those are missing); a
+        // plugin's own skill effect stands for the generic ones
+        if (v) skillFx(v, !!e[2]);
         break;
-      }
+        }
       // the skill slot an enemy ability casts (PR #275): the view swaps to that slot's clip (a multi-skill boss's Skill_01..04)
       // (and its official skill effects: render/vfx/skillfx.js cast — index v2 has the enemies' skills)
       // an attack-class skill cast in the attack's turn ['cast', id, slot, dur, clip] plays its clip in place of the attack
       // (UnitView.onCast; DESIGN §35.57)
-      case 'cast': { const v = views.get(e[1]); if (v) { v.setSkillSlot?.(e[2] | 0); v.onCast?.(e[2] | 0, now, e.length > 4 ? Number(e[4]) || 0 : null); wiring.enemyCast(v, e[2] | 0, Number(e[3]) || 0); } break; }
+      case 'cast': {
+        const v = views.get(e[1]);
+        if (v) {
+          v.setSkillSlot?.(e[2] | 0);
+          v.onCast?.(e[2] | 0, now, e.length > 4 ? Number(e[4]) || 0 : null);
+          // [CUSTOM] (owner's report 2026-11-06: “萨米的意志”'s 自然涌动 showed none of its effects) the cast effects of the
+          // enemy skill in that slot (its data skills' order: the sim's `slot`) — render/ofx battle.js enemyCast
+          const pk = ctx.lookupDef?.(v.info)?.skills?.[e[2] | 0]?.prefabKey;
+          const r = battleMeta?.rect;
+          // (`strike`: a cast with an attack clip comes on that clip's strike — ofx advances its clip-start effects)
+          if (pk != null) ofx.enemyCast?.(v, String(pk), r ? { x: (r.c0 + r.c1) / 2, y: (r.r0 + r.r1) / 2 } : null, { strike: e.length > 4 && Number(e[4]) > 0 });
+        }
+        break;
+      }
       case 'die': {
         const v = views.get(e[1]);
         const used = consumedIds.delete(e[1]);
-        if (v && v.alive) {
-          v.die(e[2] === FORCED_EXIT);
-          if (showsDeathFx(v.info, used, e[2])) { if (!wiring.death(v)) fx.death(v); } else wiring.release(v);
-        }
+        // [CUSTOM] (user request 2026-10-23) an enemy's official death effect (_deadEffect) replaces the generic burst
+        // ([CUSTOM 2026-12-08] (owner: "Looks like it gets deploy sound and animation, but only gets down animation, no
+        // sound?") an operator entering 联防 down (FORCED_EXIT) falls with its death clip, as the game's footage shows —
+        // still no burst, and no sound (audio deathSfxUrl: not 'killed'); held at once only when the event comes late)
+        if (v && v.alive) { v.die(e[2] === FORCED_EXIT && (LATE.get(e) || 0) > 0); if (showsDeathFx(v.info, used, e[2]) && !ofx.enemyDeath?.(v)) fx.death(v); }
         break;
       }
       case 'leak': {
         const v = views.get(e[1]);
         if (v) {
-          wiring.release(v);
-          leakFlash(v.x, v.y);
-          v.alive = false;
-          v.dying = 0.25; v.dieDur = 0.25;
+          // ([CUSTOM 2026-12-06] (owner: "remove it if game doesn't") no red flash on the objective box: the official
+          // end box ([pack]map.ab [opt]end_box) has only its looping glow, no hit state)
+          if (typeof v.leave === 'function') v.leave();
+          else { v.alive = false; v.dying = 0.25; v.dieDur = 0.25; }
         }
         fx.leak();
         break;
@@ -1772,14 +2297,24 @@ export async function createFieldView(host, options = {}) {
         // the sim's own attack interval changed (a skill, an attack-speed buff): pace the clip over it from the next swing
         const v = views.get(e[1]);
         if (v && typeof v.setAtkInterval === 'function') v.setAtkInterval(Number(e[2]));
+        // [CUSTOM 2026-12-06] (owner: enemies leaving deep water kept their slow swing until the next one) the change came
+        // mid-attack: the game re-fits the clip playing at once (OnAttackTimeChanged → DoUpdatePlaybackSpeed FORCE_UPDATE)
+        if (v && Number(e[3]) > 0) v.retimeAttack?.(Number(e[3]));
         break;
       }
-      case 'status': { const v = views.get(e[1]); if (v) { v.onStatus?.(e[2], !!e[3]); wiring.status(v, e[2], !!e[3]); } break; }
+      // [CUSTOM 2026-12-05] 麻痹's stack count (sim palsyBuff official palsy[stack]): the game's lightning mark (ofx palsy)
+      case 'tfx': { const v = views.get(e[1]); if (v && e[2] === 'palsy[stack]') { ofx.palsy?.(v, Number(e[3]) || 0); break; } if (v) ofx.talent?.(v, e[2], Number(e[3]) || 0, Number(e[4]) || 0, e[5] != null ? views.get(e[5]) || null : null); break; }   // [CUSTOM] a talent buff's official effects
+      case 'status': { const v = views.get(e[1]); if (v) { v.onStatus?.(e[2], !!e[3]); ofx.status?.(v, e[2], !!e[3], e[4] != null ? views.get(e[4]) || null : null, Number(e[5]) === 1); } break; }   // [CUSTOM] + the official target-buff effect
       case 'fx': {
-        if (e[1] === 'copy' && e[4]?.id != null && e[4]?.src != null) {
-          const src = infos.get(e[4].src);
+        // (a 流形 copying an operator: 缪尔赛思's kit sends 'copy' { src }, the token's own copy skill — tokens.js
+        // applyManifoldCopy — 'manifoldCopy' { from }: [CUSTOM] (owner's report 2026-11-02) that one too, so the figure
+        // forms as the copy is made, not at its first attack)
+        if ((e[1] === 'copy' || e[1] === 'manifoldCopy') && e[4]?.id != null && (e[4]?.src ?? e[4]?.from) != null) {
+          const src = infos.get(e[4].src ?? e[4].from);
           if (src) (views.get(e[4].id) || battleView(e[4].id))?.copyFrom?.(ctx.lookupDef(src));
         }
+        // a charge skill's activation fx says whether it spent every charge (灵知 S2's frostNova): its official range effect
+        if (e[4] && typeof e[4] === 'object' && typeof e[4].charged === 'boolean' && e[4].id != null) ofx.stockCharged?.(e[4].id, e[4].charged);
         if (e[4] && typeof e[4] === 'object' && e[4].consumed && e[4].id != null) {
           consumedIds.add(e[4].id);
           if (consumedIds.size > 200) consumedIds.delete(consumedIds.values().next().value);
@@ -1787,11 +2322,18 @@ export async function createFieldView(host, options = {}) {
         // 推拉: a push / pull (battle/displacement.js) moves the enemy inside one call; its `displace` fx carries the
         // destination ['fx', 'displace', x, y, { id }] and the view slides there (UnitView.slideTo, PR #380) — normally
         // started already by syncBattle's look-ahead, which this repeats harmlessly
+        // [CUSTOM] 炎佑 faces the target it burns with 祛恶之焰
+        if (e[1] === 'yanyouFlame' && e[4] && typeof e[4] === 'object' && e[4].id != null) {
+          const v = views.get(e[4].id) || battleView(e[4].id);
+          const t = e[4].target != null ? views.get(e[4].target) || battleView(e[4].target) : null;
+          v?.faceX?.(t ? t.x : Number(e[4].x));
+        }
         if (e[1] === 'displace') {
           const d = e[4] && typeof e[4] === 'object' ? e[4] : null;
           const v = d && d.id != null ? views.get(d.id) : null;
           if (v && v.slideTo) v.slideTo(Number(e[2]), Number(e[3]), {
-            ...(Number(d.dur) > 0 ? { dur: Number(d.dur) } : {}), keepFacing: d.keepFacing === true,
+            ...(Number(d.dur) > 0 ? { dur: Number(d.dur) } : {}), ...(Number(d.full) > 0 ? { full: Number(d.full) } : {}), ...(Number.isFinite(d.n) ? { n: d.n } : {}), keepFacing: d.keepFacing === true,
+            ...(Number(d.pull) > 0 && Number(d.to) > 0 ? { pull: Number(d.pull), to: Number(d.to) } : {}),
           });
         }
         // an enemy's mode change — the `form` of a sim setForm fx (shared/protocol.js fxForm: 掠海漂移体 → 爬行模式, user
@@ -1801,27 +2343,235 @@ export async function createFieldView(host, options = {}) {
         // keepsState (catch-up frames, hidden-tab backlog), screens/game.js keepEarly (the pre-entry buffer) and
         // render/interp.js isCosmeticEvent (stale-event drop, full-queue shed). One handed out late switches the model
         // without its telegraph, its closing clip shortened by the lateness.
+        // [CUSTOM] a passive skill's action plays its unit's skill clip (CLIP_ON_FX)
+        for (const c of CLIP_ON_FX) {
+          if (c.kind !== e[1] || !e[4] || typeof e[4] !== 'object' || !c.when(e[4])) continue;
+          const v = views.get(c.who(e[4])) || battleView(c.who(e[4]));
+          if (v?.actor?.playOnce?.(c.clip, c.speed ? c.speed(e[4], v.actor.dur?.(c.clip) || 0) : 1) && v.imp) v.imp.dirty = true;
+        }
         const form = fxForm(e);
         const late = form !== undefined ? LATE.get(e) || 0 : 0;
-        let officialForm = false;
         if (form !== undefined) {
           const inf = infos.get(e[4].id);
           if (inf && (form === null || FORMS[inf.spine || inf.defId]?.[form])) inf.form = form;
           const x = late > 0 ? { ...e[4], late, ...(Number(e[4].dur) > 0 ? { dur: Math.max(0, Number(e[4].dur) - late) } : {}) } : e[4];
+          views.get(e[4].id)?.setForm?.(form, x);
+          // [CUSTOM 2026-11-22] a form that is one of the enemy's modes: that mode's official effects (ofx enemyForm)
           const fv = views.get(e[4].id);
-          fv?.setForm?.(form, x);
-          // the unit's attack mode from now on and its talents' 重生 rows (render/vfx/wiring.js form, talentfx.js)
-          if (fv) officialForm = wiring.form(fv, form, x);
+          const official = fv ? ofx.enemyForm?.(fv, form) : false;
+          // [CUSTOM 2026-12-05] (owner: "opfor: rebirth death effect also has generic ring") a Revive[Trigger] knock-out
+          // ('ember', form husk) and its revival ('revive', form revived) drawn by their official modes (ofx FORM_MODE): the
+          // model's Reborn / revival clips and the Prop mode's ember effect — no generic aura or arrival ring on top
+          if (official && (e[1] === 'ember' || (e[1] === 'revive' && form === 'revived')) && !(late > 0)) break;
         }
-        // a kit fx the official skill / talent effects stand for (render/vfx/skillfx.js, talentfx.js) is not drawn procedurally
-        const custom = !(late > 0) && pluginFx.simFx(e[1], Number(e[2]), Number(e[3]), e[4]);
-        const official = !(late > 0) && wiring.simFx(e[1], Number(e[2]), Number(e[3]), e[4]);
-        if (!(late > 0) && !official && !officialForm && !custom) fx.simFx(e[1], Number(e[2]), Number(e[3]), e[4]);
+        // a plugin's own effect for this kit fx (shared/plugins fx) stands for the procedural one
+        if (!(late > 0) && pluginFx.simFx(e[1], Number(e[2]), Number(e[3]), e[4])) break;
+        // [CUSTOM] (user report 2026-10-25) a sim drone drawn from its official projectiles (荒芜拉普兰德 S3): its attack is
+        // its attach projectile's strike (render/ofx battle.js wolfStrike) — nothing generic
+        if (e[1] === 'drone' && !(late > 0) && ofx.wolfStrike?.(views.get(e[4]?.id) || null, e[4], (id) => views.get(id) || null)) break;
+        // [CUSTOM] (owner's request 2026-11-14) her wolves' hits are their official strike only: no generic pulse either
+        if (e[1] === 'drone' && /whitw2/.test(String(infos.get(e[4]?.id)?.spine ?? infos.get(e[4]?.id)?.defId ?? ''))) break;
+        // [CUSTOM] 赤刃明霄陈 S3: the official dragon (b.snap `drones` kind 'dragon') replaces the procedural blade, and each
+        // enemy its wave cuts gets the dragon-head flare on top of the slash
+        if (e[1] === 'chen3Wave' && (droneLayer.dragonReady || ofx.flyers?.size)) break;
+        if (e[1] === 'slash' && e[4]?.skill === 'chen3:wave' && !(late > 0)) {
+          const owner = views.get(e[4].id) || battleView(e[4].id);
+          if (!ofx.flyerHit?.(owner, Number(e[2]), Number(e[3]))) droneLayer.dragonHit(Number(e[2]), Number(e[3]), cam);
+        }
+        // [CUSTOM] (owner's report 2026-11-06: “萨米的意志”'s 冰凌 dropped nothing on the column) a column attack drawn
+        // with its official falling hits down the column (render/ofx battle.js columnStrike) — nothing generic then
+        if (e[1] === 'column' && !(late > 0) && e[4]?.id != null) {
+          const r = battleMeta?.rect;
+          if (ofx.columnStrike?.(views.get(e[4].id) || battleView(e[4].id), Number(e[4].c ?? e[2]), r ? [r.r0, r.r1] : null)) break;
+        }
+        // [CUSTOM] (user report 2026-10-17) 圣聆初雪's snow: the layers on each tile (state — applied even when late)
+        if (e[1] === 'snowTiles' && e[4]?.id != null) {
+          // [CUSTOM 2026-11-24] (owner: "the prerita snow tile should not draw over crates") a tile a crate stands on keeps
+          // no snow drawn: the crate is a mesh of the 3D board under the ground effects' layer, so the snow lay over it
+          const boxed = new Set();
+          for (const v of views.values()) if (v.info?.kind === 'device' && v.box && v.alive !== false) boxed.add(Math.round(v.y) * 100 + Math.round(v.x));
+          const tl = Array.isArray(e[4].tiles) ? e[4].tiles.filter((t) => !boxed.has(Number(t[0]) * 100 + Number(t[1]))) : e[4].tiles;
+          ofx.snowTiles?.(views.get(e[4].id) || battleView(e[4].id), e[4].id, tl);
+          break;
+        }
+        // [CUSTOM] 余 S3's fire wall: the official field effect on the wall's tiles (the generic burning line otherwise)
+        if (e[1] === 'firewall' && e[4]?.id != null && !(late > 0)) {
+          const owner = views.get(e[4].id) || battleView(e[4].id);
+          // the sim's wall line is half a tile ahead of him (0.3.3: his tile's front border); the official pieces are laid
+          // on HIS tile and shifted by their own offset toward his facing (ofx firewall), so the line's half-tile
+          // coordinate goes back to his tile — rounded as it was, a right / down facing drew it a tile ahead (user report 2026-10-30)
+          let wx = Number(e[2]), wy = Number(e[3]);
+          if (owner && Number.isFinite(owner.x) && Number.isFinite(owner.y)) {
+            if (Math.abs(wx - owner.x) <= 0.51) wx = Math.round(owner.x);
+            if (Math.abs(wy - owner.y) <= 0.51) wy = Math.round(owner.y);
+          }
+          if (ofx.firewall?.(owner, wx, wy, e[4].axis, wallRect(battleMeta?.rect || null, e[4].axis))) break;
+        }
+        // [CUSTOM] (user request 2026-10-23) an enemy's death blast (高能源石虫 …): its official blast instead of the generic one
+        // [CUSTOM] (owner's report 2026-11-02: 碎骨's grenade showed a red grid) an attack's own splash (sim splashAttack:
+        // `shot`) whose shooter fires an official projectile with a hit effect: that effect is the blast, no tile grid
+        // [CUSTOM] (owner's report 2026-11-07) 刺胄之弹: the missile is its own unit drawn by its effect (ofx effectBodies) —
+        // no generic mortar; each pulse of its zone the game's range effect and hits (ofx helmPulse)
+        // [CUSTOM] (owner's report 2026-11-15) the 刺胄之弹's aim (its target tile): its body comes down onto it (ofx effectBodies)
+        if (e[1] === 'shell' && e[4]?.kind === 'helmShell' && e[4].id != null) ofx.shellAim?.(e[4].id, Number(e[2]), Number(e[3]), Number(e[4].tx), Number(e[4].ty));
+        if (e[1] === 'shell' && e[4]?.kind === 'helmShell' && ofx.enabled) break;
+        // [CUSTOM 2026-12-01] “萨米的意志”'s Doom: its official field-wide flash (ofx enemyCast, the 'cast' event) — not the
+        // generic red screen flash of its telegraph as well
+        if (e[1] === 'telegraph' && e[4]?.kind === 'samiDoom' && ofx.enabled) break;
+        // [CUSTOM 2026-12-09] (owner: "Entelechias candle didn't show. It's just a diamond") a 心烛 lit: drawn by her own
+        // effects (ofx candleFx) — not the generic glow
+        if (e[1] === 'candle' && e[4]?.id != null) { ofx.candleLink?.(e[4].id, e[4].of, e[4].by); if (ofx.enabled) break; }
+        // [CUSTOM 2026-12-05] (owner: "check where else has this generic ring …") an enemy telegraph the game draws its own
+        // way or not at all (ofx ENEMY_TELEGRAPH_FX), and 深溟巢涌者's aura pulses (its talent effect: PULSE_OFFICIAL)
+        if (e[1] === 'telegraph' && e[4]?.kind && !(late > 0) && ofx.enemyTelegraph?.(e[4].id != null ? views.get(e[4].id) || battleView(e[4].id) : null, e[4], Number(e[2]), Number(e[3]))) break;
+        if (e[1] === 'explode' && e[4]?.kind === 'c4' && !(late > 0) && ofx.enemyTelegraph?.(e[4].id != null ? views.get(e[4].id) || battleView(e[4].id) : null, e[4], Number(e[2]), Number(e[3]), 'explode')) break;
+        // (an enemy's death spawns — sim spawnChildren 'summon' { key }: SummonEnemiesFollowMyRoute creates no effect; the
+        // fallen one's death effect and the spawned enemies' own arrival are the game's)
+        if (e[1] === 'summon' && String(e[4]?.key ?? '').startsWith('enemy_') && ofx.enabled) break;
+        // (阿利斯泰尔's equipment arriving — sim 'equip' { key }: the piece's own birth effect, enemy_vtshld_buff_birth_01 —
+        // and 昆图斯's growth — sim 'grow' { stage }: its prefab's G1 / G2 mode, enemy_dslily_buff_0N_start)
+        if (e[1] === 'equip' && !e[4]?.kind && ofx.enabled) break;
+        if (e[1] === 'grow' && e[4]?.id != null && ofx.enemyForm?.(views.get(e[4].id) || battleView(e[4].id), 'G' + (Number(e[4].stage) || 0))) break;
+        if (e[1] === 'pulse' && e[4]?.id != null && ofx.enabled && PULSE_OFFICIAL.has(String((views.get(e[4].id) || battleView(e[4].id))?.info?.defId ?? ''))) break;
+        // [CUSTOM 2026-12-05] (owner: "does s1 have a projectile when she heals ally") 琳琅诗怀雅 S1's heal: its HealAlly
+        // ability's own effects (no projectile) — the cast on her as it starts, the hit on the ally as it lands
+        if (e[1] === 'coinHeal' && e[4]?.id != null) { ofx.abilityFx?.(views.get(e[4].id) || battleView(e[4].id), 'S1', 'HealAlly', 'cast', views.get(e[4].target) || null); }
+        if (e[1] === 'coin' && e[4]?.skill === 'swire2_1' && e[4]?.heal != null && ofx.abilityFx?.(views.get(e[4].id) || battleView(e[4].id), 'S1', 'HealAlly', 'hit', views.get(e[4].heal) || battleView(e[4].heal))) break;
+        // [CUSTOM 2026-12-05] an element burst / a 麻痹 stack spent: the game's own effects (ofx elemBurst / palsyHit), not ours
+        if (e[1] === 'burst' && e[4]?.id != null && ofx.elemBurst?.(views.get(e[4].id) || battleView(e[4].id), e[4].element)) break;
+        // ([CUSTOM 2026-12-08] and its 麻痹震颤: the enemy shakes for the fx's `dur` — not when it comes late)
+        if (e[1] === 'palsy' && e[4]?.id != null && !(late > 0)) views.get(e[4].id)?.palsy?.(Number(e[4].dur) || 0);
+        if (e[1] === 'palsy' && e[4]?.id != null && ofx.palsyHit?.(views.get(e[4].id) || battleView(e[4].id))) break;
+        // [CUSTOM 2026-12-02] (owner: "audit hateful avenger bounty enemy") an enemy's 重生 with official effects of its own
+        // (ofx enemyReborn: bindings modes.Reborn — “复仇者”, 黑骑士): those, not the generic telegraph; its 'revive' then
+        // ends their loops and draws no generic burst either
+        if (e[1] === 'telegraph' && e[4]?.kind === 'reborn' && e[4]?.form === 'reborn' && e[4].id != null && !(late > 0)
+          && ofx.enemyReborn?.(views.get(e[4].id) || battleView(e[4].id), Number(e[4].dur) || 0)) break;
+        if (e[1] === 'revive' && e[4]?.kind === 'reborn' && e[4].id != null && ofx.rebornEnd?.(views.get(e[4].id) || battleView(e[4].id))) break;
+        if (e[1] === 'explode' && e[4]?.kind === 'helmShell' && !(late > 0)) {
+          const px = Number(e[2]), py = Number(e[3]);
+          const inZone = [...views.values()].filter((v) => !v.isEnemy && v.alive !== false && !v.prep && Math.abs(v.x - px) <= 1.5 && Math.abs(v.y - py) <= 1.5);
+          if (ofx.helmPulse?.(px, py, Number(e[4].span) || 1, inZone)) break;
+        }
+        if (e[1] === 'explode' && Number(e[4]?.shot) === 1 && e[4].id != null && ofx.shotHitOf?.(views.get(e[4].id) || battleView(e[4].id))) break;
+        if (e[1] === 'explode' && e[4]?.id != null && (e[4].kind === 'deathBoom' || e[4].kind === 'teaBoom') && !(late > 0)
+          && ofx.deathBlast?.(views.get(e[4].id) || battleView(e[4].id))) break;
+        // [CUSTOM] (user report 2026-10-23) 萨卡兹枯朽战士's death cloud (a pollution zone it leaves where it died): its official
+        // effect for the zone's whole life
+        if (e[1] === 'zone' && e[4]?.kind === 'pollution' && e[4].id != null && !(late > 0)) {
+          const src = views.get(e[4].id) || battleView(e[4].id);
+          if (src && ofx.deathBlast?.(src, Number(e[4].dur) || 0)) break;   // (only a death projectile's: the tank's shots are none)
+          // [CUSTOM] (owner's report 2026-11-11) 萨卡兹枯朽战车's 秽蚀轰击: its polluted shell's pool where it lands
+          if (src && ofx.pollutedShot?.(src, Number(e[2]), Number(e[3]), Number(e[4].dur) || 0)) break;
+        }
+        // [CUSTOM] (owner's report 2026-11-17) a shell's landed field (集团军重型火炮's 【燃烧区域】): its official effect
+        if (e[1] === 'zone' && e[4]?.id != null && !(late > 0) && ofx.boomZone?.(views.get(e[4].id) || battleView(e[4].id), Number(e[2]), Number(e[3]), Number(e[4].dur) || 0, e[4].tgt != null ? views.get(e[4].tgt) || null : null)) break;
+        // [CUSTOM] (user report 2026-10-24) a lock / shell the sim names the official projectile of (蕾缪安 S3): its official
+        // effects instead of the generic reticle and mortar (and the shell's own arrival effect at its impact); fx 'ofx':
+        // an official effect the sim names, on its unit
+        if (!(late > 0) && e[4]?.proj && (e[1] === 'lock' || e[1] === 'bombardShell')) {
+          const src = e[4].src != null ? views.get(e[4].src) : e[4].id != null ? views.get(e[4].id) : null;
+          if (e[1] === 'lock' && ofx.lockOn?.(src, views.get(e[4].id), e[4])) break;
+          if (e[1] === 'bombardShell' && ofx.shell?.(src, Number(e[2]), Number(e[3]), e[4])) break;
+        }
+        // [CUSTOM 2026-11-22] (owner: 帝国炮火先兆者's lock "becomes like this sometimes" — a red line from the drone instead
+        // of the light straight down onto the operator) a shell with its official projectile never falls back to the
+        // generic mortar: one met late (a frame behind) still drops for the rest of its flight
+        if (e[1] === 'bombardShell' && e[4]?.proj) {
+          const flight = Number(e[4].t) || 0;
+          if (late > 0 && late < flight) {
+            const src = e[4].id != null ? views.get(e[4].id) : null;
+            ofx.shell?.(src, Number(e[2]), Number(e[3]), { ...e[4], t: flight - late });
+          }
+          break;
+        }
+        // (the shooter may have died while its shell was in the air: matched by its id)
+        if (e[1] === 'bombard' && e[4]?.id != null && ofx.landed?.(views.get(e[4].id) || { id: e[4].id }, Number(e[2]), Number(e[3]))) break;
+        if (e[1] === 'lob') { if (!(late > 0) && e[4]?.proj) ofx.lob?.(views.get(e[4].id), Number(e[2]), Number(e[3]), e[4]); break; }
+        // [CUSTOM] (owner's request 2026-11-14) a keyed zone the sim ends early (引星棘刺 S2's unit when he is knocked out)
+        if (e[1] === 'zoneEnd') { ofx.zoneEnd?.(e[4]?.key ?? null); break; }
+        if (e[1] === 'zone' && e[4]?.id != null && !(late > 0) && ofx.zoneLanded?.(views.get(e[4].id), Number(e[2]), Number(e[3]), Number(e[4].dur ?? e[4].duration) || 0, e[4].key ?? null, e[4])) break;
+        // (fx 'ofx' at a spot / on another unit / looping / keyed, and 'shot': ofx place / shot — [CUSTOM] owner's request
+        // 2026-11-03, no fallbacks: the kits name the game's own effect instead of a generic one)
+        if (e[1] === 'ofx') {
+          if (!(late > 0)) {
+            const d = e[4] || {};
+            if (d.at === 'spot' || d.on != null || d.src != null || d.dur != null || d.key != null || Array.isArray(d.name)) ofx.place?.(Number(e[2]), Number(e[3]), d, (id) => views.get(id) || null);
+            else ofx.named?.(views.get(d.id), d.name);
+          }
+          break;
+        }
+        if (e[1] === 'shot') { if (!(late > 0)) ofx.shot?.(Number(e[2]), Number(e[3]), e[4], (id) => views.get(id) || null); break; }
+        if (e[1] === 'liberate' && e[4]?.id != null && !(late > 0) && ofx.liberate?.(views.get(e[4].id), e[4])) break;
+        // [CUSTOM] (owner's report 2026-11-15) 卷心籽 lit: its OnFire mode's flames (ofx enemyMode); its sound rides the fx (`sfx`)
+        if (e[1] === 'ignite' && e[4]?.id != null) { if (!(late > 0)) ofx.enemyMode?.(views.get(e[4].id), 'OnFire'); break; }
+        // [CUSTOM] (owner's report 2026-11-15) 萨卡兹王庭军精锐术师's 死亡之眼: the game's own channel and burst (ofx deathEye)
+        // [CUSTOM] (owner's report 2026-11-17: 黑云 eating the smaller drones and shooting had no effect of its own) its
+        // official effects (render/ofx battle.js devour / acfortShot / acfortAmmo; sim enemies/fly.js kitBlackCloud)
+        if (e[1] === 'beam' && e[4]?.kind === 'devour' && !(late > 0)
+          && ofx.devour?.(views.get(e[4].from), (e[4].prey || []).map((id) => views.get(id)).filter(Boolean), Number(e[4].dur) || 4, Number(e[4].delay) || 0)) break;
+        if (e[1] === 'beam' && e[4]?.kind === 'fireWeapon' && !(late > 0)
+          && ofx.acfortShot?.(views.get(e[4].from), views.get(e[4].to), Number(e[4].shot) || 0, Number(e[4].fly) || 0)) break;
+        if (e[1] === 'acfortAmmo') { ofx.acfortAmmo?.(views.get(e[4]?.id), !!e[4]?.on); break; }
+        if (e[1] === 'beam' && /^deathEye/.test(String(e[4]?.kind ?? ''))) {
+          const ph = e[4].kind === 'deathEye' ? 'start' : e[4].kind === 'deathEyeTick' ? 'tick' : e[4].burst ? 'burst' : 'end';
+          // [CUSTOM] (owner's report 2026-11-17: the beam never went away) the channel's end is state, not decoration: also
+          // when it comes late, and by the caster's id (its view may be gone already — the caster died)
+          if (ph === 'end' || ph === 'burst') ofx.deathEyeStop?.(e[4].from);
+          if (!(late > 0) && ofx.deathEye?.(views.get(e[4].from), views.get(e[4].to), ph)) break;
+        }
+        // [CUSTOM] (owner's report 2026-11-07) 假想敌：胄's ray and its arms' throw: the game's own (ofx helmLine / armLaunch)
+        if (e[1] === 'beam' && e[4]?.kind === 'helmRay' && !(late > 0) && ofx.helmLine?.(views.get(e[4].from), views.get(e[4].to))) break;
+        if (e[1] === 'charge' && e[4]?.kind === 'bladeDive' && !(late > 0) && ofx.armLaunch?.(views.get(e[4].id), Number(e[4].tx), Number(e[4].ty))) break;
+        // [CUSTOM] (owner's report 2026-11-02) 节日爵士乐手's fire channel: its official line and hit, else the generic beam
+        if (e[1] === 'beam' && e[4]?.kind === 'jazzFire' && !(late > 0)
+          && ofx.channelTick?.(views.get(e[4].from), views.get(e[4].to), 'projectile_enemy_cnvsax')) break;
+        // [CUSTOM] (owner's report 2026-11-02) “碎铳之簧” B's bouncing bullet: its official projectile, else the generic beam
+        if (e[1] === 'beam' && e[4]?.kind === 'springBullet' && !(late > 0)
+          && ofx.namedShot?.(views.get(e[4].from), views.get(e[4].to), 'projectile_enemy_actrpb')) break;
+        // [CUSTOM] (owner's report 2026-11-02) 寒檀 S2's icicle on its tile: the game's own (ofx reachedAt), else the generic blast
+        if (e[1] === 'iceSpike' && e[4]?.id != null && Number.isFinite(e[4]?.r) && !(late > 0)
+          && ofx.reachedAt?.(views.get(e[4].id) || battleView(e[4].id), Number(e[2]), Number(e[3]), heightAt(Number(e[3]), Number(e[2])))) break;
+        // [CUSTOM] (owner's report 2026-10-31) 灵知 S2's burst: its official cast and range effects (ofx skill / stock)
+        // stand for the generic blast
+        if (e[1] === 'frostNova' && e[4]?.id != null && ofx.enabled && ofx.stock?.has(e[4].id)) break;
+        // [CUSTOM] (owner's report 2026-10-31) 谢拉格's cold wind (no unit: the bond's field-wide gust): the game's own
+        // snow storm at the screen's centre, else the procedural blizzard (simFx)
+        if (e[1] === 'coldWind' && e[4]?.id == null && !(late > 0)) {
+          const R = camRect();
+          if (ofx.coldWind?.((R.c0 + R.c1) / 2, (R.r0 + R.r1) / 2, 0)) break;
+        }
+        // [CUSTOM 2026-12-08] (owner: "I think it has a standin explosion effect?") a 香槟炸弹 going off: its own attack's
+        // effects (ofx champagne) — not the generic blast
+        if (e[1] === 'explode' && e[4]?.consumed && e[4].id != null && !(late > 0)
+          && ofx.champagne?.(views.get(e[4].id) || null, e[4])) break;
+        // [CUSTOM] (user report 2026-10-25) a 望 piece set off: its official trigger / line / hit effects
+        if (e[1] === 'explode' && /^wang_[123]$/.test(String(e[4]?.skill ?? '')) && !(late > 0)
+          && ofx.wangTrap?.(Number(e[2]), Number(e[3]), heightAt(Number(e[3]), Number(e[2])), e[4], views)) break;
+        // [CUSTOM] (owner's request 2026-11-03) 异客 S3's storm and its strikes, 溯光星源 S2's links: their official effects
+        if (!(late > 0) && (e[1] === 'storm' || e[1] === 'lightning') && e[4]?.[e[1] === 'storm' ? 'id' : 'src'] != null
+          && ofx.pasngrStorm?.(views.get(e[1] === 'storm' ? e[4].id : e[4].src), e[1], Number(e[2]), Number(e[3]), e[4], (id) => views.get(id) || null)) break;
+        // [CUSTOM] (owner's report 2026-11-13) 歌蕾蒂娅 S3's whirlpool: its official effects (ofx gladyTornado)
+        if (!(late > 0) && (e[1] === 'tornado' || e[1] === 'tornadoPulse') && e[4]?.id != null
+          && ofx.gladyTornado?.(views.get(e[4].id), e[1], Number(e[2]), Number(e[3]), e[4])) break;
+        if (!(late > 0) && e[1] === 'link' && e[4]?.id != null && ofx.halo2Link?.(views.get(e[4].id), e[4].ids, (id) => views.get(id) || null, e[4].skill === 'skchr_halo2_3')) break;
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) an fx a kit marks `nofx`: the game's own effects stand for its
+        // drawing (it is still sent for its sound / clip / state) — nothing generic
+        if (e[4]?.nofx) break;
+        // [CUSTOM] (owner's request 2026-11-03: no fallback where the game has its own) an fx the game's own effects stand
+        // for — on an operator whose skill has official effects, or one of FX_COVERED_AT — draws nothing generic
+        if (!(late > 0) && ofx.covers?.(e[1], Number(e[2]), Number(e[3]), e[4], (id) => views.get(id) || null)) break;
+        if (!(late > 0)) fx.simFx(e[1], Number(e[2]), Number(e[3]), e[4]);
         break;
       }
       case 'layer': {
         const bondId = e[2], n = Number(e[3]) || 0;
         if (!(n > 0) || typeof bondId !== 'string') break;
+        // [CUSTOM 2026-11-22] the game's ball from the tile of what gained it (the sim's 5th field: [row, col]) to the
+        // bond bar (ofx/battle.js bondFly)
+        if (Array.isArray(e[4]) && Number.isFinite(e[4][0]) && Number.isFinite(e[4][1])) {
+          ofx.bondFly({ x: e[4][1], y: e[4][0], z: heightAt(e[4][0], e[4][1]) }, bondAnchorBoard);
+        }
         const k = bondId;
         const cur = layerPops.get(k);
         if (cur && now - cur.t < 0.8) { cur.n += n; break; }
@@ -1841,17 +2591,6 @@ export async function createFieldView(host, options = {}) {
     }
   }
 
-  function leakFlash(x, y) {
-    if (!stageRec) return;
-    const R = battleMeta?.rect || GEO.NORMAL_RECT;
-    let best = null, bd = Infinity;
-    for (let r = R.r0; r <= R.r1; r++) for (let c = R.c0; c <= R.c1; c++) {
-      if (tiles.tile(r, c).glyph !== 'E') continue;
-      const d = (r - y) ** 2 + (c - x) ** 2;
-      if (d < bd) { bd = d; best = [r, c]; }
-    }
-    if (best) { tiles.flashObjective(best[0], best[1]); board3d?.flashObjective(best[0], best[1]); }
-  }
 
   /** syncBattle's look-ahead: a queued `displace` fx ['fx', 'displace', x, y, { id }] starts that view's slide. */
   let slideAt = 0;
@@ -1861,8 +2600,41 @@ export async function createFieldView(host, options = {}) {
     const v = extra && extra.id != null ? views.get(extra.id) : null;
     // `dur`: the push / pull's 失衡 time in game seconds (battle/displacement.js) — the slide's length
     if (v && v.slideTo) v.slideTo(Number(e[2]), Number(e[3]), {
-      at: slideAt, ...(Number(extra.dur) > 0 ? { dur: Number(extra.dur) } : {}), keepFacing: extra.keepFacing === true,
+      at: slideAt, ...(Number(extra.dur) > 0 ? { dur: Number(extra.dur) } : {}), ...(Number(extra.full) > 0 ? { full: Number(extra.full) } : {}), ...(Number.isFinite(extra.n) ? { n: extra.n } : {}), keepFacing: extra.keepFacing === true,
+      ...(Number(extra.pull) > 0 && Number(extra.to) > 0 ? { pull: Number(extra.pull), to: Number(extra.to) } : {}),
     });
+  }
+  // the skill effects of a view (b.ev ['skill', id, on]); `resume`: a skill already running when this view came into
+  // sight — its running effects (aura, buffs, range) without the start burst
+  function skillFx(v, on, resume = false) {
+    v._skillFxOn = on;
+    if (!on) v._skillFlagSeen = false;
+    v._skillWait = null;
+    const custom = pluginFx.skill(v, on);
+    v.setSkill?.(on);
+    const o = ofx.skill(v, on, resume ? { resume: true } : undefined);
+    if (!custom || !on) fx.skill(v, on, { noBurst: resume || o.burst || custom, noAura: o.aura || custom });
+  }
+  // [CUSTOM] (owner's report 2026-11-06: switched to another player's field while 深靛 was mid-skill — her range's purple
+  // aura did not show) a skill already on when its field came into view (or whose start event this client never got)
+  // has the SKILL flag in the snapshots but no 'skill' event: once the flag has stood 0.4 s without one (an event a
+  // snapshot is ahead of comes in by then), its running effects start
+  const SKILL_RESUME_WAIT = 0.4;
+  // — and the other way: effects still on for a skill whose end this client never got (the flag seen on, then off as
+  // long) stop. (A passive never sets the flag and an instant cast may end before a snapshot shows it: neither is
+  // stopped here — only a skill whose flag this view saw.)
+  function resumeSkillFx(v, renderT) {
+    if (v.isEnemy || v.alive === false) { v._skillWait = null; return; }
+    const on = !!v.statuses?.has?.('skill');
+    if (on) v._skillFlagSeen = true;
+    // [CUSTOM 2026-11-24] (owner: "when pramanix faces up, her attack animation and turning back keeps cutting each other
+    // off") a boolean: with no skill seen yet `_skillFxOn` is undefined, `want` came out undefined, never === false, so
+    // every view re-ran skillFx(v, undefined) each SKILL_RESUME_WAIT — a "skill off" that turned an UP-facing operator
+    // whose Back model has no skill clip (初雪) round to the Front model for her Skill_End, then back, cutting her attacks
+    const want = !!(on || (v._skillFxOn && !v._skillFlagSeen));
+    if (want === !!v._skillFxOn) { v._skillWait = null; return; }
+    if (v._skillWait == null) { v._skillWait = renderT; return; }
+    if (renderT - v._skillWait >= SKILL_RESUME_WAIT) skillFx(v, want, want);
   }
   let renderT0Battle = null;   // game time of the first rendered battle frame (spawn puffs skip the initial wave)
   let downSeq = 0;             // syncBattle pass counter: a view still marked down after a pass left the `down` list
@@ -1885,6 +2657,7 @@ export async function createFieldView(host, options = {}) {
       if (!v) continue;
       if (!v._seen) { v._seen = true; v.fadeIn = 0; }
       syncView(v, presentation.sample(s), renderT);
+      resumeSkillFx(v, renderT);
     }
     // knocked-out operators waiting to redeploy (b.snap `down`, user playtest #4 item 9): their view stays on the
     // field knocked down under a redeploy ring (UnitView.setDown) — made on the spot for one already down when this
@@ -1914,7 +2687,7 @@ export async function createFieldView(host, options = {}) {
       if (sample.has(id) || v.down) continue;
       if (v._seen) {
         // left the snapshot: removed (leaked / hidden / died and its DIE window passed)
-        if (v.alive) { v.alive = false; v.dying = 0.25; v.dieDur = 0.25; }
+        if (v.alive) { if (typeof v.leave === 'function') v.leave(); else { v.alive = false; v.dying = 0.25; v.dieDur = 0.25; } }
       } else if (now - (v._born || now) > 8000) v.remove = true;
       else if (v.root) v.root.alpha = 0;
     }
@@ -1941,47 +2714,73 @@ export async function createFieldView(host, options = {}) {
   let impSlot = 0;
   let vp = { width: s0.width, height: s0.height };   // viewport (CSS px) of this frame: unit culling
   let culledCount = 0;
-  // Adaptive load level 0–3: a device that cannot hold the frame rate with the current work switches crowds to
-  // impostors earlier and animates small / far units at a lower rate (units.js); it steps back after a calm spell.
-  let loadLevel = 0, slowFor = 0, fastFor = 0;
-  function adaptLoad(dtRaw) {
-    if (!(dtRaw > 0) || dtRaw > 0.25 || globalThis.document?.hidden) return;
-    const busy = views.size + penViews.size > 8;
-    if (frameMs > 19.5 && busy) { slowFor += dtRaw; fastFor = 0; }
-    else if (frameMs < 17.6) { fastFor += dtRaw; slowFor = 0; }
-    if (slowFor > 1 && loadLevel < 3) { loadLevel++; slowFor = 0; fastFor = 0; impInterval = pickImpostorInterval(); }
-    else if (loadLevel > 0 && (fastFor > 6 * loadLevel || !busy && fastFor > 2)) { loadLevel--; fastFor = 0; impInterval = pickImpostorInterval(); }
-  }
+  // [CUSTOM] (owner's request 2026-11-24: no hidden cuts) the adaptive load level that cut animation rates and caps on a slow
+  // device is gone: every cost is a feature of 设置「画面预设」 (public/js/graphics.js), fixed by the player's choice.
   // Crowded fields render skeletons through staggered RenderTexture impostors (units.js): the interval grows with
   // the number of Spine units so the per-frame vertex work stays roughly constant (hysteresis: re-evaluated
   // every 30 frames). Prep and ordinary fields keep full-rate direct rendering.
   // Spine clipping masks (the eyelids on the current roster) each cost a stencil render-pass break (~2–5 ms of GPU on
   // tiled GPUs): kept only for a lone clipped skeleton at high quality; without them SpineActor hides the eyeball slots a
   // closed lid would cut (GitHub #177, spine.js _eyeMaskFallback)
+  // [CUSTOM 2026-11-30] (owner: "remove snapshots, anti aliasing, eye masks, shadows, waiting enemies half rate. Add the 2 togglables for effect and units") no longer the
+  // 眼部遮罩 setting: the masks for a lone clipped skeleton only (its former 'one', the 高 preset's)
   let clipAllowed = true;
   function pickClipping() {
     let n = 0;
     for (const v of views.values()) if (v.actor && v.actor.clipped && v.alive !== false) n++;
-    return settings.quality === 'high' && n <= 1;
+    return n <= 1;
   }
   function pickImpostorInterval() {
-    let n = 0;
-    for (const v of views.values()) if (v.actor && v.spineReady) n++;
-    const q = settings.quality;
-    const base = (q === 'low' ? 12 : q === 'medium' ? 26 : 44) / (1 + loadLevel);
-    if (n <= base) return 0;
-    // a struggling device (load level ≥ 2) may refresh a big crowd more rarely (10 Hz at worst)
-    return Math.min(loadLevel >= 2 ? 6 : 4, Math.max(2, Math.ceil(n / (base * 0.75))));
+    // [CUSTOM 2026-11-30] (owner: "remove snapshots, anti aliasing, eye masks, shadows, waiting enemies half rate. Add the 2 togglables for effect and units") no snapshots:
+    // every unit is drawn directly every frame (was 设置 快照 'half' / 'fast' / 'off'; on the owner's phone 'fast' cost
+    // 50–70 fps against 66–95 off, and GPU-skinned models are cheap to draw directly). A clipped skeleton still draws
+    // through the impostor atlas (render/units.js)
+    return 0;
   }
+  // [CUSTOM] (owner's report 2026-11-13) the frame meter `?perf=1` (perfHud.js) for a phone without developer tools
+  let perfHud = null, perfLast = 0, b3Ms = 0, unitsMs = 0, ofxMs = 0, battleMs = 0;
+  // [CUSTOM 2026-12-01] (owner: "Doing in game analysis is much easier") with the meter: the work outside the loop (network,
+  // interface), the posing, and the draw calls / uploads of both canvases (render/perfStats.js)
+  const perfCount = (on) => {
+    perfStatsOn(on);
+    if (!on) return;
+    try { countGl(app.renderer.gl); } catch { /* meter only */ }
+    try { countGl(board3d?.renderer?.getContext?.(), 'board3d'); } catch { /* meter only */ }
+    // ([CUSTOM 2026-12-02] owner: "Alright start" — the draw calls per layer of the field canvas: perfStats countLayer)
+    try {
+      const top = { backdrop, ...layers, drones: droneSlashes, ofx: ofxChar };
+      for (const [k, c] of Object.entries(top)) if (k !== 'occMask') countLayer(app.renderer, k, c);
+    } catch { /* meter only */ }
+  };
+  try { if (perfHudWanted()) { perfHud = new PerfHud(); perfCount(true); } } catch { perfHud = null; }
+  // (the settings switch: on / off at once)
+  const onPerf = (ev) => {
+    try {
+      if (ev?.detail && !perfHud) { perfHud = new PerfHud(); perfLast = 0; perfCount(true); }
+      else if (!ev?.detail && perfHud) { perfHud.destroy(); perfHud = null; perfCount(false); }
+    } catch { /* meter only */ }
+  };
+  globalThis.addEventListener?.('sp-perf', onPerf);
   function frame() {
     if (destroyed) return;
     const now = performance.now();
-    try { frameBody(now); } finally { cpuMs = cpuMs * 0.9 + (performance.now() - now) * 0.1; }
+    try { frameBody(now); } finally {
+      const spent = performance.now() - now;
+      cpuMs = cpuMs * 0.9 + spent * 0.1;
+      if (perfHud) {
+        try {
+          if (board3d && frameNo % 60 === 1) countGl(board3d.renderer?.getContext?.(), 'board3d');   // (a board made after the meter)
+          perfHud.frame({ at: now, gap: perfLast ? now - perfLast : 16.7, cpu: spent, b3: b3Ms, un: unitsMs, fx: ofxMs, px: renderMs, pxNow: renderLast, bt: battleMs, sb: sideBy.k, units: views.size + penViews.size,
+            dpr: Math.round((globalThis.devicePixelRatio || 1) * 100) / 100, w: app.renderer.width, h: app.renderer.height, ...takePerf() });
+        } catch { /* meter only */ }
+        perfLast = now;
+      }
+    }
   }
   function frameBody(now) {
     frameNo++;
+    watchCamera();   // ([CUSTOM 2026-11-26] the prep idle half rate: a camera change is activity)
     impSlot = 0;
-    ofx.frameStats();
     if (frameNo % 30 === 1) {
       impInterval = pickImpostorInterval(); clipAllowed = pickClipping();
       culledCount = 0;
@@ -1996,44 +2795,55 @@ export async function createFieldView(host, options = {}) {
     frame.playbackT = playbackT;
     if (dtRaw < 0.25) frameMs = frameMs * 0.9 + dtRaw * 1000 * 0.1;
     fps = 1000 / Math.max(1, frameMs);
-    adaptLoad(dtRaw);
     vp.width = Math.max(1, host.clientWidth || 1); vp.height = Math.max(1, host.clientHeight || 1);
     clock += dt;
     if ((globalThis.devicePixelRatio || 1) !== lastDpr) { lastDpr = globalThis.devicePixelRatio || 1; resize(); }
     try {
       const flying = !!camTo;
       stepCamera(now);
+      stepSideBy(now);
       // a drag under a still pointer follows a camera flight — the shop-collapsed zoom of a deploy (GitHub #602) starts
       // as the piece is picked up: the target tile and the dragged piece are judged again at the pointer
       if (flying && mode === 'prep' && drag.dragging) drag.refresh();
       if (board3d) {
         if (board3d.lost) onBoard3dLost();
+        else if (perfHud) { const t0 = performance.now(); board3d.render(cam, clock); b3Ms = performance.now() - t0; }
         else board3d.render(cam, clock);
       }
+      syncOcclusion();   // [CUSTOM 2026-11-27] (render/occlusion.js)
       tiles.project(cam);
       updateBackdrop(clock);
+      const tB0 = perfHud ? performance.now() : 0;
       if (mode === 'battle') {
         const renderT = interp.update(now / 1000);
         if (Number.isFinite(renderT)) {
+          // [CUSTOM] (owner's report 2026-11-14) the keyed zones glide on the snapshots' clock, which stops with the battle
+          if (!presentation.ended) ofx.zoneClock?.(renderT);
           processEvents(renderT);
-          const justEnded = presentation.update(renderT, interp.newestT, dt);
+          presentation.update(renderT, interp.newestT, dt);
           syncBattle(renderT);
           if (!presentation.ended) windUpAttacks(renderT);
-          // the official effects run on the battle clock (render time of the snapshots: 1× / 2×, still while paused); the
-          // skill effects' per-frame part reads the views' fresh sample (render/vfx/skillfx.js sync)
+          // [CUSTOM] skill projectiles the sim moves (赤刃明霄陈's dragon) as their official effects; the rest as drones
+          ofx.funnelCounts?.(interp.funnelsAt(renderT));   // [CUSTOM] how many drones each 驭械术师 has beside it
+          const drones = interp.dronesAt(renderT);
+          const flown = ofx.drones?.(drones, (id) => views.get(id) || battleView(id));
+          // [CUSTOM] (owner's request 2026-11-14: "use the game's now") 荒芜拉普兰德's wolves are only her official
+          // projectiles (ofx drones / wolfStrike): the baked wolf head, violet streak and claw tear of drones.js are no
+          // longer drawn for them, not even while her effects load
+          const rest = drones.filter((d) => !(flown && flown.has(d.key)) && d.kind === 'dragon');
+          droneLayer.update(rest, cam, presentation.step(dt));
+          // the plugin effects run on the battle clock (render time of the snapshots: 1× / 2×, still while paused)
           const gdt = presentation.ended ? dt : ofxPrevT == null ? 0 : Math.min(opts.playbackTime ? Infinity : 0.25, Math.max(0, renderT - ofxPrevT));
           ofxPrevT = renderT;
-          if (justEnded) { wiring.clear(); ofx.finish(); pluginFx.finish(); }
+          // [CUSTOM] (owner's request 2026-11-02) the units keep their state after the end: their looping plugin effects
+          // (a running skill's) go on too (upstream stopped them: pluginFx.finish)
           pluginFx.update(gdt);
-          if (!presentation.ended) { pluginFx.sync(views.values()); wiring.sync(views.values()); }
-          // [ASSUMED] Bound long-lived one-shots to two presentation seconds after completion.
-          if (presentation.ended && presentation.tail >= 2) { ofx.clear(); pluginFx.clear(); fx.clear(); }
-          if (ofx.active) {
-            if (!presentation.ended) wiring.tick();
-            if (opts.playbackTime) advanceEffectClock(ofx, gdt); else ofx.update(gdt);
-          }
+          if (!presentation.ended) pluginFx.sync(views.values());
+          // [CUSTOM] (owner's request 2026-11-02) the ended field stays as it is (battlePresentation.js): its effects are
+          // not cleared after two seconds any more
         }
       } else if (mode === 'prep') {
+        droneLayer.update(null, cam, dt);   // [CUSTOM] a battle's drones fade out with it
         for (const [key, pd] of pending) {
           if (now - pd.t > DROP_PENDING_MS) {
             pending.delete(key);
@@ -2042,6 +2852,12 @@ export async function createFieldView(host, options = {}) {
           }
         }
       }
+      if (perfHud) battleMs = performance.now() - tB0;   // ([CUSTOM 2026-12-01] events, snapshots, syncing the views, wind-ups)
+      // the field's clock: stopped once the battle has ended (the frozen field)
+      const fieldDt = mode === 'battle' ? presentation.step(dt) : dt;
+      // (赤刃明霄陈's dragon keeps its length once the battle has ended — its body stays put; every other trail runs on)
+      if (ofx.player) ofx.player.holdTrails = mode === 'battle' && presentation.ended;
+      const tU0 = perfHud ? performance.now() : 0;
       for (const [key, v] of views) {
         if (v._tween) {
           const tw = v._tween;
@@ -2050,24 +2866,49 @@ export async function createFieldView(host, options = {}) {
           v.x = tw.fx + (tw.tx - tw.fx) * k; v.y = tw.fy + (tw.ty - tw.fy) * k; v.z = tw.fz + (tw.tz - tw.fz) * k;
           if (tw.t >= 1) v._tween = null;
         }
-        v.update(dt, cam, clock);
+        // [CUSTOM 2026-11-26] the selected operator's slot row (view.setItemFocus): handed on when it changes or the view is new
+        if (v._focusGen !== itemFocusGen && typeof v.setItemFocus === 'function') { v._focusGen = itemFocusGen; const on = isItemFocus(key); v.setItemFocus(on, on ? itemSrange : null); }
+        v.update(fieldDt, cam, clock);
         if (v.remove) { dropView(key); if (mode === 'battle') gone.add(key); }
       }
       if (!penHidden) for (const v of penViews.values()) v.update(dt, cam, clock);
       if (leader && !leaderHidden) leader.view.update(dt, cam, clock);
+      const tU1 = perfHud ? performance.now() : 0;
+      // [CUSTOM] official effects after the units: an effect held on a bone (夕 S3's blade glow on her sword) follows
+      // this frame's pose — updated before them it trailed the sword by a frame, far off in a fast swing (user report
+      // 2026-10-17)
+      if (mode === 'battle' || mode === 'prep') {
+        // (owner's report 2026-11-06) the 沼泽 tiles' own effect; our sludge sheet steps aside while it plays
+        ofx.mireTiles(stageRec);
+        if (board3d && board3d.mireFx !== !!ofx.enabled) board3d.setMireFx(ofx.enabled);
+        // (owner 2026-11-26) the blowers' own airflow (the game's tile_wind_01): our streaks step aside while it plays
+        tiles.officialWind = ofx.blowerWind(tiles.blowers.filter((b) => (b.dev?.rangeTiles || [[b.row, b.col]]).some(([r, c]) => tiles.tile(r, c)?.drawn)));
+        ofx.stealthFx(views.values(), stageRec);   // (owner's report 2026-11-06) each unit's own 隐匿 / 迷彩 effect (2026-11-25: and the 排气格栅's)
+        ofx.goldenFx(views.values());    // (owner's report 2026-11-07) the elite pieces' golden shimmer in preparation
+        ofx.wolfHeadsFx(views.values()); // (owner 2026-12-01) 伺夜's 狼群: a spectral head per 狼影 beyond the wolf
+        ofx.airflowFx(views.values());   // (owner 2026-11-26) 气流's ATK up / down marks over the operators in a blower's lane
+        ofx.effectBodies(views.values()); // (owner's report 2026-11-07) units drawn as an effect only (刺胄之弹)
+        ofx.candleFx(views);              // [CUSTOM 2026-12-09] (owner: "Entelechias candle didn't show") 隐德来希's 心烛: her effects
+        ofx.moteFx(views.values());       // (owner's report 2026-11-08) 魔王's 「微尘」: her talent's mote balls circling her
+        ofx.flagFx(views.values());       // (owner's report 2026-11-07) 斩胄之剑 / 破胄之锤's invincible ribbon at rest
+        ofx.update(fieldDt, cam);
+      }
+      const tU2 = perfHud ? performance.now() : 0;
       tiles.update(dt);
-      fx.update(dt);
+      fx.update(fieldDt);
       stepClipBounds();
       impostors.flush();
+      for (const h of halfLayers) h.update(app.screen.width, app.screen.height);   // ([CUSTOM 2026-11-26] halfFx)
+      if (perfHud) { unitsMs = tU1 - tU0; ofxMs = tU2 - tU1; }
     } catch (err) {
       if (!frame.warned) { frame.warned = true; console.error('[render] frame failed', err); }
     }
   }
   app.ticker.add(frame);
   // render-cost probe (PIXI renders at UPDATE_PRIORITY.LOW = -25)
-  let renderT0 = 0, renderMs = 0;
+  let renderT0 = 0, renderMs = 0, renderLast = 0;
   const preRender = () => { renderT0 = performance.now(); };
-  const postRender = () => { if (renderT0) renderMs = renderMs * 0.9 + (performance.now() - renderT0) * 0.1; };
+  const postRender = () => { if (renderT0) { renderLast = performance.now() - renderT0; renderMs = renderMs * 0.9 + renderLast * 0.1; } };
   app.ticker.add(preRender, null, -24);
   app.ticker.add(postRender, null, -26);
 
@@ -2075,6 +2916,7 @@ export async function createFieldView(host, options = {}) {
 
   function resize() {
     if (destroyed) return;
+    rectCache = null;
     const sz = size();
     const res = dpr();
     if (app.renderer.resolution !== res) app.renderer.resolution = res;
@@ -2090,6 +2932,16 @@ export async function createFieldView(host, options = {}) {
     ro = new ResizeObserver(() => resize());
     setupCleanup.push(() => ro.disconnect());
     ro.observe(host);
+  }
+  // [CUSTOM 2026-11-25] (owner: "the first time operator is clicked, frame drop … find the reason") the canvas's page box,
+  // kept until the page lays out anew (a resize, a scroll, the host's size): the underframe asked for it (tileScreen) while
+  // the operator card was being built, which forced the browser to lay out the half-built card mid-render — the card's
+  // first layout (its fonts' first text shaping included) ran twice in that frame
+  const dropRect = () => { rectCache = null; };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', dropRect, { passive: true });
+    window.addEventListener('scroll', dropRect, { passive: true, capture: true });
+    setupCleanup.push(() => { window.removeEventListener('resize', dropRect); window.removeEventListener('scroll', dropRect, { capture: true }); });
   }
   // a DPR change without a size change (window dragged to another monitor, zoom) must re-rasterise too; polled
   // per frame because not every browser fires a resize / matchMedia change for it
@@ -2109,9 +2961,7 @@ export async function createFieldView(host, options = {}) {
     loadShadow();
     loadMountains();
     if (pluginFx.source !== assets.manifest?.fx) {
-      pluginFx.refresh(); ofx.clear(); wiring.clear(); wiring.idx = null;
-      ofx.pool.clear(); ofx.warmQueue.length = 0; ofx.glr?.dropTextures();
-      ofx.lib.reloadPlugins().then(() => { if (!destroyed) { syncOfficialFx(); wiring.ready(); } });
+      pluginFx.refresh();
     }
     if (mode === 'prep' && lastPrep) setPrep(lastPrep.ps, lastPrep.o);
     for (const v of views.values()) v.retryAssets?.();
@@ -2121,6 +2971,9 @@ export async function createFieldView(host, options = {}) {
   const offAssets = typeof assets.onChange === 'function' ? assets.onChange(onAssets) : null;
   setupCleanup.push(() => offAssets?.());
   const onVisible = () => {
+    // [CUSTOM 2026-12-02] (owner: "Maybe related to switching apps?") sent to the background mid-press, the press's up never
+    // comes: it is let go of here, so the next tap is taken (drag.js pointerDown)
+    if (!destroyed && globalThis.document?.visibilityState === 'hidden') { pendingPip = null; drag.reset(); return; }
     if (destroyed || globalThis.document?.visibilityState !== 'visible') return;
     retryBoard();
     if (assets.loaded === false && typeof assets.ready === 'function') assets.ready();
@@ -2140,6 +2993,9 @@ export async function createFieldView(host, options = {}) {
     setMe,
     setSkins,
     setCamera,
+    setSideBy,
+    /** The side-by blend shown now (0…1) and its side. */
+    sideBy: () => ({ k: sideBy.k, to: sideBy.to, dir: sideBy.dir }),
     setPrep,
     replayDeploys,
     /** Enemy preview pen: a list in m.private.nextEnemies shape, or null to empty it (setPrep does this itself). */
@@ -2148,11 +3004,15 @@ export async function createFieldView(host, options = {}) {
     finishBattle() { if (!destroyed && mode === 'battle') presentation.finish(); },
     pushSnapshot,
     pushEvents,
+    /** [CUSTOM] fn(events) | null: given each batch of battle events as the board plays it (render clock). */
+    setEventSink(fn) { eventSink = typeof fn === 'function' ? fn : null; },
     /**
      * Client-side combat glue (DESIGN §14): battle frames come from the local simulation (public/js/battle/runner.js)
      * every animation frame instead of the network, so the render clock trails them by ~2 frames (not the 100 ms
      * jitter buffer) and runs at the battle's game speed. `{ on: false }` restores the network settings.
      */
+    /** [CUSTOM] Game seconds per real second of the battle clock (the audio's bank delays follow it). */
+    battleRate() { return mode === 'battle' ? interp.rate : interp.defaultRate; },
     setLocalFeed(o) {
       const on = !!(o && o.on);
       const speed = Number(o && o.speed) > 0 ? Number(o.speed) : 2;
@@ -2192,9 +3052,26 @@ export async function createFieldView(host, options = {}) {
       // a view built this frame is placed by its first update: before that its screen record is still (0, 0)
       if (!v || v.destroyed || !v.placed) return null;
       const b = v.bounds();
-      const r = canvas.getBoundingClientRect();
+      const r = canvasRect();
       const left = r.left + b.x, top = r.top + b.y;
       return { left, top, right: left + b.width, bottom: top + b.height, width: b.width, height: b.height, x: left, y: top };
+    },
+    /**
+     * [CUSTOM 2026-11-22] A bond gained layers from prep piece `uid` (m.layer's uid: a garrison's 驻守 gain): the game's
+     * ball flies from it to the bond bar (ofx/battle.js bondFly). → false when it is not on the field / bench here;
+     * [CUSTOM 2026-11-25] true when it is, even with the effects off (screens/game.js plays the stack sound then: the
+     * game's sound goes with the tile, not with the effect being drawn).
+     */
+    bondFly(uid, onEmit = null) {
+      if (destroyed || (mode !== 'prep')) return false;
+      const v = views.get('p:' + uid);
+      if (!v || v.destroyed || !Number.isFinite(v.x)) return false;
+      // [CUSTOM 2026-11-26] `onEmit`: the stack sound, played as the ball is created (ofx/battle.js bondFly) — at once with
+      // the effects off
+      if (!ofx.bondFly({ x: v.x, y: v.y, z: v.z || 0 }, bondAnchorBoard, onEmit) && typeof onEmit === 'function') {
+        try { onEmit(); } catch { /* cosmetic */ }
+      }
+      return true;
     },
     pieceArt(uid) {
       let v = views.get('p:' + uid);
@@ -2213,7 +3090,7 @@ export async function createFieldView(host, options = {}) {
       // place there (the same rule as the highlights, render/prepfield.js tilesToDisp)
       if (mode === 'prep' && prepXf !== IDENTITY && !tilesToDisp(prepXf, [[row, col]]).length) return null;
       const z = heightAt(d.row, d.col);
-      const r = canvas.getBoundingClientRect();
+      const r = canvasRect();
       const c = cam.project(d.col, d.row, z);
       if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.y)) return null;
       const corner = (dx, dy) => { const p = cam.project(d.col + dx, d.row + dy, z); return [r.left + p.x, r.top + p.y]; };
@@ -2223,9 +3100,30 @@ export async function createFieldView(host, options = {}) {
      * True when the view itself stripes range previews ('facing' / 'selRange' / 'range' groups) under the units (the 2D
      * board): the direction wheel then needs no striped overlay of its own (it would cover the units).
      */
-    stripesUnder() { return !destroyed && !board3d; },
+    stripesUnder() { return !destroyed; },
     /** Where the prep pieces are shown: { kind: 'board'|'bossPrep', side: 'L'|'R', mirror } (render/prepfield.js). */
     prepField() { return { kind: prepXf.kind, side: prepXf.side, mirror: prepXf.mirror }; },
+    /**
+     * [CUSTOM 2026-11-26] (owner: "For items equipped by operator, make them non tappable. When the operator is tapped, that's
+     * when the item is tappable … Third slot is skill range icon") the operator the player tapped (its underframe / card
+     * open): `focus` { uid } an own piece, { uid, mapChar: true } a read-only map character, { unitId } a battle /
+     * teammate unit, null none. Only its equipped-item plates take presses ('itemClick'); `srange` { on, icons: { on, off } }
+     * puts the skill-range toggle in its row's third slot ('skillRangeClick'), null none (render/units.js _layoutSlots).
+     */
+    setItemFocus(focus, srange = null) {
+      const f = focus && (focus.unitId != null || Number.isInteger(focus.uid))
+        ? { uid: Number.isInteger(focus.uid) ? focus.uid : null, unitId: focus.unitId ?? null, mapChar: focus.mapChar === true } : null;
+      const sr = f && srange ? { on: !!srange.on, icons: srange.icons ? { on: srange.icons.on || null, off: srange.icons.off || null } : null } : null;
+      if (JSON.stringify([f, sr]) === JSON.stringify([itemFocus, itemSrange])) return;
+      itemFocus = f; itemSrange = sr; itemFocusGen++;
+    },
+    /** [CUSTOM 2026-11-27] What of the focused operator's slot row is under a client point: 'item' | 'srange' | 'empty' |
+     *  null (screens/game.js: a press there keeps the selection and the card, like the underframe's buttons) */
+    itemSlotAtClient(clientX, clientY) {
+      if (destroyed || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
+      const p = canvasPoint({ clientX, clientY });
+      return focusSlotAt(p.x, p.y)?.kind || null;
+    },
     holdPiece(uid, tile) {
       if (destroyed || !Number.isInteger(uid)) return false;
       if (!tile || !Number.isInteger(tile.row) || !Number.isInteger(tile.col)) { held.delete(uid); return true; }
@@ -2249,7 +3147,7 @@ export async function createFieldView(host, options = {}) {
     },
     setSettings(s) {
       if (!s || typeof s !== 'object') return;
-      const q = settings.quality;
+      const g0 = gfxOf(settings), scale0 = settings.resolution;
       if (typeof s.damageNumbers === 'boolean') settings.damageNumbers = s.damageNumbers;
       if (typeof s.officialDamageNumbers === 'boolean') settings.officialDamageNumbers = s.officialDamageNumbers;
       if (typeof s.ammoEnergyCount === 'boolean') settings.ammoEnergyCount = s.ammoEnergyCount; // the units read it every frame (ctx.settings)
@@ -2259,11 +3157,34 @@ export async function createFieldView(host, options = {}) {
         settings.otherSkins = s.otherSkins;
         refreshSkins();
       }
-      if (s.quality === 'high' || s.quality === 'medium' || s.quality === 'low') settings.quality = s.quality;
-      if (typeof s.officialFx === 'string' && s.officialFx !== settings.officialFx) { settings.officialFx = s.officialFx; syncOfficialFx(); }
-      if (q !== settings.quality) { board3d?.setQuality?.(settings.quality); resize(); }
+      // 设置「省电模式」 and its neighbours / 「渲染分辨率」 (public/js/graphics.js): the units, the effects and the HUD read
+      // settings.gfx every frame; what was built from it is redone here (the board, the effects' switches, the resolution).
+      if (s.gfx && typeof s.gfx === 'object') settings.gfx = s.gfx;
+      else if (typeof s.officialFx === 'string') {   // (the old 官方特效 switch of the studio console: only its stack rule since 2026-12-06)
+        settings.gfx = { ...g0, fxStacking: s.officialFx === 'lite' };
+      }
+      if (typeof s.powerSaver === 'boolean') settings.powerSaver = s.powerSaver;
+      if (s.resolution > 0) settings.resolution = s.resolution;
+      const g = gfxOf(settings);
+      if (g.fxStacking !== g0.fxStacking || g.liteFx !== g0.liteFx) syncOfficialFx();
+      if (g.gpuAccel !== g0.gpuAccel || g.cpuThreads !== g0.cpuThreads) applyGpuFeatures();   // [CUSTOM 2026-11-30]
+      if (g.board3d !== g0.board3d && boardPref === 'auto') view.setBoardMode(g.board3d === false ? '2d' : '3d').catch(() => {});
+      if (g.halfFx !== g0.halfFx) syncHalfFx();
+      if (g.boardAnim !== g0.boardAnim) { try { board3d?.setAnimMode?.(g.boardAnim); } catch { /* cosmetic */ } }
+      if (g.boardCache !== g0.boardCache) { try { board3d?.setReuse?.(g.boardCache !== false); } catch { /* cosmetic */ } }   // [CUSTOM 2026-12-06]
+      if (settings.resolution !== scale0) resize();
     },
     resize,
+    /** [CUSTOM 2026-11-26] A dialog covers the field (screens/game.js): draw it at COVER_SCALE of its resolution, or back. */
+    setCovered(on) {
+      const k = on ? COVER_SCALE : 1;
+      if (destroyed || k === coverScale) return;
+      coverScale = k;
+      resize();
+      // ([CUSTOM 2026-11-26] owner: "when the settings opens up, the map turns black for a moment") a resized WebGL canvas is
+      // cleared, and the next frame waited for the held field's turn: both canvases are drawn again at once
+      try { frame(); app.render(); } catch { /* the next frame draws it */ }
+    },
     /** Dev / settings: switch the board layer ('3d' loads three.js + the art when available; '2d' = atlas board). */
     async setBoardMode(m) {
       if (destroyed) return false;
@@ -2277,6 +3198,9 @@ export async function createFieldView(host, options = {}) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      if (perfHud) perfStatsOn(false);   // ([CUSTOM 2026-12-01] the next field view counts again with its own canvases)
+      perfHud?.destroy();
+      globalThis.removeEventListener?.('sp-perf', onPerf);
       try { ro?.disconnect(); } catch { /* ignore */ }
       try { offAssets?.(); } catch { /* ignore */ }
       globalThis.document?.removeEventListener?.('visibilitychange', onVisible);
@@ -2293,7 +3217,8 @@ export async function createFieldView(host, options = {}) {
       clearPen();
       holdScene(false); // no scene any more: the quiet budget may free the skeletons (lobby / room / result)
       try { fx.destroy(); } catch { /* ignore */ }
-      try { ofx.destroy(); } catch { /* ignore */ }
+      try { ofx.clear(); } catch { /* ignore */ }
+      try { ofx.player.destroy(); } catch { /* ignore */ }   // ([CUSTOM 2026-12-02] the effects' worker and stream go with the view)
       pluginFx.destroy();
       try { tiles.destroy(); } catch { /* ignore */ }
       try { impostors.destroy(); } catch { /* ignore */ }
@@ -2307,20 +3232,38 @@ export async function createFieldView(host, options = {}) {
     },
     stats() {
       return {
-        fps: Math.round(fps * 10) / 10, frameMs: Math.round(frameMs * 100) / 100, cpuMs: Math.round(cpuMs * 100) / 100, renderMs: Math.round(renderMs * 100) / 100, mode, units: views.size, impostor: impInterval, impostorAtlas: { ...impostors.stats }, boardArt: !!tiles.atlas.art,
+        fps: Math.round(fps * 10) / 10, frameMs: Math.round(frameMs * 100) / 100, cpuMs: Math.round(cpuMs * 100) / 100, renderMs: Math.round(renderMs * 100) / 100, mode, units: views.size, impostor: impInterval, impostorAtlas: { ...impostors.stats }, boardArt: tiles.artInUse,
         board3d: board3d ? { on: true, ...board3d.stats(), losses: recover.count } : { on: false, error: board3dError, recovering: !!recover.timer, losses: recover.count },
-        pen: penViews.size, penHidden, prepField: prepXf.kind === 'bossPrep' ? prepXf.side : null, lod: loadLevel, culled: culledCount,
-        ...fx.counts, officialFx: ofx.stats(), spine: assets.spine?.stats ? assets.spine.stats() : null, renderT: interp.renderT, rate: interp.rate,
-        buffered: interp.size, camera: cam.params(),
+        pen: penViews.size, penHidden, prepField: prepXf.kind === 'bossPrep' ? prepXf.side : null, powerSaver: settings.powerSaver ?? null, culled: culledCount,
+        ...fx.counts, spine: assets.spine?.stats ? assets.spine.stats() : null, renderT: interp.renderT, rate: interp.rate,
+        buffered: interp.size, camera: cam.params(), leak: leakStats(), gpuSkin: gpuSkinStats(), poseWorker: poseRemote().stats(),
       };
+    },
+    /**
+     * [CUSTOM 2026-11-29] (owner: "moving model rendering to GPU. See if performance/heat improves on phone") the unit
+     * models drawn by the GPU (render/gpuSkin.js) on / off, live — each model follows at its next pose — and kept for the
+     * rest of the page (the kept choice is 设置「画面预设」 GPU蒙皮). No argument: the state.
+     */
+    gpuSkin(on) {
+      if (on === undefined) return gpuSkinStats();
+      GPU_SKIN.enabled = !!on;   // ([CUSTOM 2026-11-30] this page only: the setting is 设置「画面预设」 GPU蒙皮)
+      return gpuSkinStats();
+    },
+    /**
+     * [CUSTOM 2026-12-01] (owner: "Deform GPU go") a dev hook: the models' deform keyframes blended by the GPU
+     * (render/gpuSkin.js GPU_SKIN.deform) on / off for this page, live — off: blended on the CPU as before r641.
+     */
+    gpuDeform(on) {
+      if (on !== undefined) GPU_SKIN.deform = !!on;
+      return gpuSkinStats();
     },
     get mode() { return mode; },
     /** Dev hooks (demo / tests). */
     debug: {
-      app, get cam() { return cam; }, get board3d() { return board3d; }, tiles, views, penViews, get leader() { return leader; }, interp, fx, ofx, wiring, ctx, drag, get camKind() { return viewKind(camKind, camOpts); },
+      app, get cam() { return cam; }, get board3d() { return board3d; }, tiles, views, penViews, get leader() { return leader; }, interp, fx, ofx, ctx, drag, get camKind() { return viewKind(camKind, camOpts); },
       promotions, landings, get replaying() { return !!replayTimer; },
       // picking (render/pick.js) at canvas px: the prep piece / battle view / pen view there, the ground tile under it
-      pick: { pieceAt, mapCharAt, battleUnitAt, penUnitAt, groundTile },
+      pick: { pieceAt, mapCharAt, battleUnitAt, penUnitAt, groundTile, solidTile: (x, y) => pickTileSolid(cam, x, y, heightAt, tiles.levels) },
     },
   };
   // All teardown dependencies now exist. Aborting during either asset wait immediately releases
@@ -2341,4 +3284,41 @@ export async function createFieldView(host, options = {}) {
     }
     throw err;
   }
+}
+
+// [CUSTOM 2026-11-29] (see rotateBatchPools(P) in createApp) PIXI's BatchRenderer keeps one pool of packed geometries, reused from flush 0
+// every frame (onPrerender resets _flushId); here each renderer cycles through BATCH_FRAMES pools, one per frame.
+const BATCH_FRAMES = 3;
+export function rotateBatchPools(P) {
+  const BR = P && P.BatchRenderer;
+  if (!BR || !BR.prototype || BR.prototype._spRotating) return false;
+  const orig = BR.prototype.onPrerender;
+  if (typeof orig !== 'function') return false;
+  BR.prototype._spRotating = true;
+  BR.prototype.onPrerender = function () {
+    orig.call(this);
+    try {
+      if (!this._packedGeometries || typeof this.geometryClass !== 'function') return;
+      let sets = this._spPools;
+      if (!sets) sets = this._spPools = { i: 0, list: [{ g: this._packedGeometries, n: this._packedGeometryPoolSize }] };
+      const cur = sets.list[sets.i];
+      cur.g = this._packedGeometries; cur.n = this._packedGeometryPoolSize;
+      sets.i = (sets.i + 1) % BATCH_FRAMES;
+      let next = sets.list[sets.i];
+      if (!next) next = sets.list[sets.i] = { g: [new this.geometryClass(), new this.geometryClass()], n: 2 };
+      this._packedGeometries = next.g; this._packedGeometryPoolSize = next.n;
+    } catch { /* keep PIXI's own pool */ }
+  };
+  const origDestroy = BR.prototype.destroy;
+  BR.prototype.destroy = function () {
+    const sets = this._spPools;
+    if (sets) for (let k = 0; k < sets.list.length; k++) {
+      const set = sets.list[k];
+      if (!set || set.g === this._packedGeometries) continue;
+      for (let j = 0; j < set.n; j++) try { set.g[j]?.destroy(); } catch { /* gone */ }
+    }
+    this._spPools = null;
+    return origDestroy.call(this);
+  };
+  return true;
 }

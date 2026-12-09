@@ -47,7 +47,15 @@ for (const key of PRISONERS) {
     h.b.on('beforeAttack', (c) => { if (c.attacker === e) formAt.push(e.form ?? null); }, { priority: -100 });
     const aspdAt = [];
     h.b.on('attack', (c) => { if (c.attacker === e) aspdAt.push(e.s.aspd); }, { priority: -100 });
-    assert.ok(h.runUntil(() => e.stats.attacks >= times + 1, 120), 'attacks');
+    const tStrike = [];
+    h.b.on('beforeAttack', (c) => { if (c.attacker === e) tStrike.push(h.b.time); }, { priority: -100 });
+    let tFreed = null, tSwing = null, swingN = 0, wasSwing = false;
+    assert.ok(h.runUntil(() => {
+      if (e.swing && !wasSwing && ++swingN === times) tSwing = h.b.time;
+      wasSwing = !!e.swing;
+      if (tFreed == null && e.form === 'liberty') tFreed = h.b.time;
+      return e.stats.attacks >= times + 1;
+    }, 120), 'attacks');
     assert.deepEqual(formAt.slice(0, times + 1), [...Array(times - 2).fill(null), 'warning', 'liberty', 'liberty']);
     const dealt = hits();
     for (let i = 0; i < times - 1; i++) assert.equal(dealt[i], base, `confined hit ${i + 1}`);
@@ -57,6 +65,12 @@ for (const key of PRISONERS) {
     assert.equal(aspdAt[times - 1], 100, 'freed from attack ' + times);
     const forms = fxOf(h, e.id).filter((f) => f[4] && Object.hasOwn(f[4], 'form')).map((f) => [f[1], f[4].form]);
     assert.deepEqual(forms, [['phase', 'warning'], ['liberate', 'liberty']], 'the two mode changes reach the client');
+    // (owner's report 2026-11-05) freed as the times-th attack's swing STARTS — its effects come with the wind-up, not
+    // at the impact — with the game's 解放 sound bank
+    const lib = fxOf(h, e.id).find((f) => f[1] === 'liberate');
+    assert.equal(lib[4].sfx, 'battle.ON_BUFF_START.enemy_liberty[state]');
+    assert.ok(tFreed != null && tStrike[times - 1] != null && tStrike[times - 1] - tFreed > 0.05, `freed ${tFreed} s, ${times}th strike ${tStrike[times - 1]} s: freed at its swing's start`);
+    assert.ok(tSwing != null && Math.abs(tFreed - tSwing) <= 0.05, `freed with the swing (${tFreed} vs ${tSwing})`);
     assert.equal(unitInfo(e).form, 'liberty', 'a view built later draws it freed');
     checkInvariants(h.b);
     assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));

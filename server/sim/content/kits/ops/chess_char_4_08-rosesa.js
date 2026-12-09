@@ -13,7 +13,9 @@ export default withDefaults({
     const scale = num(bb['attack@damage_scale'], 0.8), fin = num(bb['attack@final_duration'], 5), iv = Math.max(0.1, num(bb['attack@interval'], 1));
     return {
       skill: { kind: 'duration', heal: true, mods: { batPct: batFlat(def, bb.base_attack_time) },
-        onStart({ battle, unit }) { battle.fx('saltWard', { x: unit.x, y: unit.y, id: unit.id }); } },
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S2 effect stands for the generic ward: her
+        // skill buff rosesa_s_2[switch] → rosesa_skill_02_buff_01 (bindings skchr_rosesa_2, played by ofx skill())
+        onStart({ battle, unit }) { battle.fx('saltWard', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); } },
       talents: [{ install(battle, unit) { // 最好的草药医生: own ATK −5 %, operators in range receive +15 % healing
         battle.addBuff(unit, { key: 'rosesa:t1', mods: { atkPct: num(t0.atk, -0.05) }, persist: true, allowDead: true });
         whileDeployed(battle, unit, AURA, () => {

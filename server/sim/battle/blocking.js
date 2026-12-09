@@ -4,6 +4,7 @@
 
 import { ROWS, COLS, BLOCK_RADIUS_SQ, STEALTH_RESTORE } from '../constants.js';
 import { canTargetEnemy, stealthOffKey } from '../targeting.js';
+import { hypot } from '../detmath.js';
 
 export class BattleBlocking {
   /**
@@ -48,8 +49,59 @@ export class BattleBlocking {
     e.blockedBy = u;
     u.blocking.push(e);
     e.moving = false;
+    if (this.flags.blockPushBack !== false) this._placeBlocked(e, u);
     if (this._hooks.blocked) this.emit('blocked', { blocker: u, enemy: e });
     return true;
+  }
+
+  /**
+   * Where a newly blocked enemy goes — the game's own rule (GameAssembly: Character._AddBlockee →
+   * BlockBalancer.CalculateBlockOffset → Enemy.RegisterBlocker → _MoveToBlockPosition; user request 2026-10-17), for every
+   * block (contact, a freed slot, a deployment onto it):
+   * 1. the offset from the blocker's centre to the enemy, at least MIN_BLOCK_DIST_TO_TAREGT (0.5 tile) long — a nearer one
+   *    is set out to 0.5 the way it lies; one exactly on the centre has no way and stays;
+   * 2. when that spot is within 0.1 tile (MIN_DIST_BTW_BLOCKEES) of another enemy the blocker holds, its way turns aside:
+   *    each held enemy within 0.4 (CLOSE_DIST_BTW_BLOCKEERS) pushes it off by (0.4 − distance) × 50 along their line (one
+   *    within 0.1: a unit push square to its own way from the blocker), the sum's unit vector × 0.2
+   *    (MERGE_FACTOR_OF_SEPARATION) is added to the way, the distance kept;
+   * 3. it slides there in 0.2 s (BLOCKING_TWEEN_DURATION) — ai.js updateEnemy moves it (`blockSlide`) [ASSUMED: linear;
+   *    the game's tween easing is not read]. Flyers too: the game makes no exception.
+   */
+  _placeBlocked(e, u) {
+    const ux = u.x, uy = u.y;
+    let dx = e.x - ux, dy = e.y - uy;
+    const MIN = 0.5;
+    const d0 = hypot(dx, dy);
+    if (d0 < MIN) {
+      if (d0 > 1e-6) { dx = (dx / d0) * MIN; dy = (dy / d0) * MIN; } else { dx = 0; dy = 0; }
+    }
+    const px = ux + dx, py = uy + dy;
+    const others = u.blocking.filter((o) => o !== e && o.alive);
+    const spot = (o) => (o.blockSlide ? [o.blockSlide.x1, o.blockSlide.y1] : [o.x, o.y]);   // its stable block position
+    if (others.some((o) => { const [qx, qy] = spot(o); return (px - qx) ** 2 + (py - qy) ** 2 < 0.01; })) {
+      let sx = 0, sy = 0;
+      for (const o of others) {
+        const [qx, qy] = spot(o);
+        const vx = px - qx, vy = py - qy, d2 = vx * vx + vy * vy;
+        if (d2 < 0.01) {
+          // on top of it: square to that enemy's way from the blocker
+          const wx = qy - uy, wy = -(qx - ux), wl = hypot(wx, wy);
+          if (wl > 1e-9) { sx += wx / wl; sy += wy / wl; }
+        } else if (d2 < 0.16) {
+          const dl = Math.sqrt(d2), k = (0.4 - dl) * 50 / dl;
+          sx += vx * k; sy += vy * k;
+        }
+      }
+      const sl = hypot(sx, sy);
+      if (sl > 1e-5) { sx = (sx / sl) * 0.2; sy = (sy / sl) * 0.2; } else { sx = 0; sy = 0; }
+      const len = hypot(dx, dy), nx = dx + sx, ny = dy + sy, nl = hypot(nx, ny);
+      if (nl > 1e-9) { dx = (nx / nl) * len; dy = (ny / nl) * len; }
+    }
+    const tx = ux + dx, ty = uy + dy;
+    if (Math.abs(tx - e.x) < 1e-9 && Math.abs(ty - e.y) < 1e-9) return;
+    e.blockSlide = { x0: e.x, y0: e.y, x1: tx, y1: ty, t: 0, dur: 0.2, by: u };
+    if (e.route) e.route.pts = null;
+    this.fx('displace', { x: tx, y: ty, id: e.id, dur: 0.2, keepFacing: true });
   }
 
   /**

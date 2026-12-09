@@ -38,7 +38,9 @@ const fill = (u) => u.skill.gainSp(u.skill.spCost * u.skill.maxCharges + 1, 'tes
 // =================================================================================================================
 // #15 skill ranges
 
-test('#15 德克萨斯 S2 剑雨 (skill range 13 tiles, attack range 2): an enemy entering the skill range casts it — no attack, stealthed ones count', () => {
+// [CUSTOM 2026-11-23] (owner: "Invisible enemies should not cause operators to use skills") an unseen 隐匿 enemy no longer
+// counts (the official wording "无视其不可选中" does); revealed, it does (test/sim/custom-stealth-skill-trigger.test.js)
+test('#15 德克萨斯 S2 剑雨 (skill range 13 tiles, attack range 2): an enemy entering the skill range casts it — no attack; an unseen stealthed one waits for its reveal', () => {
   const id = 'chess_char_1_08_a';
   const stealthy = dummy('enemy_sneak');
   for (const sneak of [false, true]) {
@@ -54,9 +56,14 @@ test('#15 德克萨斯 S2 剑雨 (skill range 13 tiles, attack range 2): an enem
     const keys = new Set(absoluteRangeKeys(u.def.skill.rangeGrid, 10, 4, u.dir, 0));
     assert.ok(keys.has(10 * COLS + 6) && !u.rangeKeySet.has(10 * COLS + 6));
     const e = h.spawn(sneak ? 'enemy_sneak' : 'enemy_d', { pos: [10, 6] });
-    if (sneak) h.b.addBuff(e, { key: 'ab:stealth', flags: { stealth: true }, persist: true });
+    if (sneak) {
+      h.b.addBuff(e, { key: 'ab:stealth', flags: { stealth: true }, persist: true });
+      h.step(2);
+      assert.equal(u.skill.activations, 0, 'an unseen stealthed enemy does not cast it');
+      h.b.addBuff(e, { key: 'ab:reveal', flags: { reveal: true }, persist: true });
+    }
     h.step(2);
-    assert.equal(u.skill.activations, 1, `cast at once${sneak ? ' (无视其不可选中: a stealthed enemy counts)' : ''}`);
+    assert.equal(u.skill.activations, 1, `cast at once${sneak ? ' once revealed' : ''}`);
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u).length, 0, 'without attacking');
     done(h);
   }
@@ -106,21 +113,19 @@ test('#15 an attack-range change ("攻击范围扩大") is officially the basic 
   done(h);
 });
 
-test('#15 重装 "不受技能范围影响，受到伤害时释放技能": 折桠 S2 ignores enemies in its skill range until she is hit', () => {
-  const id = 'chess_char_2_17_a';
-  const h = run({ defs: { enemies: { enemy_d: dummy('enemy_d'), enemy_hit: dummy('enemy_hit', { atk: 200, bat: 1 }) }, chess: noGarrison(id) }, units: [{ chessId: id, row: 10, col: 4 }] });
+test('the 重装 rule (owner, 2026-10-24; replaces #15\'s "受到伤害时释放技能"): 瑕光 S3 casts with an enemy in range, unhit', () => {
+  const id = 'chess_char_3_12_a';
+  const h = run({ defs: { enemies: { enemy_d: dummy('enemy_d') }, chess: noGarrison(id) }, units: [{ chessId: id, row: 10, col: 4 }] });
   const u = h.unit(id);
-  assert.equal(u.skill.id, 'skchr_branch_2');
-  assert.equal(u.skill.rule, 'TAKE_DAMAGE');
+  assert.equal(u.skill.id, 'skchr_blemsh_3');
+  assert.equal(u.skill.rule, 'DEFAULT');
   h.step();
   fill(u);
-  // (10,5): one tile ahead — inside 生存决心's x-4 skill range, outside her own-tile attack range
+  h.run(1);
+  assert.equal(u.skill.activations, 0, 'no enemy: no cast');
   h.spawn('enemy_d', { pos: [10, 5] });
-  h.run(2);
-  assert.equal(u.skill.activations, 0, 'enemies in the skill range, but she is not hit');
-  h.spawn('enemy_hit', { pos: [10, 4] });
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 3), 'the first hit casts it');
-  assert.equal(starts(h, u)[0].reason, 'TAKE_DAMAGE');
+  assert.ok(h.runUntil(() => u.skill.activations === 1, 3), 'an enemy in range casts it (the dummy never hits her)');
+  assert.equal(starts(h, u)[0].reason, 'DEFAULT');
   done(h);
 });
 
@@ -317,9 +322,12 @@ test('#8 新约能天使 S2 开火成瘾症: the ally is the highest-仇恨值 o
   assert.ok(front.findBuff('angel2:stolen') && !back.findBuff('angel2:stolen'), 'the latest deployed (not the fastest attacker) is chosen');
   approx(front.s.shield, front.s.maxHp * bb.shield_max_hp_ratio, 'her shield: 180 % of HER max HP');
   approx(u.s.shield, u.s.maxHp * bb.shield_max_hp_ratio, 'his own: of his');
-  assert.ok(flagsOf(front) & UF.SHIELD, 'the ally shows the shield (b.snap flag: the HP-bar shield line)');
+  assert.ok(flagsOf(front) & UF.SHIELD, 'the ally shows the shield (b.snap flag)');
   const st = h.eventsOf('status').find((e) => e[1] === front.id && e[2] === 'angel2:barrier' && e[3] === 1);
-  assert.ok(st && statusIconKey(st[2]) === 'shield', 'and the shield icon in its status row');
+  // [CUSTOM] (owner's request 2026-11-06, as the game) the shield is drawn inside the HP bar (b.snap `shield`), no icon
+  assert.ok(st && statusIconKey(st[2]) === null, 'no shield icon in its status row');
+  const row = h.b.snapshot().shield?.find((e) => e[0] === front.id);
+  assert.ok(row && Math.abs(row[1] - Math.ceil(front.s.shield)) <= 1, 'its shield HP is in b.snap shield (the HP bar)');
   const s0 = front.s.shield;
   h.run(3);
   approx(front.s.shield, s0 * (1 - 3 / bb.shield_max_duration), 'decays by initial/30 per second', 0.02);

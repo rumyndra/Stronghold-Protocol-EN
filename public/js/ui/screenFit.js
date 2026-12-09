@@ -24,7 +24,7 @@
 // `change` when a drag ends on its start value; a touch drag can turn into a scroll — DESIGN §35.45).
 
 import { useState } from '../../vendor/hooks.module.js';
-import { html, Button, MicroLabel } from './components.js';
+import { html, Button } from './components.js';
 import { createStore, useStore, loadPref, savePref } from '../store.js';
 import { settingsStore } from './settingsStore.js';
 import { t, N_ } from '../../../shared/i18n.js';
@@ -95,7 +95,6 @@ applyFit(fitStore.get());
 export const updateFit = (patch) => fitStore.set(sanitizeFit({ ...fitStore.get(), ...patch }));
 
 const SIDE_NAMES = { l: N_('左侧'), r: N_('右侧'), t: N_('顶部'), b: N_('底部') };
-const SIDE_MICRO = { l: 'LEFT', r: 'RIGHT', t: 'TOP', b: 'BOTTOM' };
 const LO = sliderOf(FIT_MIN), HI = sliderOf(FIT_MAX);
 
 /** The settings section: one 0–100 slider per edge (50 = unchanged), −/+ one step for a fine touch, 界面大小, 重置. */
@@ -117,14 +116,13 @@ export function ScreenFitSection() {
   const any = FIT_SIDES.some((k) => f[k] !== 0) || ui !== 100;
   return html`<section class="set-fit" aria-labelledby="set-fit-title" data-testid="screen-fit">
     <div class="set-keys__head">
-      <span class="set-row__label" id="set-fit-title">${t('异形屏适配')}<${MicroLabel}>SCREEN FIT<//></span>
+      <span class="set-row__label" id="set-fit-title">${t('异形屏适配')}</span>
       <${Button} variant="ghost" size="sm" icon="refresh" class="set-fit__reset" disabled=${!any} onClick=${() => { setPreview(null); updateFit(NONE); }}>${t('重置')}<//>
     </div>
-    <p class="set-hint">${t('全屏后界面被挖孔、刘海或曲面边缘挡住，或比例、位置不对时使用：50 为不调整，往右拉该边往里收，往左拉该边往外扩。界面会立即移动，可边看边调，只保存在这台设备上。')}</p>
     ${FIT_SIDES.map((k) => {
       const v = sliderOf(f[k]);
       return html`<div key=${k} class="set-row set-fit__row">
-        <span class="set-row__label">${t(SIDE_NAMES[k])}<${MicroLabel}>${SIDE_MICRO[k]}<//></span>
+        <span class="set-row__label">${t(SIDE_NAMES[k])}</span>
         <button type="button" class="set-fit__step" aria-label=${t('减少')} disabled=${v <= LO} onClick=${() => updateFit({ [k]: pxOf(v - 1) })}>−</button>
         <input class="set-range" type="range" min=${LO} max=${HI} step="1" value=${v} style=${`--pct:${v}%`}
           aria-label=${t(SIDE_NAMES[k])} data-testid=${`fit-${k}`} onInput=${(e) => updateFit({ [k]: pxOf(e.currentTarget.value) })} />
@@ -133,7 +131,7 @@ export function ScreenFitSection() {
       </div>`;
     })}
     <div class=${`set-row set-fit__row${allowed ? '' : ' is-disabled'}`} data-testid="ui-size">
-      <span class="set-row__label">${t('界面大小')}<${MicroLabel}>UI SIZE<//></span>
+      <span class="set-row__label">${t('界面大小')}</span>
       <button type="button" class="set-fit__step" aria-label=${t('减少')} disabled=${!allowed || ui <= UI_MIN} onClick=${() => setUi(ui - UI_STEP)}>−</button>
       <input class="set-range" type="range" min=${UI_MIN} max=${UI_MAX} step=${UI_STEP} value=${shown} disabled=${!allowed}
         style=${`--pct:${((shown - UI_MIN) / (UI_MAX - UI_MIN)) * 100}%`} aria-label=${t('界面大小')} data-testid="ui-size-range"
@@ -143,7 +141,6 @@ export function ScreenFitSection() {
       <button type="button" class="set-fit__step" aria-label=${t('增加')} disabled=${!allowed || ui >= UI_MAX} onClick=${() => setUi(ui + UI_STEP)}>+</button>
       <span class="set-row__val num" data-testid="ui-size-pct">${shown}%</span>
     </div>
-    <p class="set-hint">${t('界面大小：缩小按钮、面板、商店条和文字，给棋盘多留空间（100% 为原尺寸）；按钮保持可点的大小。')}</p>
     ${allowed ? null : html`<p class="set-hint" data-testid="ui-size-locked">${t('文字大小为「中」及以上时不可缩小界面')}</p>`}
   </section>`;
 }

@@ -106,7 +106,11 @@ function nightPhantom(battle, u, b, key) {
   if (p > 0) battle.addBuff(u, { key: `${key}:evade`, duration: dur, mods: { dodgePhys: p }, tags: ['skill'] });
   if (sh > 0) {
     battle.addBuff(u, { key: `${key}:shield`, duration: dur, shield: sh, shieldType: 'phys', tags: ['skill'] });
-    battle.fx('shield', { x: u.x, y: u.y, id: u.id });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 暗夜魅影 is a passive skill (no skill start for the client): its
+    // buff phatom_s_1[evade]'s effect phatom_skill_01_buff (bindings skills.skchr_phatom_1) on `u` for its duration —
+    // his document for the twin too — instead of the generic shield
+    battle.fx('shield', { x: u.x, y: u.y, id: u.id, nofx: true });
+    battle.fx('ofx', { x: u.x, y: u.y, id: (u.ownerUnit ?? u).id, on: u.id, name: 'phatom_skill_01_buff', dur });
   }
 }
 
@@ -141,7 +145,14 @@ function nightRaid(battle, u, rec) {
     if (e.alive) battle.push(e, force, { from: u });
     if (e.alive && dur > 0) battle.applyStatus(e, pick.status, { duration: dur, source: u });
   }
-  battle.fx('aoe', { x: u.x, y: u.y, radius: 1, id: u.id, skill: TAG_RAID });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the raid is the RandomCastAbility drawn (bindings
+  // skills.skchr_phatom_3.abilities sluggish / stun / root): its casts phatom_skill_03_start + phatom_skill_03_range_03 /
+  // _01 / _02 on `u` and its hit phatom_attack_01_hit on each enemy (his document, the twin's too) — not the generic 'aoe'
+  const src = (u.ownerUnit ?? u).id;
+  const range = pick.key === 'stun' ? 'phatom_skill_03_range_01' : pick.key === 'root' ? 'phatom_skill_03_range_02' : 'phatom_skill_03_range_03';
+  battle.fx('aoe', { x: u.x, y: u.y, radius: 1, id: u.id, skill: TAG_RAID, nofx: true });
+  battle.fx('ofx', { x: u.x, y: u.y, id: src, on: u.id, name: ['phatom_skill_03_start', range] });
+  for (const e of foes) battle.fx('ofx', { x: e.x, y: e.y, id: src, on: e.id, name: 'phatom_attack_01_hit', mount: 'hit' });
 }
 
 /** The deploy-time part of skill record `rec` (his or the twin's copy) on `u`; `key` names its buffs. */

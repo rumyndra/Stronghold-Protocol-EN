@@ -159,7 +159,8 @@ test('red threshold uses actual barrier overflow rather than a multiplier-only e
   h.b.addBuff(e, { key: 'pool', shield: 300 });
   const hit = added(h, 'dmg', () => h.b.dealDamage({ source: u, target: e, amount: 100, type: 'true' }));
   assert.equal(hit.result, 100);
-  assert.deepEqual(hit.ev[0], ['dmg', e.id, 100, 'true']);
+  assert.deepEqual(hit.ev[0].slice(0, 4), ['dmg', e.id, 100, 'true']);
+  assert.equal(hit.ev[0][4] ?? undefined, undefined, 'no red mark');   // ([CUSTOM] 6th–8th: the hitter, …)
 });
 
 for (const first of ['dodge', 'fragile']) test(`MISS uses injury amount at ${first}-first ordered position`, () => {

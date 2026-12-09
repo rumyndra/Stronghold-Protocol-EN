@@ -230,6 +230,12 @@ export default {
       install(battle, unit) {
         // [ASSUMED] a trap: no enemy selects it
         battle.addBuff(unit, { key: 'trait:wangStone', flags: { untargetable: true }, persist: true, allowDead: true });
+        // [CUSTOM] (user report 2026-10-30: 凋零萨卡兹's field wore her pieces down, an HP bar showed) a 棋子 has no HP to lose
+        // in the official game — like 香槟炸弹 (tokens.js champagneHold, the owner's D2): damage of any kind is cancelled and
+        // its HP stays full (render/units.js NO_HP_BAR hides the bar); it leaves only by its own rules (spent, returned)
+        battle.on('hit', (ctx) => { if (ctx.target === unit) ctx.dmg.cancel = true; }, { owner: unit, priority: 1000 });
+        battle.on('elementHit', (ctx) => { if (ctx.target === unit) ctx.dmg.cancel = true; }, { owner: unit, priority: 1000 });
+        battle.on('damaged', (ctx) => { if (ctx.target === unit && unit.alive) unit.hp = unit.s.maxHp; }, { owner: unit, priority: 1000 });
         battle.on('deploy', (ctx) => {
           if (ctx.unit !== unit) return;
           const w = owner.mem.wang;
@@ -328,7 +334,15 @@ export default {
         /** A piece sets off: its effect (the picked skill's passive) on `foes` (the enemies of its trigger tiles). */
         const fire = (n, foes) => {
           const src = n.stone ?? unit;
-          battle.fx('explode', { x: n.c, y: n.r, r: trigGrid ? 2 : 0.5, id: src.id, src: unit.id, dmgType: 'arts', skill: sid === S3 ? 'wang_3' : sid === S2 ? 'wang_2' : 'wang_1' });
+          const victims = sid === S1 ? null : sid === S2 ? battle.enemiesOnTiles(lineKeys(n), src, ANY) : foes;
+          // (the client's official effects — sktok_wang_1/2/3, projectile_chr_wang_stone1/2/3: the trigger effect on the
+          // piece, 连星's line along each side it was connected on — `h` the row, `v` the column, both the cross —, and the
+          // hit effect on each enemy it hits; `follower`: a 跟子, 望's projectile)
+          battle.fx('explode', {
+            x: n.c, y: n.r, r: trigGrid ? 2 : 0.5, id: src.id, src: unit.id, dmgType: 'arts', skill: sid === S3 ? 'wang_3' : sid === S2 ? 'wang_2' : 'wang_1',
+            ...(n.h ? { h: 1 } : null), ...(n.v ? { v: 1 } : null), ...(n.stone ? null : { follower: 1 }),
+            ...(victims && victims.length ? { hits: victims.filter((e) => e.alive).map((e) => e.id) } : null),
+          });
           if (sid === S1) {
             const e = sortEnemyTargets(battle, src, foes.slice(), null)[0];
             if (!e) return;
@@ -346,7 +360,6 @@ export default {
             }
             return;
           }
-          const victims = sid === S2 ? battle.enemiesOnTiles(lineKeys(n), src, ANY) : foes;
           const scale = sid === S2 ? num(b2['attack@atk_scale']) : num(b3.atk_scale);
           for (const e of victims) {
             if (!e.alive) continue;

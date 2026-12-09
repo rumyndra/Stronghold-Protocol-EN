@@ -38,7 +38,7 @@
 import { createStore, loadPref, savePref, store } from '../store.js';
 import { data, buildIndex } from '../data.js';
 import { contentSet as appContentSet, pageVersion } from '../content.js';
-import { LOADOUT_PREF, parseStored, parseStoredOps, parseStoredByChar, toStored, toStoredV1, sanitizeEntries, sanitizeOps, charKeyMap, entriesToChar,
+import { LOADOUT_PREF, parseStored, parseStoredByChar, toStored, toStoredV1, sanitizeEntries, sanitizeOps, charKeyMap, entriesToChar,
   entriesView, rebaseByChar } from './loadoutModel.js';
 import { cultivationCharIds, charPotentialChanges, loadoutOptions, operatorCharIds } from '../../../shared/protocol.js';
 import { PHASE } from '../../../shared/constants.js';
@@ -49,6 +49,8 @@ import { OWNERSHIP_PREF, parseStoredOwnership, parseStoredOwnershipChars, toStor
 import { parseStoredDiy, toStoredDiy, cleanPicks, sanitizeDiyPicks, diyPrefKey } from './diyModel.js';
 import { skinsStore, SKINS_KEY, SKINS_SYNC_KEY, parseStoredSkins } from './skins.js';
 import { cardStore, CARD_KEY, CARD_SYNC_KEY, cardOperators } from './seatArt.js';
+import { avatarStore, AVATAR_KEY, AVATAR_SYNC_KEY, isAvatarId } from './avatarPick.js';
+import { nameCardStore, NAMECARD_KEY, NAMECARD_SYNC_KEY, isNameCardId } from './nameCardPick.js';
 import { needsContent, serverDefaultVersion } from '../versions.js';
 import { DEFAULT_VERSION } from '../../../shared/versions.js';
 import { toast } from './toasts.js';
@@ -63,8 +65,11 @@ const storedOwnership = readPref(OWNERSHIP_PREF);
 /** A v1 store's choices / list (by 第二期下半's chess ids) — null when the store is v2 or empty (nothing to migrate). */
 const legacyEntries = (() => { if (storedLoadout?.v === 2) return null; const e = parseStored(storedLoadout); return Object.keys(e).length ? e : null; })();
 const legacyNotOwned = (() => { if (storedOwnership?.v === 2) return null; const l = parseStoredOwnership(storedOwnership); return l.length ? l : null; })();
+// [CUSTOM 2026-11-23] (owner: "remove potential and level all together, there is literally no reason for anyone to change
+// that") a stored 潜能 / 练度 is not read: every operator fights at 潜能 6, 精英2 Lv.60, and the next save or sync clears what an
+// earlier version stored (the sync resets an operator the server still holds to the defaults)
 function readStoredOps() {
-  try { return parseStoredOps(storedLoadout); } catch { return {}; }
+  return {};
 }
 function readStoredDiy(version = DEFAULT_VERSION) {
   try { return parseStoredDiy(loadPref(diyPrefKey(version), null)); } catch { return {}; }
@@ -684,6 +689,36 @@ export function installCardSync({ net, timers, target = cardStore, getChessReady
       if (!want) return { charId: '' };
       if (await ready() == null) return null;
       return { charId: cardOperators(list()).some((c) => c.charId === want) ? want : '' };
+    },
+  });
+}
+
+/**
+ * [CUSTOM 2026-11-20] Wire the 头像 sync once: `room.avatar { avatarId }` after every welcome and pick (ui/avatarPick.js).
+ * Cosmetic like room.card: no phase gate, nothing to check against the data (the art is each client's own).
+ */
+export function installAvatarSync({ net, timers, target = avatarStore, notify, content = appContentSet, app = store, gate = null } = {}) {
+  return installPrefSync({
+    net, timers, target, notify, key: AVATAR_KEY, stateKey: AVATAR_SYNC_KEY, msgType: 'room.avatar', field: null, tag: 'avatar',
+    lockedText: null, content, app, gate, seatBound: false,
+    async prepare() {
+      const want = target.get()[AVATAR_KEY];
+      return { avatarId: isAvatarId(want) ? want : '' };
+    },
+  });
+}
+
+/**
+ * [CUSTOM 2026-11-22] Wire the 名片 sync once: `room.nameCard { nameCardId }` after every welcome and pick
+ * (ui/nameCardPick.js). Cosmetic like room.avatar.
+ */
+export function installNameCardSync({ net, timers, target = nameCardStore, notify, content = appContentSet, app = store, gate = null } = {}) {
+  return installPrefSync({
+    net, timers, target, notify, key: NAMECARD_KEY, stateKey: NAMECARD_SYNC_KEY, msgType: 'room.nameCard', field: null, tag: 'nameCard',
+    lockedText: null, content, app, gate, seatBound: false,
+    async prepare() {
+      const want = target.get()[NAMECARD_KEY];
+      return { nameCardId: isNameCardId(want) ? want : '' };
     },
   });
 }

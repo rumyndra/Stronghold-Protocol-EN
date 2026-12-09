@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { APP_VERSION, DEV_BUILD } from '../../shared/constants.js';
 import { limitKeyOf } from '../net.js';
 import { applyPendingUpdate } from '../update.js';
+import { unpackAssetPacks } from '../assetPacks.js';
 import { ROOT } from './config.js';
 
 /**
@@ -138,6 +139,9 @@ export async function runMain(start) {
   // before the data, the packs or the browser runtime are read: the files must be the new version's (server/update.js).
   // Nothing is listening yet, so returning ends the process with exit code 1 once the message is written.
   if (applyPendingUpdate(ROOT).state === 'failed') { process.exitCode = 1; return; }
+  // [CUSTOM 2026-11-28] art delivered as archives (asset-packs/*.tar: the operators' outfits) is unpacked before anything
+  // reads the art folders (server/assetPacks.js); a damaged pack is reported and never stops the start
+  unpackAssetPacks(ROOT);
   let srv;
   try {
     srv = await start();

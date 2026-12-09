@@ -27,6 +27,9 @@ import { splitHashedPath } from '../../shared/assetPaths.js';
 import { PLUGIN_AUDIO_EXTS } from '../../shared/plugins/manifest.js';
 
 const AUDIO_PATH = /^\/assets\/audio\/(.+)$/i;
+// [CUSTOM 2026-11-28] the audio the local-client extraction adds (outfit voices and sounds, tools/local-extract/
+// skin_audio.py): /assets/local/audio/voice/jp/x/cn_021.mp3 → /media/local/voice/jp/x/cn_021 (server/http/media.js)
+const LOCAL_AUDIO_PATH = /^\/assets\/local\/audio\/(.+)$/i;
 /** A cosmetic plugin's audio file: /p/<id>/<hash8>/<path>.<mp3 | ogg> (shared/plugins/visual.js pluginFileUrl). */
 const PLUGIN_AUDIO = /^\/p\/[a-z0-9][a-z0-9-]{1,31}\/[0-9a-f]{8}\/(.+)$/;
 
@@ -58,7 +61,8 @@ export function mediaUrl(url, origin = globalThis.location?.origin) {
     return `${stem}${u.search}`;
   }
   const { hash, path: plain } = splitHashedPath(u.pathname);
-  const m = AUDIO_PATH.exec(plain);
+  const lm = LOCAL_AUDIO_PATH.exec(plain);
+  const m = lm || AUDIO_PATH.exec(plain);
   if (!m) return url;
   let rest = m[1];
   const ext = AUDIO_EXTS.find((e) => rest.toLowerCase().endsWith(e));
@@ -66,5 +70,5 @@ export function mediaUrl(url, origin = globalThis.location?.origin) {
   rest = rest.slice(0, -ext.length);
   const segments = rest.split('/');
   if (!rest || segments.some((s) => !s || s === '.' || s === '..' || s.startsWith('.'))) return url;
-  return `${MEDIA_PREFIX}${hash ? `~${hash}/` : ''}${rest}${u.search}`;
+  return `${MEDIA_PREFIX}${hash ? `~${hash}/` : ''}${lm ? 'local/' : ''}${rest}${u.search}`;
 }

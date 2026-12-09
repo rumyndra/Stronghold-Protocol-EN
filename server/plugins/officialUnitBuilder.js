@@ -387,14 +387,15 @@ function resolveTrigger(ctx, char, charId, skillIdx, skill, { operator = false, 
   const correction = unitCharId ? UNIT_TRIGGER_CORRECTIONS[unitCharId]?.[skill.skillId] : null;
   if (correction) return { rule: correction, rawRule, customRangeGrid: null };
   // the deviations override the official TAKE_DAMAGE row and nothing else (a version without the TANK row keeps the
-  // skill's own rule). The 重装 exception also covers every 自选 重装 (a backups.json unit of the TANK class whose MANUAL
-  // skill meets the class row's TAKE_DAMAGE casts with an enemy in range — the owner's decision of 2026-10-05, as for
-  // the stand-ins)
+  // skill's own rule). [CUSTOM] The 重装 exception: every TANK-class MANUAL skill on the class row's TAKE_DAMAGE casts with
+  // an enemy in range (the basic strategy) instead of waiting for a hit — the 自选 / 补位 重装 by the owner's decision of
+  // 2026-10-05, every chess 重装 by the owner's decision of 2026-10-24 (user report: 瑕光 / 星熊 waited until they were
+  // hit); `rawRule` keeps TAKE_DAMAGE, and the per-chess tables still decide first (余 S2's SKILL_RANGE)
   const overTakeDamage = rawRule === 'TAKE_DAMAGE';
+  const tankDefault = overTakeDamage && char.profession === 'TANK' && manual ? 'DEFAULT' : null;
   const deviation = !overTakeDamage ? null
-    : chessId ? TRIGGER_DEVIATIONS[charId]?.[skill.skillId]
-      : unitCharId ? STANDIN_TRIGGER_DEVIATIONS[unitCharId]?.[skill.skillId]
-        ?? (char.profession === 'TANK' && manual ? 'DEFAULT' : null) : null;
+    : (chessId ? TRIGGER_DEVIATIONS[charId]?.[skill.skillId]
+      : unitCharId ? STANDIN_TRIGGER_DEVIATIONS[unitCharId]?.[skill.skillId] : null) ?? tankDefault;
   if (deviation === 'SKILL_RANGE') {
     if (!skill.rangeGrid) warn(`trigger deviation ${charId} ${skill.skillId}: SKILL_RANGE without a 技能范围`);
     return { rule: deviation, rawRule, customRangeGrid: skill.rangeGrid ? skill.rangeGrid.map((p) => p.slice()) : null };

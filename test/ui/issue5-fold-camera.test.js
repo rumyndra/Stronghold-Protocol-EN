@@ -105,12 +105,11 @@ describe('hudBands: the folded shop\'s band', () => {
     assert.match(shop, /\.shopbar-tab__btn \{[^}]*height: \.44rem;/);
     assert.equal(HUD_REM.shopTabTop, 0.2 + 0.08 * 2 + 0.44);
     assert.equal(HUD_REM.shopTabBorderPx, 3);
-    // corner (fallback when it cannot be measured): bottom .24rem + a .56rem desktop row
-    assert.match(game, /\.gm__corner \{ position: absolute; left: \.24rem; bottom: \.24rem;/);
+    // corner (fallback when it cannot be measured): bottom .24rem + the 交流 row .56rem + .1rem gap + the tool row .56rem
+    // ([CUSTOM 2026-11-20] the tool buttons sit on top of 交流 on every screen)
+    assert.match(game, /\.gm__corner \{ position: absolute; left: \.24rem; bottom: \.24rem;[^}]*flex-direction: column;/);
     assert.match(game, /\.gm__gear \{\n {2}width: \.56rem; height: \.56rem;/);
-    assert.ok(Math.abs(HUD_REM.cornerTop - (0.24 + 0.56)) < 1e-9);
-    // folded, the narrow phones' corner is one row again (the bar that made it wrap is gone)
-    assert.match(read('public/css/devices.css'), /@media \(max-width: 767px\) \{\n {2}\.gm\.is-collapsed \.gm__corner \{ flex-wrap: nowrap; width: auto; \}\n\}/);
+    assert.ok(Math.abs(HUD_REM.cornerTop - (0.24 + 0.56 + 0.1 + 0.56)) < 1e-9);
   });
 
   test('prep / Final Assault prep only; open = the bar (unchanged), folded = the higher of the tab and the corner', () => {
@@ -122,10 +121,11 @@ describe('hudBands: the folded shop\'s band', () => {
         assert.ok(Math.abs(open.bottom - 108.6) < 1e-9, 'the bar: 2.64rem + 3 px');
         const f = hudBands(k, { width: 844, height: 390 }, { shop: false });
         assert.equal(f.top, open.top, 'the top band does not change');
-        assert.ok(Math.abs(f.bottom - 35) < 1e-9, `no corner on the page: the tab .8rem + 3 px (${f.bottom})`);
+        assert.ok(Math.abs(f.bottom - 58.4) < 1e-9, `no corner on the page: the corner fallback 1.46rem (${f.bottom})`);
       }
     });
-    withDom({ rem: 100 }, () => assert.deepEqual(hudBands('prep', { width: 1920, height: 1080 }, { shop: false }), { top: 216, bottom: 83 }));
+    // [CUSTOM 2026-11-22] the alliance bar moved down (HUD_REM.bondStripBottom 1.66rem)
+    withDom({ rem: 100 }, () => assert.deepEqual(hudBands('prep', { width: 1920, height: 1080 }, { shop: false }), { top: 166, bottom: 146 }));
   });
 
   test('the corner buttons are measured, touch hit areas included; the tab sits above the bottom safe-area inset', () => {
@@ -160,7 +160,7 @@ describe('the folded board grows and every bench / temp tile stays clear of the 
   // [w, h, coarse pointer, corner rows when folded (css/devices.css: one row again)]
   const VIEWPORTS = [[1920, 1080, false], [1280, 720, false], [1680, 1050, false], [844, 390, true], [756, 366, true], [800, 360, true], [915, 412, true], [932, 430, true]];
 
-  test('fold → shop-collapsed camera (bigger tiles), bench above the band, back row under the bond strip; unfold → the shop camera', () => {
+  test('fold → shop-collapsed camera (bigger tiles), bench above the band, back row on the screen; unfold → the shop camera', () => {
     for (const [w, h, coarse] of VIEWPORTS) {
       const rem = remAt(w, h);
       const btn = coarse ? Math.max(0.56 * rem, 34) : 0.56 * rem;
@@ -176,9 +176,13 @@ describe('the folded board grows and every bench / temp tile stays clear of the 
         assert.ok(tileAt(foldCam, midRow) > tileAt(openCam, midRow) * 1.15, `${tag}: grows (${tileAt(openCam, midRow).toFixed(1)} → ${tileAt(foldCam, midRow).toFixed(1)})`);
         const e = extents(foldCam, rows);
         // (projection.js clearHud keeps an official camera that overlaps a band by ≤ 0.5 px: float noise)
-        assert.ok(e.benchBottom <= h - foldHud.bottom + 0.5 + 1e-6, `${tag}: bench ${e.benchBottom} above the folded band ${h - foldHud.bottom}`);
+        // ([CUSTOM] owner's report 2026-11-20) the boss prep's folded camera is the game's own, unpanned: its bench may sit
+        // in the folded band as in the official recording
+        if (kind !== 'bossPrep') assert.ok(e.benchBottom <= h - foldHud.bottom + 0.5 + 1e-6, `${tag}: bench ${e.benchBottom} above the folded band ${h - foldHud.bottom}`);
         assert.ok(e.tempBottom < e.benchBottom, `${tag}: temp row above the bench`);
-        assert.ok(e.backTop >= foldHud.top - 1e-6, `${tag}: back row ${e.backTop} under the bond strip ${foldHud.top}`);
+        // [CUSTOM] (owner's report 2026-11-19) the official zoom is kept: the back row may sit under the top bar / bond strip
+        // (render/projection.js presetCamera), but stays on the screen
+        assert.ok(e.backTop >= -1e-6, `${tag}: back row ${e.backTop} on the screen`);
         // unfolding asks for exactly the shop camera again
         assert.deepEqual(presetCamera(kind, { width: w, height: h }, { ...opts, shop: true, hud: openHud }).params(), openCam.params());
       }
@@ -201,7 +205,7 @@ describe('the folded board grows and every bench / temp tile stays clear of the 
 describe('wiring', () => {
   test('the view passes the request\'s shop state to the HUD bands; the game asks for the camera of the fold state', () => {
     const app = read('public/js/render/app.js');
-    assert.match(app, /hud: hudBands\(vk, sz, \{ shop: o\.shop !== false \}\),/);
+    assert.match(app, /hud: hudBands\(vk, sz, \{ shop: o\.shop !== false, deploy: !!o\.deploy \}\),/);
     assert.match(app, /return opts\.hud\(kind, sz, o\) \|\| null;/);
     const game = read('public/js/screens/game.js');
     // issue #602 also ORs the deploy interaction's temporary fold into the camera state (issue602-deploy-fold.test.js)
@@ -209,6 +213,6 @@ describe('wiring', () => {
     // entering prep and the boss-prep re-frame take the fold state; a fold / unfold re-frames through prepDeployCamera
     // (which calls foldCamera, still deferred while busy unless a deploy zoom is being given back — issue #602)
     assert.equal((game.match(/const pc = prepCameraFor\(pub, myId, shopFolded\);/g) || []).length, 2);
-    assert.match(game, /const next = prepDeployCamera\(\{\n\s+pub, myId, deployFold, releaseDeploy: step\.release, folded: shopFolded,\n\s+ownPrep: !!view && viewModeRef\.current === 'prep' && showPrep,\n\s+pen, busy: !!drag \|\| !!facing, current: camRef\.current,\n\s+\}\);\n\s+\/\/ a null release because the pen is open stays owed; a null only because the camera already\n\s+\/\/ matches the player's fold spends it\. \[ASSUMED\]\n\s+deployZoomedRef\.current = deployZoomRemember\(step, \{ next, pen \}\);\n\s+\/\/ the fold zoom and the restore fly with the short FOLD_CAMERA_MS, not a generic camera flight\n\s+if \(next\) setCam\(next\.kind, \{ \.\.\.next\.opts, ms: FOLD_CAMERA_MS \}\);/);
+    assert.match(game, /const next = prepDeployCamera\(\{\n\s+pub, myId, deployFold, releaseDeploy: step\.release, folded: shopFolded,\n\s+ownPrep: !!view && viewModeRef\.current === 'prep' && showPrep,\n\s+pen, busy: !!drag \|\| !!facing, current: camRef\.current, focusUid,\n\s+\}\);\n\s+\/\/ a null release because the pen is open stays owed; a null only because the camera already\n\s+\/\/ matches the player's fold spends it\. \[ASSUMED\]\n\s+deployZoomedRef\.current = deployZoomRemember\(step, \{ next, pen \}\);\n\s+\/\/ the fold zoom and the restore fly with the short FOLD_CAMERA_MS, not a generic camera flight\n\s+if \(next\) setCam\(next\.kind, \{ \.\.\.next\.opts, ms: FOLD_CAMERA_MS \}\);/);
   });
 });

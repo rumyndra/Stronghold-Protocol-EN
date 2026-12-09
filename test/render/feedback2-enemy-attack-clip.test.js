@@ -121,7 +121,9 @@ test('Provence: one real attack has one visual clip across slow/fast rhythms; la
     a.attack(interval);
     assert.equal(track(a).loop, false); assert.equal(track(a).trackTime, hit);
     run(a, interval + 4); assert.notEqual(a.current, clip, 'no extra swing without an attack');
-    assert.ok(a.windUp(interval, 0.1)); run(a, 0.1); const prepared = track(a);
+    // (the game's own clip speed — data/assets.json `scales`, up to 10× at a 0.08 s rhythm: a lead inside its wind-up)
+    const lead = interval < 0.5 ? 0.03 : 0.1;
+    assert.ok(a.windUp(interval, lead)); run(a, lead); const prepared = track(a);
     a.attack(interval); assert.equal(track(a), prepared); assert.equal(track(a).loop, false);
     run(a, interval + 4); assert.notEqual(a.current, clip);
     a.destroy();

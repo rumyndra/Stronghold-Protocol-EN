@@ -19,6 +19,10 @@ export const DELAYS = Object.freeze({
   SETTLE: 3000,
   BOT_ACTION: 900,
   BOT_STAGGER: 350,
+  // [CUSTOM] (owner's report 2026-11-17: the 机变 screen cut to the rest phase the moment the last player picked, so nobody
+  // saw that pick) the draft stays on screen this long after its last pick. [ASSUMED] the length: the official client is
+  // server-driven and its data names none
+  SP_LAST_PICK: 1500,
   PUBLIC_THROTTLE: 100,
 });
 

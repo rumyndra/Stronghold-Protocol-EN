@@ -9,17 +9,18 @@
 
 import { COLD_ASPD, COLD_FREEZE_DURATION, FREEZE_RES_DOWN, RESIST_DEFAULT, RESIST_PALSY_DECAY } from './constants.js';
 import { powi } from './detmath.js';
+import { palsyChanged } from './attack/element.js';
 
 /** 抵抗: "麻痹等状态每5秒流失1层" — tick of the resist buff. */
 function resistPalsyDecay({ battle, unit }) {
   const p = unit.findBuff('palsy');
   if (!p) return;
-  if (--p.stacks <= 0) battle.removeBuff(unit, p); else unit.markDirty();
+  if (--p.stacks <= 0) battle.removeBuff(unit, p); else { unit.markDirty(); palsyChanged(battle, unit, p); }
 }
 
-/** Additive mod keys (summed; × stacks). `atkFinal` = 最终加算: added after the percentages (units.js _recalc). */
+/** Additive mod keys (summed; × stacks). `atkFinal` / `defFinal` = 最终加算 (FINAL_ADDITION): added after the percentages (units.js _recalc). */
 export const ADD_KEYS = Object.freeze([
-  'atkFlat', 'atkPct', 'atkFinal', 'defFlat', 'defPct', 'hpFlat', 'hpPct', 'resFlat', 'aspd', 'batPct', 'blockCnt',
+  'atkFlat', 'atkPct', 'atkFinal', 'defFlat', 'defPct', 'defFinal', 'hpFlat', 'hpPct', 'resFlat', 'aspd', 'batPct', 'blockCnt',
   'rangeExtend', 'artsAttackAddition', 'defIgnoreFlat', 'defIgnorePct', 'resIgnoreFlat', 'resIgnorePct', 'dodgePhys', 'dodgeArts',
   'spRecoveryFlat', 'maxTargets', 'taunt', 'hpRegen', 'hpRegenRatio', 'spCostFlat', 'moveFlat', 'massFlat',
   // 阻挡半径倍率 (PRTS 数值范围 BLOCK_RADIUS_SCALE, default 1): the air-block radius 0.8944 × (1 + Σ) — Battle._checkBlock
@@ -29,7 +30,7 @@ export const ADD_KEYS = Object.freeze([
 export const MUL_KEYS = Object.freeze([
   'atkMul', 'defMul', 'hpMul', 'resMul', 'moveMul', 'dmgDealtMul', 'dmgTakenMul', 'physTakenMul', 'artsTakenMul',
   'trueTakenMul', 'elemTakenMul', 'elementalTakenMul', 'healingDealtMul', 'healingTakenMul', 'spRecoveryMul', 'redeployMul',
-  'atkScaleMul', 'physDealtMul', 'artsDealtMul', 'costMul',
+  'atkScaleMul', 'physDealtMul', 'artsDealtMul', 'costMul', 'hpRegenMul',
 ]);
 /**
  * Boolean flag keys (OR). `taunt` is also accepted as a numeric mod. `liftoff` = 起飞 of an ally (蒂比's skills): blocks
@@ -183,6 +184,9 @@ export function makeBuff(b) {
     persist: !!b.persist,
     status: b.status ?? null,
     visible: b.visible ?? false,
+    // [CUSTOM] the game's own buff key it stands for (夕 化境 → 'dusk_t_1[atk]'): the client shows that buff's official
+    // effects (tools/ofx/bindings.py talentFx) from its stack count — event ['tfx', unit, official, stacks, maxStacks, source (when another unit put it on)]
+    official: b.official ?? null,
     data: b.data ?? {},
     seq: ++buffSeq,
   };

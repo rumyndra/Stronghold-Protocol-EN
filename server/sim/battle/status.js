@@ -9,9 +9,17 @@ import { palsyBuff } from '../attack.js';
 import { evadesGround } from '../targeting.js';
 import { stampFear } from '../fear.js';
 
+// [CUSTOM] a 'tfx' event's 6th field: the unit that put the official buff on another unit (深巡's 细胞活性抑制剂 on the enemy
+// her attack hit — the client shows the effect that unit's talent gives its targets, bindings talentHitFx); none on its owner
+const tfxSrc = (unit, b) => (b.source && b.source !== unit && b.source.id != null ? [b.source.id] : []);
+
 export class BattleStatus {
   addBuff(unit, b) {
     if (!unit || (!unit.alive && !b.allowDead)) return null;
+    // [CUSTOM 2026-12-08] (owner: "Swires champagne bomb shouldnt be able to receive buff or debuff") a unit that takes
+    // no buff nor debuff (`buffImmune`: 香槟炸弹 — tokens.js champagneHold) keeps only its own: those its kit gives it
+    // (`own`) and its traits (`trait:*`, as its spawn puts them on — its 不可选中)
+    if (unit.buffImmune && !b.own && !String(b.key).startsWith('trait:')) return null;
     const buff = makeBuff(b);
     const list = unit.buffs;
     let idx = -1;
@@ -29,6 +37,7 @@ export class BattleStatus {
           if (buff.mods) old.mods = buff.mods;
           if (buff.flags) old.flags = buff.flags;
           unit.markDirty();
+          if (old.official) this._ev(['tfx', unit.id, old.official, old.stacks, old.maxStacks, ...tfxSrc(unit, old)]);
           return old;
         case 'extend':
           old.timeLeft = Math.max(old.timeLeft, buff.duration);
@@ -54,9 +63,16 @@ export class BattleStatus {
     }
     list.push(buff);
     unit.markDirty();
+    if (buff.official) this._ev(['tfx', unit.id, buff.official, buff.stacks, buff.maxStacks, ...tfxSrc(unit, buff)]);
     if (buff.visible || buff.status) {
       const key = buff.status ?? buff.key;
-      if (list.filter((x) => (x.status ?? x.key) === key).length === 1) this._ev(['status', unit.id, key, 1]);
+      // [CUSTOM] 5th: the unit that put it on (null: none) — the client shows that unit's official effect for it;
+      // 6th (1, only then): a buff of that unit's skill (tag 'skill') — its effect shows on its caster too when the
+      // skill picked itself (刺玫 S2's thorns when she is the highest-max-HP ally in her range; user report 2026-10-23)
+      if (list.filter((x) => (x.status ?? x.key) === key).length === 1) {
+        const sk = buff.source && Array.isArray(buff.tags) && buff.tags.includes('skill');
+        this._ev(sk ? ['status', unit.id, key, 1, buff.source.id, 1] : buff.source?.id != null ? ['status', unit.id, key, 1, buff.source.id] : ['status', unit.id, key, 1]);
+      }
     }
     return buff;
   }
@@ -79,6 +95,7 @@ export class BattleStatus {
     if (!b) return;
     unit.buffs.splice(i, 1);
     unit.markDirty();
+    if (b.official && !unit.buffs.some((x) => x.official === b.official)) this._ev(['tfx', unit.id, b.official, 0, b.maxStacks, ...tfxSrc(unit, b)]);
     if ((b.visible || b.status)) {
       const key = b.status ?? b.key;
       if (!unit.buffs.some((x) => (x.status ?? x.key) === key)) this._ev(['status', unit.id, key, 0]);
@@ -174,6 +191,7 @@ export class BattleStatus {
    */
   applyStatus(target, key, opts = {}) {
     if (!target || !target.alive) return false;
+    if (target.buffImmune) return false;   // [CUSTOM 2026-12-08] no status on a unit that takes none (addBuff)
     const src = opts.source;
     if (src && src.side && src.side !== target.side && target.s.flags.invulnerable && target.s.flags.untargetable) return false;
     if (!opts.ignoreSelect && target.s.flags.liftoff && evadesGround(src, target)) return false;
@@ -217,6 +235,9 @@ export class BattleStatus {
         ...(spans.length ? { resistApplied: true } : {}),
       });
       if (!target.alive) return false;
+      // [CUSTOM] (owner's report 2026-11-03: a freeze made no sound) the game's cold-to-freeze buff c2e_freeze rings its
+      // ON_BUFF_SHOW_EFFECT bank (e_skill_icefreeze_u) as the pair becomes the 冻结 — for the client only
+      if (froze) this.fx('ofx', { x: target.x, y: target.y, id: target.id, sfx: 'battle.ON_BUFF_SHOW_EFFECT.c2e_freeze' });
       // 友方寒冷 — every cold on an enemy: the operators', summons', items', the 谢拉格 wind's — "始终需要两两一对产生友方冻结"
       // (PRTS 术语释义 寒冷; 异常效果 COLD "在特定条件下转变为冻结"): the pair BECOMES the 冻结, so neither cold is left and a
       // later single cold on the frozen enemy is a 寒冷 that needs its own partner. Until 0.2.0 the older cold stayed on,

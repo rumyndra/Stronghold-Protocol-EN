@@ -2,7 +2,6 @@
 // content/enemies.js).
 
 import { canTargetAlly, enemyStealthed } from '../../targeting.js';
-import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { T, elem, hurt, targetsNear, byPriority, auraBuff, castSlot, attackSkillOf } from './helpers.js';
 import { stealth, onHitStatus, skill, kitStealth } from './archetypes.js';
 import { hypot } from '../../detmath.js';
@@ -37,10 +36,16 @@ function kitCrossbow(ab) {
     const dx = Math.sign(Math.round(t.x - e.x)), dy = Math.sign(Math.round(t.y - e.y));
     b.addBuff(e, { key: 'ab:revealed', duration: CROSS_SKILL, flags: { reveal: true } });
     b.addBuff(e, { key: 'ab:aim', duration: CROSS_SKILL, flags: { noMove: true, disarm: true } });
+    // [CUSTOM] (owner's report 2026-11-06: no attack, no bolt) the model's skill state while it charges (UF.SKILL:
+    // Skill_Begin → Skill_Loop; Skill_End, 1.1 s, as the bolt leaves — 1.4 + 1.1 = PRTS's 2.5 s); a stun ends it
+    b.addBuff(e, { key: 'ab:crossCharge', duration: CROSS_CHARGE, flags: { skillAnim: true } });
     b.after(CROSS_CHARGE, () => {
       if (!e.alive || e.hidden || e.s.flags.stun || e.s.flags.silence) return;
       const tt = nearest(b, e, aligned(b, e).filter((u) => Math.sign(Math.round(u.x - e.x)) === dx && Math.sign(Math.round(u.y - e.y)) === dy));
       if (!tt) return;
+      // the bolt is drawn from this 'atk' (its official projectile: the CrossAttack ability's projectile_enemy_msnip —
+      // ofx/battle.js _shotAbility, the enemy's skills' abilities when its mode's attack fires nothing)
+      b._ev(['atk', e.id, tt.id, 'enemy']);
       b.addProjectile({ from: e, target: tt, speed: 12, visual: 'enemy', source: e, onHit: (c) => {
         if (!c.target || !c.target.alive) return;
         hurt(b, e, c.target, e.s.atk * (bb.atk_scale ?? 1), 'arts');
@@ -93,9 +98,14 @@ function kitJazz(ab, e) {
       const t = byPriority(e2, targetsNear(b, e2, r))[0];
       if (!t || !(dur > 0) || !(iv > 0)) return;
       const n = Math.max(1, Math.floor(dur / iv + 1e-9));
-      const buff = b.addBuff(e2, { key: 'ab:channel', duration: dur, flags: { disarm: true } });
+      // ([CUSTOM 2026-11-30] owner: "in the game … he was stationary when his fire went off. he walks ahead while firing
+      // in ours" — he stands for the whole channel: noMove, as the other 持续施法 casters' charge / aim)
+      const buff = b.addBuff(e2, { key: 'ab:channel', duration: dur, flags: { disarm: true, noMove: true } });
+      // ([CUSTOM 2026-12-02] owner: "does a kick first before his fire skill" — drawn in his skill clip for the channel,
+      // not the Attack clip's kick: helpers.js ENEMY_SKILL_STATE)
+      e2.skillAnimUntil = b.time + dur;
       let k = 0;
-      const end = () => { h.cancel(); e2.mem.jazzChannel = null; if (buff) b.removeBuff(e2, buff); };
+      const end = () => { h.cancel(); e2.mem.jazzChannel = null; if (buff) b.removeBuff(e2, buff); e2.skillAnimUntil = Math.min(e2.skillAnimUntil ?? -1, b.time); };
       const h = b.every(iv, () => {
         if (!e2.alive || e2.s.flags.silence || !t.alive || !t.deployed) { end(); return; }
         b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'jazzFire' });
@@ -108,14 +118,18 @@ function kitJazz(ab, e) {
   } : null];
 }
 
+/** dushdo prefab trigger_duholy CircleCollider2D radius. */
+const SHADOW_TRIGGER_RADIUS = 1.0;
+
 function kitShadowBlade(ab) {
   const bat = ab.t['traitAbility.base_attack_time'] ?? 0;
   return [stealth(), {
     iv: 0.5,
     tick(b, e) {
-      const partner = b.enemiesInRadius(e.x, e.y, 3).find((o) => /enemy_1174_duholy/.test(o.defId));
-      const r = partner && partner.mem.ab ? (T(partner.mem.ab, 'traitAbility.range_radius') ?? 1.1) : 1.1;
-      if (partner && hypot(partner.x - e.x, partner.y - e.y) <= r + 1e-9 && e.base.bat > 0) auraBuff(b, e, 'ab:shadowSync', 0.5, { batPct: bat / e.base.bat });
+      // trigger_duholy (CircleCollider2D r 1.0, validator duholy_mask): a 伙友卫队 within 1.0 (until r278: within the guard's
+      // traitAbility.range_radius 1.1)
+      const partner = b.enemiesInRadius(e.x, e.y, SHADOW_TRIGGER_RADIUS).find((o) => /enemy_1174_duholy/.test(o.defId));
+      if (partner && e.base.bat > 0) auraBuff(b, e, 'ab:shadowSync', 0.5, { batPct: bat / e.base.bat });
     },
   }];
 }
@@ -137,7 +151,7 @@ function kitBoneSpike() {
     },
     before(c, b, e) {
       if (!enemyStealthed(e)) return;
-      const l = byPriority(e, targetsNear(b, e, e.base.rangeRadius + ALLY_COLLIDER_RADIUS).filter(e.profile.canTarget));
+      const l = byPriority(e, targetsNear(b, e, e.base.rangeRadius).filter(e.profile.canTarget));
       if (l.length) c.targets = l.slice(0, ACBUNN_TARGETS);
     },
   }];

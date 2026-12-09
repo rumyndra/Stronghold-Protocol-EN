@@ -156,6 +156,12 @@ test('server-sent game texts in English: 机变 cards, the draft name, effect en
     assert.equal(resolveSpCard(reworded, 'tactic').desc, reworded.desc, 'a reworded text stays as the server sent it');
     assert.equal(effectDesc(entry), data.lookup('effects', tac.effectId).descRaw);
     assert.equal(effectDesc({ ...entry, desc: `${eff.descRaw}！` }), `${eff.descRaw}！`);
+    // [CUSTOM 2026-12-05] (owner: "some tooltips in this section are chinese, fix") 精打细算玩偶's round-coin entry
+    // (server/match/builtinMeta.js: id doll:<uid>, icon id its trap id — neither a record id): matched by its text
+    const doll = data.lookupRaw('items', 'chess_item_2_05_e_a');
+    const dollEntry = { id: 'doll:7', iconKind: 'item', iconId: doll.iconId, name: doll.name, desc: doll.desc };
+    assert.equal(effectDesc(dollEntry), data.lookup('items', 'chess_item_2_05_e_a').desc);
+    assert.ok(!HAN.test(effectDesc(dollEntry)), effectDesc(dollEntry));
     assert.ok(!HAN.test(offerHeader(offer).title), offerHeader(offer).title);
     assert.equal(lang.sentText(raw.families.bounty.name, raw.families.bounty.name, data.get('choices').families.bounty.name), 'Bounty Decision');
   } finally {

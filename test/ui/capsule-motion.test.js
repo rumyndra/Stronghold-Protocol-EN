@@ -57,9 +57,9 @@ test('the stylesheet: every keyframe it uses is defined, reduced motion turns th
   assert.match(block, /@media \(prefers-reduced-motion: reduce\) \{\n\s+\.capfx \{ display: none; \}/);
 });
 
-test('开始作战 / 联防开始 are translated', () => {
+test('开始作战 / 联防 are translated', () => {
   for (const lang of ['en', 'ja', 'ko', 'zh-TW']) {
     const j = JSON.parse(read(`public/i18n/${lang}.json`));
-    for (const k of ['开始作战', '联防开始']) assert.ok(j[k], `${lang} ${k}`);
+    for (const k of ['开始作战', '联防']) assert.ok(j[k], `${lang} ${k}`);
   }
 });

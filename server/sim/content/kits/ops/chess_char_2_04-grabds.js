@@ -33,7 +33,9 @@ export default {
         onStart({ battle, unit }) {
           unit.mem.grainQuietUntil = battle.time + sleep;
           for (const e of enemiesInGrid(battle, unit, def?.skill?.rangeGrid ?? null, { n })) {
-            if (battle.applyStatus(e, 'sleep', { duration: sleep, source: unit })) battle.fx('sleep', { x: e.x, y: e.y, id: e.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the sleep status shows the game's own buff_sleep
+            // on the enemy (status event → ofx STATUS_FX), so nothing generic is drawn for it
+            if (battle.applyStatus(e, 'sleep', { duration: sleep, source: unit })) battle.fx('sleep', { x: e.x, y: e.y, id: e.id, nofx: true });
           }
         },
       },

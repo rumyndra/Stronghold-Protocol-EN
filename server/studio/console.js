@@ -181,7 +181,8 @@ function build(input, raw) {
     });
   } else if (s.enemies.length) fail('enemies', 'inactive');
   spawns = withBounties(gd, s.round, { ...wave, spawns, ...(s.enemyMode === 'custom' ? { actions: [] } : {}) }, bounties, playerId(0));
-  const flags = { layerGainsEnabled: s.kind === 'normal', ...gd.dp, ...(bossLike(s) ? { enemyScale: gd.enemyScale(s.round) } : {}), ...s.flags };
+  // ([CUSTOM] deployInterval 0: the bench deploys everything at once, as before the official 0.2 s battle-start pacing)
+  const flags = { layerGainsEnabled: s.kind === 'normal', ...gd.dp, ...(bossLike(s) ? { enemyScale: gd.enemyScale(s.round) } : {}), deployInterval: 0, ...s.flags };
   if (flags.dpInit > flags.dpMax) fail('flags.dpInit', 'limit');
   const hp = bossLike(s) ? gd.bossPoolHp(bossId, s.players.length) : null;
   const spec = buildBattleSpec({ battleId: 'studio-console', fieldId: 'studio-console', seed: s.seed, kind: s.kind, modeId: s.modeId,

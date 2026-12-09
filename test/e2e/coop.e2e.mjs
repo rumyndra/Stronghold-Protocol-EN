@@ -539,7 +539,7 @@ async function openBond(c) {
   assert.ok(name && name.length > 0, 'bond popup has a name');
   await sleep(300);
   await c.shot('bond');
-  await c.click('.bpop__close');
+  await c.page.keyboard.press('Escape');   // (no ✕ since 2026-11-26)
   c.note(`bond popup ${name}`);
   return true;
 }

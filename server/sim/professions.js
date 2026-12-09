@@ -5,7 +5,7 @@
 //   data fields (dmgType/attackKind/projectile/canHitFly/targetPriority from data/chess.json) → kit.trait overrides.
 // Profile fields:
 //   attack 'melee'|'ranged'   dmgType 'phys'|'arts'|'true'|'heal'|'none'
-//   projectile 'none'|'beam'|'arrow'|'bolt'|'bomb'|'lob'|'orb'|'drone'|'boomerang' ('beam': an instant hit drawn as a
+//   projectile 'none'|'beam'|'arrow'|'bolt'|'bomb'|'lob'|'orb'|'drone'|'boomerang'|'shell' ('beam': an instant hit drawn as a
 //                             line; 'boomerang': out to the target and back to the thrower, ai.js throwBoomerang)
 //                             boomerang bool (回环射手: keeps 'boomerang')
 //   canHitFly bool            maxTargets n (≥1)          hitAllBlocked bool ("同时攻击阻挡的所有敌人": up to the block count of
@@ -26,6 +26,9 @@
 //   funnelBodyHits n (body hits kept beside that ramp. Omit it for one. 0: drone-only, ramp folded into the hits,
 //                     no body — 荒芜拉普兰德 S2. >0: that many body hits — 至简 S2. Not keyed off the skill flag)
 //   canAttack(battle, unit) → bool             afterAttack(battle, unit, targets)
+//   heldTargets(battle, unit) → units ([CUSTOM 2026-12-06] the attack check found none in range: the targets its attack
+//                             still holds — an official funnel ability whose selector always includes its current target,
+//                             _alwaysIncludeTarget with _alwaysUseFunnelSelector: 荒芜拉普兰德 S2's locked drones — ai.js)
 //   skipEnemy(enemy) → bool (an enemy the unit never selects — targeting.js canTargetEnemy; 嵯峨 "不攻击重伤单位")
 //   healThrough(healer, ally) → bool (a healer that selects and heals that ally through its 禁疗 — Battle
 //                             injuredAlliesInKeys, attack/heal.js heal; 凯尔希 on her Mon3tr)
@@ -210,6 +213,20 @@ const installCharger = (battle, unit) => {
  * "无法被不同阵营选中" is not modelled for it).
  */
 export const DOLL_SWITCH = 1;
+/**
+ * [CUSTOM 2026-11-20] (owner: "Specter the unchained the music for when she substitute missing") the official sound banks
+ * of a 傀儡师's switches (public/assets/audio/_unitsfx.json named, the buffs of her trait): `enter` as the 替身 comes —
+ * 归溟幽灵鲨's ghost2_switch2stand and the 替身's music (ghost2_standin[switch], an 11.6 s piece) —, `leave` as the 本体
+ * comes back; `stop` the banks cut when the 替身 ends (back or knocked out).
+ */
+const DOLL_SFX = Object.freeze({
+  char_1023_ghost2: Object.freeze({
+    enter: ['battle.ON_BUFF_START.ghost2_switch2stand', 'battle.ON_BUFF_SHOW_EFFECT.ghost2_standin[switch]'],
+    leave: ['battle.ON_BUFF_START.ghost2_switch2normal'],
+    stop: ['battle.ON_BUFF_SHOW_EFFECT.ghost2_standin[switch]'],
+  }),
+  char_4016_kazema: Object.freeze({ leave: ['battle.ON_BUFF_START.kazema_switch2normal'] }),
+});
 const DOLL_SWITCH_IMMUNE = new Set(['stun', 'freeze', 'sleep']);
 
 const installDollkeeper = (battle, unit) => {
@@ -221,6 +238,8 @@ const installDollkeeper = (battle, unit) => {
     return tok && tok.stats.maxHp > 0 ? Math.max(0.05, tok.stats.maxHp / Math.max(1, unit.base.maxHp)) : 1;
   };
   const at = (extra) => ({ x: unit.x, y: unit.y, id: unit.id, ...extra });
+  const sfx = DOLL_SFX[unit.def?.charId] || null;
+  const sfxOf = (k) => (sfx && sfx[k] ? { [k === 'stop' ? 'sfxStop' : 'sfx']: sfx[k] } : null);
   // a switch animation: "切换动画开始时会清除自身一切Buff" (header: the running skill and the statuses), then 1 s of 不死
   // (the fatal hook below) 无敌 阻回 禁疗 孤立 强制缴械 and 眩晕 / 冻结 / 睡眠 immunity (beforeStatus below). "切换途中重设自身
   // 生命至最大值": the HP is set to the max at the start (enter / leave) and again when the switch ends, so she always
@@ -249,11 +268,19 @@ const installDollkeeper = (battle, unit) => {
     if (!unit.trait.doll) return;
     unit.trait.doll = false;
     unit.form = null;
+    unit.trait.dollSpan = null;
     if (!unit.alive || !unit.deployed) return;
     startSwitch();
+    // [CUSTOM 2026-11-22] (owner) the 本体 comes back with the 技力 the 替身 left her: 0 — <name>_switchbegin's
+    // ClearCharacterSp emptied it, the 替身's buffs (ghost2_standin[switch], ghost2_stand[block_zero]) carry
+    // SP_RECOVER_STOPPED (abnormal flag 1), and <name>_switchend's OnRallyPointLikeReborn touches no SP (Character.
+    // OnRallyPointLikeReborn: the tiles' rally-point hooks, ON_RALLYPOINT_REBORN, the collider, _SpawnDeckBuffs).
+    // 归溟幽灵鲨's switch_recover_sp is her PUM-X module's stage-2 / 3 talent ("替换时自身额外获得8 / 15点技力",
+    // battle_equip_table uniequip_002_ghost2): this mode's pieces carry the module at level 0 / 1 — no 技力.
+    if (unit.skill && !unit.skill.noSkill && unit.skill.kind !== 'passive') { unit.skill.sp = 0; unit.skill.charges = 0; }
     unit.markDirty();
     unit.hp = unit.s.maxHp;
-    battle.fx('swap', at({ form: null }));
+    battle.fx('swap', at({ form: null, ...sfxOf('leave'), ...(sfx?.stop ? { sfxStop: sfx.stop } : null) }));
     if (battle.hasHook('dollSwap')) battle.emit('dollSwap', { unit, form: null });
   };
   const enter = () => {
@@ -261,6 +288,11 @@ const installDollkeeper = (battle, unit) => {
     unit.trait.doll = true;
     startSwitch();
     const dur = DOLL_SWITCH + (unit.profile.dollDuration ?? 20);
+    // [CUSTOM 2026-11-22] (owner: "her sp bar should act as a timer decreasing slowly until the duration of it is up")
+    // <name>_switchbegin's ClearCharacterSp: the 技力 goes to 0; <name>_standin[switch]'s SpShowBuff: the bar shows the
+    // 替身's time left (snapshot.js unitTuple reads dollSpan)
+    if (unit.skill && !unit.skill.noSkill && unit.skill.kind !== 'passive') { unit.skill.sp = 0; unit.skill.charges = 0; }
+    unit.trait.dollSpan = { from: battle.time, until: battle.time + dur };
     const mul = dollHpMul();
     battle.addBuff(unit, {
       key: 'trait:substitute', duration: dur, visible: true, onExpire: leave, onRemove: leave,
@@ -273,7 +305,7 @@ const installDollkeeper = (battle, unit) => {
     unit.markDirty();
     unit.hp = unit.s.maxHp;
     // `dur`: until the switch back (the client times the 替身's closing clip with it)
-    battle.fx('substitute', at({ form: 'doll', dur }));
+    battle.fx('substitute', at({ form: 'doll', dur, ...sfxOf('enter') }));
     // `dollSwap` { unit, form }: a switch started — to the 替身 ('doll') or back to the 本体 (null); not fired when she is
     // knocked out as the 替身 (不屈 rolls on both switches: PRTS 盟约记录 "切换<替身>与<本体>时")
     if (battle.hasHook('dollSwap')) battle.emit('dollSwap', { unit, form: 'doll' });
@@ -294,7 +326,7 @@ const installDollkeeper = (battle, unit) => {
     unit.trait.doll = false;
     unit.trait.dollSwitching = false;
     // knocked out as the 替身: its death clip has played (the 'die' event came first); the redeploy is the 本体 again
-    if (unit.form) { unit.form = null; battle.fx('dollEnd', at({ form: null })); }
+    if (unit.form) { unit.form = null; battle.fx('dollEnd', at({ form: null, ...sfxOf('stop') })); }
   }, { owner: unit });
 };
 
@@ -350,19 +382,44 @@ const installStalker = (battle, unit) => {
   battle.addBuff(unit, { key: 'trait:stalker', mods: { dodgePhys: p, dodgeArts: p, taunt: -1 }, persist: true, allowDead: true });
 };
 
+/**
+ * 猎手 (hunter) "攻击时需要消耗子弹 … 不攻击时会缓慢地装填子弹（最多8发）".
+ * [CUSTOM 2026-11-27] (owner: "Audit Snow hunter reload animation timing … her reload animation feels like starting late.
+ * Animation Getting canceled by the next attack") as the game runs it (char_4211_snhunt's prefab: its attack is a
+ * composite that picks, each cycle, Attack — a round left — then ReloadAttack, then Reload — a ReloadAnimatedAbility,
+ * HunterBulletTrigger ZERO / HAS_BULLET_BUT_NOT_FULL, allowed with no target): the reload is an action of the attack loop.
+ * When the attack would come round and the magazine is empty — or not full with nobody in range — she reloads: one
+ * Reload_Loop cast of HUNTER_RELOAD time — ReloadAnimatedAbility._CalculateCooldown: BattleFormula.CalculateAttackInterval(
+ * base attack time + the trait's `reload_interval`, attack speed 100), so attack speed never changes it (PRTS 莱伊 note
+ * likewise) — and the round (`snhunt_tr_add` dynamic 1) is in at its end (the clip has no OnAttack: the spell is its end).
+ * Then the next cycle again. Was: a reload starting 1 s after the last attack, a round a second — the Reload clip began
+ * a second late and the first round let her shoot again a second into it, cutting it. `reloading`: a reload under way
+ * (snapshot.js magView: the client's Reload_Begin / Reload_Loop, then Reload_Break into the next shot or Reload_End).
+ * 莱伊 (op-ray.js) runs the same loop in her own kit (S3's reload_interval, her HUN-X).
+ */
+export const hunterReloadTime = (unit) => Math.max(0.05, (Number(unit.base?.bat) || 1.6) + (Number(unit.profile?.reloadInterval) || 0));
 const installHunter = (battle, unit) => {
   const max = unit.profile.ammoMax ?? 8;
   unit.trait.ammo = max;
-  unit.trait.reloadAcc = 0;
-  battle.on('tick', (ctx) => {
-    if (!unit.alive || !unit.deployed) return;
-    if (battle.time - unit.lastAttackAt >= 1 && unit.trait.ammo < max) {
-      unit.trait.reloadAcc += ctx.dt;
-      if (unit.trait.reloadAcc >= 1) { unit.trait.reloadAcc -= 1; unit.trait.ammo++; }
-    } else unit.trait.reloadAcc = 0;
-  }, { owner: unit });
-  battle.on('deploy', (ctx) => { if (ctx.unit === unit) unit.trait.ammo = max; }, { owner: unit });
+  unit.trait.reloading = false;
+  battle.on('tick', () => { if (!unit.alive || !unit.deployed) unit.trait.reloading = false; }, { owner: unit });
+  battle.on('deploy', (ctx) => { if (ctx.unit === unit) { unit.trait.ammo = max; unit.trait.reloading = false; unit.trait.afterReload = false; } }, { owner: unit });
 };
+/** the hunter's attack-loop turn (P hunter canAttack): finish a reload under way, then attack, or reload (false) */
+/** Reload_Break (char_4211_snhunt: 0.167 s): the begin clip of the shot after a reload (ReloadAttack) — its strike that much
+ * later (ai.js: P hunter windupExtra, added to the committed attack's wind-up; the client plays the clip in it) */
+export const HUNTER_BREAK = 0.167;
+function hunterTurn(battle, unit) {
+  const max = unit.profile.ammoMax ?? 8;
+  if (unit.trait.reloading) { unit.trait.ammo = Math.min(max, (unit.trait.ammo ?? 0) + 1); unit.trait.afterReload = true; }
+  const ammo = unit.trait.ammo ?? max;
+  const reload = ammo <= 0 || (ammo < max && !battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile).length);
+  unit.trait.reloading = reload;
+  if (!reload) return ammo > 0;
+  unit.atkCd = hunterReloadTime(unit);
+  unit.atkCdFixed = true;   // [CUSTOM 2026-12-06] the reload: attack speed never changes it (Unit.markDirty)
+  return false;
+}
 
 /**
  * 回环射手 (loopshooter) trait "持有回旋投射物时才能够攻击（投射物需要时间回收）": its projectile is a boomerang that
@@ -505,9 +562,10 @@ export const SUB = Object.freeze({
       }
     } }),
   hunter: P({ install: installHunter,
-    canAttack: (battle, unit) => (unit.trait.ammo ?? 8) > 0,
+    canAttack: hunterTurn,
+    windupExtra: (battle, unit) => (unit.trait.afterReload ? HUNTER_BREAK : 0),
     dmgMul: (b, u) => u.profile.ammoScale ?? 1.2,
-    afterAttack: (battle, unit) => { unit.trait.ammo = Math.max(0, (unit.trait.ammo ?? 8) - 1); } }),
+    afterAttack: (battle, unit) => { unit.trait.ammo = Math.max(0, (unit.trait.ammo ?? 8) - 1); unit.trait.afterReload = false; } }),
   loopshooter: P({ projectile: 'boomerang', boomerang: true, install: installLoopshooter,
     canAttack: (battle, unit) => !(unit.trait.boomerangsOut > 0) }),
   reaperrange: P({ allInRange: true,
@@ -538,6 +596,9 @@ export const SUB = Object.freeze({
       const n = unit.trait.stored ?? 0;
       if (n >= (unit.profile.storeMax ?? 3)) return false;
       unit.trait.stored = n + 1;
+      // the client plays the game's charge action (its Attack_Charge clip and the energy it shows, held until fired):
+      // 'chg' [unit, energies stored now, attack interval s] — cosmetic, the store itself is above
+      battle._ev(['chg', unit.id, n + 1, Math.round(unit.s.interval * 1000) / 1000]);
       return true;
     },
     releaseEnergy: (battle, unit) => { const n = unit.trait.stored ?? 0; unit.trait.stored = 0; return n; },

@@ -119,14 +119,13 @@ export class MatchBoss {
     });
     this.overtimeApplied = 0;
     // HUD: the boss level's countdown (maxPlayTime, 120 real s — the battle goes on past it) and the moment the
-    // overtime drain starts (150 real s), both on the field clock
+    // overtime drain starts, both on the field clock. [CUSTOM] (owner's report 2026-11-15, as in the game's footage)
+    // the drain starts as the countdown runs out for every team, AI teammate or not (replaces the 2026-10-10 extra
+    // grace for teams with an AI teammate); bossOvertimeAfterReal only when the level has no maxPlayTime.
     const onClock = (realS) => this.sched.now() + Math.round(((realS * this.gd.combatTimeScale) / this.gameSpeed) * 1000);
     const levelTime = this.gd.bossLevelTime(this.round);
-    // Maintainer 2026-10-10: only teams with an AI teammate keep the extra grace after the visible countdown.
-    // Freeze this choice for the fight; a disconnect / host transfer cannot change its LP clock midway.
-    const team = this.order.filter((p) => !p.left);
-    this.bossOvertimeStartReal = team.length > 1 && team.some((p) => p.isBot)
-      ? this.gd.bossOvertimeAfterReal : (levelTime || this.gd.bossOvertimeAfterReal);
+    // Frozen for the fight; a disconnect / host transfer cannot change its LP clock midway.
+    this.bossOvertimeStartReal = levelTime || this.gd.bossOvertimeAfterReal;
     this.deadline = this.sched.instant || !levelTime ? 0 : onClock(levelTime);
     this.overtimeAt = this.sched.instant ? 0 : onClock(this.bossOvertimeStartReal);
     if (this.clientCombat) { this._startFinalClient(hidden); return; }
@@ -286,6 +285,10 @@ export class MatchBoss {
     f.battle = battle;
     f.credit = credit;
     f.lpCum = 0;
+    // [CUSTOM 2026-11-28] its analytics, read live about once a game second (match/combatLog.js _combatTick)
+    f.metricsTimeline = null;
+    f.metricsRead = this._trackServerCombat(f, battle);
+    f.metricsAt = -1;
     try {
       battle.on('enemyLeak', (ctx) => { const e = ctx && ctx.enemy; if (e) this._creditLp(f, Number.isFinite(e.lpr) && e.lpr >= 0 ? e.lpr : 1); }, { priority: -1000, owner: 'match' });
       battle.on('lpLoss', (ctx) => this._creditLp(f, ctx && ctx.amount), { priority: -1000, owner: 'match' });
@@ -302,7 +305,10 @@ export class MatchBoss {
         this._fieldDone(f);
         this._checkFinalEnd();
       },
-      onTick: () => this._checkFinalEnd(),
+      onTick: () => {
+        this._checkFinalEnd();
+        if (f.metricsRead && battle.time - f.metricsAt >= 1) { f.metricsAt = battle.time; this._combatTick(f); }
+      },
     });
     const gt = this._fieldElapsed(f);
     // the fast-forward to the field clock is spread over the pacing intervals on a real host (virtual time: at once)
@@ -408,9 +414,13 @@ export class MatchBoss {
     // replica (a reconnecting / watching human) subtracts only its local damage beyond that from the server hp
     const acked = {};
     for (const f of this.fields) if (f.cc) acked[f.fieldId] = f.mode === 'server' && f.credit ? Math.max(f.bossAcked, f.credit.cum) : f.bossAcked;
+    // [CUSTOM] (owner's report 2026-11-02: the team LP on screen lagged the real one — the round ended with 2 shown) the
+    // LP each field has been charged so far, so a client shows teamLp − (its own field's LP cost − this) at once
+    const lpAcked = {};
+    for (const f of this.fields) if (f.cc) lpAcked[f.fieldId] = Math.max(Number(f.lpAcked) || 0, Number(f.lpCum) || 0);
     const msg = {
       t: 'b.pool', hp: Math.max(0, this.bossPool.hp), max: this.bossPool.maxHp,
-      teamLp: this.teamLp == null ? null : Math.max(0, Math.round(this.teamLp)), acked,
+      teamLp: this.teamLp == null ? null : Math.max(0, Math.round(this.teamLp)), acked, lpAcked,
     };
     const key = JSON.stringify(msg);
     if (!force && key === this._lastPoolKey) return;
@@ -557,8 +567,14 @@ export class MatchBoss {
     this.overtimeAt = 0;
     this.markPublic();
     this.runner = null;
+    // [CUSTOM 2026-12-08] (owner: "get the remaining banners … from game's") the run's ending for the official end dialog
+    // (AutoChessSettleDataModel.EndingStatus, m.public.ending): the 最终攻势 won with no hidden round to follow →
+    // 1 NORM_BOSS_WIN (卫戍完成！), lost → 4 GAME_OVER (模拟中断); the hidden round over → 3 HIDE_BOSS_WIN with its
+    // leader down, else 2 HIDE_BOSS_FAIL (未能击破隐秘核心). A 最终攻势 won that unlocks the hidden round ends nothing.
     if (!hidden) {
       const eligible = victory && !!this.hiddenBossId && hiddenEligible(this.gd, { layerSum: this.hiddenLayerSum, teamLp: this.teamLp });
+      this.ending = eligible ? 0 : victory ? 1 : 4;
+      this.markPublic();
       this.later(this.scaled(DELAYS.SETTLE), () => {
         if (eligible) {
           this.hiddenReached = true;
@@ -570,6 +586,8 @@ export class MatchBoss {
         }
       });
     } else {
+      this.ending = victory ? 3 : 2;
+      this.markPublic();
       this.later(this.scaled(DELAYS.SETTLE), () => this.finish({ victory: true, hiddenCleared: victory, reason: 'victory' }));
     }
   }

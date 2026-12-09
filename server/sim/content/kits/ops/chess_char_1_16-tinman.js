@@ -1,9 +1,44 @@
 // server/sim/content/kits/ops/chess_char_1_16-tinman.js — 锡人 (char_4151_tinman) kit, tier 1 (hidden).
 // Conventions of the tier-1 kits: ../shared/tier1.js; kit contract and rules: ../README.md.
 
+import { hypot } from '../../../detmath.js';
 import { num, talentBb, moduleBb, enemiesInGrid, spTimeBonus, makeZone, instantKind } from '../shared/tier1.js';
 
 import { damageAttackType } from '../../../attack.js';
+
+/** [CUSTOM] The official flask's flight speed (projectile_chr_tinman_s1 / _s2 move speed, tiles/s). */
+export const TINMAN_FLASK_SPEED = 3;
+/**
+ * [CUSTOM] (owner's report 2026-11-05: the S2 area opened before the flask was thrown, the throw clip was skipped) His
+ * skill clips (data/assets.json char_4151_tinman: Skill — S1 — and Skill_2 — S2 —, 1.5 s each, their OnAttack event, the
+ * throw, at 0.6 / 0.567 s).
+ */
+export const TINMAN_THROW = Object.freeze({ s1: Object.freeze({ clip: 1.5, at: 0.6 }), s2: Object.freeze({ clip: 1.5, at: 0.567 }) });
+
+/**
+ * A flask thrown as the game plays it: he casts the skill clip instead of attacking meanwhile (a disarm for its length),
+ * the flask leaves at the clip's throw event toward where the target stood when the skill started — [CUSTOM] (owner's
+ * report 2026-11-08: "tin man throw … should target enemy position at start of skill … enemy got pushed way out of his
+ * range, and he still threw it way out of his range") the spot is fixed at the cast, as 波登可's vial and 棘刺's units
+ * are; only with nobody to aim at then (`pick()`) does the throw event look again, else it lands a tile ahead — nothing
+ * is thrown if he left or fell before the event — and flies at
+ * TINMAN_FLASK_SPEED (the client's 'lob', its official projectile and landing effects); the unit opens where it lands
+ * (`onLand(x, y)`), also if he has fallen meanwhile [ASSUMED: a thrown flask keeps flying].
+ */
+export function throwTinmanFlask(battle, unit, { timing, proj, pick, onLand }) {
+  const first = pick();
+  const spot = first ? { x: first.x, y: first.y } : null;
+  const seq = unit.deploySeq;
+  battle.addBuff(unit, { key: 'tinman:cast', duration: timing.clip, flags: { disarm: true } });
+  battle.after(timing.at, () => {
+    if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;
+    const tgt = spot ?? pick();
+    const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
+    const flight = hypot(x - unit.x, y - unit.y) / TINMAN_FLASK_SPEED;
+    battle.fx('lob', { x, y, id: unit.id, proj, t: flight });
+    battle.after(flight, () => onLand(x, y));
+  }, { owner: unit });
+}
 
 /** Native tinman_t_2: ordinary ON_TAKE_DAMAGE, BUFF attack type only; strongest copy, never additive. */
 export function refreshTinmanWither(battle, target, source, zone, duration, mul) {
@@ -22,7 +57,6 @@ export function refreshTinmanWither(battle, target, source, zone, duration, mul)
 }
 
 /** A landed unit owns its coverage and lifetime; caster departure cannot remove its effects. */
-// [ASSUMED] Existing instant landing; native projectile travel is not simulated.
 export function startTinmanCoverage(battle, source, { key, x, y, radius, duration, mul, regen = 0 }) {
   const held = new Map();
   const sync = () => {
@@ -80,28 +114,36 @@ export function tinmanKit(bb, chess, def) {
     skill: {
       kind: instantKind(def),
       onStart({ battle, unit }) {
-        const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
-        const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
+        // (PRTS 备注: the unit caches his ATK at the cast)
         const atk = unit.s.atk;
-        const regenKey = `tinman:zone:${unit.id}:${unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1}`;
-        const sync = startTinmanCoverage(battle, unit, { key: regenKey, x, y, radius, duration: dur,
-          mul: wither, regen: atk * healRatio });
-        makeZone(battle, unit, {
-          x, y, radius, duration: dur, skill: 'tinman', onPulse(b) {
-            sync();
-            for (const e of b.foesInRadius(x, y, radius)) {
-              if (e.isFlying || e.s.flags.untargetable) continue;
-              b.dealDamage({ source: null, credit: unit, target: e, amount: atk * dmgScale, type: 'arts',
-                attackType: 'BUFF', calculation: 'precomputed', isSkill: true, tags: ['dot', 'zone'] });
-            }
-          },
-        });
+        const pick = () => enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
+        // [CUSTOM] (owner's report 2026-11-02: his S2 effects were missing) the flask's official projectile and landing
+        // effects (the ring, the flask on the ground, the splash) on the client; the unit opens where it lands
+        throwTinmanFlask(battle, unit, { timing: TINMAN_THROW.s2, proj: 'projectile_chr_tinman_s2', pick,
+          onLand: (x, y) => land(battle, unit, x, y, atk) });
       },
     },
     talents: [{ install(battle, unit) {
       spTimeBonus(battle, unit, spBonus, () => (unit.mem.tinZones ?? 0) > 0);
     } }],
   };
+
+  /** The landed alchemy unit: its coverage (wither, regen) and its damage zone. */
+  function land(battle, unit, x, y, atk) {
+    const regenKey = `tinman:zone:${unit.id}:${unit.mem.tinZoneSeq = (unit.mem.tinZoneSeq ?? 0) + 1}`;
+    const sync = startTinmanCoverage(battle, unit, { key: regenKey, x, y, radius, duration: dur,
+      mul: wither, regen: atk * healRatio });
+    makeZone(battle, unit, {
+      x, y, radius, duration: dur, skill: 'tinman', onPulse(b) {
+        sync();
+        for (const e of b.foesInRadius(x, y, radius)) {
+          if (e.isFlying || e.s.flags.untargetable) continue;
+          b.dealDamage({ source: null, credit: unit, target: e, amount: atk * dmgScale, type: 'arts',
+            attackType: 'BUFF', calculation: 'precomputed', isSkill: true, tags: ['dot', 'zone'] });
+        }
+      },
+    });
+  }
 }
 
 export default {

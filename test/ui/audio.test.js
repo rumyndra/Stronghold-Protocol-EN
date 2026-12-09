@@ -555,9 +555,12 @@ function fakeWindow() {
   class Param { constructor() { this.value = 1; } setValueAtTime(v) { this.value = v; } linearRampToValueAtTime(v) { this.value = v; } setTargetAtTime(v) { this.value = v; } cancelScheduledValues() {} }
   class Node { connect() {} disconnect() {} }
   class Gain extends Node { constructor() { super(); this.gain = new Param(); } }
-  class Src extends Node { constructor() { super(); this.playbackRate = new Param(); made.sources++; } start() { made.started++; } stop() {} }
+  class Src extends Node { constructor() { super(); this.playbackRate = new Param(); made.sources++; } start() { made.started++; } stop() { made.stopped = (made.stopped || 0) + 1; } }
   class Ctx {
-    constructor() { this.currentTime = 0; this.state = 'running'; this.destination = new Node(); }
+    // ([CUSTOM] the clock runs with real time, as a real AudioContext's: the official pools wait their delay on it)
+    constructor() { this._t0 = Date.now(); this._set = null; this.state = 'running'; this.destination = new Node(); }
+    get currentTime() { return this._set ?? (Date.now() - this._t0) / 1000; }
+    set currentTime(v) { this._set = v; }
     createGain() { return new Gain(); }
     createBufferSource() { return new Src(); }
     decodeAudioData(ab, ok) { ok({ duration: 1.5 }); }
@@ -720,8 +723,10 @@ describe('AudioManager', () => {
       fw.fire('pointerdown');
       a.playBgm('prep');
       await new Promise((r) => setTimeout(r, 20));
-      assert.deepEqual(urls, [raw.replace(/^\/assets\/(~[0-9a-f]{16})\/audio\/(.+)\.mp3$/, '/media/$1/$2'), raw]);
-      assert.match(urls[0], new RegExp(`^/media/~${H}/bgm/`));
+      // ([CUSTOM 2026-11-20] the UI sounds load too as the context starts — warmUi; only the track's requests count here)
+      const bgmUrls = urls.filter((u) => /\/bgm\//.test(u));
+      assert.deepEqual(bgmUrls, [raw.replace(/^\/assets\/(~[0-9a-f]{16})\/audio\/(.+)\.mp3$/, '/media/$1/$2'), raw]);
+      assert.match(bgmUrls[0], new RegExp(`^/media/~${H}/bgm/`));
       assert.equal(a.bgm?.loopUrl, raw);
     } finally {
       globalThis.fetch = origFetch;
@@ -827,6 +832,46 @@ describe('AudioManager', () => {
         assert.equal(cancelled, 0);
       } finally { globalThis.fetch = origFetch; }
     }
+  });
+
+  // [CUSTOM] (owner's report 2026-11-03: 都柏林驱焰卫兵's swing rang after its slash) an enemy whose attack sound is an
+  // ON_ABILITY_START bank rings it as the swing starts (the pool's own delay then), once — not again at the strike
+  test('an enemy with an ON_ABILITY_START attack bank rings it at the swing, not at the strike', () => {
+    const pool = 'battle.ON_ABILITY_START.enemy_x.combat';
+    const vm = { audio: { sfx: { ui: {}, battle: {}, units: {
+      enemy_x: { attack: '/s/x_atk.mp3', pools: { attack: pool } }, enemy_y: { attack: '/s/y_atk.mp3', pools: { attack: 'battle.ON_ABILITY_HIT.enemy_y.combat' } } },
+      pools: { [pool]: { maxSoundAllowed: 2, popOldest: true, sounds: { 'x_atk.mp3': { delay: 0.2 } } } } } } };
+    const a = new AudioManager({ win: null, getManifest: () => vm });
+    a.ctx = {};
+    const played = [];
+    a._play = (url, o) => { played.push([url, o?.pool?.id ?? null]); };
+    a.handleBattleEvents([['spawn', { id: 5, side: 'enemy', spine: 'enemy_x', kind: 'enemy' }], ['spawn', { id: 6, side: 'enemy', spine: 'enemy_y', kind: 'enemy' }], ['spawn', { id: 1, side: 'ally', spine: 'char_none', kind: 'op' }]]);
+    a.handleBattleEvents([['swing', 5, 1, 0.467]]);
+    assert.deepEqual(played, [['/s/x_atk.mp3', pool]], 'its swing rings it, through its pool (delay 0.2 s)');
+    a.handleBattleEvents([['atk', 5, 1, 'none']]);
+    assert.equal(played.length, 1, 'the strike rings nothing more');
+    a.handleBattleEvents([['swing', 6, 1, 0.3]]);
+    assert.equal(played.length, 1, 'an ON_ABILITY_HIT attack sound waits for the strike');
+    a.handleBattleEvents([['atk', 6, 1, 'none']]);
+    assert.equal(played.at(-1)[0], '/s/y_atk.mp3');
+  });
+
+  // [CUSTOM] (owner's report 2026-11-10 "op:for gun normal attack sounds off") 假想敌：铳's attack: the wind-up at the
+  // swing (ON_ABILITY_START …attack.0), the shot at the strike (ON_ABILITY_ON …attack.0, SFX_FIX `fire`)
+  test('假想敌：铳 rings its wind-up at the swing and its shot at the strike', () => {
+    const pool = 'battle.ON_ABILITY_START.enemy_9017_achunt.attack.0';
+    const vm = { audio: { sfx: { ui: {}, battle: {}, units: {
+      enemy_9017_achunt: { attack: '/assets/audio/sfx/enemy/e_atk/e_atk_mchntr_n_u.mp3', pools: { attack: pool } } },
+      pools: { [pool]: { maxSoundAllowed: 2, popOldest: true, sounds: {} } } } } };
+    const a = new AudioManager({ win: null, getManifest: () => vm });
+    a.ctx = {};
+    const played = [];
+    a._play = (url) => { played.push(url); };
+    a.handleBattleEvents([['spawn', { id: 5, side: 'enemy', spine: 'enemy_9017_achunt', kind: 'enemy' }], ['spawn', { id: 1, side: 'ally', spine: 'char_none', kind: 'op' }]]);
+    a.handleBattleEvents([['swing', 5, 1, 0.6]]);
+    assert.deepEqual(played, ['/assets/audio/sfx/enemy/e_atk/e_atk_mchntr_n_u.mp3']);
+    a.handleBattleEvents([['atk', 5, 1, 'none']]);
+    assert.deepEqual(played.slice(1), ['/assets/audio/sfx/enemy/e_atk/e_atk_mchntrfr_n_u.mp3'], 'the shot');
   });
 
   // 「技能音效有时候不触发」 (PR #292 by @LimitlessHPPK): the sim emits the cast of a deployment that fires inside its own first
@@ -973,6 +1018,29 @@ describe('impact sounds (user playtest #4 item 6)', () => {
       a.handleBattleEvents([['dmg', 2, 50, 'phys']]);
       await settle();
       assert.equal(askedCount(urls, manifest.audio.sfx.units[enemyId].hit), 1, 'a later tick is not the same attack\'s impact');
+    } finally { restore(); }
+  });
+
+  test('[CUSTOM] two operators on one enemy each get their own impact; a hit with no attack of its own takes none', async () => {
+    const U = manifest.audio.sfx.units, YAK = 'char_199_yak', VEN = 'char_494_vendla';
+    const enemyId = Object.keys(U).find((k) => k.startsWith('enemy_'));
+    const { a, urls, settle, restore } = await rig([
+      { id: 1, side: 'ally', kind: 'chess', spine: YAK }, { id: 2, side: 'ally', kind: 'chess', spine: VEN },
+      { id: 3, side: 'enemy', kind: 'enemy', spine: enemyId },
+    ]);
+    try {
+      // 角峰 swings, 刺玫's bolt is in the air, 角峰's blade lands first, then the bolt
+      a.handleBattleEvents([['atk', 1, 3, 'none'], ['atk', 2, 3, 'bolt'], ['dmg', 3, 100, 'phys', null, 1], ['dmg', 3, 80, 'arts', null, 2]]);
+      await settle();
+      assert.equal(askedCount(urls, U[YAK].hit), 1, 'his own impact');
+      assert.equal(askedCount(urls, U[VEN].hit), 1, 'hers');
+      // 刺玫 S2's counter damage (no attack of hers) must not eat his next impact
+      // (buffers are cached after the first fetch: watch the impact calls instead)
+      const hits = [];
+      const orig = a.unit.bind(a);
+      a.unit = (def, kind, ...r) => { if (kind === 'hit') hits.push(def); return orig(def, kind, ...r); };
+      a.handleBattleEvents([['atk', 1, 3, 'none'], ['dmg', 3, 30, 'arts', null, 2], ['dmg', 3, 100, 'phys', null, 1]]);
+      assert.deepEqual(hits, [YAK], 'his impact still plays, the counter damage takes none');
     } finally { restore(); }
   });
 
@@ -1177,25 +1245,67 @@ describe('漏怪 sound', () => {
     } finally { restore(); }
   });
 
-  test('leaks of one disaster are ONE alarm (the cue is 1.44 s long), a later one rings again', async () => {
+  test('[CUSTOM] each leak rings at once; the alarm still ringing stops (official maxSoundAllowed 1, popOldest — owner\'s report 2026-11-02)', async () => {
     const { a, fw, urls, settle, restore } = await rig();
     try {
       const url = manifest.audio.sfx.battle.leak;
       a.handleBattleEvents([['leak', 1]]);
       await settle();
       assert.equal(askedCount(urls, url), 1, 'the first escape rings');
-      // the plays themselves, not the fetches: the buffer is cached after the first one
-      const before = fw.made.started;
-      // six more at once — a wiped board, or a 联防 the helpers could not hold
-      a.handleBattleEvents([['leak', 2], ['leak', 3], ['leak', 4], ['leak', 5], ['leak', 6], ['leak', 7]]);
-      await settle();
-      assert.equal(fw.made.started - before, 0, 'one disaster never stacks alarms (the official bank allows 1)');
-      // a genuine later leak is a new disaster and rings again, once the cue (1.44 s) has finished
-      await new Promise((r) => setTimeout(r, 1600));
-      a.handleBattleEvents([['leak', 8]]);
-      await settle();
-      assert.equal(fw.made.started - before, 1, 'a later leak rings again');
+      const before = fw.made.started, stopped = fw.made.stopped || 0;
+      // the next escapes while the 1.44 s cue still rings: each one now, the previous one cut
+      for (const id of [2, 3, 4]) { a.handleBattleEvents([['leak', id]]); await settle(); }
+      assert.equal(fw.made.started - before, 3, 'every escape rings the moment it happens');
+      assert.equal((fw.made.stopped || 0) - stopped, 3, 'each cuts the alarm before it');
+      assert.ok(a.limiter.activeByUrl.get(url) <= 1, 'never two alarms at once');
       assert.ok(a.limiter.active <= a.limiter.maxVoices);
     } finally { restore(); }
   });
+});
+
+test('[CUSTOM] 古米 S1: her heal rings its own ON_ABILITY_ON only, not her frying-pan impact (user report 2026-10-31)', async () => {
+  const { AudioManager } = await import('../../public/js/audio.js');
+  const fs = await import('node:fs');
+  const a = new AudioManager({ getManifest: () => null });
+  a.official = JSON.parse(fs.readFileSync(new URL('../../public/assets/audio/_unitsfx.json', import.meta.url), 'utf8')).chars;
+  const s1 = a._officialOf('char_196_sunbr', 1);
+  assert.ok(s1.on && /p_atk_heal_n/.test(s1.on[0][0]), 'the heal sound');
+  assert.equal(s1.hit, undefined, 'no pan impact');
+  assert.ok(a._officialOf('char_196_sunbr', 0).hit, 'her normal attack keeps it');
+});
+
+test('[CUSTOM] 伺夜 S3: each round of the combo rings its own shot (attack.1 / .2 / .3) (owner\'s report 2026-11-03)', async () => {
+  const { AudioManager } = await import('../../public/js/audio.js');
+  const fs = await import('node:fs');
+  const j = JSON.parse(fs.readFileSync(new URL('../../public/assets/audio/_unitsfx.json', import.meta.url), 'utf8'));
+  const a = new AudioManager({ getManifest: () => null });
+  a.ctx = {};
+  a.official = j.chars; a.namedBanks = j.named;
+  const played = [];
+  a._playBank = (bank) => { played.push(bank?.[0]?.[0]?.split('/').pop()); return true; };
+  a.handleBattleEvents([['spawn', { id: 1, side: 'ally', spine: 'char_427_vigil', def: 'char_427_vigil', kind: 'op', skillIndex: 2 }], ['spawn', { id: 2, side: 'enemy', spine: 'enemy_1007_slime', kind: 'enemy' }]]);
+  a.handleBattleEvents([['skill', 1, 1]]);
+  played.length = 0;
+  a.handleBattleEvents([['atk', 1, 2, 'bolt', 3, 0]]);
+  a.handleBattleEvents([['atk', 1, 2, 'bolt', 3, 1]]);
+  a.handleBattleEvents([['atk', 1, 2, 'bolt', 3, 2]]);
+  const shots = played.filter((x) => /vwgun_h_\d/.test(x || ''));
+  assert.deepEqual(shots, ['p_atk_vwgun_h_1.mp3', 'p_atk_vwgun_h_2.mp3', 'p_atk_vwgun_h_3.mp3']);
+});
+
+// [CUSTOM 2026-11-20] menu sounds missing / late: every UI sound is fetched once the context starts, not at its first play
+test('warmUi: the UI sounds load as the audio context starts, each once, none while the sounds are muted', async () => {
+  const { AudioManager } = await import('../../public/js/audio.js');
+  const ui = { click: '/assets/audio/a.mp3', back: '/assets/audio/b.mp3', again: '/assets/audio/a.mp3' };
+  const fetched = [];
+  const a = new AudioManager({ win: null, getManifest: () => ({ audio: { sfx: { ui } } }) });
+  a.ctx = {};
+  a._buffer = (u) => { fetched.push(u); return Promise.resolve(null); };
+  a.volumes = { ...a.volumes, muted: true };
+  a.warmUi();
+  if (fetched.length) throw new Error('fetched while muted');
+  a.volumes = { ...a.volumes, muted: false, sfx: 1 };
+  a.warmUi(); a.warmUi();
+  await new Promise((r) => setTimeout(r, 700));
+  if (JSON.stringify(fetched.sort()) !== JSON.stringify(['/assets/audio/a.mp3', '/assets/audio/b.mp3'])) throw new Error(JSON.stringify(fetched));
 });

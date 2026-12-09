@@ -37,7 +37,7 @@ export function aiDigest(m, ps, kind, pub, own, pack = null) {
     let killChance;
     if (typeof m.bot?.bountyKillChance === 'function') {
       try {
-        const p = m.bot.bountyKillChance(m, ps, card);
+        const p = m.botOf(ps).bountyKillChance(m, ps, card);
         if (typeof p === 'number' && Number.isFinite(p)) killChance = p;
       } catch { /* a broken estimator must not drop the observation */ }
     }

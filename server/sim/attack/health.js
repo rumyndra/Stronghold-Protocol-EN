@@ -49,7 +49,10 @@ export function applyHpDecrease(battle, ctx, amount, mark) {
   // [ASSUMED] HP loss retains the prior final-amount policy; native special-HP/loss interaction is unsettled (S46).
   if (kind === 'damage' && amount > 0) {
     const flags = target.s.flags;
-    if (flags.hitCount || flags.hitCountArts) hpAmount = flags.hitCount || dmg.type === 'arts' || dmg.type === 'true' ? 1 : 0;
+    // `hitCountDotFull` (刺胄之弹, buff enemy_acstmr[check]: CancelModifier + FixedValueDamage 1 only for damage without the
+    // IS_CONTINUOUS flag): a continuous (DoT) tick lands in full
+    const dotFull = flags.hitCountDotFull && Array.isArray(dmg.tags) && dmg.tags.includes('dot');
+    if ((flags.hitCount || flags.hitCountArts) && !dotFull) hpAmount = flags.hitCount || dmg.type === 'arts' || dmg.type === 'true' ? 1 : 0;
   }
   let dealt;
   const hs = source; // the source hooks see (无来源: none; `credit` keeps it)
@@ -67,6 +70,7 @@ export function applyHpDecrease(battle, ctx, amount, mark) {
   } else {
     const before = target.hp;
     target.hp -= hpAmount;
+    if (target.hp < 1 && dmg && dmg.undeadable && before >= 1) target.hp = Math.min(1, target.s.maxHp);
     if (target.hp <= 0) {
       target.hp = 0;
       if (battle._hooks.fatal) {
@@ -87,9 +91,33 @@ export function applyHpDecrease(battle, ctx, amount, mark) {
   target.lastHitAt = battle.time;
   if (dmg && !dmg.silent && amount >= 0.5) {
     const shown = dmg.type === 'element' ? dmg.element : dmg.type === 'elemental' ? (dmg.element || 'true') : dmg.type;
-    // 'r' is display-only (official red number). Absent on every other hit, so the tuple stays four elements.
-    const ev = ['dmg', target.id, Math.round(amount), shown];
-    if (mark === 'r') ev.push('r');
+    // 5th 'r' is display-only (official red number); null when only the [CUSTOM] fields below follow. The tuple keeps
+    // four elements when none of them is there (a source-less hit, no red).
+    // [CUSTOM] 6th: the hitting unit's id (audio.js matches the impact sound to that unit's own attack)
+    // [CUSTOM] 7th (only on a splash victim — or an area victim of an enemy's attack, `areaHit`: 控潮术师 — 1): the client
+    // plays the attack's official hit effect on its main target
+    // alone — the game's splash damage (MeleeAttackWithSplashDmg / the projectile's splash) is a damage node of its own
+    // [CUSTOM] (user report 2026-10-24) 7th 2: damage no ability hit stands for — a periodic tick or a ground zone (dot /
+    // zone / pollution: 萨卡兹枯朽战士's death cloud), or an enemy's damage other than its attack (its abilities, death
+    // blasts): the game plays an ability's hit effect for that ability's hits only, so the client plays none for it
+    // [CUSTOM] (user report 2026-10-25) 8th 'd': a 驭械术师's drone hit (tag 'drone': ai.js, a kit's): the client rings
+    // the drone's own hit sound (its projectile's ON_PROJECTILE_HIT), not the caster's shot
+    // [CUSTOM] (owner's report 2026-11-12: "the damage from the originium tile seems to be activating a sparkling white
+    // animation on the enemies") a tile's / the environment's tick (活性源石: tag 'terrain', any 'periodic' one) is no
+    // ability hit either
+    const tg = dmg.tags || [];
+    // [CUSTOM] (owner's report 2026-11-16: a white flash on the 【坚守】 operators taking the 3-坚守 shared damage) damage
+    // moved onto another unit (attack/transfer.js: 坚守's 'bond:stead:share', 浊心斯卡蒂's 'transfer') is no ability hit
+    // on that unit either: no hit effect, as for the originium tile's tick
+    const noHit = tg.includes('dot') || tg.includes('zone') || tg.includes('pollution') || tg.includes('terrain') || tg.includes('periodic')
+      || tg.includes('transfer') || tg.includes('bond:stead:share')
+      // [CUSTOM] (owner's report 2026-11-18, 德克萨斯 剑雨) 'noHitFx': a hit whose projectile brings its own effects and has
+      // no hit effect (projectile_sword_rain: _effectsWhenHit []) — not the hitter's attack hit
+      || tg.includes('noHitFx')
+      || (hs && hs.side === 'enemy' && !dmg.isAttack);
+    const ev = ['dmg', target.id, Math.round(amount), shown, mark === 'r' ? 'r' : null, hs ? hs.id : null,
+      dmg.isSplash || dmg.areaHit ? 1 : noHit ? 2 : null, !noHit && tg.includes('drone') ? 'd' : null];
+    while (ev.length > 4 && ev[ev.length - 1] == null) ev.pop(); // loop-cap: at most 4 trailing slots
     battle._ev(ev);
   }
   const result = { source, credit, target, dmg, kind, amount, hpRemoved: dealt };

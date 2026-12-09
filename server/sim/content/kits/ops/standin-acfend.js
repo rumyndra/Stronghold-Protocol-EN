@@ -81,14 +81,28 @@ export default {
           while (unit.mem.acfendStress + 1e-6 >= STRESS_INTERVAL) { // loop-cap: constant STRESS_INTERVAL
             unit.mem.acfendStress -= STRESS_INTERVAL;
             const v = battle.blockedTargets(unit, { canHitFly: true });
-            if (v.length) battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, radius: 0.5, skill: S3 });
-            for (const e of v) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'stress'] });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) each stress hit is the game's acfend_s_3[damage]
+            // (buff templates: CreateEffect acfend_skill_03_hit on the enemy it hurts) — not the generic 'aoe'
+            if (v.length) battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, radius: 0.5, skill: S3, nofx: true });
+            for (const e of v) {
+              battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'acfend_skill_03_hit', mount: 'hit' });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'stress'] });
+            }
           }
         },
         onEnd({ unit }) { unit.mem.acfendStress = 0; },
       };
     }
     return {
+      // [CUSTOM 2026-11-27] (owner: "fix the side bugs you found" — the 蒂比 audit's finding) her attack is a shot, as
+      // 蒂比's (chess_char_2_13-tippi.js): her battle prefab's only ability (bindings chars.char_610_acfend: Default Attack
+      // → projectile_chr_acfend; _proj.json: trail acfend_attack_trail, hit acfend_attack_hit) fires a projectile, so the
+      // hit lands when it arrives and the 'atk' kind is a projectile one — the 铁卫 data default (attackKind melee,
+      // projectile none) sent kind 'none' (no projectile drawn, the damage at once). Only the attack shape: canHitFly stays
+      // the branch's false (a 铁卫 hits no flyer), and the 远程干员 readers go by her deploy position (MELEE: ver-glider.js
+      // 蜜莓, chess_char_6_11-mlyss.js / tokens.js 流形). 'arrow': the sim's physical shot; [ASSUMED] its speed
+      // (PROJECTILE_SPEEDS.arrow 14) stands for the official 15 (mv[0])
+      trait: { attack: 'ranged', projectile: 'arrow' },
       skills,
       talents: [
         { install(battle, unit) { // 精研材料

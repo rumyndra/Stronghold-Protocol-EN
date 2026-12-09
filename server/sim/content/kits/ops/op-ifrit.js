@@ -103,7 +103,8 @@ function scorch(battle, unit, b3) {
     if (mr) battle.applyStrongest(e, S3_RES_KEY, { duration: S3_RES_TIME, value: mr, mods: resCut, source: unit });
     if (e.alive && scale > 0) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', SCORCH_TAG] });
   }
-  battle.fx('flame', { x: unit.x, y: unit.y, id: unit.id, n: victims.length, skill: SCORCH_TAG });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no 'flame' per tick: S3's official flame (ifrit_skill_03_start,
+  // skchr_ifrit_3 play row, + ifrit_skill_03_range) is held on her for the whole skill (S3 onStart below)
 }
 
 export default {
@@ -122,12 +123,17 @@ export default {
             atkScale: num(b2.atk_scale, 1),
             onEachHit({ battle, unit, target }) { pyroclasm(battle, unit, target, b2); },
           },
-          onStart({ battle, unit }) { battle.fx('aoe', { x: unit.x, y: unit.y, radius: 0.5, id: unit.id, skill: 'ifrit:pyroclasm' }); },
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no 'aoe' at the cast: S2's cast effects
+          // (skchr_ifrit_2 cast ifrit_skill_02_start / _trail / _range) play
         },
         [S3]: {
           kind: 'duration',
           attack: { noAttack: true },
-          onStart({ unit }) {
+          onStart({ battle, unit, skill }) {
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) S3's flame thrower: its play row's ifrit_skill_03_start
+            // (aimed from her muzzle, looping) and her ifrit_skill_03_range (the burning ground, looping), held for the
+            // skill (keyed: stopped at its end), instead of a generic 'flame' at every tick
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: ['ifrit_skill_03_start', 'ifrit_skill_03_range'], dur: num(skill?.duration, 0) || 30, key: `ifrit:s3:${unit.id}` });
             unit.mem.scorchAt = 0;
             unit.mem.scorchNext = unit.dir === 'UP' || unit.dir === 'DOWN' ? SCORCH_FIRST.vertical : SCORCH_FIRST.side;
             unit.mem.scorchLoss = 0;
@@ -146,6 +152,7 @@ export default {
               battle.loseHp(unit, unit.s.maxHp * ratio, { source: unit, tags: ['skill', SCORCH_TAG] });
             }
           },
+          onEnd({ battle, unit }) { battle.fx('ofx', { id: unit.id, key: `ifrit:s3:${unit.id}`, stop: true }); }, // [CUSTOM] its flame ends
         },
       },
       talents: [

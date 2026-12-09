@@ -20,7 +20,7 @@ export default {
         attack: {
           onHit({ battle, unit, target }) {
             if (!target || !target.alive || target.side !== 'enemy' || target.blockedBy) return;
-            battle.pullToFront(target, unit, force); // the official 力度 − 重量 pull (Battle.pullToFront)
+            battle.harpoonPull(target, unit, force); // her harpoon, then the official 力度 − 重量 pull (Battle.harpoonPull)
           },
         },
       },

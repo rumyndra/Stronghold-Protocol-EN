@@ -293,6 +293,24 @@ export function uniteLeft(battle) {
 }
 
 /**
+ * [CUSTOM] (user request 2026-10-30) 联防: each source player's enemies that have actually gone through the objective
+ * on a unite field so far — the leaked entries uniteLeft counts, without the ones still unspawned or alive — so the
+ * pending LP loss stays empty until an enemy passes and counts up as they do, as in the own battle. Once the battle is
+ * over it is uniteLeft's exact result (the timeout's survivors become leaks there). `{ [playerId]: n }`, null like uniteLeft.
+ * @returns {Record<string, number> | null}
+ */
+export function uniteThrough(battle) {
+  if (!battle) return null;
+  if (battle.finished && typeof battle.result === 'function') return uniteLeft(battle);
+  if (!battle._perPlayer) return null;
+  const out = {};
+  for (const pp of Object.values(battle._perPlayer)) for (const l of (pp && pp.leaked) || []) {
+    if (l && l.counted !== false && !l.uniteRuntime && typeof l.sourcePlayerId === 'string' && l.sourcePlayerId) out[l.sourcePlayerId] = (out[l.sourcePlayerId] || 0) + 1;
+  }
+  return out;
+}
+
+/**
  * Progress numbers of a battle for b.progress / the teammates' waiting UI: game time, kills, total, the capsule's
  * `resolved` (this field's own scheduled enemies knocked out or leaked — Battle.resolved), counted leaks
  * (normal / unite), the boss pool damage of this field, `leaksBy` of a boss / hidden field — per player, the LP the
@@ -322,6 +340,8 @@ export function battleProgress(battle) {
   if (battle && battle.kind === 'unite') {
     const left = uniteLeft(battle);
     if (left) out.left = left;
+    const through = uniteThrough(battle);   // [CUSTOM] the enemies through so far (the pending loss)
+    if (through) out.through = through;
   }
   if (battle && (battle.kind === 'boss' || battle.kind === 'hidden')) {
     const leaksBy = {};

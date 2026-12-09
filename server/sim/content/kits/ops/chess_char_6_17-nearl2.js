@@ -24,9 +24,13 @@ function nearl2(bb, chess, def) {
   const t0Grid = def?.talents?.[0]?.rangeGrid?.length ? def.talents[0].rangeGrid : N4;
   const skillGrid = def?.skill?.rangeGrid?.length ? def.skill.rangeGrid : null;
   const tokId = (chess?.tokens || []).find((t) => /nearl2_sword/.test(String(t))) || 'token_10019_nearl2_sword';
-  const sunBurst = (battle, unit, r, c, scale, stun) => {
+  const sunBurst = (battle, unit, r, c, scale, stun, sword = null) => {
     const keys = new Set(absoluteRangeKeys(N4, r, c, 1, 0));
-    battle.fx('sunBurst', { x: c, y: r, id: unit.id });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the burst is the sword's arrival: with a sword its own birth
+    // effect token_nearl2_birth_01_start (bindings chars token_10019_nearl2_sword.birth) plays by itself (`nofx`);
+    // without one (no free tile) that same prefab at the burst's tile (token_nearl2.json, loc 5 ground)
+    if (sword) battle.fx('sunBurst', { x: c, y: r, id: unit.id, nofx: true });
+    else battle.fx('ofx', { x: c, y: r, id: unit.id, at: 'spot', name: 'token_nearl2_birth_01_start' });
     for (const e of battle.enemies) {
       if (!e.alive || e.hidden || !bodyInRange(e, keys)) continue;
       battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'true', isSkill: true, tags: ['skill'] });
@@ -60,10 +64,14 @@ function nearl2(bb, chess, def) {
         battle.removeBuff(unit, 'nearl2:shield');
         if (reason !== 'duration' || !live(unit)) return;
         const combo = unit.mem.nearl2Combo;
-        battle.retreat(unit, { reason: 'retreat' });
+        // [CUSTOM] (owner's report 2026-11-15) a dead-state exit: the game's nearl2_s_2[withdraw] Withdraw node has
+        // _switchToDeadState true (FinishReason DEADLIKE_WITHDRAW → ON_UNIT_DEAD, the knock-down sound)
+        battle.retreat(unit, { reason: 'retreat', dying: true });
         const mul = combo ? num(bb['nearl2_s_2[withdraw][combo].respawn_time'], 1) : num(bb.respawn_time, 1);
         if (Number.isFinite(unit.respawnAt) && mul !== 1) unit.respawnAt = battle.time + (unit.respawnAt - battle.time) * mul;
-        battle.fx('disappear', { x: unit.x, y: unit.y, id: unit.id, combo });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing generic (`nofx`): the game has no effect for this
+        // withdrawal — her S2 mode swaps her Die clip for Skill_2_Die (bindings chars char_1014_nearl2 modes.S2.swap)
+        battle.fx('disappear', { x: unit.x, y: unit.y, id: unit.id, combo, nofx: true });
       },
     },
   };
@@ -82,7 +90,10 @@ function nearl2(bb, chess, def) {
           unit.mem.nearlStood = true;
           battle.addBuff(unit, { key: 'nearl2:stand', mods: { hpMul: Math.max(0.05, 1 - standVal), aspd: standAs }, visible: true });
           unit.hp = Math.max(1, unit.s.maxHp * standHp);
-          battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx` (kept for the client's talent cues): the module's
+          // nearl2_3_003_tr[heal] only triggers her ability 'rebornAttack' — the burst below ('nearl2:knockdown' →
+          // nearl2_birth_01_start); no effect of the stand itself in the data
+          battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
           battle.emit('nearl2:knockdown', { unit });
         }, { owner: unit, priority: -60 });
       }
@@ -96,10 +107,12 @@ function nearl2(bb, chess, def) {
         const tile = bestTile(battle, freeTiles(battle, unit, N4));
         const sword = tile ? battle.spawnToken(unit, tokId, tile[0], tile[1], { duration: skill.timeLeft }) : null;
         unit.mem.sun = sword;
-        if (sword) battle.fx('summon', { x: sword.x, y: sword.y, id: sword.id, src: unit.id });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the sword's own birth token_nearl2_birth_01_start
+        // and idle token_nearl2_idle (bindings chars token_10019_nearl2_sword birth / aura) play by themselves
+        if (sword) battle.fx('summon', { x: sword.x, y: sword.y, id: sword.id, src: unit.id, nofx: true });
         // the token kit (content/tokens.js) performs the appear burst; without it (or without a free tile) do it here
         if (!sword || !sword.kit?.fromTokens) {
-          sunBurst(battle, unit, sword ? sword.tileR : unit.tileR, sword ? sword.tileC : unit.tileC, num(bb.value), num(bb.value2));
+          sunBurst(battle, unit, sword ? sword.tileR : unit.tileR, sword ? sword.tileC : unit.tileC, num(bb.value), num(bb.value2), sword);
         }
       },
       onEnd({ battle, unit }) {
@@ -122,7 +135,9 @@ function nearl2(bb, chess, def) {
         const sc = num(t0.atk_scale), stun = num(t0.stun);
         const dawn = (times) => {
           const foes = battle.unitsInGrid(unit, t0Grid, { side: 'enemy' });
-          if (foes.length) battle.fx('sunBurst', { x: unit.x, y: unit.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the burst: the cast effect of her talent-1 ability
+          // (charpack ability "1": _castEffects nearl2_birth_01_start) on her, not the generic sunburst
+          if (foes.length) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'nearl2_birth_01_start', mount: 'ground' });
           for (const e of foes) {
             for (let i = 0; i < times && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * sc, type: 'true', tags: ['talent'] });
             if (stun > 0 && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source: unit });

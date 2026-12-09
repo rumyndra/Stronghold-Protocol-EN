@@ -83,6 +83,7 @@ test('g.unitStats: the board\'s start-of-battle stats (equipment in: ATK ×1.4, 
   // exactly what the real battle of this board starts with (the same input, onBattleStart meta included)
   const b = m.newBattle(m._normalOpts(ps));
   b.start();
+  while (b.initialDeploying) b.step(); // battle start: one unit per 0.2 s (AutoChessBattleTrigger)
   const bu = b.allyUnits.find((x) => x.uid === carrier.uid);
   const { id: _a, ...want } = unitStatsEntry(bu, bu.s);
   const { id: _b, ...have } = u;
@@ -134,8 +135,10 @@ test('prep stat previews do not spend a deployment skill duration in the next re
   }
   const b = create(m._normalOpts(ps)); const u = b.allyUnits.find(u => u.uid === piece.uid);
   assert.equal(b.started, false); assert.equal(u.deployed, false);
-  b.start(); assert.equal(u.skill.timeLeft, u.skill.duration);
-  b.step(); assert.ok(Math.abs(u.skill.timeLeft - (u.skill.duration - b.dt)) < 1e-8);
+  b.start(); assert.equal(u.deployed, false);
+  // battle start: one unit per 0.2 s (AutoChessBattleTrigger) — the step that deploys it runs its first tick
+  while (!u.deployed) b.step();
+  assert.ok(Math.abs(u.skill.timeLeft - (u.skill.duration - b.dt)) < 1e-8);
   assert.deepEqual(b.errors, []); m.dispose();
 });
 

@@ -23,7 +23,10 @@ export default withDefaults({
             plasma(battle, unit, unit);
             const pick = battle.rng.pick(battle.alliesInGrid(unit).filter((a) => a !== unit));
             if (pick) plasma(battle, unit, pick);
-            battle.fx('bloodBattle', { x: unit.x, y: unit.y, id: unit.id, target: pick ? pick.id : null });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S2 effect is the buff's: skchr_bldsk_2's
+            // active buff bldsk_s_2 → bldsk_skill_02_buff on her and the ally it picks ([uc]skills.ab), shown for the
+            // plasma buffs' status (visible + source; client KIT_STATUS_FX 'bldsk:plasma') — nothing generic here
+            battle.fx('bloodBattle', { x: unit.x, y: unit.y, id: unit.id, target: pick ? pick.id : null, nofx: true });
           },
         }),
       }),
@@ -57,7 +60,10 @@ export default withDefaults({
           const t = unit.mem.bandage;
           unit.mem.bandage = null;
           unit.mem.skipSp = true; // the skill heal recovers no attack SP (AK)
-          if (t.alive) { battle.heal(unit, t, t.s.maxHp * num(bb.hp_ratio, 0.15)); battle.fx('bandage', { x: t.x, y: t.y, id: t.id }); }
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the heal's hit is the game's own: S1's ability hit
+          // bldsk_skill_01_hit (bindings skchr_bldsk_1) on the healed ally — the client's skill is already off by this
+          // attack (an instant skill without an attack of its own ends at its cast), so the kit names it
+          if (t.alive) { battle.heal(unit, t, t.s.maxHp * num(bb.hp_ratio, 0.15)); battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, name: 'bldsk_skill_01_hit' }); }
         }, { owner: unit });
         battle.on('spGain', (c) => { if (c.unit === unit && c.reason === 'attack' && unit.mem.skipSp) { unit.mem.skipSp = false; c.amount = 0; } }, { owner: unit });
       },

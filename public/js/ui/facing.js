@@ -160,6 +160,21 @@ export function artHasFacing(item) {
 }
 
 /**
+ * [CUSTOM] (user request 2026-10-30: 医疗探机, 望's 棋子 …) summons whose direction changes nothing, dropped without the
+ * direction wheel: their attack range is the same in all four directions (data rangeGrid), they carry no skill range of
+ * their own, and their owner's kit never reads the summon's direction (server/sim/content/kits/ops — 望's 棋子 lay their
+ * trigger area facing RIGHT whatever they face). A summon whose kit turns, aims or lays anything by its direction keeps
+ * the wheel. Re-derive when a summon or its kit changes.
+ */
+export const DIRECTIONLESS_TOKENS = Object.freeze(new Set([
+  'token_10000_silent_healrb', 'token_10006_vodfox_doll', 'token_10011_beewax_oblisk', 'token_10012_rosmon_shield',
+  'token_10015_dusk_drgn', 'token_10017_skadi2_dedant', 'token_10019_nearl2_sword', 'token_10022_kazema_shadow',
+  'token_10028_vigil_wolf', 'token_10030_mlyss_wtrman', 'token_10031_swire2_gdtrap', 'token_10040_siege2_vlion',
+  'token_10003_cgbird_bird', 'token_10008_cqbw_box', 'token_10024_ebnhlz_rcube', 'token_10064_wang_stone1',
+  'token_10066_closur_ourbase',
+]));
+
+/**
  * Whether dropping `uid` on `target` enters the direction step (instead of sending the intent at once): operators and
  * summons dropped on a board tile (move, swap or their own tile), and directional Arts used on a tile.
  * @param {{ pieces: Map<number, any>, getItem?: (id:string)=>any }} ctx placementContext (gameLogic.js)
@@ -171,6 +186,7 @@ export function needsFacing(ctx, uid, target, res) {
   if (!res || !res.ok || !isObj(target) || target.area !== 'board') return false;
   const piece = ctx?.pieces?.get(uid)?.piece;
   if (!piece) return false;
+  if (piece.kind === 'token' && DIRECTIONLESS_TOKENS.has(piece.id)) return false;   // [CUSTOM] dropped as it is
   if (piece.kind === 'chess' || piece.kind === 'token') return res.action === 'move' || res.action === 'swap' || res.action === 'orient';
   if (piece.kind === 'item' && res.action === 'art') return artHasFacing(ctx.getItem?.(piece.id));
   return false;

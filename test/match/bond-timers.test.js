@@ -19,7 +19,8 @@ function remote() {
   } });
 }
 const local = () => new InPageSimHost({ loadSim: c => loadBrowserSim({ ...c, base: new URL('../../server/sim/', import.meta.url).href }) });
-const specOf = () => ({ ...fixtureSpec(), timeLimit: 80, spawns: [{ time: 75, enemyKey: 'enemy_1001_bigbo', count: 1, routeIndex: 0 }],
+// ([CUSTOM] deployInterval 0: the timers start at t = 0 as before the 0.2 s / unit battle-start pacing)
+const specOf = () => ({ ...fixtureSpec(), timeLimit: 80, flags: { ...(fixtureSpec().flags || {}), deployInterval: 0 }, spawns: [{ time: 75, enemyKey: 'enemy_1001_bigbo', count: 1, routeIndex: 0 }],
   players: [{ playerId: 'p1', units: [{ uid: 1, chessId: 'chess_char_1_07_a', row: 10, col: 4 }],
     bonds: { siracusaShip: { active: true, count: 6, tier: 2, layers: 0 } } }] });
 

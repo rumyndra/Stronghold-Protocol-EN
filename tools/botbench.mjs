@@ -12,6 +12,12 @@
 //   --rehearsal layouts each bot rehearses per prep (default: the Match default)
 //   --json F    write the raw per-match records to F (the input of --compare)
 //   --bot ID    registered strategy ID (docs/BOT_STRATEGIES.md); default legacy (SP_BOT_STRATEGY is not read)
+//   --seat-bots a,b,c,d  [CUSTOM 2026-12-03] each seat's own strategy, in seat order (the lobby's per-seat play styles:
+//               forcer, anchor, scaler; a missing entry plays --bot); records carry `seatBots`, round rows the
+//               style signatures (core6, coreMax, econLayers, dealt, phase), each bond's layers (blayers), the bot's
+//               focus bond and the board's unit stats (us)
+//   --dials JSON [CUSTOM 2026-12-04] BOT_DIALS overrides (server/match/bot.js) for the match strategy, e.g.
+//               '{"taste":12}' (exploration runs for tools/bot-ratings.mjs) or '{"learned":1}'
 //   --jobs N    run the matches in N worker threads (outcomes are identical; the timings are then inflated by the
 //               parallel load — measure decision time with --jobs 1)
 //   --band ID   solo configs only: force the opening pickBand hook (e.g. band_cannot); keep gd.bandIds() and
@@ -39,6 +45,8 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { runMatch, strategyMetrics, aggregateStrategies } from './ai/run-match.mjs';
 import { Match } from '../server/match/Match.js';
 import { defineBotStrategy } from '../server/match/botStrategyContract.js';
+import { mainTier } from '../server/match/botStyles.js';
+import { BOT_DIALS } from '../server/match/bot.js';
 import { VirtualScheduler } from '../server/match/scheduler.js';
 import { getData } from '../server/data.js';
 
@@ -78,7 +86,10 @@ const rehearsal = opt.rehearsal != null && opt.rehearsal !== true ? Math.max(0, 
 async function runOne(cfg, seed) {
   const sched = new VirtualScheduler();
   const seats = [];
-  for (let i = 0; i < cfg.players; i++) seats.push({ seat: i, playerId: `ai_${i}`, name: `AI-${i + 1}`, isBot: true, connected: true });
+  // [CUSTOM 2026-12-03] --seat-bots a,b,c,d: each AI seat's own strategy (the lobby's play styles, PlayerState.botStrategyId)
+  const seatBots = opt['seat-bots'] ? String(opt['seat-bots']).split(',') : [];
+  for (let i = 0; i < cfg.players; i++) seats.push({ seat: i, playerId: `ai_${i}`, name: `AI-${i + 1}`, isBot: true, connected: true,
+    ...(seatBots[i] ? { botStrategy: seatBots[i] } : {}) });
   let summary = null;
   const errors = [];
   const log = { info() {}, debug() {}, warn() {}, error: (...a) => errors.push(a.map(String).join(' ')) };
@@ -89,7 +100,20 @@ async function runOne(cfg, seed) {
   });
   // Test-only band forcing overrides the selected picker, preserving real band metadata for custom strategies.
   if (opt.band && cfg.mode === 'solo') m.bot = defineBotStrategy({ id: m.bot.id, base: m.bot, pickBand: () => String(opt.band) });
-  const rec = { config: cfg.name, botStrategy: m.bot.id, seed, stageId: m.stageId, bossId: m.bossId, preps: [], economy: [], picks: [], rounds: [], bounties: [] };
+  // [CUSTOM 2026-12-04] --dials JSON: the match strategy plays with these BOT_DIALS overrides (bot.js) — the exploration
+  // runs of tools/bot-ratings.mjs ('{"taste":12}') and one-dial experiments. A seat with its own play style (--seat-bots
+  // forcer …) sets its own dials and ignores them.
+  if (opt.dials) {
+    const dials = Object.freeze({ ...BOT_DIALS, ...JSON.parse(String(opt.dials)), key: `dials:${opt.dials}` });
+    const base = m.bot;
+    const set = (ps) => { ps.botDials = dials; };
+    m.bot = defineBotStrategy({ id: base.id, base,
+      pickBand(mm, ps) { set(ps); return base.pickBand(mm, ps); },
+      pickCard(mm, ps, cards, available) { set(ps); return base.pickCard(mm, ps, cards, available); },
+      *prepBegin(mm, ps, o) { set(ps); return yield* base.prepBegin(mm, ps, o); },
+      *prepEnd(mm, ps, job) { set(ps); return yield* base.prepEnd(mm, ps, job); } });
+  }
+  const rec = { config: cfg.name, botStrategy: m.bot.id, seatBots: seats.map((x) => x.botStrategy || m.bot.id), seed, stageId: m.stageId, bossId: m.bossId, preps: [], economy: [], picks: [], rounds: [], bounties: [] };
   if (toolVersion !== DEFAULT_VERSION) rec.version = toolVersion;
   // rehearsal stepping time (Battle.step of the rehearsal fields)
   let rehMs = 0;
@@ -173,9 +197,21 @@ async function runOne(cfg, seed) {
             value += m.gd.chessPrice(m.gd.baseIdOf(p.id)) * (golden ? m.gd.goldenCopies : 1);
           }
           const active = Object.values(ps.bonds).filter((b) => b.active);
+          // [CUSTOM 2026-12-03] the play styles' signatures: a core bond at its 6-operator tier (botStyles.js mainTier), the
+          // most members of one core bond, the economy bonds' layers
+          const core6 = Object.entries(ps.bonds).some(([id, b]) => b.active && m.gd.bond(id)?.isCore
+            && (b.tier || 0) >= mainTier(m.gd.bond(id)));
+          const coreMax = Object.entries(ps.bonds).reduce((n, [id, b]) => (m.gd.bond(id)?.isCore ? Math.max(n, b.count || 0) : n), 0);
+          const econLayers = ['visiShip', 'miraShip', 'investShip'].reduce((s, id) => s + (ps.layers?.[id] || 0), 0);
           const leaked = r ? (r.leaked || []).filter((l) => l.counted !== false) : [];
           row.players[ps.playerId] = {
-            lp: ps.lp, alive: ps.alive, level: ps.shop.level, units: ps.deployCount, bonds: active.length,
+            lp: ps.lp, alive: ps.alive, level: ps.shop.level, units: ps.deployCount, bonds: active.length, core6, coreMax, econLayers, phase: ps.botDials?.key ?? null,
+            // (layers per bond — `blayers` [id, layers, active] for every bond with layers — and the bot's focus bond)
+            blayers: Object.entries(ps.layers || {}).filter(([, n]) => n > 0).map(([id, n]) => [id, n, !!ps.bonds?.[id]?.active]),
+            focus: ps._botFocusId ?? null,
+            dealt: r ? r.damageDealt ?? null : null,
+            // (per-board unit stats [chess id, damage, kills, healing, damage taken] — tools/bot-ratings.mjs fits on them)
+            us: r ? (r.unitStats || []).filter((u) => u.kind !== 'token').map((u) => [u.defId, Math.round(u.dmg), u.kills, Math.round(u.heal), Math.round(u.taken)]) : null,
             tiers: active.reduce((s, b) => s + (b.tier || 0), 0), layers: ps.activatedLayers(), value, elites,
             items: [...ps.board.values()].reduce((s, p) => s + (p.kind === 'chess' ? (p.items || []).length : 0), 0),
             lost: lost[m.round] ? lost[m.round][ps.playerId] ?? null : null,

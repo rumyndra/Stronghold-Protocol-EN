@@ -288,6 +288,11 @@
 .title-lang.lang-select select { height: max(.3rem, 1.4em); font-size: calc(.14 * var(--t)); }
 html[data-script="alphabetic"] .title-login .btn--xl { letter-spacing: .3em; }
 .title-conn .ping { height: max(.26rem, 1.6em); font-size: calc(.15 * var(--t)); }
+/* [CUSTOM 2026-11-22] the online pill beside the ping: the status text keeps one line */
+.title-conn > span:not(.ping):not(.status-dot) { white-space: nowrap; }
+/* [CUSTOM 2026-11-23] the status text out of the flow (still measured by title.js) while the line does not fit the card */
+.title-conn { position: relative; }
+.title-conn.is-tight > .title-conn__text { position: absolute; visibility: hidden; pointer-events: none; }
 
 .title-foot {
   position: absolute;

@@ -79,7 +79,8 @@ const ITEM_HANDLERS = {
   use_equip_reward_char_chess_bond_layer: {
     onEquip(ctx, ev) {
       const n = int(paramsOf(ctx, ev.item).layer, 3);
-      for (const b of ctx.pieceBonds(ev.target.uid)) ctx.addLayers(b, n, { requireActive: false, reason: 'item' });
+      // ([CUSTOM 2026-11-25] the operator it is used on names the gain: its tile's stack sound and ball, client main.js m.layer)
+      for (const b of ctx.pieceBonds(ev.target.uid)) ctx.addLayers(b, n, { requireActive: false, reason: 'item', uid: ev.target.uid });
     },
   },
   use_equip_reward_random_char_chess_in_shop: {

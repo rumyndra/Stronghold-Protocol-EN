@@ -26,9 +26,13 @@ export default {
         kind: 'duration', activateOnDeploy: true, duration: num(bb.duration), spCost: 0, spType: 'none', trigger: 'NEVER',
         mods: { atkPct: num(bb.atk) },
         onStart({ battle, unit }) {
-          const loss = unit.hp * num(bb.hp_ratio);
-          if (loss > 0 && unit.hp - loss >= 1) battle.loseHp(unit, loss, { source: unit });
-          battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'breach' });
+          // DamageViaCurHpRatio _isUndeadable: the loss leaves at least 1 HP (until r281: skipped when it would go below 1)
+          const loss = Math.min(unit.hp * num(bb.hp_ratio), unit.hp - 1);
+          if (loss > 0) battle.loseHp(unit, loss, { source: unit });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's own effect stands for the generic blast —
+          // bindings skchr_utage_2 buff utage_s_2[atk] → utage_skill_02_buff (and its S2 mode's attack effects); the HP
+          // loss itself (utage_s_2: DamageViaCurHpRatio) has none
+          battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'breach', nofx: true });
         },
       },
       talents: [{ install(battle, unit) {

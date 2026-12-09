@@ -4,10 +4,13 @@
 
 import {
   COLS, PUSH_TILES, PUSH_TILES_EFFECT, PULL_WEAK_SHARE, PULL_CRAWL, PULL_ORIGIN, PULL_STOP_RADIUS, PUSH_DIRECTIONAL_MIN_DIST,
-  PUSH_UNBALANCE, PULL_UNBALANCE, PULL_UNBALANCE_WEAK, UNBALANCE_MIN,
+  PUSH_UNBALANCE, PULL_UNBALANCE, PULL_UNBALANCE_WEAK, UNBALANCE_MIN, PULL_FORCES, PULL_FORCE_ZERO,
 } from '../constants.js';
 import { fin } from './util.js';
 import { hypot } from '../detmath.js';
+
+/** The harpoon's flight speed, tiles per second (HarpoonProjectile _speed of projectile_chr_gvial2_s2). */
+export const HARPOON_SPEED = 10;
 
 /**
  * Official push distance (tiles) of a 受力等级 (constants.js PUSH_TILES: ≤ −3 → 0, ≥ 3 → the 3 value); `effect` = a 特效
@@ -119,7 +122,9 @@ export class BattleDisplacement {
       if (disc >= 0) { const t = -wu - Math.sqrt(disc); if (t >= 0) full = Math.min(full, t); }
     }
     const dist = level >= 0 ? full : level === -1 ? Math.min(full, PULL_WEAK_SHARE * d0) : Math.min(full, PULL_CRAWL);
-    const moved = dist > 1e-6 ? this.displace(e, { x: ux, y: uy }, dist, { dur: hold, keepFacing }) : 0;
+    // (`pull`: how the client draws the slide — the game's pull force for this 受力等级 and the distance it pulls over)
+    const acc = PULL_FORCES[Math.max(0, Math.min(PULL_FORCES.length - 1, level + PULL_FORCE_ZERO))];
+    const moved = dist > 1e-6 ? this.displace(e, { x: ux, y: uy }, dist, { dur: hold, keepFacing, pull: { acc, to: d0 } }) : 0;
     this._unbalance(e, hold);
     return moved;
   }
@@ -127,6 +132,31 @@ export class BattleDisplacement {
   /** Official distance (tiles) a push of 力度 `force` would move `e` on open ground (0 when it cannot be displaced). */
   pushDistance(e, force, { effect = false } = {}) {
     return this._displaceable(e) ? pushTiles(this.forceLevel(e, force), effect) : 0;
+  }
+
+  /**
+   * [CUSTOM 2026-11-25] (owner: "audit how enemies are moved by gavial the invincible's s2 against game") a harpoon pull
+   * "至面前": the game's HarpoonProjectile (百炼嘉维尔 S2 — charpack Modes/S2 Attack BuffToCastTargets gvial2_s_2[drag] on the
+   * hit target: if it is not blocked (CheckBlocked → IfNot) EmitProjectile projectile_chr_gvial2_s2 from her MUZZLE;
+   * [uc]projectiles.ab: HarpoonProjectile _speed 10, _pullSourceOffset 0.5, _linkDuration 1, _notInfluencedByBlock false)
+   * flies to the target first and pulls once it is there — pullToFront then, if both are still up. [ASSUMED] the flight
+   * from the puller's centre (her muzzle is about there on the tile grid).
+   * [CUSTOM 2026-11-27] (owner: "gavial the invincible s2 supposed to pull enemies to in front of her, with philae in front
+   * of her, she appears to pull enemies to front of philae") the "not blocked" test is the cast's only (CheckBlocked before
+   * EmitProjectile): HarpoonProjectile.DoLink (GameAssembly) stops its pull only within 0.05 of the pull point or once the
+   * target is inside HER block range (BattleUtil.CheckTargetWithinBlockRange(target, source) → Character.CheckInBlockRange:
+   * d² ≤ 0.5 − 0.05, the 0.6708 急停 — _notInfluencedByBlock false), and Enemy.StillPull reads no blocker. A target
+   * another operator (菲莱 on the tile in front of her) blocked while the harpoon flew is still pulled — the sim dropped it,
+   * leaving it at that blocker's front; the pull moves it off that block (displace), it is blocked again where it lands.
+   * Returns whether a harpoon was thrown.
+   */
+  harpoonPull(e, unit, force, { speed = HARPOON_SPEED } = {}) {
+    if (!e || !e.alive || !unit || e.blockedBy) return false;
+    // (one she blocks herself by then stays: pull() — already inside her block range)
+    const go = () => { if (e.alive && unit.alive) this.pullToFront(e, unit, force); };
+    const t = hypot(e.x - unit.x, e.y - unit.y) / Math.max(1e-6, fin(speed, HARPOON_SPEED));
+    if (t > 1e-6) this.after(t, go, { owner: unit }); else go();
+    return true;
   }
 
   /** Pull `e` "至面前" of ally `unit` (拉力起点 PULL_ORIGIN tiles ahead along its direction, 急停 around its centre). */
@@ -186,7 +216,7 @@ export class BattleDisplacement {
    * ⇒ no movement (_displaceable). The tiles it may cross follow its movement (`motion`): a hovering enemy walks the
    * ground, so it stays on ground-passable tiles.
    */
-  displace(e, dir, distance, { dur = 0, keepFacing = false } = {}) {
+  displace(e, dir, distance, { dur = 0, keepFacing = false, pull = null } = {}) {
     if (!this._displaceable(e) || !dir) return 0;
     const dxv = fin(dir.x, 0), dyv = fin(dir.y, 0);
     const len = hypot(dxv, dyv);
@@ -211,7 +241,17 @@ export class BattleDisplacement {
       e.atkStandUntil = -Infinity;
       if (e.route) e.route.pts = null;
       // `dur` (game s): the 失衡 the push / pull gives — the client's slide takes that long (render/units.js slideTo)
-      this.fx('displace', { x: e.x, y: e.y, id: e.id, ...(dur > 0 ? { dur } : {}), ...(keepFacing ? { keepFacing: true } : {}) });
+      // [CUSTOM] (owner's report 2026-11-03: pushed into a wall, the slide slowed down to fill its whole time) `full`: the
+      // distance the push would have run on open ground — the client slides at that push's speed and stops where the
+      // wall stops it (the rest of `dur` the enemy stands in its 失衡); absent when it ran the whole way
+      const cut = eff - moved > 1e-6 ? { full: Math.round(eff * 1000) / 1000 } : {};
+      // [CUSTOM] (owner's report 2026-11-03: pushed into a wall twice running, the enemy teleported and turned) `n`: this
+      // displacement's own number — the client tells a new push to the same stopping point from the same push seen twice
+      this._displaceSeq = (this._displaceSeq || 0) + 1;
+      // [CUSTOM 2026-11-25] a pull's own force (`acc`, tiles/s²) and the distance it pulled over (`to`): the client draws its
+      // slide as the game's pull moves it (render/units.js pullProfile), not as a push's slow-down
+      const pv = pull && pull.acc > 0 && pull.to > 0 ? { pull: pull.acc, to: Math.round(pull.to * 1000) / 1000 } : {};
+      this.fx('displace', { x: e.x, y: e.y, id: e.id, n: this._displaceSeq, ...(dur > 0 ? { dur } : {}), ...cut, ...(keepFacing ? { keepFacing: true } : {}), ...pv });
     }
     return moved;
   }

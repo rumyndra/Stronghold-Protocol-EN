@@ -30,7 +30,10 @@ export default {
               if (!e.alive || seen.has(e)) continue;
               seen.add(e);
               battle.dealDamage(unit, e, { amount: unit.s.atk * extra, type: 'arts', isSkill: true, tags: ['skill', 'melee', 'ayerBlade'] });
-              fx(battle, 'strike', e, { src: unit.id, skill: 'ayer_2' });
+              // [CUSTOM 2026-12-07] (owner: "Ayerscarpes s2 is playing a generic effect on enemies hit … replace with
+              // games effect") the game's own hit of the blades: skchr_ayer_2's HitBlockee ability (skills.ab) plays
+              // ayer_skill_02_hit_02 on each enemy it strikes — not the generic strike
+              fx(battle, 'ofx', e, { src: unit.id, on: e.id, name: 'ayer_skill_02_hit_02', mount: 'hit' });
             }
           }
         },

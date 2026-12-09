@@ -198,7 +198,7 @@ const PRIORITY_FNS = {
 
 /**
  * Sort candidate enemies for an attacker (in place) and return them: the enemies it blocks first (the user's rule after
- * playtest #6, "阻挡了就一定要能打到", for every blocker — DESIGN §20.3), then the special priority, taunt, the remaining
+ * playtest #6, "阻挡了就一定要能打到", for every blocker — DESIGN §20.3), the earliest blocked of them first, then the special priority, taunt, the remaining
  * route, the spawn order. One exception, the owner's decision of 2026-10-08 (GitHub #220 by TsangAsuna, #205): the 速射手 air priority
  * (trait 优先攻击空中单位 — priority 'fly', a skill's too) comes before its own blocked enemy, so a 速狙 on a melee tile
  * blocking a ground enemy shoots the flyer in its range (PRTS 索敌的概念 「阻挡（近战限定）→特殊优先级→…」); every other
@@ -215,12 +215,16 @@ export function sortEnemyTargets(battle, attacker, cands, priority) {
   const keyed = cands.map((e) => ({
     e,
     b: e.blockedBy === attacker ? 0 : 1,
+    // [CUSTOM] (user report 2026-10-17) among the enemies it blocks, the one blocked first (Arknights wiki 仇恨 / Aggression:
+    // "If one friendly unit blocks several enemies, the enemy blocked first gets priority"): a defender kept switching
+    // to each newly blocked enemy a hair nearer the goal (attacker.blocking is in block order)
+    o: e.blockedBy === attacker ? Math.max(0, attacker.blocking.indexOf(e)) : 0,
     p: pf ? pf(e) : priority === 'nearest' ? bodyDist(e, ax, ay) : priority === 'farthest' ? -bodyDist(e, ax, ay) : 0,
     t: -(e.s.taunt || 0),
     d: battle.remainingDistance(e),
     s: e.spawnSeq,
   }));
-  keyed.sort((a, b) => (airFirst ? a.p - b.p : 0) || a.b - b.b || a.p - b.p || a.t - b.t || a.d - b.d || a.s - b.s);
+  keyed.sort((a, b) => (airFirst ? a.p - b.p : 0) || a.b - b.b || a.o - b.o || a.p - b.p || a.t - b.t || a.d - b.d || a.s - b.s);
   for (let i = 0; i < keyed.length; i++) cands[i] = keyed[i].e;
   return cands;
 }

@@ -33,7 +33,9 @@ export class BattleEconomy {
     if (!(add > 0)) return 0;
     pp.layerGains[bondId] = (pp.layerGains[bondId] ?? 0) + add;
     if (ps && ps.bonds[bondId]) ps.bonds[bondId].layers = (ps.bonds[bondId].layers ?? 0) + add;
-    this._ev(['layer', playerId, bondId, add]);
+    // ([CUSTOM 2026-11-22] the source's tile rides along — [row, col] or null: the client's ball from there to the bond
+    // bar, the game's ON_ADD_BOND_COUNT(Tile) → garrisonHintEffect; render/ofx/battle.js bondFly)
+    this._ev(['layer', playerId, bondId, add, ctx.tile ?? null]);
     return add;
   }
 

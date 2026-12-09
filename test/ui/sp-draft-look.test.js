@@ -1,9 +1,9 @@
 // The shared 机变 draft in the official 悬赏决策 look (the event's video 9:59 – 10:16; ui/choiceOverlay.js,
 // ui/teamPanel.js, css/screens/game-panels.css):
-//   - the pick order is no list in the overlay: the team panel's portraits carry it — ✓ who has picked, ••• who is
-//     deciding (spMarks); solo and the personal 教鞭 pick have none
+//   - the pick order is no list in the overlay: the team panel's status cells carry it — ✓ who has picked, … who is
+//     deciding (spMarks; [CUSTOM 2026-11-27] was on the portraits); solo and the personal 教鞭 pick have none
 //   - the header names the player deciding over 正在决策… (or 当前轮到你决策 / 已完成选择) beside the countdown
-//   - the armed card's strip is ☑ 确认选择 · 再次点击
+//   - the armed card rises with the official 确认 bar under it (card_small_select)
 //   - the match's top bar stays on screen during the draft (round, funds and timer stay readable)
 
 import { test } from 'node:test';
@@ -74,21 +74,23 @@ test('ChoiceView: no order list in the overlay; the player deciding is named ove
   assert.match(textOf(done), /已完成选择/);
 });
 
-test('the armed card\'s strip is ☑ 确认选择 · 再次点击', () => {
+test('the armed card gets the official 确认 bar (btn_certain: btn_icon + 确认; [CUSTOM] owner\'s request 2026-11-16)', () => {
   const v = ChoiceView({ pub: { players, deadline: 0 }, sp: sp(), myId: 'me', solo: false, armed: 1 });
-  const strip = [...walk(v)].find((n) => hasClass(n, 'spcard__confirm'));
-  assert.ok(strip);
-  assert.ok([...walk(strip)].some((n) => hasClass(n, 'spcard__cbox')), 'the check box');
-  assert.equal(textOf(strip), '确认选择再次点击');
+  const bar = [...walk(v)].find((n) => hasClass(n, 'spov__confirm'));
+  assert.ok(bar);
+  assert.ok([...walk(bar)].some((n) => hasClass(n, 'spov__confirm-icon')), 'the check icon');
+  assert.equal(textOf(bar), '确认');
+  assert.ok(hasClass(v, 'spov--ac'), 'the official pick screen');
 });
 
-test('the team panel draws the marks; the match screen passes them only for the shared draft (source contract)', () => {
+// [CUSTOM 2026-11-27] (owner: "during bounty pick, remove the checkmark circle that overlaps the strategy icon and the ...
+// use the status symbol ... and checkmark") the marks moved from the portrait's corner into the row's status cell
+test('the team panel draws the marks in the status cells; the match screen passes them only for the shared draft (source contract)', () => {
   const panel = read('public/js/ui/teamPanel.js');
-  assert.match(panel, /spMarks\?\.get\(p\.playerId\) === 'done' \? html`<span class="team__spmark is-done"/);
-  assert.match(panel, /spMarks\?\.get\(p\.playerId\) === 'turn' \? html`<span class="team__spmark is-turn"/);
+  assert.match(panel, /const sp = spStatus\(spMarks, p\);/);
+  assert.doesNotMatch(panel, /class="team__spmark/);
   const game = read('public/js/screens/game.js');
   assert.match(game, /spMarks=\$\{sp \? spMarks\(sp, \{ solo \}\) : null\}/);
-  assert.match(read('public/css/screens/game.css'), /\.team__spmark\.is-turn i \{/);
 });
 
 test('the top bar stays on screen during the shared draft', () => {

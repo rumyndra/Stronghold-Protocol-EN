@@ -1,8 +1,9 @@
 // server/sim/content/kits/ops/chess_char_5_17-f12yin.js — 山 (char_264_f12yin) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
+import { finalScale } from '../shared/tier1.js';
 import {
-  HALF_HP, num, talent, traitBb, skillGrid, batPct, mods, selectedId, lazySkills, instantKind, skillRange, whileOn,
+  HALF_HP, num, talent, traitBb, skillGrid, mods, selectedId, lazySkills, instantKind, skillRange, whileOn,
   permBuff,
 } from '../shared/tier5.js';
 
@@ -24,7 +25,8 @@ export default {
         skchr_f12yin_1: () => ({ kind: instantKind(chess, def), attack: { atkScale: num(bb.atk_scale, 1), maxTargets: Math.max(1, num(bb.max_target, 2)) } }),
         skchr_f12yin_3: () => ({
           kind: 'duration',
-          mods: mods({ atkPct: num(bb.atk), batPct: batPct(bb.base_attack_time, chess) }),
+          // f12yin_s_3: BASE_ATTACK_TIME MULTIPLIER — interval ×(1 + base_attack_time) (until r280: +base_attack_time s)
+          mods: mods({ atkPct: num(bb.atk), batPct: Math.max(-0.9, num(bb.base_attack_time)) }),
           targeting: skillRange(chess, def, { maxTargets: Math.max(1, num(bb['attack@max_target'], 3)) }),
           attack: {
             hits: 2,
@@ -42,7 +44,8 @@ export default {
         // [ASSUMED] its attacks reach the enemies he blocks; the unblockable 铁钳号 of 白铁 never: it does not open it (skills.js
         // allyTargetsOk)
         allyTargets: false,
-        mods: mods({ atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt), hpRegenRatio: num(bb.hp_recovery_per_sec_by_max_hp_ratio) }),
+        // f12yin_s_2: DEF formulaItem FINAL_SCALER — DEF ×(1 + def) (until r280: an additive def %)
+        mods: mods({ atkPct: num(bb.atk), defMul: finalScale(bb.def), blockCnt: num(bb.block_cnt), hpRegenRatio: num(bb.hp_recovery_per_sec_by_max_hp_ratio) }),
         targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
         attack: { hitAllBlocked: true },
       },

@@ -31,8 +31,8 @@
   --btn-glow: rgba(255, 255, 255, .3); --bk-c: #fff; background-image: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 60%);
   box-shadow: 0 .04rem .1rem rgba(0, 0, 0, .6);
 }
-.stephead__exit .ping { font-size: calc(.15 * var(--t)); }
-.stephead__exit .ping__icon { display: none; }
+.stephead__ping { display: flex; flex: none; }
+.stephead__ping .ping { font-size: calc(.15 * var(--t)); }
 .stephead__mode { display: flex; align-items: center; gap: .14rem; flex: none; }
 .stephead__mode .dtag { font-size: calc(.26 * var(--t)); gap: .08rem; }
 .stephead__mode .dtag__icon { width: .34rem; height: .34rem; }
@@ -62,8 +62,19 @@
 .brief-bond { position: relative; min-width: 1rem; width: max-content; max-width: 100%; display: flex; justify-content: center; }
 .brief-bond .bond { --disc: .66rem; max-width: 100%; }
 .brief-bond .bond__name { font-size: calc(.16 * var(--t)); max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
-.brief-bond__ban { position: absolute; top: -.04rem; right: .08rem; display: inline-flex; align-items: center; gap: .01rem; font-size: calc(.12 * var(--t)); font-weight: 700; padding: 0 .05rem; background: var(--red); color: #fff; line-height: 1.5; box-shadow: 0 0 0 1px #000; }
-.brief-bond__ban .icon { width: .12rem; height: .12rem; }
+.brief-bond__ban { position: absolute; top: -.04rem; right: .08rem; display: inline-flex; align-items: center; gap: .04rem; font-size: calc(.12 * var(--t)); font-weight: 700; padding: 0 .06rem 0 .05rem; background: var(--red); color: #fff; line-height: 1.5; box-shadow: 0 0 0 1px #000; }
+.brief-bond__ban .icon { flex: none; width: .12rem; height: .12rem; }
+/* [CUSTOM] (owner's report 2026-11-17: the number ran into the icon) the count keeps its own room after the icon */
+.brief-bond__ban.num { white-space: nowrap; }
+/* [CUSTOM] (owner's report 2026-11-17: the number overlapped the ✕) a greyed bond with banned members shows the count badge in
+   the corner its ✕ takes (BondDisc .bond__ban): the badge, not both stacked */
+.brief-bond.has-ban .bond__ban { display: none; }
+/* [CUSTOM 2026-12-04] the 主盟约 star (matchInfo.js MatchBondRow onStar): a core bond the briefing lets the player star
+   is a button; the own starred bond gets a white ring; the banned-member badge moves to the top left so the
+   bookmark keeps the top right */
+.brief-bond.is-starable .bond { cursor: pointer; }
+.brief-bond.is-mine .bond__core { box-shadow: 0 0 0 2px #fff, 0 0 .12rem rgba(255, 255, 255, .5); }
+.brief-bond.has-mark .brief-bond__ban { right: auto; left: .08rem; }
 .brief-bond.is-partial .bond__core { box-shadow: 0 0 0 2px rgba(255, 84, 84, .5); }
 /* the box beside a bond's tooltip (matchInfo.js BondBannedAside): its banned members with avatar, name and bonds */
 .brief-bantip { display: flex; flex-direction: column; gap: .06rem; }
@@ -83,6 +94,14 @@
 .brief-banned__n { margin-left: auto; font-size: calc(.22 * var(--t)); color: var(--red-premium); }
 .brief-banned__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(.6rem, 1fr)); gap: .08rem; }
 .brief-banned__grid .uthumb { --ut: .6rem; }
+.brief-banned__group .brief-banned__grid { grid-template-columns: repeat(auto-fill, .6rem); }
+/* one section per bond (ui/matchInfo.js bannedGroups — the official chess groups: the bond's icon and name over its banned members) */
+.brief-banned__groups { display: flex; flex-direction: column; gap: .12rem; }
+.brief-banned__group { display: flex; flex-direction: column; gap: .06rem; min-width: 0; padding: .08rem .1rem .1rem; background: rgba(255, 255, 255, .03); border-left: 2px solid var(--red); }
+.brief-banned__bond { display: flex; align-items: center; gap: .06rem; font-size: calc(.15 * var(--t)); font-weight: 700; color: var(--text-hi); min-width: 0; }
+.brief-banned__bond > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brief-banned__bond > b { margin-left: .04rem; color: var(--red-premium); }
+.brief-banned__icon { flex: none; width: .28rem; height: .28rem; object-fit: contain; }
 /* 0.2.0: the player's own 自选 pieces out of the shop this match (ui/matchInfo.js DiyBannedLine; m.private.diyBanned) */
 .brief-banned__diy { margin: .1rem 0 0; font-size: calc(.14 * var(--t)); line-height: 1.5; color: var(--text-dim, #b8c2bf); }
 .diybanned__tag { display: inline-block; margin-right: .06rem; padding: .01rem .06rem; font-size: calc(.12 * var(--t)); font-weight: 700;
@@ -170,6 +189,10 @@
 .brief .brief-legend { margin: -.1rem .4rem .22rem .78rem; font-size: calc(.16 * var(--t)); }
 .brief .brief-banned__grid { grid-template-columns: repeat(auto-fill, minmax(1.2rem, 1fr)); gap: .14rem; padding: .28rem .4rem .3rem .78rem; }
 .brief .brief-banned__grid .uthumb { --ut: 1.2rem; }
+.brief .brief-banned__groups { padding: .28rem .4rem .3rem .78rem; }
+.brief .brief-banned__group .brief-banned__grid { grid-template-columns: repeat(auto-fill, 1.2rem); padding: .04rem 0 0; }
+.brief .brief-banned__bond { font-size: calc(.18 * var(--t)); }
+.brief .brief-banned__icon { width: .36rem; height: .36rem; }
 .brief .brief-banned > .t-dim, .brief .brief-banned__diy { margin: .2rem .4rem .26rem .78rem; }
 
 /* 已就绪 x/N over the bracketed pips, 准备就绪 */
@@ -197,27 +220,12 @@
 .brief-go.is-active, .brief-go:disabled { --btn-bg: #3f4344; --btn-fg: #f2f4f4; --btn-bd: #6b7071; box-shadow: 0 0 0 .03rem rgba(255, 255, 255, .55); opacity: 1; }
 .brief-go.is-loading { --btn-bg: var(--mint-700); }
 
-/* Full setup reroll: consent stays visible alongside the information being confirmed — above the absolute
-   .brief__foot (its height kept free below), never over 准备就绪. */
-.brief-reroll {
-  position: relative; z-index: 2; flex: none;
-  display: flex; align-items: center; justify-content: space-between; gap: .2rem;
-  /* the foot's height grows with 文字大小 (about .73rem + .56 × --t above its content): the bottom margin keeps 已就绪 x/N
-     clear at 中 – 特大 on phones and short windows too (§35.56: the note ran over 2/2 at 大 / 特大 in English, Japanese
-     and Korean) */
-  margin: .1rem .5rem max(1.6rem, calc(.76rem + .58 * var(--t))); padding: .14rem .2rem;
-  background: rgba(12, 15, 14, .9); border: 1px solid var(--mint-700);
-}
-.brief-reroll__text { display: flex; flex-direction: column; gap: .05rem; min-width: 0; font-size: calc(.16 * var(--t)); }
-.brief-reroll__text strong { font-size: calc(.2 * var(--t)); color: var(--mint-400); }
-.brief-reroll__text > span { color: var(--text-lo); }
-.brief-reroll__players { display: flex; flex-wrap: wrap; gap: .08rem .2rem; color: var(--text-dim); }
-.brief-reroll__players .is-agreed { color: var(--mint-400); }
-.brief-reroll__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .1rem; flex-shrink: 0; }
+/* [CUSTOM 2026-11-22] (owner's request) 重刷本局: a button in the footer beside 干员配置 (ui/setupReroll.js) — no panel spanning
+   the row; during a vote its count and the answer buttons take its place */
+.brief-reroll { display: flex; align-items: center; flex-wrap: wrap; gap: .1rem; }
+.brief-reroll__count { font-size: calc(.2 * var(--t)); color: var(--mint-400); white-space: nowrap; cursor: help; }
 @media (max-width: 900px) {
-  .brief-reroll { margin-inline: .3rem; gap: .1rem; padding: .1rem .14rem; }
-  .brief-reroll__actions { flex-shrink: 1; }
-  .brief-reroll__actions .btn { min-height: .44rem; padding-inline: .12rem; }
+  .brief-reroll .btn { min-height: .44rem; padding-inline: .12rem; }
 }
 
 /* short landscape phones (≤ 520 CSS px tall) at a big 文字大小 (§35.51; §35.18's leftovers): the header's decorative

@@ -38,7 +38,9 @@ function rosmon(bb, chess, def) {
       onStart({ battle, unit }) {
         let n = 0;
         for (let i = 0; i < 2; i++) if (summonToken(battle, unit, gearId, 'melee')) n++;
-        battle.fx('summon', { x: unit.x, y: unit.y, id: unit.id, n });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing generic on her (`nofx`): her S3's own cast
+        // rosmon_skill_03_start and buffs rosmon_skill_03_buff / _02 play as it starts (bindings skchr_rosmon_3)
+        battle.fx('summon', { x: unit.x, y: unit.y, id: unit.id, n, nofx: true });
       },
     },
   };
@@ -58,7 +60,7 @@ function rosmon(bb, chess, def) {
     },
     skill: {
       kind: 'duration',
-      mods: { batPct: batOf(bb.base_attack_time, def), atkPct: num(bb.atk) },
+      mods: { batPct: batOf(bb.base_attack_time, def, true), atkPct: num(bb.atk) }, // rosmon_s_3: BAT MULTIPLIER (until r284 ÷ BAT)
       onStart({ unit }) {
         const p = unit.profile;
         unit.mem.rosSaved = { r: p.splashRadius, n: p.shockTimes };
@@ -92,9 +94,12 @@ function rosmon(bb, chess, def) {
             const casters = opsOf(battle, unit.ownerId).filter((a) => a.def?.profession === 'CASTER');
             const pick = battle.rng.pick(casters);
             if (!pick) return;
-            battle.addBuff(unit, { key: 'rosmon:stable', mods: { atkPct: atk } });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) her buff is the game's rosmon_t_2 (`official`: the
+            // client loops its talent effect rosmon_buff_01_start on her, bindings talentFx); the line to the caster
+            // is no game effect — nothing generic (`nofx`)
+            battle.addBuff(unit, { key: 'rosmon:stable', mods: { atkPct: atk }, official: 'rosmon_t_2' });
             battle.addBuff(pick, { key: 'rosmon:stable', mods: { atkPct: atk } });
-            battle.fx('link', { x: pick.x, y: pick.y, id: pick.id, src: unit.id });
+            battle.fx('link', { x: pick.x, y: pick.y, id: pick.id, src: unit.id, nofx: true });
           }, { owner: unit });
         }, { owner: unit });
       } },

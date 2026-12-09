@@ -38,6 +38,8 @@
 // `version`, versions.js matchFrameVersion), also on a freshly loaded page that never saw the room.
 
 // Polyfills first (older Safari / Firefox ESR): every module evaluated after this one sees them.
+// [CUSTOM 2026-11-29] first: counts what the page creates from here on (render/leakWatch.js; stats().leak)
+import './render/leakWatch.js';
 import './ui/compat.js';
 import { render } from '../vendor/preact.module.js';
 import { useErrorBoundary } from '../vendor/hooks.module.js';
@@ -56,8 +58,12 @@ import { preloadBootArt } from './ui/protocolBoot.js';
 import { audio, installAudio } from './audio.js';
 import { installLobbyMedia } from './ui/lobbyMedia.js';
 import { settingsStore } from './ui/settings.js';
+import { skinsStore, SKINS_KEY, ownerSkin } from './ui/skins.js';   // [CUSTOM 2026-11-28] the outfit a unit is heard in
 import { GuideHost } from './ui/guide.js';
 import { installDeviceSupport, useFullscreen, useScreenWakeLock } from './ui/device.js';
+import { installPalmGuard } from './ui/palmGuard.js';   // [CUSTOM 2026-11-26] 设置「防误触」
+import { installTitleTips } from './ui/titleTips.js'; // [CUSTOM 2026-11-27] title= texts in the app's tooltip box
+import { installButtonSfx } from './ui/buttonSfx.js'; // [CUSTOM 2026-11-27] UI sound on a menu control's press
 import { isCombatPhase } from './ui/gameLogic/phases.js';
 import { registerImportedAssetWorker } from './assetCache.js';
 import { LoadoutHost } from './screens/loadout.js';
@@ -65,7 +71,7 @@ import { StatsHost, useStatsOpen } from './screens/stats.js';
 import { CoveredVersionVote } from './ui/versionVote.js';
 import { installRehearsal } from './battle/rehearsal.js';
 import { recordResult, installStatsRecorder } from './ui/stats.js';
-import { installLoadoutSync, installOwnershipSync, installDiySync, installSkinsSync, installCardSync, installSettingsViews, loadoutStore } from './ui/loadoutSync.js';
+import { installLoadoutSync, installOwnershipSync, installDiySync, installSkinsSync, installCardSync, installAvatarSync, installNameCardSync, installSettingsViews, loadoutStore } from './ui/loadoutSync.js';
 import { startBuildGuard } from './ui/buildGuard.js';
 import { initLang, useLang, tickerText } from './ui/lang.js';
 import { t, N_, translateWire } from '../../shared/i18n.js';
@@ -245,7 +251,7 @@ function wireNet() {
     const cur = store.get().connection;
     store.set({
       connection: {
-        status: snap.status, ping: snap.ping, attempt: snap.attempt, retryAt: snap.retryAt,
+        status: snap.status, ping: snap.ping, players: Number.isInteger(snap.players) ? snap.players : null, attempt: snap.attempt, retryAt: snap.retryAt,
         lastError: snap.lastError, everOnline: cur.everOnline || snap.status === 'online',
       },
     });
@@ -268,7 +274,16 @@ function wireNet() {
   net.on('m.private', (msg) => { matchAt = Date.now(); store.patch('match', { private: payload(msg) }); });
   net.on('m.layer', (msg) => {
     const s = store.get();
-    if (selectRoute(s) === 'game' && msg.playerId === s.me?.playerId) audio.layerGain(msg.bondId, msg.add);
+    if (selectRoute(s) !== 'game' || msg.playerId !== s.me?.playerId) return;
+    // [CUSTOM 2026-11-25] (owner: "when you buy or sell operators that give alliance stacks, missing sfx and vfx … check every
+    // time that sfx plays and correct it") the game's ON_ACT1AUTOCHESS_ADD_BOND sound has one player, AutoChessEffectManager.
+    // _EmmitBoundEffect (GameAssembly.dll RVA 0x82AB30): on ON_ADD_BOND_COUNT with a Tile it plays the sound and creates the
+    // ball at that tile, together; without a tile it does neither. The prep event comes from the BOND_EFFECT broadcast
+    // (AutoChessBroadcastParser.BondEffect.ParseMsg, RVA 0x8033D0: intParams[0], the piece's board tile or bench slot, for
+    // the viewed player only). So a gain that names its piece goes to screens/game.js, which plays both once the piece is
+    // drawn; [ASSUMED] a gain without a piece (a 机变 pick, a 信物, a bond's own effect) is a broadcast without a position:
+    // no sound, no ball
+    if (Number.isInteger(msg.uid) && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('sp:bondfly', { detail: { uid: msg.uid, bondId: msg.bondId, add: msg.add } }));
   });
   net.on('m.field', (msg) => store.patch('match', { field: payload(msg) }));
   net.on('m.result', (msg) => {
@@ -403,6 +418,15 @@ function installGlobalErrorHandlers() {
     // Media autoplay/abort rejections (audio.play() before a user gesture, interrupted loads) are
     // expected browser behaviour, not app errors: log quietly, never toast.
     if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) { console.warn('[app] ignored rejection', err.name); return; }
+    // [CUSTOM] (user report 2026-10-30) a bare DOM Event (an image / media element's load 'error' that a library's
+    // promise rejected with) is a missing or broken file, already handled by its fallback: recorded, never toasted —
+    // as a toast it only said "Unexpected error: An unknown error occurred"
+    if (typeof Event !== 'undefined' && err instanceof Event) {
+      const src = err.target && (err.target.currentSrc || err.target.src) || '';
+      console.warn('[app] ignored load-error rejection', err.type, src);
+      recordError('rejection', `load ${err.type}`, src || null);
+      return;
+    }
     console.error('[app] unhandled rejection', err);
     recordError('rejection', err);
     if (err instanceof NetError) toastError(err);
@@ -421,6 +445,17 @@ async function boot() {
   installTrafficMeter();
   // touch / hover / fullscreen classes, zoom-gesture blocking, rotation re-layout (ui/device.js, css/devices.css)
   installDeviceSupport();
+  // [CUSTOM 2026-11-26] (owner: "add a accidental touch if possible, where putting hand across the screen won't trigger may
+  // actions a lot of times") palm / accidental-touch rejection: one capture-phase filter ahead of every other listener
+  // (ui/palmGuard.js; 设置「防误触」 turns it off)
+  installPalmGuard(window);
+  // [CUSTOM 2026-11-27] (owner: "I like the dark window with a green line on the left instead of the generic browser one. Is
+  // it feasible and practical to make that the style of all tooltips") every native title="…" shown in the app's own
+  // tooltip box on mouse hover, from one set of delegated listeners (ui/titleTips.js)
+  installTitleTips(document, window);
+  // [CUSTOM 2026-11-27] (owner: "make button presses have audio feedback in the menus") a short UI sound when a menu
+  // control is activated (click / Enter / Space), from one delegated listener after the palm guard (ui/buttonSfx.js)
+  installButtonSfx(window);
   // Hashed art a player imported. HTTPS or localhost only; a failure here must not stop boot.
   void registerImportedAssetWorker();
   // A page restored from the back/forward cache has a dead socket and a stale token choice: start over.
@@ -450,6 +485,8 @@ async function boot() {
   // 名片干员 (PR #643 split 6): the operator on this browser's seat card (room.card, ui/seatArt.js cardStore) — after every
   // welcome, pick and content change, with the engine's retries (the room screen only reads and sets the pick)
   installCardSync({ net });
+  installAvatarSync({ net });
+  installNameCardSync({ net });
   // the room's cosmetic plugins and the player's own over the art manifest (content.js; nothing is fetched without them)
   installContent({ toast });
   // a room with gameplay plugins: its content set downloaded, checked and shown (content.js — DESIGN §32.6)
@@ -463,7 +500,15 @@ async function boot() {
   // Audio: unlock on first gesture, BGM follows the route / match phase (js/audio.js).
   // a cosmetic plugin's sound that will not load falls back like its art (content.js, DESIGN §32 P1a)
   installAudio({ getManifest: () => data.get('assets'), subscribe: store.subscribe, getState: store.get, selectRoute, settings: settingsStore.get(),
-    onFailed: (url) => cosmetics.fail(url) });
+    onFailed: (url) => cosmetics.fail(url),
+    // [CUSTOM 2026-11-28] (owner: "Continue with voice and sound effects that accompany the outfits") the outfit a unit /
+    // a card's operator is DRAWN in is the one it is heard in: the same rule as every owner-aware card (ui/skins.js
+    // ownerSkin — the owner's latest public choice, this browser's own for an own card, 设置「显示其他玩家的皮肤」)
+    wornSkin: (charId, ownerId, sent) => {
+      const s = store.get();
+      return ownerSkin(charId, { ownerId, skin: sent ?? null, myId: s.me?.playerId ?? null, players: (s.match?.public?.players || []).filter(Boolean),
+        localSkins: skinsStore.get()[SKINS_KEY] || {}, otherSkins: settingsStore.get().otherSkins !== false });
+    } });
   // …and the music follows the art: the screen's track again when the cosmetic layers change its URLs
   cosmetics.subscribe(() => audio.refreshBgm());
   // 自定义大厅背景与音乐 (ui/lobbyMedia.js): the player's own files of this browser, the music from the title on

@@ -49,6 +49,7 @@ for (const kind of ['directory', 'empty', 'missing', 'file']) {
     assert.deepEqual(setup.checkAssets(), {
       ok: valid, present: true, manifest: true, total: 2,
       missing: valid ? 0 : 2, sample: valid ? [] : URLS, bytes: 14,
+      list: valid ? [] : URLS, hash: null,   // [CUSTOM] the missing URLs and the manifest hash (knownUnavailable)
     });
   });
 }

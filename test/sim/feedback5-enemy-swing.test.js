@@ -55,7 +55,9 @@ test('a blocked enemy swings when its cooldown is over and strikes at the damage
 });
 
 for (const dur of [0.1, 0.2]) {
-  test(`a ${dur} s stun before the damage frame cuts the swing: no strike at that frame, the attack starts again from its wind-up after the stun (卡西米尔 6's pulse, 忍冬 S3)`, () => {
+  // [CUSTOM] (owner's report 2026-11-15) the cut swing still spends its attack interval: the next one starts a full
+  // interval after it (was: the whole wind-up again right after the stun, GitHub #187)
+  test(`a ${dur} s stun before the damage frame cuts the swing: no strike at that frame, the interval goes on as if it had struck (卡西米尔 6's pulse, 忍冬 S3)`, () => {
     const { h, e } = field();
     assert.ok(h.runUntil(() => strikes(h, e).length === 1, 2));
     const t1 = strikes(h, e)[0];
@@ -64,11 +66,11 @@ for (const dur of [0.1, 0.2]) {
     assert.ok(e.swing, 'swinging');
     const tStun = h.b.time;
     h.b.applyStatus(e, 'stun', { duration: dur });
-    h.run(dur + HIT + 0.3);
+    h.run(dur + BAT + 0.5);
     const s = strikes(h, e);
-    assert.equal(s.filter((t) => t > t1 && t < tStun + dur).length, 0, 'the cut swing never struck');
-    near(s[1], tStun + dur + HIT, 'the next strike: the stun, then the whole wind-up again', 3);
-    assert.ok(s[1] > t1 + BAT + dur + 0.1, `later than a mere pause of the countdown (${(t1 + BAT + dur).toFixed(2)})`);
+    assert.equal(s.filter((t) => t > t1 && t < t1 + BAT + dur + 0.05).length, 0, 'the cut swing never struck');
+    near(s[1], t1 + 2 * BAT + dur, 'the next strike: an interval after the cut one\'s frame (+ the stun pause)', 3);
+    assert.ok(s[1] > tStun + dur + HIT + 0.1, 'not the whole wind-up right after the stun');
     done(h);
   });
 }
@@ -113,5 +115,22 @@ test('no attack clip known: no wind-up — it strikes as its swing starts, so a 
   h.b.applyStatus(e, 'stun', { duration: 0.1 });
   h.run(0.5);
   near(strikes(h, e)[1], t1 + BAT + 0.1, 'paused by the stun', 3);
+  done(h);
+});
+
+test('[CUSTOM] (user report 2026-10-31) the swing start is a \'swing\' event carrying the time to the strike: the client plays the whole wind-up', () => {
+  const { h, e } = field();
+  h.run(4.6);
+  const sw = h.eventsOf('swing').filter((x) => x[1] === e.id);
+  const s = strikes(h, e);
+  assert.ok(sw.length >= 2, `${sw.length} swings`);
+  for (const x of sw) {
+    assert.equal(typeof x[2], 'number', 'its target');
+    near(x[3], HIT, 'the strike one wind-up ahead');
+  }
+  const noClip = field({ clip: false });
+  noClip.h.run(3);
+  assert.equal(noClip.h.eventsOf('swing').filter((x) => x[1] === noClip.e.id).length, 0, 'no clip known: no wind-up, no swing');
+  assert.ok(s.length >= 2);
   done(h);
 });

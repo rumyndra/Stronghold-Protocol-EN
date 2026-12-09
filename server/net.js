@@ -2,7 +2,7 @@
 //
 // Responsibilities:
 //   * Session objects (playerId, secret reconnect token, name, bound socket, connection state) and the
-//     SessionRegistry that resolves reconnect tokens and expires sessions after the reconnect window (10 min; the
+//     SessionRegistry that resolves reconnect tokens and expires sessions after the reconnect window (1 h; the
 //     lobby may extend it per session via `session.resumeWindowMs` — a solo run: 24 h, see server/lobby.js).
 //   * Per-connection pipeline: token-bucket rate limit (40 msg/s) → JSON decode → schema validation
 //     (shared/protocol.js) → `hello`/`ping` handling → dispatch to the lobby handler → `ok`/`error`
@@ -53,7 +53,7 @@ export const NET_DEFAULTS = Object.freeze({
   abuseDropsPerSec: 400,        // rate-limited messages within one second before the socket is closed (1008)
   heartbeatMs: 30_000,          // ping interval; a socket that missed one full interval is terminated
   helloTimeoutMs: 30_000,       // sockets that never say hello are closed (4002)
-  reconnectWindowMs: 10 * 60_000, // disconnected sessions stay resumable this long
+  reconnectWindowMs: 3 * 60 * 60_000, // disconnected sessions stay resumable this long ([CUSTOM] owner's call 2026-11-16: 3 h; 2026-11-06: 1 h, was 10 min)
   snapDropBytes: 1 << 20,       // skip b.snap while bufferedAmount exceeds this
   hardBufferBytes: 16 << 20,    // terminate a socket whose send queue exceeds this
   maxConnections: 2000,         // concurrent sockets (enforced by index.js at upgrade time)
@@ -80,7 +80,7 @@ export const NET_DEFAULTS = Object.freeze({
  * room.proposeVersion (DESIGN §35.23) stays host-proposed: an accepted proposal by a lone human switches the room's
  * version — every page then downloads that version's data.
  */
-export const HEAVY_TYPES = new Set(['g.watch', 'room.loadout', 'room.ownership', 'room.diy', 'room.spectate', 'room.setPlugins', 'room.skins', 'room.card', 'room.rerollSetup', 'room.proposeVersion', 'state.resync']);
+export const HEAVY_TYPES = new Set(['g.watch', 'room.loadout', 'room.ownership', 'room.diy', 'room.spectate', 'room.setPlugins', 'room.skins', 'room.card', 'room.avatar', 'room.nameCard', 'room.rerollSetup', 'room.proposeVersion', 'state.resync']);
 
 /** Close codes (see header). */
 export const CLOSE = Object.freeze({ REPLACED: 4001, HELLO_TIMEOUT: 4002, POLICY: 1008, SHUTDOWN: 1001 });
@@ -643,7 +643,9 @@ export class Network {
     if (reason) { this.reply(conn, errorMsg(ERR.BAD_MSG, rid, reason)); return; }
 
     if (msg.t === 'ping') {
-      const pong = { t: 'pong', c: msg.c, s: now };
+      // [CUSTOM 2026-11-22] (owner: "a similar looking one … that shows number of players online on the server") `n`: the
+      // players online now (onlineCount: sessions bound to a live socket) — the lobby's count beside its ping
+      const pong = { t: 'pong', c: msg.c, s: now, n: this.onlineCount };
       if (validRid(rid)) pong.rid = rid;
       this.reply(conn, pong);
       return;

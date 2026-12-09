@@ -29,6 +29,7 @@ test('mode uses its own chance and volume, never the normal bank mix', () => {
 test('an in-flight impact remembers the mode at attack time after skill end', () => {
   const { a, played } = rig();
   a.handleBattleEvents([['skill', 1, 1], ['atk', 1, 2, 'none'], ['skill', 1, 0], ['dmg', 2, 10, 'phys']]);
+  // (a skill with no activation sound of its own plays none: the game has no generic one — user report 2026-10-17)
   assert.deepEqual(played.map((p) => p.url), ['/mode_s.mp3', '/impact_s.mp3']);
   assert.equal(a.units.get(1).skillActive, false);
 });

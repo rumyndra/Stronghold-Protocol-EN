@@ -9,6 +9,7 @@ import { siteCsp, SIM_WORKER_CSP } from '../../server/http/csp.js';
 import { createAssetDownload } from '../../public/js/assetDownload.js';
 import {
   IMPORTED_ASSET_CACHE, IMPORTED_ASSET_CACHE_PREFIX, IMPORTED_ASSET_PATH, IMPORTED_INDEX_URL,
+  RUNTIME_ASSET_CACHE, RUNTIME_ASSET_CACHE_PREFIX, RUNTIME_ASSET_PATH,
   addImportedPaths, askPersistStorage, countImportedFiles, importSupport, listImportedPaths, pruneImportedPaths, shouldServeImportedAsset,
   storagePersisted,
 } from '../../public/js/assetCache.js';
@@ -515,12 +516,18 @@ test('the worker answers only hashed asset GET, and its copy matches the module'
   assert.ok(sw.includes(`const IMPORTED_ASSET_CACHE = '${IMPORTED_ASSET_CACHE}';`));
   assert.ok(sw.includes(`const IMPORTED_ASSET_CACHE_PREFIX = '${IMPORTED_ASSET_CACHE_PREFIX}';`));
   assert.ok(sw.includes(`const IMPORTED_ASSET_PATH = ${IMPORTED_ASSET_PATH};`));
-  assert.equal(sw.includes('.put('), false);
+  // [CUSTOM 2026-12-01] the runtime keep's names too
+  assert.ok(sw.includes(`const RUNTIME_ASSET_CACHE = '${RUNTIME_ASSET_CACHE}';`));
+  assert.ok(sw.includes(`const RUNTIME_ASSET_CACHE_PREFIX = '${RUNTIME_ASSET_CACHE_PREFIX}';`));
+  assert.ok(sw.includes(`const RUNTIME_ASSET_PATH = ${RUNTIME_ASSET_PATH};`));
 
   const origin = 'http://127.0.0.1:9';
   const deleted = [];
   const fetched = [];
   const stored = new Map([[`${origin}/assets/~0123456789abcdef/hit.png`, 'cached-bytes']]);
+  const kept = new Map();
+  const waits = [];
+  let offline = false;
   let skipWaiting = 0;
   let claimed = 0;
   const listeners = {};
@@ -532,22 +539,31 @@ test('the worker answers only hashed asset GET, and its copy matches the module'
       clients: { claim() { claimed++; return Promise.resolve(); } },
     },
     caches: {
-      async open() {
+      async open(name) {
+        const store = name === IMPORTED_ASSET_CACHE ? stored : name === RUNTIME_ASSET_CACHE ? kept : null;
+        assert.ok(store, name);
         return {
           async match(request, options) {
             // exact keys only (the worker never asks for ignoreSearch: Chrome scans every entry for it)
             assert.equal(options, undefined);
             const key = typeof request === 'string' ? request : request.url;
-            const hit = stored.get(key);
+            const hit = store.get(key);
             return hit ? new Response(hit) : undefined;
           },
-          async put() { throw new Error('network responses must not be cached'); },
+          async put(key, response) {
+            // [CUSTOM 2026-12-01] only the runtime keep is written by the worker (the import cache by an import)
+            assert.equal(name, RUNTIME_ASSET_CACHE, 'network responses are never written to the import cache');
+            store.set(String(key), await response.text());
+          },
+          async keys() { return [...store.keys()]; },
+          async delete(k) { return store.delete(String(k)); },
         };
       },
-      async keys() { return ['sp-imported-assets-v0', IMPORTED_ASSET_CACHE, 'other-cache']; },
+      async keys() { return ['sp-imported-assets-v0', IMPORTED_ASSET_CACHE, 'sp-runtime-assets-v0', RUNTIME_ASSET_CACHE, 'other-cache']; },
       async delete(name) { deleted.push(name); return true; },
     },
     fetch: async (request) => {
+      if (offline) throw new TypeError('Failed to fetch');
       fetched.push(request.url);
       return new Response('from-network');
     },
@@ -563,7 +579,7 @@ test('the worker answers only hashed asset GET, and its copy matches the module'
   const activate = {};
   listeners.activate({ waitUntil(p) { activate.p = p; } });
   await activate.p;
-  assert.deepEqual(deleted, ['sp-imported-assets-v0']);
+  assert.deepEqual(deleted, ['sp-imported-assets-v0', 'sp-runtime-assets-v0']);
   assert.equal(claimed, 1);
 
   const cases = [
@@ -587,7 +603,7 @@ test('the worker answers only hashed asset GET, and its copy matches the module'
   for (const [method, url] of cases) {
     const request = new Request(url, { method });
     let responded = null;
-    listeners.fetch({ request, respondWith(p) { responded = p; } });
+    listeners.fetch({ request, respondWith(p) { responded = p; }, waitUntil(p) { waits.push(p); } });
     assert.equal(responded != null, shouldServeImportedAsset(request, origin), url);
     if (responded) pending.push(responded);
   }
@@ -601,22 +617,36 @@ test('the worker answers only hashed asset GET, and its copy matches the module'
   const fetchedBeforeHit = fetched.length;
   const hit = new Request(`${origin}/assets/~0123456789abcdef/hit.png`);
   let hitPromise = null;
-  listeners.fetch({ request: hit, respondWith(p) { hitPromise = p; } });
+  listeners.fetch({ request: hit, respondWith(p) { hitPromise = p; }, waitUntil(p) { waits.push(p); } });
   assert.equal(await (await hitPromise).text(), 'cached-bytes');
   assert.equal(fetched.length, fetchedBeforeHit);
   const withQuery = new Request(`${origin}/assets/~0123456789abcdef/hit.png?x=1`);
   let queryPromise = null;
-  listeners.fetch({ request: withQuery, respondWith(p) { queryPromise = p; } });
+  listeners.fetch({ request: withQuery, respondWith(p) { queryPromise = p; }, waitUntil(p) { waits.push(p); } });
   assert.equal(await (await queryPromise).text(), 'cached-bytes', 'a query string still finds the imported entry');
   assert.equal(fetched.length, fetchedBeforeHit);
   assert.equal(/ignoreSearch\s*:/.test(sw), false, 'no ignoreSearch option: Chrome scans every entry for it');
 
   const miss = new Request(`${origin}/assets/~0123456789abcdef/miss.png`);
   let missPromise = null;
-  listeners.fetch({ request: miss, respondWith(p) { missPromise = p; } });
+  listeners.fetch({ request: miss, respondWith(p) { missPromise = p; }, waitUntil(p) { waits.push(p); } });
   assert.equal(await (await missPromise).text(), 'from-network');
   assert.equal(fetched.length, fetchedBeforeHit + 1);
   assert.equal(fetched.at(-1), miss.url);
+
+  // [CUSTOM 2026-12-01] (owner: card pictures blank on an unstable connection) the hashed art fetched is kept, and
+  // answered from the keep with no network; /media/ is not kept
+  await Promise.all(waits);
+  assert.equal(kept.get(miss.url), 'from-network');
+  assert.equal(kept.has(`${origin}/fonts/~0123456789abcdef/a.woff2`), true);
+  assert.equal([...kept.keys()].some((k) => k.includes('/media/')), false);
+  offline = true;
+  let againPromise = null;
+  listeners.fetch({ request: new Request(`${miss.url}?v=2`), respondWith(p) { againPromise = p; }, waitUntil(p) { waits.push(p); } });
+  assert.equal(await (await againPromise).text(), 'from-network', 'offline: the kept copy');
+  let audioPromise = null;
+  listeners.fetch({ request: new Request(`${origin}/media/~0123456789abcdef/bgm/a`), respondWith(p) { audioPromise = p; }, waitUntil(p) { waits.push(p); } });
+  await assert.rejects(audioPromise, /Failed to fetch/);
 });
 
 test('site CSP keeps worker-src self and blob, and the sim worker policy does not gain the asset worker', () => {

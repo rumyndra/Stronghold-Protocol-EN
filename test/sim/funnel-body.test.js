@@ -175,7 +175,10 @@ test('Whitw2 S1 on: the toggle keeps one body hit and both unreleased additions'
   }
 });
 
-test('Whitw2 S2 stays drone-only: no full-ATK body beside the ramp', () => {
+// [CUSTOM 2026-12-06] (owner: "We've established long long ago that drone casters own attacks do damage on top of drones
+// own damage") her S2 drones are drone-only (the ramp inside their hits), and her own shot is one 100 % ATK normal-attack
+// hit a volley beside them — not a drone-only skill any more
+test('Whitw2 S2: the drones ramp in their own hits, her own shot is a 100 % body hit, once a volley', () => {
   for (const id of ['chess_char_6_18_a', 'chess_char_6_18_b']) {
     const { h, u } = field({ chessId: id, skillIndex: 1 });
     u.skill.gainSp(999);
@@ -184,9 +187,13 @@ test('Whitw2 S2 stays drone-only: no full-ATK body beside the ramp', () => {
     h.run(2);
     const full = u.s.atk * u.s.atkScaleMul;
     const active = mine(h, u).filter((c) => c.t + 1e-9 >= t0 - h.b.dt && c.dmg.isSkill);
-    assert.ok(active.length > 0, `${id}: skill hits`);
-    assert.ok(active.every((c) => c.dmg.isAttack && !(c.dmg.tags || []).includes('funnel')), `${id}: ramp stays on the attack`);
-    assert.equal(active.filter((c) => Math.abs(c.amount - full) < 1e-4).length, 0, `${id}: no 100% body`);
+    const drones = active.filter((c) => (c.dmg.tags || []).includes('drone'));
+    const body = active.filter((c) => (c.dmg.tags || []).includes('casterHit'));
+    assert.ok(drones.length > 0, `${id}: drone hits`);
+    assert.ok(drones.every((c) => !(c.dmg.tags || []).includes('funnel')), `${id}: the ramp stays in the drones' hits`);
+    assert.ok(body.length > 0, `${id}: her own hit`);
+    assert.ok(body.every((c) => c.dmg.isAttack && Math.abs(c.amount - full) < 1e-4), `${id}: 100 % body`);
+    assert.equal(new Set(body.map((c) => c.dmg.attackId)).size, body.length, `${id}: one body a volley`);
     done(h);
   }
 });

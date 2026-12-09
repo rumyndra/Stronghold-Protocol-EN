@@ -11,7 +11,6 @@ import { toastError } from './toasts.js';
 import { net } from '../net.js';
 import { store, useStore, shallowEqual, emptyMatch, createStore, isSpectating } from '../store.js';
 import { GIcon } from './gameComponents.js';
-import { GuideButton } from './guide.js';
 import { recordQuit } from './stats.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { TestMark } from './testConsole.js';
@@ -68,6 +67,9 @@ export async function quitMatch() {
  * Exit confirmation modal.
  * @param {{ open: boolean, onClose: Function, solo: boolean, onAway?: Function }} props
  */
+// [CUSTOM 2026-11-23] (owner: "for leave simulation banner, increase the button width, and banner width if needed, so that
+// words aren't cut off. remove redundant smaller leave simulation text at the top") no micro label over the title; the box
+// as wide as its buttons need (css/screens/game.css .exitm-dlg)
 export function ExitModal({ open, onClose, solo, onAway }) {
   const [busy, setBusy] = useState(null);
   // a spectator seat (community report #26) only leaves its seat: nothing of the match is given up
@@ -79,7 +81,7 @@ export function ExitModal({ open, onClose, solo, onAway }) {
     onClose();
   };
   if (spectator) {
-    return html`<${Modal} open=${open} onClose=${onClose} tone="red" title=${t('离开观战')} micro="LEAVE SPECTATING" width="6.8rem"
+    return html`<${Modal} open=${open} onClose=${onClose} tone="red" title=${t('离开观战')} class="exitm-dlg"
       actions=${html`<${Button} variant="secondary" onClick=${onClose}>${t('取消')}<//>
         <${Button} variant="danger" icon="exit" loading=${busy === 'quit'} onClick=${quit}>${t('离开观战')}<//>`}>
       <div class="exitm"><p>${t('离开观战席并返回大厅，本局模拟不受影响；观战席空着时可以凭同盟密钥再次观战。')}</p></div>
@@ -92,7 +94,7 @@ export function ExitModal({ open, onClose, solo, onAway }) {
     onClose();
     if (ok) { awayStore.set({ away: true }); onAway?.(); }
   };
-  return html`<${Modal} open=${open} onClose=${onClose} tone="red" title=${t('离开模拟')} micro="LEAVE SIMULATION" width="6.8rem"
+  return html`<${Modal} open=${open} onClose=${onClose} tone="red" title=${t('离开模拟')} class="exitm-dlg"
     actions=${html`
       <${Button} variant="secondary" onClick=${onClose}>${t('取消')}<//>
       ${!solo ? html`<${Button} variant="ice" icon="robot" loading=${busy === 'away'} onClick=${away}>${t('暂离（AI 托管）')}<//>` : null}
@@ -121,7 +123,7 @@ export function AwayOverlay({ onBack = () => {} }) {
 }
 
 /**
- * Pre-game step header (PR #643, the event's pre-game, video 6:29–7:51): exit over the ping | the difficulty, with
+ * Pre-game step header (PR #643, the event's pre-game, video 6:29–7:51): exit, the ping | the difficulty, with
  * `extra` beside it in one capsule (the draft's 本局信息) | "1/2 确认本局信息" ……… `status` (the draft's turn: 请选择策略 /
  * X 正在选择策略… / 策略选择完成) | 玩法说明 and the countdown.
  * @param {{ step: number, of: number, title: string, micro: string, pub: any, total?: number|null, onExit: Function,
@@ -133,8 +135,10 @@ export function StepHeader({ step, of, title, micro, pub, total, onExit, extra =
     <div class="stephead__left">
       <div class="stephead__exit">
         <${Button} variant="danger" size="lg" square=${true} icon="exit" onClick=${onExit} aria-label=${t('离开')} title=${t('离开')} />
-        <${PingPill} ms=${conn.ping} online=${conn.status === 'online'} />
       </div>
+      ${/* [CUSTOM 2026-11-23] (owner: "the ping is taking up an entire row of space … move the ping to somewhere top left …
+        its been top left on every other page") beside the exit button, no longer under it */ ''}
+      <span class="stephead__ping"><${PingPill} ms=${conn.ping} online=${conn.status === 'online'} /></span>
       <div class=${`stephead__mode${extra ? ' has-extra' : ''}`}>
         ${pub?.difficulty ? html`<${DifficultyTag} difficulty=${pub.difficulty} />` : null}
         ${pub?.test ? html`<${TestMark} />` : null}
@@ -146,7 +150,6 @@ export function StepHeader({ step, of, title, micro, pub, total, onExit, extra =
     </div>
     <div class="stephead__right">
       ${status ? html`<div class="stephead__status">${status}</div><i class="stephead__sep" aria-hidden="true"></i>` : null}
-      <${GuideButton} class="stephead__guide" variant="secondary" />
       <${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="md" />
     </div>
   </header>`;

@@ -6,7 +6,10 @@
 
 import { requiresTraitLayerAuthority } from '../operatorTraits.js';
 import { PHASE } from '../../../shared/constants.js';
-import { DeadBattle, syntheticResult, RESULT_GRACE_MS, HARD_CAP_SECONDS, HeadlessJob } from '../fields.js';
+import { DeadBattle, syntheticResult, RESULT_GRACE_MS, HARD_CAP_SECONDS, HeadlessJob, timelineAt } from '../fields.js';
+
+/** [CUSTOM 2026-11-25] How often a server-run field's timeline is checked for a new leak (m.public on a change). */
+const PROGRESS_LEAK_MS = 200;
 import { buildBattleSpec, createBattleFromSpec } from '../../sim/spec.js';
 import { testSlice } from '../testTrace.js';
 import { morphBattleOpt } from '../../../shared/plugins/rules.js';
@@ -174,7 +177,11 @@ export class MatchClientCombat {
     // the former authority (still online after a timeout / an invalid result) stops reporting and keeps its view
     if (prev) this.sendTo(prev, { t: 'b.end', battleId: f.battleId, fieldId: f.fieldId, reason: 'takeover' });
     if (f.kind === 'boss' || f.kind === 'hidden') { this._bossServerRun(f); return; }
-    const job = new HeadlessJob(this._specBattle(f.spec), { onError: (e) => this.reportError(`field ${f.fieldId} step`, e), players: f.players });
+    // ([CUSTOM 2026-11-28] its analytics tracked on the job, released on the field clock: match/combatLog.js)
+    const battle = this._specBattle(f.spec);
+    const job = new HeadlessJob(battle, { onError: (e) => this.reportError(`field ${f.fieldId} step`, e), players: f.players, metrics: this._trackServerCombat(f, battle) });
+    f.metricsTimeline = job.metricsTimeline;
+    f.metricsShown = null;
     f.job = job;
     f.battle = job.battle;
     f.timeline = job.timeline; // grows while the job runs (the teammates' progress UI reads it on the field clock)
@@ -208,16 +215,26 @@ export class MatchClientCombat {
     this._armProgressTicker();
   }
 
-  /** m.public ~1 Hz while server-run fields progress along their timelines. */
+  /**
+   * m.public ~1 Hz while server-run fields progress along their timelines — [CUSTOM 2026-11-25] (owner: "live updates for
+   * bots") and within PROGRESS_LEAK_MS of a new leak on one (the bot's row's pending LP, views.js _pendingLpView).
+   */
   _armProgressTicker() {
     if (this._progressTimer || this.sched.instant) return;
+    let since = 0;
+    let mark = '';
     const tick = () => {
       this._progressTimer = null;
-      if (!this.fields.some((f) => f.cc && f.mode === 'server' && !f.done && f.timeline)) return;
-      this.markPublic();
-      this._progressTimer = this.later(1000, tick);
+      const live = this.fields.filter((f) => f.cc && f.mode === 'server' && !f.done && f.timeline);
+      if (!live.length) return;
+      for (const f of live) this._combatTick(f);   // ([CUSTOM 2026-11-28] their analytics on the field clock)
+      since += PROGRESS_LEAK_MS;
+      // the sample's leaks (normal fields) / 联防 counts of every live server field, on the field clock
+      const now = live.map((f) => { const s = timelineAt(f.timeline, this._fieldElapsed(f)); return s ? JSON.stringify(s.slice(4)) : ''; }).join('|');
+      if (now !== mark || since >= 1000) { mark = now; since = 0; this.markPublic(); }
+      this._progressTimer = this.later(PROGRESS_LEAK_MS, tick);
     };
-    this._progressTimer = this.later(1000, tick);
+    this._progressTimer = this.later(PROGRESS_LEAK_MS, tick);
   }
 
   /** A field has its final result. */
@@ -225,6 +242,7 @@ export class MatchClientCombat {
     if (!f || f.done) return;
     f.done = true;
     f.live = false;
+    this._combatTick(f, true);   // ([CUSTOM 2026-11-28] a server-run field's whole record)
     this._clearFieldTimers(f);
     if (!f.result) f.result = syntheticResult(f.players, { bossBy: f.bossBy });
     f.progress.done = true;

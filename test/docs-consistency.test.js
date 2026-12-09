@@ -139,8 +139,8 @@ test('boss results: no synthetic zero for a running boss field (docs), handover 
   assert.match(META, /hands the field to the partner's replica or the server/);
 });
 
-test('reconnect windows: co-op 10 min, solo singleReconnectTime 24 h (code, data, every doc)', () => {
-  assert.equal(NET_DEFAULTS.reconnectWindowMs, 10 * 60_000);
+test('reconnect windows: co-op 3 h ([CUSTOM] owner call 2026-11-16), solo singleReconnectTime 24 h (code, data, every doc)', () => {
+  assert.equal(NET_DEFAULTS.reconnectWindowMs, 3 * 60 * 60_000);
   assert.equal(SOLO_RECONNECT_FALLBACK_SEC, 86_400);
   assert.equal(DATA.config.constants.singleReconnectTime, 86_400);
   assert.match(DESIGN, /singleReconnectTime/);
@@ -149,7 +149,7 @@ test('reconnect windows: co-op 10 min, solo singleReconnectTime 24 h (code, data
   assert.match(dataRow('constants'), /singleReconnectTime/);
   for (const [name, text] of [['README', README], ['DEPLOY', DEPLOY], ['PLAYING', PLAYING]]) {
     assert.match(text, /24 小时/, `${name}: solo resume window`);
-    assert.match(text, /10 分钟/, `${name}: co-op window`);
+    assert.match(text, /3 小时/, `${name}: co-op window`);
   }
   assert.ok(!/断线 10 分钟内可重连，掉线期间 AI 托管/.test(README), 'README: a dropped seat is not AI-played unless 暂离');
 });
@@ -264,7 +264,7 @@ test('回环射手 boomerang and 蕾缪安 S3 shells (user playtest #3 items 4�
   assert.equal(typeof SUB.loopshooter.canAttack, 'function', 'attacks only while holding the boomerang');
   assert.match(SIM, /boomerang 15 out,\s*3\.75 back/);
   assert.ok(!/next attack waits for the boomerang \(2 × distance \/ 10 s\)/.test(SIM), 'SIM §8: the old lob rule is gone');
-  assert.match(SIM, /`none\|arrow\|bolt\|bomb\|lob\|orb\|drone\|enemy\|boomerang\|droneBomb\|chain\|chainHeal`/);
+  assert.match(SIM, /`none\|arrow\|bolt\|bomb\|lob\|orb\|drone\|enemy\|boomerang\|droneBomb\|shell\|chain\|chainHeal`/);
   assert.match(DESIGN, /BOOMERANG_RETURN_SPEED/);
   // 蕾缪安: one shell every 0.3 s after the skill (PRTS), fx 'bombardShell' then 'bombard' — the kit's constants
   const kit = readFileSync(join(ROOT, 'server/sim/content/kits/ops/chess_char_6_01-lemuen.js'), 'utf8');
@@ -845,7 +845,8 @@ test('the deliberate trigger deviation (DESIGN §21.29): six 重装 skills DEFAU
   const sub = DESIGN.slice(DESIGN.indexOf('### 21.29 '));
   for (const re of [/深巡 S2 行动能力剥夺, 雷蛇 S2 反击电弧, 号角 S2 暴风号令 and S3 终极防线, 灰毫 S1 攻击力强化·γ型 and S2 专注轰击/, /反馈的人太多了/, /public issue #4/, /PR #12/, /never by the skill id alone/, /`rawRule` keeps the official row/]) assert.match(sub, re);
   // the normative lines and the settled decision
-  assert.match(DESIGN, /every MANUAL 重装 skill, §21\.12 — but the six of the deliberate deviation, §21\.29/);
+  assert.match(DESIGN, /the official row of every MANUAL 重装 skill, §21\.12, which no chess plays any more: by the owner's decision of 2026-10-24 \(§28\.28\)/);
+  assert.match(DESIGN, /### 28\.28 Every 重装 casts with an enemy in range/);
   assert.match(DESIGN, /\*\*partly reverted by §21\.29\*\*/);
   assert.match(DESIGN, /\| Six 重装 skills' trigger \(§21\.29\) \|/);
   // the builder's table is per operator charId and skill (灰毫 S1 is the generic skcom_atk_up[3]; the seasons reuse chess
@@ -855,7 +856,8 @@ test('the deliberate trigger deviation (DESIGN §21.29): six 重装 skills DEFAU
   assert.match(bd, /const TRIGGER_DEVIATIONS = Object\.freeze\(\{/);
   for (const k of ["char_4137_udflow: { skchr_udflow_2: 'DEFAULT' },", "char_107_liskam: { skchr_liskam_2: 'DEFAULT' },", "char_431_ashlok: { 'skcom_atk_up[3]': 'DEFAULT', skchr_ashlok_2: 'DEFAULT' },", "char_4039_horn: { skchr_horn_2: 'DEFAULT', skchr_horn_3: 'DEFAULT' },", "char_2026_yu: { skchr_yu_2: 'SKILL_RANGE' },"]) assert.ok(bd.includes(k), k);
   for (const id of ['chess_char_1_04_b', 'chess_char_2_18_b', 'chess_char_5_08_b']) {
-    for (const s of DATA.chess[id].skills.filter((x) => x.trigger.rawRule === 'TAKE_DAMAGE' && x.trigger.rule === 'DEFAULT')) assert.ok(bd.includes(s.skillId), `${id} ${s.skillId}`);
+    // (every 重装 TAKE_DAMAGE row is DEFAULT since §28.28 — 深巡 S1 too —, so only the table's own six are named there)
+    for (const s of DATA.chess[id].skills.filter((x) => x.trigger.rawRule === 'TAKE_DAMAGE' && x.trigger.rule === 'DEFAULT' && x.skillId !== 'skchr_udflow_1')) assert.ok(bd.includes(s.skillId), `${id} ${s.skillId}`);
   }
   // research 03 §1.4: the community summary is gone (promised on PR #12); the activity_table history and the deviation stay
   const r03 = doc('docs/research/03-operators.md');
@@ -870,9 +872,9 @@ test('the deliberate trigger deviation (DESIGN §21.29): six 重装 skills DEFAU
   assert.equal((t1.match(/trigger: 'DEFAULT',/g) || []).length, 1, "PR #12's kit line left (雷蛇 S2)");
   assert.ok(!/offensive skills activate when an enemy is in their skill range/.test(t1));
   assert.ok(!/documented for skillIndex 0/.test(t1));
-  assert.match(DATA_MD, /a deliberate deviation, `tools\/build-data\.mjs TRIGGER_DEVIATIONS`, DESIGN §21\.29/);
-  assert.match(SIM, /the six of DESIGN §21\.29/);
-  assert.match(PLAYING, /深巡、雷蛇的二技能，号角的二、三技能，灰毫的一、二技能按玩家反馈改为攻击范围内有敌人时就释放/);
+  assert.match(DATA_MD, /the per-chess table `tools\/build-data\.mjs TRIGGER_DEVIATIONS`, DESIGN §21\.29, decides first/);
+  assert.match(SIM, /no chess is on it since the\n  owner's decision of 2026-10-24/);
+  assert.match(PLAYING, /深巡、雷蛇的二技能，号角的二、三技能，灰毫的一、二技能按玩家反馈改为攻击范围内有敌人时就释放，现在所有重装都如此/);
   assert.match(doc('CHANGELOG.md'), /深巡、雷蛇的二技能，号角的二、三技能，灰毫的一、二技能改为攻击范围内有敌人时就释放/);
 });
 

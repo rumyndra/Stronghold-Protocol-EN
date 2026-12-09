@@ -34,6 +34,13 @@ const BOOT_WAIT_MS = 2500;
 /** Up to this many languages the switch is a row of buttons (中文 | English …); more make it a list. */
 export const SEGMENTED_MAX = 4;
 
+/**
+ * [CUSTOM] (owner's decision 2026-11-16) the interface text is English only: the game always boots in this language
+ * and there is no language menu (title screen, 设置). A stored choice or `?lang=` is ignored. Voice language is a
+ * separate setting and unchanged.
+ */
+export const FORCED_LANG = 'en';
+
 /** @type {Map<string, Promise<boolean>>} */
 const uiLoads = new Map();
 /** @type {Promise<boolean> | null} */
@@ -214,12 +221,11 @@ export async function initLang() {
   applyDocument(getLang());
   const TIMEOUT = Symbol('timeout');
   const boot = (async () => {
-    const listed = await loadLangIndex();
-    const { lang, fromUrl } = initialLang(undefined, undefined, { tentative: !listed });
-    if (fromUrl) stripLangParam();
+    await loadLangIndex();
+    stripLangParam();
+    const lang = FORCED_LANG;
     if (request !== langRequest) return null;
-    if (fromUrl) savePref(PREF_KEY, lang);
-    if (lang === DEFAULT_LANG) return null;
+    savePref(PREF_KEY, lang);
     return (await loadLangChain(lang)) ? lang : null;
   })();
   const got = await Promise.race([boot, new Promise((r) => setTimeout(() => r(TIMEOUT), BOOT_WAIT_MS))]);
@@ -238,7 +244,8 @@ export async function initLang() {
 export async function switchLang(lang) {
   const request = ++langRequest;
   wire();
-  const want = normalizeLang(lang) || DEFAULT_LANG;
+  void lang; // English only (FORCED_LANG)
+  const want = FORCED_LANG;
   savePref(PREF_KEY, want);
   if (want !== DEFAULT_LANG && !(await loadLangChain(want))) return getLang();
   if (request !== langRequest) return getLang();

@@ -101,7 +101,10 @@ function endShots(battle, unit, clear) {
     const s = SLOWED.get(p);
     if (s && s.by.delete(unit.id) && !s.by.size) { p.speed = s.orig; SLOWED.delete(p); }
   }
-  if (n) battle.fx('bulletClear', { x: unit.x, y: unit.y, id: unit.id, n });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the clear is his S3_End mode's cast logos_skill3_range_end_01
+  // (bindings chars.char_4133_logos.modes.S3_End), played as 延异视阈 ends (skipped when knocked out or disarmed, as the
+  // clear is), instead of the generic 'bulletClear' wave
+  if (clear && up(unit)) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'logos_skill3_range_end_01', n });
 }
 
 export default {
@@ -124,7 +127,9 @@ export default {
         if (!up(unit) || !battle.rng.chance(lex.prob)) continue;
         const t = battle.rng.pick(battle.enemiesInKeys(unit.rangeKeys, unit, ANY));
         if (!t) continue;
-        battle.fx('logosLexicon', { x: t.x, y: t.y, id: unit.id, target: t.id });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the execution flies as his talent projectile
+        // projectile_chr_logos_t (trail logos_talent_trail_01, hit logos_talent_hit_01), instead of the generic mark
+        battle.fx('shot', { x: t.x, y: t.y, id: unit.id, to: t.id, proj: 'projectile_chr_logos_t' });
         battle.dealDamage(unit, t, { amount: unit.s.atk * lex.scale, type: 'arts', calculation: 'precomputed', tags: ['talent', 'logosLexicon'] });
         if (t.alive && lex.sluggish > 0) battle.applyStatus(t, 'sluggish', { duration: lex.sluggish, source: unit });
         if (lex.elemScale > 0 && hasHp(t) && t.findBuff('apoptosisBurst')) {
@@ -136,7 +141,10 @@ export default {
   /** 殁亡's execution, talent trigger on death, then the independent inherited-HP follow-up. */
   function execute(battle, unit, e, st) {
     const left = e.hp;
-    battle.fx('logosExecute', { x: e.x, y: e.y, id: unit.id, target: e.id });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 殁亡: logos_skill1_hit_03 on the enemy — S1's one hit
+    // effect no projectile carries (its attack's is projectile_chr_logos_s1's hit_01, the follow-up's s1_2's hit_02) —
+    // instead of the generic 'logosExecute' strike
+    battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'logos_skill1_hit_03' });
     battle.dealDamage({ source: null, credit: unit, target: e, amount: num(b1['attack@kill_damage'], 9999999),
       type: 'true', ignoreCancelReasons: ['dodge', 'block', 'miss'], isSkill: true, tags: ['skill', 'execute'] });
     if (e.alive) st.spared.add(e.id); // survived (不死, 频次, 限伤 …): never tried again
@@ -146,6 +154,9 @@ export default {
     const t = battle.rng.pick(battle.enemiesInKeys(unit.rangeKeys, unit, ANY).filter((x) => x !== e));
     if (!t || !(left > 0)) return;
     battle.dealDamage(unit, t, { amount: left, type: 'arts', isSkill: true, tags: ['skill', 'logosPerish'] });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the follow-up: S1's projectile_chr_logos_s1_2 from the executed
+    // enemy to the one it strikes (its arcing trail logos_skill1_trail_02, hit logos_skill1_hit_02)
+    battle.fx('shot', { x: t.x, y: t.y, id: unit.id, from: e.id, to: t.id, proj: 'projectile_chr_logos_s1_2' });
   }
 
     /** 提喻: end the lock (its slow leaves the target). */

@@ -3,7 +3,7 @@
 // px) — start a co-op match at the Final Assault (fastServer SP_START_ROUND=boss) with a known starter kit; the host
 // deploys 古米 + 艾丝黛尔 (坚守 / 萨尔贡), the guest 惊蛰 + 跃跃 (炎 / 精准), so their strips hold different bonds.
 //   * prep: the host scouts the guest (前往查看) → the strip shows the GUEST's bonds and counts with the amber
-//     "👁 阿米娅" tag, the popup of one of them says "阿米娅 的盟约"; 返回自己 → the host's own bonds again;
+//     data-owner (no name tag since 2026-10-30), the popup of one of them says "阿米娅 的盟约"; 返回自己 → the host's own bonds again;
 //   * Final Assault (one pair field): 全景 → your own bonds; the ‹ › pill on the partner's half → the partner's bonds
 //     (tagged), on your own half → yours; the guest on the phone does the same — the tagged strip stays on screen, clear
 //     of the team panel, the name at ≥ 9 px (≥ 10 px on the desktop); a card's bond chip opens the UNIT owner's popup
@@ -296,7 +296,7 @@ describe('DESIGN §20.15 — the bond strip shows the watched teammate\'s bonds 
       st = await stripOf(host);
       assert.deepEqual([st.owner, st.other, st.bonds], ['阿米娅', true, guestPub.ids], 'scouting: the GUEST\'s bonds');
       for (const id of st.bonds) assert.equal(st.counts[id], guestPub.counts[id], `${id}: the guest's member count`);
-      assert.match(st.tag, /阿米娅/, 'the 👁 name tag');
+      assert.equal(st.tag, null, 'no name tag on the strip (user request 2026-10-30)');
       // the popup of one of them is the guest's too
       await host.click(`.gm__bonds .bslot[data-bond="${st.bonds[0]}"] .bond`, null, { any: true });
       await host.page.waitForSelector('.bpop[data-owner="阿米娅"]', { timeout: 4000 });
@@ -354,7 +354,6 @@ describe('DESIGN §20.15 — the bond strip shows the watched teammate\'s bonds 
       await host.page.waitForFunction(() => document.querySelector('.gm__bonds .bstrip')?.getAttribute('data-owner') === '阿米娅', { timeout: 4000 });
       st = await stripOf(host);
       assert.deepEqual([st.owner, st.bonds], ['阿米娅', guestPub.ids], 'the partner\'s half: the GUEST\'s bonds');
-      assert.ok(st.tagFont >= 10, `desktop: the name is legible (${st.tagFont} px)`);
       await host.shot('fa-partner-half');
       // the reverse: on the partner's half (the strip is the guest's) the host's OWN operator's chip opens the host's bond
       chip = await chipPopup(host, pair.me);
@@ -380,13 +379,8 @@ describe('DESIGN §20.15 — the bond strip shows the watched teammate\'s bonds 
       await guest.page.waitForFunction(() => document.querySelector('.gm__bonds .bstrip')?.getAttribute('data-owner') === '凯尔希', { timeout: 4000 });
       st = await stripOf(guest);
       assert.deepEqual([st.owner, st.bonds], ['凯尔希', hostOwn.ids], 'phone: the partner\'s half shows the HOST\'s bonds');
-      assert.ok(st.tagRect && st.tagRect.left >= 0 && st.tagRect.right <= st.vw && st.tagRect.top >= 0 && st.tagRect.bottom <= st.vh, `phone: the tag is on screen (${JSON.stringify(st.tagRect)})`);
+      assert.equal(st.tag, null, 'no name tag (user request 2026-10-30)');
       assert.ok(st.rect.right <= st.vw + 1, `phone: the strip stays inside the viewport (${JSON.stringify(st.rect)})`);
-      assert.ok(st.tagFont >= 9, `phone: the name is legible (${st.tagFont} px)`);
-      if (st.team) {
-        const overlap = !(st.tagRect.right <= st.team.left || st.tagRect.left >= st.team.right || st.tagRect.bottom <= st.team.top || st.tagRect.top >= st.team.bottom);
-        assert.ok(!overlap, `phone: the tag is clear of the team panel (${JSON.stringify({ tag: st.tagRect, team: st.team })})`);
-      }
       await guest.shot('fa-partner-half');
       await back(guest, hostSide);
       await toLayer(guest, guestSide);
@@ -450,7 +444,7 @@ describe('DESIGN §20.15 — the bond strip shows the watched teammate\'s bonds 
         st = await stripOf(guest);
         assert.deepEqual([st.owner, st.bonds, st.observe], [name, mv.bonds[name], null], `picked ${name}: their bonds, no separate observing pill`);
         assert.ok(st.pill.includes(name) && st.pillBack, `the ‹ › pill names ${name} and carries 返回战场 (${st.pill})`);
-        assert.ok(st.tagRect && st.tagRect.left >= 0 && st.tagRect.right <= st.vw && st.tagFont >= 9, `phone: the tag on screen, legible (${JSON.stringify(st.tagRect)} ${st.tagFont}px)`);
+        assert.equal(st.tag, null, 'no name tag (user request 2026-10-30)');
         await sleep(900); // the camera flies to the half (750 ms)
         await guest.shot(`picked-${name === mv.names[u.players[0]] ? 'helper1' : 'helper2'}`);
       }

@@ -7,7 +7,7 @@ import { PHASE, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
 import { uniteBattleOpts, uniteSurvivors } from '../unite.js';
 import { FieldRunner, timelineAt, uniteBillBounds } from '../fields.js';
-import { uniteLeft } from '../../sim/spec.js';
+import { uniteLeft, uniteThrough } from '../../sim/spec.js';
 import { FLOW_TICKER_PRIORITY, DELAYS } from './common.js';
 import { msg } from '../../../shared/i18n.js';
 import { onStartUnite } from '../botEmotes.js';
@@ -142,12 +142,42 @@ export class MatchUnite {
     return standing + (plan.notReentered.get(pid) || 0);
   }
 
+  /**
+   * [CUSTOM] (user request 2026-10-30) 联防: a leaker's enemies that have gone through the objective on the 联防 field so
+   * far (spec.js uniteThrough) — 0 until one passes, counting up as they do — and the exact bill once the field has its
+   * result (_uniteLeft's). The ones that never re-enter the field (plan.notReentered) are through from the start.
+   * null for anyone but a leaker of the running 联防. Drives the pending LP loss; `_uniteLeft` stays the ×N tag.
+   * @returns {number|null}
+   */
+  _uniteThrough(ps) {
+    const plan = this.unitePlan;
+    if (this.phase !== PHASE.UNITE || !plan || !ps || !plan.leakers.includes(ps)) return null;
+    const pid = ps.playerId;
+    const f = this.fields.find((x) => x && x.kind === 'unite') || null;
+    const done = f && (f.cc ? f.done && f.result : f.battle && f.battle.finished);
+    if (done) return this._uniteLeft(ps);
+    let live = null;
+    if (f && f.cc) {
+      if (f.mode === 'server' && f.timeline) {
+        const sample = timelineAt(f.timeline, this._fieldElapsed(f));
+        live = sample && sample[5] && typeof sample[5] === 'object' ? sample[5] : null;
+      } else live = f.progress && f.progress.through && typeof f.progress.through === 'object' ? f.progress.through : null;
+    } else if (f && f.battle) {
+      try { live = uniteThrough(f.battle); } catch { live = null; }
+    }
+    if (!this._uniteBounds || this._uniteBounds.plan !== plan) this._uniteBounds = { plan, bounds: uniteBillBounds(plan.leaked, this.gd) };
+    const sent = plan.leaked.filter((l) => l.sourcePlayerId === pid).length;
+    const bound = this._uniteBounds.bounds.get(pid) ?? sent;
+    const through = live ? Math.min(bound, Math.max(0, Math.trunc(Number(live[pid]) || 0))) : 0;
+    return through + (plan.notReentered.get(pid) || 0);
+  }
+
   /** Server-run 联防 (streaming mode): refresh m.public about once a game second when a leaker's count moved. */
   _uniteTick(runner) {
     const f = runner && runner.fields ? runner.fields[0] : null;
     if (!f || !f.battle || runner.ticks % 30 !== 0) return;
     let key = '';
-    try { key = JSON.stringify(uniteLeft(f.battle)); } catch { key = ''; }
+    try { key = JSON.stringify([uniteLeft(f.battle), uniteThrough(f.battle)]); } catch { key = ''; }
     if (key === this._uniteLeftKey) return;
     this._uniteLeftKey = key;
     this.markPublic();

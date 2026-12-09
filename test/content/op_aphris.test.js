@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { KITTED_CHARS, OPERATOR_KITS, KITS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, OPERATOR_KITS, KITS, UNPICKABLE_CHARS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
@@ -81,12 +81,13 @@ test('谬因 in every 自选 form: her operator kit (all three skills authored),
   assert.deepEqual([modOf(5, BLAY).attr, modOf(6, BLAY).attr], [{ cost: -8, maxHp: 120, atk: 45 }, { cost: -8, maxHp: 200, atk: 70 }]);
 });
 
-test('a 自选 pick: 谬因 is offered at tiers 5 and 6 (she has a kit) and a roster with her passes validateDiyPicks', () => {
+test('a 自选 pick: 谬因 keeps her kit but is unpickable (not on the EN server yet): not offered, and validateDiyPicks drops her', () => {
+  // [CUSTOM] (owner's report 2026-11-16) server/sim/content/kits/index.js UNPICKABLE_CHARS
   const data = { chess: CHESS, backups: BACKUPS };
-  assert.ok(KITTED_CHARS.includes(APHRIS));
-  for (const t of [5, 6]) assert.ok(diyPool(t, { data, kitted: KITTED_CHARS }).includes(APHRIS), `tier ${t}`);
-  assert.deepEqual(validateDiyPicks({ [SLOT[6]]: { charId: APHRIS, skillIndex: 1, uniEquipId: BLAY } }, { data, kitted: KITTED_CHARS }),
-    { ok: true, picks: { [SLOT[6]]: { charId: APHRIS, skillIndex: 1, uniEquipId: BLAY } } });
+  assert.ok(UNPICKABLE_CHARS.has(APHRIS) && !KITTED_CHARS.includes(APHRIS));
+  assert.equal(typeof KITS[APHRIS], 'function');
+  for (const t of [5, 6]) assert.ok(!diyPool(t, { data, kitted: KITTED_CHARS }).includes(APHRIS), `tier ${t}`);
+  assert.equal(validateDiyPicks({ [SLOT[6]]: { charId: APHRIS, skillIndex: 1, uniEquipId: BLAY } }, { data, kitted: KITTED_CHARS }).error, 'BAD_TARGET');
 });
 
 test('链路协议 range: her 中继器 turns the path to its facing and allows 2 more tiles; one attack strikes every enemy of the bent path (air too), none of the straight line past it; the card shows the bent path', () => {

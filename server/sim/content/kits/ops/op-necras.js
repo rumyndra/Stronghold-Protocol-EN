@@ -133,7 +133,10 @@ export default {
       for (const e of battle.foesInRadius(s.x, s.y, rad, true)) {
         if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'necras:s1'] });
       }
-      battle.fx('aoe', { x: s.x, y: s.y, radius: rad, id: unit.id, skill: 'necras:s1' });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's token_necras_skeltn1_range_01 on the summon
+      // (buff_template necras_t_3 — on the token's creation and on necras_t_1[upgrade] — CreateBuffInCircleRange
+      // necras_t_3[damage] + CreateEffect token_necras_skeltn1_range_01 on BUFF_OWNER), not the generic blast
+      battle.fx('ofx', { x: s.x, y: s.y, id: unit.id, on: s.id, name: 'token_necras_skeltn1_range_01' });
     };
 
     /** The T1 upgrade (or, every summon upgraded, the heal of the lowest one) — never the special form. */
@@ -149,7 +152,14 @@ export default {
         s1Strike(battle, unit, s);
       }
       battle.heal(s, s, s.s.maxHp, { self: true, ignoreHealFree: true });
-      battle.fx('grow', { x: s.x, y: s.y, id: s.id });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the upgrade is the game's necras_t_1[upgrade]: CreateEffect
+      // token_necras_skeltn1_levelup_01 on the summon, and its overrideEffectKey token_necras_skeltn1_buff_01 (looping, with
+      // its sub _02) held while it stays upgraded — not the generic 'grow'. The heal of one already upgraded (HealToken,
+      // buff_template necras_token_heal) has no effect of its own.
+      if (fresh.length) {
+        battle.fx('ofx', { x: s.x, y: s.y, id: s.id, name: 'token_necras_skeltn1_levelup_01' });
+        battle.fx('ofx', { x: s.x, y: s.y, id: s.id, name: 'token_necras_skeltn1_buff_01', key: `necras:up:${s.id}:${s.deploySeq}` });
+      }
       return true;
     };
 
@@ -167,8 +177,15 @@ export default {
           batPct: batMod(dragonBb.base_attack_time, { stats: s.def.stats }), blockCnt: num(dragonBb.block_cnt) } });
         battle.removeBuff(s, 'necras:normal');
         s.hp = s.s.maxHp;
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the special form's arrival: buff_template necras_t_4 (mode
+        // Dragon: CreateEffect token_necras_skeltn2_birth_01 on it) and necras_dragon[one_shot_fx] (a Dragon-mode buff of the
+        // token's bindings: overrideEffectKey token_necras_skeltn2_buff_00, looping while it stands)
+        battle.fx('ofx', { x: s.x, y: s.y, id: s.id, name: 'token_necras_skeltn2_birth_01' });
+        battle.fx('ofx', { x: s.x, y: s.y, id: s.id, name: 'token_necras_skeltn2_buff_00', key: `necras:dragon:${s.id}:${s.deploySeq}` });
       }
-      battle.fx('summon', { x: s.x, y: s.y, id: s.id, src: unit.id });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the token's own birth effect plays (bindings
+      // chars.token_10043_necras_skeltn.birth token_necras_skeltn1_birth_01)
+      battle.fx('summon', { x: s.x, y: s.y, id: s.id, src: unit.id, nofx: true });
       s1Strike(battle, unit, s);
       return s;
     };
@@ -210,7 +227,19 @@ export default {
         ...(num(b3['attack@magic_resistance']) ? { resFlat: num(b3['attack@magic_resistance']) * n } : {}),
         ...(third ? { blockCnt: num(b3['attack@block_cnt'], 1) * third, rangeExtend: num(b3['attack@ability_range_forward_extend'], 1) * third } : {}) } });
       battle.heal(d, d, d.s.maxHp * num(b3['attack@hp_ratio']), { self: true, ignoreHealFree: true });
-      battle.fx('grow', { x: d.x, y: d.y, id: d.id, n });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's necras_upgrade_dragon, not the generic 'grow':
+      // CreateEffect token_necras_skeltn2_levelup_01 + token_necras_skeltn2_treat_01 on it, then by upgrade_cnt =
+      // ⌊min(n, max_stack_cnt) / 3⌋ (FilterByBlackboardValue GE 2 / GE 1) its [vfx] / [vfx][2] buffs' looping
+      // token_necras_skeltn2_buff_02 + _02_02, else token_necras_skeltn2_buff_01 + _01_02 (the previous ones finished)
+      battle.fx('ofx', { x: d.x, y: d.y, id: d.id, name: ['token_necras_skeltn2_levelup_01', 'token_necras_skeltn2_treat_01'] });
+      const tier = Math.min(2, third);
+      if (tier >= 1 && d.mem.necrasVfx !== tier) {
+        const k = (t) => `necras:dvfx:${d.id}:${d.deploySeq}:${t}`;
+        if (d.mem.necrasVfx) battle.fx('ofx', { x: d.x, y: d.y, id: d.id, key: k(d.mem.necrasVfx), stop: true });
+        d.mem.necrasVfx = tier;
+        battle.fx('ofx', { x: d.x, y: d.y, id: d.id, key: k(tier),
+          name: tier >= 2 ? ['token_necras_skeltn2_buff_02', 'token_necras_skeltn2_buff_02_02'] : ['token_necras_skeltn2_buff_01', 'token_necras_skeltn2_buff_01_02'] });
+      }
     };
 
     /** 悲叹的仆役 kit (`def` = its token def for her loadout: 怨火缠身 only when she carries S3). */
@@ -227,11 +256,23 @@ export default {
         attack: { noAttack: true },
         onStart({ battle: b, unit: me }) {
           const seq = me.skill.activations;
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own 怨火缠身, not the generic blast: the token's
+          // Skill mode attack (bindings chars.token_10043_necras_skeltn.modes.Skill: cast row by facing UP / RIGHT / DOWN /
+          // LEFT token_necras_skeltn2_skill_start_01_up / _01 / _01_down / _01 — looping, held for the skill —, hit
+          // token_necras_skeltn2_skill_hit_01 on each enemy struck)
+          const castKey = `necras:fire:${me.id}:${me.deploySeq}:${seq}`;
+          const castName = { UP: 'token_necras_skeltn2_skill_start_01_up', DOWN: 'token_necras_skeltn2_skill_start_01_down' }[me.dir] ?? 'token_necras_skeltn2_skill_start_01';
+          b.fx('ofx', { x: me.x, y: me.y, id: me.id, name: castName, key: castKey, dur: me.skill.timeLeft });
           const hit = () => {
-            if (!me.skill.active || me.skill.activations !== seq || !up(me)) return false;
+            if (!me.skill.active || me.skill.activations !== seq || !up(me)) {
+              b.fx('ofx', { x: me.x, y: me.y, id: me.id, key: castKey, stop: true });
+              return false;
+            }
             const keys = absoluteRangeKeys(grid, me.tileR, me.tileC, me.dir, me.s.rangeExtend || 0);
-            for (const e of b.enemiesInKeys(keys, me, { canHitFly: false })) b.dealDamage(me, e, { amount: me.s.atk * scale, type: 'arts', isSkill: true, tags: ['summon', 'skill'] });
-            b.fx('aoe', { x: me.x, y: me.y, radius: 1, id: me.id, skill: 'necras:dragon' });
+            for (const e of b.enemiesInKeys(keys, me, { canHitFly: false })) {
+              b.dealDamage(me, e, { amount: me.s.atk * scale, type: 'arts', isSkill: true, tags: ['summon', 'skill'] });
+              b.fx('ofx', { x: e.x, y: e.y, id: me.id, on: e.id, name: 'token_necras_skeltn2_skill_hit_01', mount: 'hit' });
+            }
             return true;
           };
           hit();
@@ -281,7 +322,9 @@ export default {
             const dur = unit.skill.timeLeft;
             unit.mem.necrasLinks = links;
             for (const l of links) {
-              if (battle.applyStatus(l.e, 'sleep', { duration: dur, source: unit })) battle.fx('sleep', { x: l.e.x, y: l.e.y, id: l.e.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no generic Zzz: the sleep status plays the game's buff_sleep
+              // (client STATUS_FX) and S2's necras_s_2[damage_sleep] its necras_skill_02_buff_01
+              if (battle.applyStatus(l.e, 'sleep', { duration: dur, source: unit })) battle.fx('sleep', { x: l.e.x, y: l.e.y, id: l.e.id, nofx: true });
             }
             const broken = (l) => !l.e.alive || l.e.hidden || l.e.removed || l.e.deploySeq !== l.seq || (!l.flying && l.e.isFlying);
             const scale = num(b2.atk_scale);
@@ -322,10 +365,15 @@ export default {
               // a normal attack of the S3 mode: none while she cannot act (晕眩 / 冻结 …) — it waits
               if (!unit.canAct) { battle.after(0.1, () => strike(k), { owner: unit }); return; }
               const scale = num(b3['attack@atk_scale']);
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the strike is her S3 mode's attack (bindings
+              // chars.char_450_necras.modes.S3: cast necras_skill_03_start_02 / _03 on her, hit necras_skill_03_hit_01 on
+              // each enemy) — not the generic 'aoe'
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: ['necras_skill_03_start_02', 'necras_skill_03_start_03'] });
               for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile)) {
                 battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'necras:s3'] });
+                battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'necras_skill_03_hit_01', mount: 'hit' });
               }
-              battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'necras:s3' });
+              battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'necras:s3', nofx: true });
               // 消耗一个悲叹的仆役使特殊仆役升级 (twice for an upgraded one)
               const prey = skelsUp(unit).filter((s) => !s.mem.necrasDragon).sort((a, b) => a.deploySeq - b.deploySeq)[0] ?? null;
               if (prey) {

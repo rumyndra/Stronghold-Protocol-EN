@@ -104,7 +104,11 @@ function stimulant(battle, unit, { damage, shots, dur, mods, key }) {
   for (let i = 0; i < shots && t.alive && unit.alive; i++) { // loop-cap: textCount attack-times
     battle.dealDamage(unit, t, { amount: damage, type: 'phys', isSkill: true, tags: ['skill', TAG_STIM] });
   }
-  battle.fx('volley', { x: t.x, y: t.y, id: unit.id, target: t.id, n: shots, skill: key });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the shots are the skill's official projectiles at the ally:
+  // the first projectile_haak_s2 / _s3 (trail + its hit haak_skill_0N_hit), the others projectile_haak_s2_multi / _s3_multi
+  // (bindings skills.skchr_haak_N abilities proj / proj2) — instead of the generic volley
+  const pj = key === 'haak:s3' ? 'projectile_haak_s3' : 'projectile_haak_s2';
+  for (let i = 0; i < shots; i++) battle.fx('shot', { x: t.x, y: t.y, id: unit.id, to: t.id, proj: i === 0 ? pj : pj + '_multi' }); // loop-cap: textCount attack-times
   if (!(dur > 0)) return;
   if (unit.alive) battle.addBuff(unit, { key: `${key}:self`, duration: dur, mods, source: unit, tags: ['skill'] });
   if (t.alive && t !== unit) {

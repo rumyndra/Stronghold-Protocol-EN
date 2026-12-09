@@ -2,7 +2,7 @@
 // scripts/launch.mjs — cross-platform "prepare + start + open the browser", used by scripts/start-windows.bat,
 // scripts/start-windows.ps1 and scripts/start.sh (docs/DEPLOY.md).
 //
-//   node scripts/launch.mjs [--port 3000] [--host ::] [--no-open] [--no-setup] [--scripts sandbox] [--test-mode 1] [--room-code ARK1] [setup options…]
+//   node scripts/launch.mjs [--port 3000] [--host ::] [--open] [--no-setup] [--scripts sandbox] [--test-mode 1] [--room-code ARK1] [setup options…]
 //
 //   1. If our server already answers on the port, just open the browser (double-clicking twice is harmless).
 //   2. An update package extracted over the folder (UPDATE.json) is finished (server/update.js; the server does it too,
@@ -21,8 +21,10 @@
 //      uses it. It is passed to server/index.js as an argument, not read from the environment and not persisted, so
 //      starting again without it is random again. A fixed key is easier to guess than a random one: keep it to a
 //      private / LAN server.
-//      then — once /healthz answers — prints the addresses to share and opens http://localhost:<port> (not with
-//      --no-open, SP_NO_BROWSER=1, or on a Linux box without a display).
+//      then — once /healthz answers — prints the addresses to share (Ctrl+click one in Windows Terminal to open it).
+//      [CUSTOM 2026-11-22] (owner: "i want to remove the page opening automatically") the browser opens only with
+//      --open or SP_OPEN_BROWSER=1 (and never on a Linux box without a display); --no-open / SP_NO_BROWSER=1 still
+//      keep it closed.
 // Ctrl+C stops the server (it gets the signal from the terminal itself); the exit code is the server's.
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -54,13 +56,14 @@ export const TEST_MODE_FLAGS = Object.freeze(['off', '1', 'force']);
 const ROOM_CODE_RE = new RegExp(`^[A-Z0-9]{${ROOM_CODE_LEN}}$`);
 
 export function parseArgs(argv) {
-  const o = { port: Number(process.env.PORT) || 3000, host: process.env.HOST || '::', open: !/^(1|true|yes)$/i.test(process.env.SP_NO_BROWSER || ''), setup: true, setupArgs: [], help: false, scripts: undefined, testMode: undefined, roomCode: undefined };
+  const o = { port: Number(process.env.PORT) || 3000, host: process.env.HOST || '::', open: /^(1|true|yes)$/i.test(process.env.SP_OPEN_BROWSER || '') && !/^(1|true|yes)$/i.test(process.env.SP_NO_BROWSER || ''), setup: true, setupArgs: [], help: false, scripts: undefined, testMode: undefined, roomCode: undefined };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const [k, v] = a.split('=');
     const val = () => (v !== undefined ? v : argv[++i]);
     if (k === '--port') o.port = Number(val()) || o.port;
     else if (k === '--host') o.host = val() || o.host;
+    else if (a === '--open') o.open = true;
     else if (a === '--no-open') o.open = false;
     else if (a === '--no-setup') o.setup = false;
     else if (k === '--scripts') o.scripts = val() ?? '';
@@ -155,7 +158,7 @@ async function main() {
 
   const before = await probePort(o.port, o.host);
   if (before.state === 'ours') {
-    console.log(`${mark.ok} 服务器已经在运行（端口 ${o.port}），直接打开浏览器。`);
+    console.log(`${mark.ok} 服务器已经在运行（端口 ${o.port}）。`);
     if (o.scripts !== undefined) console.log(c.warn(`  --scripts ${o.scripts} 不会改变正在运行的服务器：先停止它（关掉它的窗口），再重新启动。`));
     if (o.testMode !== undefined) console.log(c.warn(`  --test-mode ${o.testMode} 不会改变正在运行的服务器：先停止它（关掉它的窗口），再重新启动。`));
     if (o.roomCode !== undefined) console.log(c.warn(`  --room-code 不会改变正在运行的服务器：先停止它（关掉它的窗口），再重新启动。`));

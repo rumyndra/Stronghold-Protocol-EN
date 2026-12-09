@@ -244,6 +244,8 @@ test('S3 “明灭” (MANUAL, DEFAULT): 15 s, interval 1.25 + 0.5 s, ATK / DEF 
     h.b.retreat(u);
     h.b.redeploy(u);
     h.step();
+    // ([CUSTOM 2026-11-20] no cast while she is still landing: her deploy clip first — battle/deploy.js bornUntil)
+    h.runUntil(() => !(u.bornUntil > h.b.time), 5);
     u.skill.gainSp(999);
     u.skill.activate('test');
     assert.deepEqual([Math.round(u.skill.timeLeft), u.liveRangeGrid], [15, [[0, 0], [0, 1]]], `T${tier}: the first cast of the new deployment`);

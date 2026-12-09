@@ -82,7 +82,9 @@ export function cardContext(list) {
  * @returns {{ chess: any, picked: boolean } | null}
  */
 export function seatOperator(seat, { byChar, pool }, { myId, myCard } = {}) {
-  if (!seat || seat.playerId == null || seat.isBot) return null;
+  if (!seat || seat.playerId == null) return null;
+  // [CUSTOM 2026-11-20] an AI teammate's card is the operator it is named after (room.state seats[].card), else none
+  if (seat.isBot) { const rec = seat.card && byChar ? byChar.get(seat.card) : null; return rec ? { chess: rec, picked: true } : null; }
   const pick = (seat.playerId === myId ? myCard : seat.card) || '';
   const rec = pick && byChar ? byChar.get(pick) : null;
   if (rec) return { chess: rec, picked: true };

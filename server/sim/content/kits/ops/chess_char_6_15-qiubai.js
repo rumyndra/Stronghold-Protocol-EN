@@ -4,6 +4,7 @@
 import { num, tbb, textCount, enemiesIn, skillGridOf, aura } from '../shared/tier6.js';
 import { hasHp } from '../../../attack.js';
 import { installLordArtsAddition } from '../shared/lord.js';
+import { normDir } from '../../../dir.js';
 
 // ------------------------------------------------------------------------------------------------------------------
 // 仇白 chess_char_6_15 (领主) — S3 问雪; 入隙; 落英; module 雪浸过的斗笠
@@ -35,7 +36,9 @@ function qiubai(bb, chess, def) {
           battle.after(dur, () => {
             if (!unit.alive || unit.deploySeq !== seq) return;
             const x = target.x, y = target.y; // (a fallen target keeps its last position)
-            battle.fx('aoe', { x, y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the burst as the bind ends: her S1's official blast
+            // qiubai_skill_01_buff_boom (qiubai_s_1[aoe]'s projectile projectile_chr_qiubai_s1_effect, reached) there
+            battle.fx('ofx', { x, y, id: unit.id, name: 'qiubai_skill_01_buff_boom', at: 'spot' });
             for (const e of battle.foesInRadius(x, y, 1.2, true)) { // splash around the target: 中点判定
               if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.aoe_scale, 1), type: 'arts', isSkill: true, isSplash: e !== target, tags: ['skill'] });
             }
@@ -50,11 +53,16 @@ function qiubai(bb, chess, def) {
       mods: { atkPct: num(bb.atk) },
       ...(skillGridQ ? { targeting: { rangeGrid: skillGridQ } } : {}),
       onStart({ battle, unit }) {
-        battle.fx('sword', { x: unit.x, y: unit.y, id: unit.id });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the sword wind: the game's own effect for her facing
+        // (buff_template_holder qiubai_s_2[sword_wind_effect]: qiubai_skill_02_start_01 right, _up, _down, _left),
+        // looped on her for the skill (stopped in onEnd), instead of the generic glow
+        const d = normDir(unit.dir);
+        battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: d === 'RIGHT' ? 'qiubai_skill_02_start_01' : `qiubai_skill_02_start_01_${d.toLowerCase()}`, mount: 'ground', key: `qiubai:wind:${unit.id}`, dur: unit.skill?.timeLeft || num(bb.duration, 5) });
         for (const e of groundIn(battle, unit)) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.sword_begin_atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill'] });
       },
       onTick({ battle, unit }) { for (const e of groundIn(battle, unit)) battle.applyStatus(e, 'sluggish', { duration: 0.25, source: unit }); },
       onEnd({ battle, unit, reason }) {
+        battle.fx('ofx', { id: unit.id, key: `qiubai:wind:${unit.id}`, stop: true });   // [CUSTOM] (no fallbacks) the wind ends
         if (reason === 'death' || !unit.alive) return;
         for (const e of groundIn(battle, unit)) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.sword_end_atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
       },

@@ -57,18 +57,22 @@ describe('elimination banners', () => {
 });
 
 describe('detail card vs a press on the field', () => {
-  test('a card opened from the field (tap, right-click, long press, battle unit) closes; others stay', () => {
+  test('a field press closes any card (the owner\'s request of 2026-11-21)', () => {
     assert.equal(closesOnFieldPress({ kind: 'piece', uid: 3 }), true);
     assert.equal(closesOnFieldPress({ kind: 'unit', unitId: 7 }), true);
-    for (const kind of ['chess', 'item', 'enemy']) assert.equal(closesOnFieldPress({ kind, id: 'x' }), false, kind);
+    // ([CUSTOM 2026-11-21] the owner: any card closes on a press outside it)
+    for (const kind of ['chess', 'item', 'enemy']) assert.equal(closesOnFieldPress({ kind, id: 'x' }), true, kind);
     assert.equal(closesOnFieldPress(null), false);
+    // (owner's report 2026-11-09) a shop card shows as the side banner over the field: a field press closes it
+    assert.equal(closesOnFieldPress({ kind: 'chess', id: 'x', from: 'shop' }), true);
   });
 
   test('the field press handler closes the card whether or not a piece is selected', () => {
     const src = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
-    const h = src.slice(src.indexOf('const onDown = () => {'), src.indexOf("host.addEventListener('pointerdown', onDown, true)"));
+    const h = src.slice(src.indexOf("if (e?.target?.closest?.('.uframe')) return;"), src.indexOf("host.addEventListener('pointerdown', onDown, true)"));
     assert.ok(h.length > 0);
-    assert.match(h, /setDetail\(\(d\) => \(closesOnFieldPress\(d\) \? null : d\)\)/);
+    // ([CUSTOM 2026-11-26] closed once the press's own handlers ran: gameLogic closeAfterFieldPress — test/ui/custom-tap-priority.test.js)
+    assert.match(h, /closeAfterFieldPress\(live, setDetail\);/);
     assert.doesNotMatch(h, /if \(L\.sel\) \{[^}]*setDetail/, 'not only while a piece is selected');
   });
 
@@ -78,7 +82,7 @@ describe('detail card vs a press on the field', () => {
     const end = src.indexOf("screen.addEventListener('pointerdown', onDown, true)", start);
     const h = src.slice(start, end);
     assert.ok(h.length > 0);
-    assert.match(h, /if \(!live\.current\.detail \|\| e\.target\?\.closest\?\.\('\.dpanel, \.bpop, \.bslot, \.dbond'\)\) return;\s+if \(e\.target\?\.closest\?\.\('\.gm__field'\) && !closesOnFieldPress\(live\.current\.detail\)\) return;\s+setDetail\(null\)/);
+    assert.match(h, /if \(!live\.current\.detail \|\| e\.target\?\.closest\?\.\('\.dpanel, \.obanner, \.bpop, \.bslot, \.dbond, \.uframe'\)\) return;[\s\S]*?if \(e\.target\?\.closest\?\.\('\.gm__field'\)\) return;\s+setDetail\(null\)/);
     assert.ok(end > start, 'the handler listens on the whole game screen, including the HUD');
     assert.match(src.slice(end, end + 100), /screen\.addEventListener\('pointerdown', onDown, true\)/);
   });
@@ -91,7 +95,7 @@ describe('underframe vs other game-screen interactions', () => {
     const end = src.indexOf("screen.addEventListener('pointerdown', onDown, true)", start);
     const h = src.slice(start, end);
     assert.ok(h.length > 0);
-    assert.match(h, /if \(!live\.current\.sel \|\| e\.target\?\.closest\?\.\('\.uframe, \.gm__field, \.dpanel, \.bpop'\)\) return;\s+setSel\(null\)/);
+    assert.match(h, /if \(!live\.current\.sel \|\| e\.target\?\.closest\?\.\('\.uframe, \.gm__field, \.dpanel, \.obanner, \.bpop'\)\) return;\s+setSel\(null\)/);
     assert.ok(end > start, 'the listener is attached to the full game screen');
     assert.match(src.slice(end, end + 100), /screen\.addEventListener\('pointerdown', onDown, true\)/);
   });

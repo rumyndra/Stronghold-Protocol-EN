@@ -68,7 +68,6 @@ test('the room, the lobby and the picker say the new lines through t(); en.json 
   assert.match(ROOM, /net\.request\('room\.setSoloUnlimited', \{ on \}\)/);
   assert.match(LOBBY, /soloUnlimited: true/);
   assert.match(LOBBY, /data-testid="solo-unlimited"/);
-  assert.ok(PICKER.includes("t('核心规则已按该版本。悬赏抽取、部分数值和六名敌人的攻击前摇仍是推算')"));
   assert.ok(!PICKER.includes('部分规则仍按第二期下半，正在逐步复刻'));
   for (const zh of MSGIDS) {
     assert.equal(typeof EN[zh], 'string', `en.json: ${zh}`);

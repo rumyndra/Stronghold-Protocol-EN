@@ -53,8 +53,11 @@ test('coin balance is snapshot-owned: preserves zero, rejects malformed entries 
   assert.equal(b.sample(1).get(1).coins, null);
 });
 
-test('the coin HUD shows balance/cap and does not leave a stale label when its snapshot entry disappears', () => {
-  const v = view();
+test('the coin HUD shows balance/cap (with 设置「弹药与能量数量」 on) and does not leave a stale label when its snapshot entry disappears', () => {
+  // [CUSTOM] (user request 2026-10-30) off by default — her coins fill the segmented bar; the readout is the option's
+  const off = view();
+  try { off.sync(sample({ coins: [0, 10] }), 0); off.update(0.02, cam(), 0); assert.ok(!off.coinHud || off.coinHud.root.visible === false, 'off: no coin readout'); } finally { off.destroy(); }
+  const v = view({}, { settings: { damageNumbers: true, quality: 'high', ammoEnergyCount: true } });
   try {
     v.sync(sample({ coins: [0, 10] }), 0); v.update(0.02, cam(), 0);
     assert.equal(v.coinHud?.text.text, '0/10'); assert.equal(v.coinHud.root.visible, true);
@@ -93,16 +96,13 @@ test('the energy HUD counts stored/cap in its own violet orb and hides when its 
   } finally { v.destroy(); }
 });
 
-test('the rows stack: the energy count sits under the purse and pushes the element gauge down', () => {
+test('the rows stack: the energy count sits under the purse', () => {
   const v = energyOn();
   try {
-    const el = { el: 'burn', elFill: 0.5, elUntil: 0, elDur: 0 };
-    v.sync(sample({ coins: [2, 10], ...el }), 0); v.update(0.02, cam(), 0);
-    const first = v._elBar.bg.position.y;
-    v.sync(sample({ coins: [2, 10], energy: [1, 3], ...el }), 1); v.update(0.02, cam(), 1);
+    v.sync(sample({ coins: [2, 10], energy: [1, 3] }), 1); v.update(0.02, cam(), 1);
     assert.equal(v.coinHud.root.visible, true, 'the purse keeps its row');
     assert.equal(v.energyHud.root.visible, true);
-    assert.ok(v._elBar.bg.position.y > first, 'the gauge moves down by the energy row\'s height');
+    assert.ok(v.energyHud.root.position.y > v.coinHud.root.position.y, 'the energy row is under the purse');
   } finally { v.destroy(); }
 });
 
@@ -111,16 +111,11 @@ test('the rows stack: the energy count sits under the purse and pushes the eleme
 test('the energy count is an option, off by default: no row and no gap until 设置「秘术师能量」 turns it on, live', () => {
   const v = view();
   try {
-    const el = { el: 'burn', elFill: 0.5, elUntil: 0, elDur: 0 };
-    v.sync(sample({ ...el }), 0); v.update(0.02, cam(), 0);
-    const bare = v._elBar.bg.position.y;
-    v.sync(sample({ energy: [2, 3], ...el }), 1); v.update(0.02, cam(), 1);
+    v.sync(sample({ energy: [2, 3] }), 1); v.update(0.02, cam(), 1);
     assert.ok(!v.energyHud || v.energyHud.root.visible === false, 'off by default');
-    assert.equal(v._elBar.bg.position.y, bare, 'the gauge keeps its place');
     v.ctx.settings.ammoEnergyCount = true;
     v.update(0.02, cam(), 1);
     assert.equal(v.energyHud?.text.text, '2/3');
-    assert.ok(v._elBar.bg.position.y > bare);
     v.ctx.settings.ammoEnergyCount = false;
     v.update(0.02, cam(), 1);
     assert.equal(v.energyHud.root.visible, false);
@@ -247,12 +242,8 @@ describe('UnitView: the optional ammo count under the bar (设置「弹药数量
       assert.equal(v.ammoText, null, 'never built without the setting');
       assert.equal(w.ammoText, null, 'nor with it off');
       assert.equal(v.hud.children.some((c) => c instanceof fake.P.Text && /\d+\/14/.test(c.text)), false);
-      const plain = view();
-      plain.sync(sample({ coins: [3, 10] }));
-      frames(plain);
-      assert.equal(coinY(v), coinY(w));
-      assert.ok(coinY(v) > coinY(plain), 'the magazine row (thicker than the SP bar) is all that sits above the purse');
-      plain.destroy();
+      // [CUSTOM] (user request 2026-10-30) the purse readout is the same option's: off, none is drawn
+      for (const u of [v, w]) assert.ok(!u.coinHud || u.coinHud.root.visible === false, 'no coin readout while off');
     } finally { v.destroy(); w.destroy(); }
   });
 
@@ -320,67 +311,13 @@ describe('UnitView: the optional ammo count under the bar (设置「弹药数量
 });
 
 describe('UnitView: 伺夜\'s 狼影 pips', () => {
-  const pack = (extra = {}) => view({ kind: 'token', defId: 'token_10028_vigil_wolf', ...extra });
-
-  test('one diamond per 狼影 the talent allows under the HP bar, the first ones lit for the shadows left', () => {
-    const v = pack();
+  // ([CUSTOM 2026-12-02] the pips only with 官方特效 off — [CUSTOM 2026-12-06] (owner: "remove the official effects toggle")
+  // the official effects are always on, so the wolf's heads show its 狼影 and the pips never do)
+  test('no pips, whatever the count: the wolf\'s official heads show its 狼影', () => {
+    const v = view({ kind: 'token', defId: 'token_10028_vigil_wolf' });
     v.sync(sample({ wolves: [2, 3] }));
     frames(v);
-    const r = v._wolfPips;
-    assert.equal(r.root.visible, true);
-    assert.equal(r.lit.length, 3);
-    assert.deepEqual(r.lit.map((d) => d.alpha), [1, 1, WOLF_PIPS.dim]);
-    assert.ok(r.lit.every((d) => d.visible && d.tint === COLORS.wolf && Math.abs(d.rotation - Math.PI / 4) < 1e-9), 'pale diamonds');
-    assert.ok(r.back.every((d) => d.visible && d.tint === COLORS.hpBack), 'on a dark backing');
-    assert.ok(r.lit[0].position.y > v.hpBg.position.y, 'below the HP bar');
-    assert.ok(r.lit[0].position.x > v.hpFill.position.x && r.lit[2].position.x < v.hpFill.position.x + barWidth(v), 'inside the bar\'s span');
-    assert.ok(r.lit[1].position.x > r.lit[0].position.x && r.lit[2].position.x > r.lit[1].position.x, 'left to right');
-    assert.equal(v.spFill.visible, false, 'not an SP bar or a skill indicator');
-    // a 狼影 is spent: the last lit one dims; one is gained: it lights again
-    v.sync(sample({ wolves: [1, 3] }));
-    frames(v);
-    assert.deepEqual(r.lit.map((d) => d.alpha), [1, WOLF_PIPS.dim, WOLF_PIPS.dim]);
-    v.sync(sample({ wolves: [3, 3] }));
-    frames(v);
-    assert.deepEqual(r.lit.map((d) => d.alpha), [1, 1, 1]);
-    // a smaller maximum hides the surplus diamonds
-    v.sync(sample({ wolves: [1, 2] }));
-    frames(v);
-    assert.equal(r.lit.filter((d) => d.visible).length, 2);
-    v.destroy();
-  });
-
-  test('hidden without a count (an older snapshot cannot leave stale pips), in the prep view, and for enemies', () => {
-    const v = pack();
-    v.sync(sample({ wolves: [2, 3] }));
-    frames(v);
-    assert.equal(v._wolfPips.root.visible, true);
-    v.sync(sample({}));
-    frames(v);
-    assert.equal(v._wolfPips.root.visible, false, 'no row in the snapshot: no pips');
-    v.sync(sample({ wolves: [2, 3] }));
-    v.prep = true;
-    frames(v);
-    assert.equal(v._wolfPips.root.visible, false, 'the prep board draws no bars');
-    v.destroy();
-    const e = view({ id: 2, side: 'enemy', kind: 'enemy', defId: 'enemy_x' });
-    e.sync(sample({ hp: 500, wolves: [2, 3] }));
-    frames(e);
-    assert.equal(e._wolfPips, null, 'only allies carry the row');
-    e.destroy();
-  });
-
-  test('the element gauge row moves down below the pips (and below the SP bar when there is one)', () => {
-    const plain = view();
-    plain.sync(sample({ el: 'burn', elFill: 0.4, elUntil: 0, elDur: 0 }));
-    frames(plain);
-    const v = pack();
-    v.sync(sample({ wolves: [2, 3], el: 'burn', elFill: 0.4, elUntil: 0, elDur: 0 }));
-    frames(v);
-    const pipsBottom = v._wolfPips.back[0].position.y + (v._wolfPips.back[0].width * Math.SQRT2) / 2;
-    assert.ok(v._elBar.bg.position.y - v._elBar.bg.height / 2 >= pipsBottom - 1e-6, 'the gauge row starts under the pips');
-    assert.ok(v._elBar.bg.position.y > plain._elBar.bg.position.y + 4, 'and so sits lower than without pips');
-    plain.destroy();
+    assert.ok(!v._wolfPips || v._wolfPips.root.visible === false);
     v.destroy();
   });
 });
@@ -504,28 +441,4 @@ describe('the chain: sim → snapshot → SnapshotBuffer → UnitView', () => {
     v.destroy();
   });
 
-  test('伺夜\'s placed pack: the pips follow 2 → 3 → 2 and are gone when the pack falls', () => {
-    const h = makeBattle({
-      units: [{ chessId: 'chess_char_3_19_a', row: 12, col: 3, uid: 1 }, { kind: 'token', tokenId: 'token_10028_vigil_wolf', ownerUid: 1, row: 11, col: 5, uid: 2 }],
-      timeLimit: 120, defs: { enemies: { enemy_d: enemyRec({ key: 'enemy_d', hp: 1e9, speed: 0, atk: 0 }) } }, enemies: [{ key: 'enemy_d', pos: [1, 1] }],
-    });
-    h.run(0.2);
-    const w = h.b.allyUnits.find((x) => x.defId === 'token_10028_vigil_wolf');
-    const v = new UnitView(fakeViewCtx(fake.P, { cam }), renderInfo(unitInfo(w)));
-    const buffer = new SnapshotBuffer({ delay: 0 });
-    const lit = () => {
-      const snap = h.b.snapshot();
-      buffer.push(snap, snap.t);
-      v.sync(buffer.sample(snap.t).get(w.id), snap.t);
-      v.update(1 / 60, cam(), h.b.time);
-      return v._wolfPips ? v._wolfPips.lit.filter((d) => d.visible && d.alpha === 1).length : 0;
-    };
-    assert.equal(lit(), 2);
-    h.run(25);
-    assert.equal(lit(), 3);
-    h.b.dealDamage(null, w, { amount: 1e9, type: 'true' });
-    h.step();                                   // (a snapshot of the same game time as the last one would be dropped as a duplicate)
-    assert.equal(lit(), 2);
-    v.destroy();
-  });
 });

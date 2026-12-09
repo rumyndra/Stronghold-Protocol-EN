@@ -39,17 +39,14 @@ const INSIDE = {
 };
 const TEXAS = {
   dsl: 1, pluginId: 'rewrite-texas',
+  // (the official kit's swords fall after the ability's 0.5 s pre-delay, each after a random delay of its own — [CUSTOM]
+  // owner's report 2026-11-08, chess_char_1_08-texas.js TEXAS_S2 — which the DSL has no verb for: the rewrite is what
+  // happens at the cast, compared before the first sword is born)
   skill: {
     kind: 'instant',
     targeting: { rangeGrid: 'skill', noRangeExtend: true },
     on: { start: [
       { dp: { amount: { bb: 'cost' }, fx: true } },
-      { fx: { kind: 'aoe', radius: 2, skill: 'swordRain' } },
-      { damage: {
-        target: 'enemiesInRange', times: 2, type: 'arts', isSkill: true, tags: ['skill'],
-        amount: { mul: [{ stat: 'atk' }, { bb: 'atk_scale' }] },
-        then: [{ status: { target: 'target', key: 'stun', duration: { bb: 'stun' } } }],
-      } },
     ] },
   },
   talents: [{ when: 'battleStart', do: [{ dp: { amount: { talent: [0, 'cost'] }, fx: false } }] }],
@@ -216,10 +213,12 @@ test('隐现 ammo skill matches the official kit inside the talent window', () =
 });
 
 test('德克萨斯 sword rain and the battle-start talent match the official kit', () => {
-  const [off, dsl] = fight('chess_char_1_08_a', TEXAS, { pos: [10, 4], after: 1 });
-  assert.ok(off.events.some((e) => e[0] === 'dmg' && e[3] === 'arts'), 'official sword rain deals arts');
+  const [off, dsl] = fight('chess_char_1_08_a', TEXAS, { pos: [10, 4], after: 0.45 });
+  assert.ok(!off.events.some((e) => e[0] === 'dmg' && e[3] === 'arts'), 'no sword before the pre-delay');
   assert.ok(off.battle.getPlayer('p1').dp > 10, 'talent and skill both add DP');
   assertSame(off, dsl, '德克萨斯');
+  off.run(1.5);
+  assert.ok(off.events.some((e) => e[0] === 'dmg' && e[3] === 'arts'), 'official sword rain deals arts');
 });
 
 test('风丸 summon matches the official kit before the skill ends', () => {

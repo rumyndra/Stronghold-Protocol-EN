@@ -34,11 +34,11 @@
 //   * Disconnect in LOBBY: the seat shows connected=false and is freed after `lobbyGraceMs` (60 s); a
 //     session that comes back after that gets `room.closed {reason:'timeout'}`.
 //     Disconnect in a match: the seat is kept and match.onDisconnect(playerId) is called.
-//   * Reconnect: `hello` with a known token (reconnect window, 10 min, see net.js) rebinds the session;
+//   * Reconnect: `hello` with a known token (reconnect window, 1 h, see net.js) rebinds the session;
 //     the lobby then broadcasts room.state and, in a match, calls match.onReconnect(playerId).
 //     Solo runs (下半: "休整期及机变阶段没有时间限制…24小时内随时返回", research 01 §1 / 06 §17): a session that drops
 //     while its solo room's match runs stays resumable for the official `config.constants.singleReconnectTime`
-//     (86400 s; option `soloReconnectWindowMs` overrides it) instead of the 10-minute window (net.js
+//     (86400 s; option `soloReconnectWindowMs` overrides it) instead of the 1-hour window (net.js
 //     session.resumeWindowMs, set at every disconnect). 第一期's constData has no singleReconnectTime, so that solo
 //     uses the same 24 h figure as a carried-over convenience [ASSUMED] — not because the run is untimed (a 第一期 solo
 //     is timed unless the room's 「不限时」 is on, §35.23.10). Only after that does expiry turn into
@@ -227,6 +227,15 @@
 //     练度 and 自选 (keyed by charId) are checked again against the version's data (seatSettings); a setting checked for
 //     another content keeps only the ids whose operator (charId) is the same in both data sets.
 
+import { botNameFits } from './botNames.js';
+import { BOT_STYLES, DEFAULT_BOT_STYLE } from '../shared/protocol.js';
+
+/**
+ * [CUSTOM 2026-12-04] (owner: "legacy will be legacy, as in won't be in play unless custom server parameters") A server
+ * started with SP_BOT_STRATEGY plays that strategy on every AI seat and every human under AI 托管 — the room's levels
+ * (room.setBotStyle, room.setAiTakeoverLevel) are then not passed to the match.
+ */
+const serverBotStrategy = () => (typeof process.env.SP_BOT_STRATEGY === 'string' && process.env.SP_BOT_STRATEGY.trim()) || null;
 import { aiTakeover, resetAiTakeover, reconcileAiTakeover } from './aiTakeover.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { DIFFICULTIES, ERR, MAX_SEATS, MAX_SPECTATORS, ROOM_CODE_LEN, modeIdFor } from '../shared/constants.js';
@@ -337,6 +346,29 @@ function chessCharIds(data) {
   return ids;
 }
 
+const CARD_POOLS = new WeakMap();
+/**
+ * [CUSTOM 2026-11-23] The operator a doctor's seat card shows without a pick (public/js/ui/seatArt.js seatOperator /
+ * cardContext: a 5★/6★ visible operator by charId, chosen by the FNV-1a of the player id), so an AI teammate can leave
+ * it out (pickBot). null without data.
+ * @param {any} data @param {any} playerId
+ */
+function defaultSeatCard(data, playerId) {
+  const chess = data && typeof data.chess === 'object' ? data.chess : null;
+  if (!chess) return null;
+  let pool = CARD_POOLS.get(chess);
+  if (!pool) {
+    const ids = new Set();
+    for (const c of Object.values(chess)) if (c && !c.isDiy && c.visible !== false && typeof c.charId === 'string' && (c.rarity ?? 0) >= 5) ids.add(c.charId);
+    pool = [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    CARD_POOLS.set(chess, pool);
+  }
+  if (!pool.length) return null;
+  let h = 0x811c9dc5;
+  for (const ch of String(playerId)) { h ^= /** @type {number} */ (ch.codePointAt(0)); h = Math.imul(h, 0x01000193) >>> 0; }
+  return pool[(h >>> 0) % pool.length];
+}
+
 /** Deep-frozen copy of checked 自选 picks (shared by the session, the seat and the match's PlayerState). */
 function freezeDiy(picks) {
   const out = {};
@@ -393,6 +425,8 @@ export class Room {
      * put every human seat before every AI seat (Match opts.aiPicksLast). Kept across the room's matches.
      */
     this.aiPicksLast = false;
+    /** [CUSTOM 2026-12-04] the difficulty level a human seat under AI 托管 plays (room.setAiTakeoverLevel; BOT_STYLES). */
+    this.aiTakeoverLevel = DEFAULT_BOT_STYLE;
     // [ASSUMED] Remake cooperation option, approved 2026-10-24; host opt-in before the match.
     this.aiTakeoverEnabled = false;
     /**
@@ -479,13 +513,24 @@ export class Room {
       mode: this.mode,
       difficulty: this.difficulty,
       aiPicksLast: this.aiPicksLast,
+      aiTakeoverLevel: this.aiTakeoverLevel,
       inMatch: !!this.match,
       seats: this.seats.map((s) => (s
         ? { seat: s.seat, playerId: s.playerId, name: s.name, isBot: s.isBot, ready: s.ready, connected: s.connected && !s.left,
           // a room with gameplay plugins (header "Gameplay plugins"): has this player's page loaded and checked its content?
           ...(this.needsContent && !s.isBot ? { content: s.content || 'loading' } : {}),
-          // 名片干员 (room.card): only a human seat with a card carries the key
-          ...(!s.isBot && s.card ? { card: s.card } : {}),
+          // 名片干员 (room.card): only a seat with a card carries the key (an AI teammate's: its name's operator, [CUSTOM 2026-11-20])
+          ...(s.card ? { card: s.card } : {}),
+          // [CUSTOM 2026-11-23] an AI teammate's banner roll (public/js/ui/nameCardPick.js botNameCard), drawn anew on every
+          // add and 重新随机 (owner: "make ai banner truly random, so rerolling into same operator again won't always have the
+          // same banner")
+          ...(s.isBot && Number.isInteger(s.roll) ? { roll: s.roll } : {}),
+          // [CUSTOM 2026-12-03] an AI teammate's play style (room.setBotStyle)
+          ...(s.isBot && s.botStyle ? { botStyle: s.botStyle } : {}),
+          // [CUSTOM 2026-11-20] 头像 (room.avatar): only a human seat with an avatar carries the key
+          ...(!s.isBot && s.avatar ? { avatar: s.avatar } : {}),
+          // [CUSTOM 2026-11-22] 名片 (room.nameCard): only a human seat with a banner carries the key
+          ...(!s.isBot && s.nameCard ? { nameCard: s.nameCard } : {}),
           // 干员皮肤 (room.skins, PUBLIC like Match.publicView().players[].skins): the seat card's outfit (header);
           // only a human seat with a non-empty map carries the key
           ...(!s.isBot && s.skins && Object.keys(s.skins).length ? { skins: s.skins } : {}) }
@@ -827,6 +872,11 @@ export class Lobby {
       case 'room.diy': return this.diy(session, msg);
       case 'room.skins': return this.skins(session, msg);
       case 'room.card': return this.card(session, msg);
+      case 'room.avatar': return this.avatar(session, msg);
+      case 'room.nameCard': return this.nameCard(session, msg);
+      case 'room.rerollBot': return this.rerollBot(session, msg);
+      case 'room.setBotStyle': return this.setBotStyle(session, msg);
+      case 'room.setAiTakeoverLevel': return this.setAiTakeoverLevel(session, msg);
       case 'room.spectate': return this.spectate(session, msg);
       case 'room.removeSpectator': return this.removeSpectator(session, msg);
       case 'room.setPlugins': return this.setPlugins(session, msg);
@@ -1003,6 +1053,7 @@ export class Lobby {
     if (room.versionVote) this.voidVersionVote(room, 'members');
     if (cur) this.removeMember(cur, session.playerId);
     room.seats[idx] = this.humanSeat(idx, session, room);
+    this.rerollClashingBots(room);   // [CUSTOM 2026-11-23] a joiner's card an AI teammate already shows
     session.roomCode = room.code;
     session.notice = null;
     session.pendingResult = null;
@@ -1550,6 +1601,8 @@ export class Lobby {
       seat.consentCs = null;
     }
     for (const s of room.seats) {
+      // [CUSTOM 2026-11-20] an AI teammate whose operator the version lacks gets another (its name and card match)
+      if (s && s.isBot && s.card && !operators.has(s.card)) Object.assign(s, this.pickBot(room, s.seat, s.name));
       if (!s || s.isBot) continue;
       if (s.playerId !== room.hostId) s.ready = false;
       s.loadout = null; s.ops = null; s.notOwned = null; s.diy = null;
@@ -1569,12 +1622,85 @@ export class Lobby {
     if (room.mode === 'solo') return fail(ERR.ROOM_FULL, 'solo rooms cannot have AI teammates');
     const idx = room.freeSeat();
     if (idx < 0) return fail(ERR.ROOM_FULL);
-    const used = new Set(room.seats.filter((s) => s && s.isBot).map((s) => s.name));
-    const name = BOT_NAMES.find((n) => !used.has(n)) || `AI·${idx + 1}`;
+    const { name, card } = this.pickBot(room, idx);
     let playerId;
     do playerId = 'ai_' + randomBytes(4).toString('hex'); while (room.seatOf(playerId));
-    room.seats[idx] = { seat: idx, playerId, name, isBot: true, ready: true, connected: true, left: false };
+    room.seats[idx] = { seat: idx, playerId, name, isBot: true, ready: true, connected: true, left: false, card, roll: randomInt(2 ** 31),
+      botStyle: DEFAULT_BOT_STYLE };
     this.broadcastState(room);
+    return OK;
+  }
+
+  /**
+   * [CUSTOM] a random operator for an AI teammate — every operator of the room's game data, never one already in the room —
+   * as its name ("AI·<name>") and, [CUSTOM 2026-11-20], its seat card (`card`: the charId, so the banner and the default
+   * portrait match the name). BOT_NAMES' names count only when the data has that operator.
+   * @param {Room} room @param {number} idx @param {string|null} [avoid] a name to leave out as well (a reroll's old one)
+   */
+  pickBot(room, idx, avoid = null) {
+    const used = new Set(room.seats.filter((s) => s && s.isBot).map((s) => s.name));
+    if (avoid) used.add(avoid);
+    // [CUSTOM 2026-11-23] (owner: "make rerolling bots unable to reroll the same assistant as another player, bot, or host
+    // in the room") nor an operator another seat card shows: a doctor's pick, else the default one its card draws
+    const data = this.dataFor(room);
+    const shown = new Set();
+    for (const s of room.seats) {
+      if (!s || s.seat === idx) continue;
+      const card = s.card || (s.isBot ? null : defaultSeatCard(data, s.playerId));
+      if (card) shown.add(card);
+    }
+    const pool = this.botPool(room).filter((b) => !used.has(b.name) && !shown.has(b.card));
+    return pool.length ? pool[randomInt(pool.length)] : { name: `AI·${idx + 1}`, card: null };
+  }
+
+  /** [CUSTOM 2026-11-20] room.rerollBot { seat }: the host gives an AI teammate another operator (name and seat card). */
+  rerollBot(session, { seat }) {
+    const room = this.roomOf(session);
+    if (!room) return fail(ERR.NOT_IN_ROOM);
+    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
+    if (room.match) return fail(ERR.ROOM_STARTED);
+    const target = room.seats[seat];
+    if (!target || !target.isBot) return fail(ERR.BAD_TARGET, 'seat does not hold an AI');
+    const { name, card } = this.pickBot(room, seat, target.name);
+    target.name = name;
+    target.card = card;
+    target.roll = randomInt(2 ** 31);   // [CUSTOM 2026-11-23] a fresh banner roll (toState)
+    this.broadcastState(room);
+    return OK;
+  }
+
+  /**
+   * [CUSTOM 2026-12-03] (owner: "Each bot gets its own setting icon top right of banner") room.setBotStyle { seat, style }:
+   * the host sets an AI teammate's difficulty level (shared/protocol.js BOT_STYLES), before the match.
+   */
+  setBotStyle(session, { seat, style }) {
+    const room = this.roomOf(session);
+    if (!room) return fail(ERR.NOT_IN_ROOM);
+    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
+    if (room.match) return fail(ERR.ROOM_STARTED);
+    const target = room.seats[seat];
+    if (!target || !target.isBot) return fail(ERR.BAD_TARGET, 'seat does not hold an AI');
+    if (!BOT_STYLES.includes(style)) return fail(ERR.BAD_TARGET, 'unknown bot style');
+    target.botStyle = style;
+    this.broadcastState(room);
+    return OK;
+  }
+
+  /**
+   * [CUSTOM 2026-12-04] (owner: "ai takeover difficulty will be able to be chosen in ai settings") room.setAiTakeoverLevel
+   * { level }: the host sets the level a human seat under AI 托管 plays (BOT_STYLES), before the match. Kept across the
+   * room's matches.
+   */
+  setAiTakeoverLevel(session, { level }) {
+    const room = this.roomOf(session);
+    if (!room) return fail(ERR.NOT_IN_ROOM);
+    if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
+    if (room.match) return fail(ERR.ROOM_STARTED);
+    if (!BOT_STYLES.includes(level)) return fail(ERR.BAD_TARGET, 'unknown level');
+    if (room.aiTakeoverLevel !== level) {
+      room.aiTakeoverLevel = level;
+      this.broadcastState(room);
+    }
     return OK;
   }
 
@@ -1774,6 +1900,61 @@ export class Lobby {
     const seat = room ? room.seatOf(session.playerId) : null;
     if (seat && seat.card !== session.card) {
       seat.card = session.card;
+      this.rerollClashingBots(room);
+      this.broadcastState(room);
+    }
+    return OK;
+  }
+
+  /**
+   * [CUSTOM 2026-11-23] (owner: "when player picks an operator an ai already has, reroll the ai automatically") every AI
+   * teammate whose operator a doctor's seat card shows (the pick, else its default: defaultSeatCard) gets another one and
+   * a new banner roll, as 重新随机 does — only while the room waits (a running match keeps its names). The caller broadcasts.
+   * @param {Room} room
+   */
+  rerollClashingBots(room) {
+    if (room.match) return;
+    const data = this.dataFor(room);
+    const humans = new Set();
+    for (const s of room.seats) {
+      if (!s || s.isBot) continue;
+      const card = s.card || defaultSeatCard(data, s.playerId);
+      if (card) humans.add(card);
+    }
+    for (const s of room.seats) {
+      if (!s || !s.isBot || !s.card || !humans.has(s.card)) continue;
+      const { name, card } = this.pickBot(room, s.seat, s.name);
+      s.name = name;
+      s.card = card;
+      s.roll = randomInt(2 ** 31);
+    }
+  }
+
+  /**
+   * [CUSTOM 2026-11-20] 头像 (room.avatar): the player avatar on the seat's name plate — an avatar id ('' for none). Kept
+   * on the session and the seat; a change is broadcast to the room. Cosmetic: accepted in any phase, never touches a match.
+   */
+  avatar(session, { avatarId }) {
+    session.avatar = avatarId || null;
+    const room = this.roomOf(session);
+    const seat = room ? room.seatOf(session.playerId) : null;
+    if (seat && seat.avatar !== session.avatar) {
+      seat.avatar = session.avatar;
+      this.broadcastState(room);
+    }
+    return OK;
+  }
+
+  /**
+   * [CUSTOM 2026-11-22] 名片 (room.nameCard): the name card banner behind the seat's name plate — a banner key ('' for the
+   * default). Kept on the session and the seat like room.avatar; cosmetic, any phase.
+   */
+  nameCard(session, { nameCardId }) {
+    session.nameCard = nameCardId || null;
+    const room = this.roomOf(session);
+    const seat = room ? room.seatOf(session.playerId) : null;
+    if (seat && seat.nameCard !== session.nameCard) {
+      seat.nameCard = session.nameCard;
       this.broadcastState(room);
     }
     return OK;
@@ -1963,6 +2144,9 @@ export class Lobby {
       const own = s.isBot ? null : this.seatSettings(room, s, data);
       return {
         seat: s.seat, playerId: s.playerId, name: s.name, isBot: s.isBot, connected: s.connected,
+        // [CUSTOM 2026-12-03] an AI teammate plays its own level (PlayerState.botStrategyId → Match.botOf) — unless the
+        // server plays one strategy everywhere (SP_BOT_STRATEGY)
+        ...(s.isBot && s.botStyle && !serverBotStrategy() ? { botStrategy: s.botStyle } : {}),
         // DESIGN §16: the human's checked operator loadout and (0.2.2) per-operator 潜能 / 练度 (bots fight with the defaults)
         loadout: own ? own.loadout : null,
         ops: own ? own.ops : null,
@@ -1988,6 +2172,9 @@ export class Lobby {
         modeId: room.content?.modeId || modeIdFor(room.mode, room.difficulty),
         // 「AI 队友最后选择」 (GitHub #338): fixed for the match
         aiPicksLast: room.mode !== 'solo' && room.aiPicksLast === true,
+        // [CUSTOM 2026-12-04] the match strategy — what a human seat under AI 托管 (and an AI seat without a level) plays:
+        // the room's AI 托管 level, or the server's SP_BOT_STRATEGY when one is set
+        botStrategy: serverBotStrategy() || room.aiTakeoverLevel || DEFAULT_BOT_STYLE,
         seats,
         // the spectator seats (header): watched like eliminated players, never players
         spectators: room.spectators.map((s) => s.playerId),
@@ -2278,6 +2465,49 @@ export class Lobby {
     try { ctx.match?.dispose?.(); } catch (e) { this.log.error('[lobby] match.dispose threw', e); }
   }
 
+  /**
+   * [CUSTOM 2026-11-20] { name: "AI·<name>", card: charId } for every operator of a room's game data (normal pieces, not
+   * stand-ins / 自选); BOT_NAMES' names are among them when the data has the operator.
+   * @param {Room | null} room
+   */
+  botPool(room) {
+    const data = room ? this.dataFor(room) : this.safeData();
+    this._botPools ??= new WeakMap();
+    const key = data && typeof data === 'object' ? data : this;
+    if (this._botPools.has(key)) return this._botPools.get(key);
+    const byName = new Map();
+    const chess = data?.chess;
+    for (const c of Object.values(chess && typeof chess === 'object' ? chess : {})) {
+      if (!c || c.isDiy || !/^char_/.test(String(c.charId || '')) || typeof c.name !== 'string' || !c.name) continue;
+      if (c.name.startsWith('盟约')) continue;                                      // the 盟约·辅助干员 stand-in // i18n-ignore
+      if (/_2$/.test(c.charId)) continue;                                           // (an elite's own record: the base operator names it)
+      // [CUSTOM 2026-11-20] (owner: an AI named Beeswax had no card) only the operators a seat card can show — the
+      // version's visible pieces (chessCharIds): 蜜蜡 is in Part 2's data but not offered (visible: false)
+      if (c.visible === false) continue;
+      if (!botNameFits(c.name)) continue;   // ([CUSTOM 2026-11-27] English name at most 12 letters: server/botNames.js)
+      const name = 'AI·' + c.name;                                                  // i18n-ignore: player name
+      if (!byName.has(name)) byName.set(name, { name, card: c.charId });
+    }
+    const pool = [...byName.values()];
+    this._botPools.set(key, pool);
+    return pool;
+  }
+
+  /** [CUSTOM] "AI·<name>" for every operator of the game data (normal pieces, not stand-ins / 自选) and BOT_NAMES. */
+  botNamePool() {
+    if (this._botNames) return this._botNames;
+    const names = new Set(BOT_NAMES);
+    const chess = this.safeData().chess;
+    for (const c of Object.values(chess && typeof chess === 'object' ? chess : {})) {
+      if (!c || c.isDiy || !/^char_/.test(String(c.charId || '')) || typeof c.name !== 'string' || !c.name) continue;
+      if (c.name.startsWith('盟约')) continue;                                      // the 盟约·辅助干员 stand-in // i18n-ignore
+      if (!botNameFits(c.name)) continue;   // ([CUSTOM 2026-11-27] English name at most 12 letters: server/botNames.js)
+      names.add('AI·' + c.name);                                                     // i18n-ignore: player name
+    }
+    this._botNames = [...names];
+    return this._botNames;
+  }
+
   safeData() {
     try { return this.getData(); } catch (e) { this.log.error('[lobby] getData failed', e); return Object.freeze({}); }
   }
@@ -2331,6 +2561,10 @@ export class Lobby {
       skins: session.skins || null,
       // 名片干员 (room.card): the operator on this player's seat card (PUBLIC: room.state seats[].card)
       card,
+      // [CUSTOM 2026-11-20] 头像 (room.avatar): the avatar on this player's name plate (PUBLIC: room.state seats[].avatar)
+      avatar: session.avatar || null,
+      // [CUSTOM 2026-11-22] 名片 (room.nameCard): the banner behind this player's name plate (PUBLIC: room.state seats[].nameCard)
+      nameCard: session.nameCard || null,
       // the content each was checked for (header "Gameplay plugins": filtered at the match start when it is another)
       loadoutCs: session.loadoutCs ?? null,
       notOwnedCs: session.notOwnedCs ?? null,

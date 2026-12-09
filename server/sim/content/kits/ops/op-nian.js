@@ -93,7 +93,9 @@ export default {
               const scale = num(b2.atk_scale), sil = num(b2.silence);
               if (scale > 0) battle.dealDamage(unit, src, { amount: unit.s.atk * scale, type: 'arts', canDodge: false, isSkill: true, ignoreSelect: true, tags: ['skill', 'counter'] });
               if (sil > 0 && src.alive) battle.applyStatus(src, 'silence', { duration: sil, source: unit });
-              battle.fx('counter', { x: src.x, y: src.y, id: unit.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no generic flash: the game has no hit effect for 铜印 —
+              // S2's buffs nian_skill_02_start / _buff / _buff_02 loop on her for the skill (skill()), silence its status
+              battle.fx('counter', { x: src.x, y: src.y, id: unit.id, nofx: true });
             } });
           },
           onEnd({ battle, unit }) { battle.removeBuff(unit, 'nian:copperSeal'); },
@@ -104,7 +106,9 @@ export default {
           onStart({ battle, unit }) {
             unit.mem.nianGuardAcc = 0;
             ironGuard(battle, unit);
-            battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id, kind: 'nian:ironGuard' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no generic sparkle: S3's begin effects nian_skill_03_buff /
+            // _01 / _02 / _03 (bindings skills.skchr_nian_3.begin) play on her as it starts
+            battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id, kind: 'nian:ironGuard', nofx: true });
           },
           onTick({ battle, unit, dt }) {
             unit.mem.nianGuardAcc = (unit.mem.nianGuardAcc ?? 0) + dt;
@@ -134,7 +138,19 @@ export default {
             if (c.unit !== unit) return;
             unit.mem.nianLayers = times;
             battle.addBuff(unit, { key: SHIELD, shieldHits: times, visible: true, tags: ['talent'] });
-            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, n: times });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the layers are the game's nian_t_2 damage_block_once,
+            // overrideEffectKey nian_buff_01_start (buff templates): looped on her while a layer is left (stopped below)
+            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, n: times, nofx: true });
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'nian_buff_01_start', key: `nian:layers:${unit.id}:${unit.deploySeq}` });
+          }, { owner: unit });
+          // (the layer effect ends with her deployment)
+          battle.on('death', (c) => {
+            if (c.unit === unit) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `nian:layers:${unit.id}:${unit.deploySeq}`, stop: true });
+          }, { owner: unit });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the last layer gone ends nian_buff_01_start
+          battle.on('block', (c) => {
+            if (c.target !== unit || !unit.alive || (unit.findBuff(SHIELD)?.shieldHits ?? 0) > 0) return;
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `nian:layers:${unit.id}:${unit.deploySeq}`, stop: true });
           }, { owner: unit });
           if (!(atk || def || sp)) return;
           battle.on('block', (c) => {
@@ -147,7 +163,9 @@ export default {
               if (atk || def) battle.addBuff(unit, { key: BREAK, refresh: 'stack', stacks: 1, maxStacks: cap, mods: nz({ atkPct: atk, defPct: def }), visible: true, tags: ['talent'] });
               giveSp(unit, sp);
             }
-            battle.fx('shieldBreak', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no generic shatter: the game draws none (the layers'
+            // nian_buff_01_start ends with the last one, above)
+            battle.fx('shieldBreak', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
           }, { owner: unit });
         } },
       ],

@@ -27,14 +27,19 @@ export default {
       const key = `nymph:soul:${unit.id}`;
       const cur = e.findBuff(key);
       if (cur) { cur.data.scale = Math.max(num(cur.data.scale), scale); return; }
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's 失魂 dot is nymph_t_1[ep_damage] (put on by
+      // nymph_t_1[listener], overrideEffectKey nymph_talent_buff_01): that effect on the enemy for the dot's life
+      // instead of the generic 'soul' glow
+      const fxKey = `${key}:${e.id}:${unit.mem.soulFxSeq = (unit.mem.soulFxSeq ?? 0) + 1}`;
+      const life = Math.max(0.1, burst.timeLeft);
       battle.addBuff(e, {
-        key, duration: Math.max(0.1, burst.timeLeft), interval: 1, data: { scale },
+        key, duration: life, interval: 1, data: { scale },
         onTick: ({ unit: x, buff }) => {
-          if (!x.findBuff('apoptosisBurst')) { battle.removeBuff(x, buff); return; }
+          if (!x.findBuff('apoptosisBurst')) { battle.removeBuff(x, buff); battle.fx('ofx', { x: x.x, y: x.y, id: unit.id, key: fxKey, stop: true }); return; }
           elementHit(battle, unit, x, unit.s.atk * num(buff.data.scale), 'nymphSoul', 'apoptosis');
         },
       });
-      battle.fx('soul', { x: e.x, y: e.y, id: e.id });
+      battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'nymph_talent_buff_01', dur: life, key: fxKey });
     };
     return {
       skills: lazySkills({

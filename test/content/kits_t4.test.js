@@ -166,7 +166,7 @@ test('伊内丝 S2: stealth, ATK +60 %, +1 DP per attack, steals ASPD (restored 
   h.run(0.3);
   assert.ok(noisy(h, 'statusApplied').some((c) => c.target === e && c.status === 'bind' && c.duration === t0.duration), 'bind 5 s');
   approx(e.s.atk, e.base.atk - t0.steal_atk, 1e-9, 'enemy ATK stolen');
-  assert.equal(u.findBuff('ines:atkGain').mods.atkFlat, t0.steal_atk);
+  assert.equal(u.findBuff('ines:atkGain').mods.atkFinal, t0.steal_atk, 'ines_steal_atk: FINAL_ADDITION');
   assert.ok(e.findBuff(`ines:sentry:${u.id}`)?.flags?.reveal, 'reveal aura');
   approx(e.findBuff(`ines:sentry:${u.id}`).mods.moveMul, 1 + t1.move_speed, 1e-9);
   assert.ok(h.runUntil(() => u.skill.active, 60));
@@ -175,7 +175,10 @@ test('伊内丝 S2: stealth, ATK +60 %, +1 DP per attack, steals ASPD (restored 
   h.runUntil(() => !u.skill.active, 30);
   const attacks = u.stats.attacks - a0;
   assert.ok(attacks >= 3);
-  approx(h.b.players[0].dp - dp0, attacks * bb.cost, 1e-9, '+1 DP per attack');
+  // ([CUSTOM] 2026-11-13: the cast starts her first skill attack at once — skills.js — so her last swing of the skill
+  // may now start before it ends and strike after it: counted, without its DP)
+  const gained = h.b.players[0].dp - dp0;
+  assert.ok(gained === attacks * bb.cost || gained === (attacks - 1) * bb.cost, `+1 DP per attack ${gained} ≈ ${attacks}`);
   assert.equal(e.findBuff(`ines:aspd:${u.id}`), null, 'stolen ASPD returned');
   assert.equal(u.findBuff('ines:aspdGain'), null);
   // mid-skill steal magnitude
@@ -351,8 +354,11 @@ test('水月: 创伤性癔症 50 % arts to the lowest-HP target; S2 +1 target & 
   assert.ok(h.runUntil(() => u.skill.active, 60));
   approx(u.s.interval, u.base.bat + bb.base_attack_time, 1e-9, 'flat BAT');
   const n0 = dmgBy(h, u, (c) => c.dmg?.tags?.includes('talent')).length;
-  h.runUntil(() => !u.skill.active, 30);
-  const during = dmgBy(h, u, (c) => c.dmg?.tags?.includes('talent')).slice(n0);
+  // ([CUSTOM 2026-12-06] up to the last tick S2 ran: as it ends her Default attack — held since the cast, ready — may go off
+  // in the same tick, a plain one-target attack: server/sim/units.js switchAttackMode)
+  let n1 = n0;
+  h.runUntil(() => { if (u.skill.active) n1 = dmgBy(h, u, (c) => c.dmg?.tags?.includes('talent')).length; return !u.skill.active; }, 30);
+  const during = dmgBy(h, u, (c) => c.dmg?.tags?.includes('talent')).slice(n0, n1);
   const perAttack = new Map();
   for (const c of during) perAttack.set(c.t, (perAttack.get(c.t) ?? 0) + 1);
   assert.ok([...perAttack.values()].every((n) => n === 2), 'talent hits two targets during S2');
@@ -453,6 +459,7 @@ test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts e
   approx(far.findBuff(`glady:slow:${u.id}`).mods.moveMul, 1 + bb.move_speed, 1e-9);
   const x0 = far.x;
   h.runUntil(() => !u.skill.active, 20);
+  h.run(0.5);   // [CUSTOM] (owner's reference 2026-11-14) the 捕网 on Skill_3_Begin's OnAttack, 0.367 s after the end
   const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === far);
   assert.equal(pulses.length, Math.floor(D(id).skill.duration / bb.interval + 1e-9), 'one pulse every 1.5 s');
   approx(pulses[0].amount, u.s.atk * bb.atk_scale, 1e-6);
@@ -577,6 +584,7 @@ test('莱恩哈特 S2: 170 % ATK arts to all enemies in the wider skill range + 
   h.run(0.2);
   assert.equal(u.findBuff('lionhd:t1').mods.atkPct, t0.atk * 1, 'one enemy in the normal range');
   assert.ok(h.runUntil(() => u.skill.activations >= 1, 30));
+  h.run(0.35);   // [CUSTOM 2026-11-25] the blast lands on his Skill clip's strike (LIONHD_BLAST_AT)
   const burst = dmgBy(h, u, (c) => c.dmg?.tags?.includes('burst'));
   assert.ok(burst.some((c) => c.target === outR), 'reaches the wider range');
   approx(burst[0].amount, u.s.atk * bb.atk_scale * 0.5, 1e-6);
@@ -584,6 +592,21 @@ test('莱恩哈特 S2: 170 % ATK arts to all enemies in the wider skill range + 
   h.run(bb.duration + 0.1);
   approx(outR.s.res, 50, 1e-9, 'debuff expired');
   assert.ok(inR.alive);
+});
+
+test('[CUSTOM] (owner\'s report 2026-11-07) 莱恩哈特 S2 counts as his attack: the next normal attack waits a full interval from the blast', () => {
+  const id = 'chess_char_4_14_a';
+  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 120, hooks: ['skillStart', 'attack'], captureNoisy: true });
+  h.step();
+  const u = h.unit(id);
+  h.spawn('enemy_dummy', { pos: [10, 5] });
+  assert.ok(h.runUntil(() => u.skill.activations >= 1, 40));
+  const s2 = noisy(h, 'skillStart').find((c) => c.unit === u).t;
+  assert.equal(u.swing, null, 'no normal attack left winding up');
+  h.run(u.s.interval + 0.5);
+  const next = noisy(h, 'attack').find((c) => c.attacker === u && c.t > s2 + 1e-9);
+  assert.ok(next, 'attacks again');
+  assert.ok(next.t - s2 >= u.s.interval - 0.1, `the interval restarts at the S2 (${(next.t - s2).toFixed(2)} s after it)`);
 });
 
 test('同名效果取最高: two 灵知 never compound 坚冰, two 莱恩哈特 never compound the RES cut (one instance per enemy, the strongest)', () => {
@@ -615,6 +638,7 @@ test('同名效果取最高: two 灵知 never compound 坚冰, two 莱恩哈特 
   const x = h.spawn('enemy_dummy', { pos: [10, 5] });
   h.step();
   for (const u of two) assert.ok(u.skill.activate('test', { free: true }), 'S2 cast');
+  h.run(0.35);   // (the blasts land on the clip's strike: LIONHD_BLAST_AT)
   assert.equal(x.buffs.filter((b) => String(b.key).startsWith('lionhd:res')).length, 1, 'one RES cut');
   approx(x.s.res, 50 * (1 + bb.magic_resistance), 1e-9, 'RES −8 % once, not twice');
   h.run(bb.duration + 0.1);
@@ -896,7 +920,8 @@ test('魔王 S3: range up, trait 65 % ATK/s (生命回复速度), 鼓舞 +65 % o
     timeLimit: 120, hooks: ['heal', 'damaged'], captureNoisy: true });
   h.run(0.5);
   const u = h.unit(id), a = h.unit('chess_char_1_02_a'), b = h.unit('chess_char_4_17_a');
-  assert.ok(a.findBuff(`cetsyr:mote:${u.id}`) && b.findBuff(`cetsyr:mote:${u.id}`), 'adjacent operators collect motes');
+  // [CUSTOM] (owner's report 2026-11-14) a mote meets an operator where its orbit passes it: within one turn of the ring
+  assert.ok(h.runUntil(() => a.findBuff(`cetsyr:mote:${u.id}`) && b.findBuff(`cetsyr:mote:${u.id}`), 13), 'adjacent operators collect motes');
   // 萨卡兹 damage reduction
   const e = h.spawn('enemy_sarkaz', { pos: [12, 9] });
   const n0 = noisy(h, 'damaged').length;
@@ -1188,6 +1213,7 @@ test('elite (精锐) kits read the Lv7 blackboard: skill magnitudes differ from 
     const [h, u, bb] = mk('chess_char_4_14_b', { defs: { enemies: { enemy_dummy: dummy({ res: 50 }) } } });
     const e = h.spawn('enemy_dummy', { pos: [10, 5] });
     assert.ok(h.runUntil(() => u.skill.activations >= 1, 30));
+    h.run(0.35);   // (the blast lands on the clip's strike: LIONHD_BLAST_AT)
     approx(e.s.res, 50 * (1 + bb.magic_resistance));
   }
   // 录武官: 120 HP per hit taken

@@ -47,6 +47,18 @@ export const tileKey = (r, c) => `${r},${c}`;
 export const parseKey = (k) => { const [r, c] = String(k).split(',').map(Number); return [r, c]; };
 /** A board piece's direction (default RIGHT). */
 export const pieceDir = (piece) => (piece && isDir(piece.dir) ? piece.dir : DEFAULT_DIR);
+/**
+ * [CUSTOM] (owner's report 2026-11-20) The side a board piece's model faces (−1 left, +1 right): LEFT / RIGHT decide it, an
+ * UP / DOWN piece keeps the side it faced before it turned (`piece.face`; the game's CharacterAnimator.OnFaceChanged turns
+ * the model only on a LEFT / RIGHT face). The mirrored half of a boss field shows it mirrored (sim players.js faceUD).
+ */
+export const pieceFace = (piece) => { const d = pieceDir(piece); return d === 'LEFT' ? -1 : d === 'RIGHT' ? 1 : piece?.face === -1 ? -1 : 1; };
+/** Turn a board piece to `dir`, keeping its model's side for UP / DOWN (pieceFace). */
+export function setPieceDir(piece, dir, face = null) {
+  const prev = face === -1 || face === 1 ? face : pieceFace(piece);
+  piece.dir = dir;
+  piece.face = dir === 'LEFT' ? -1 : dir === 'RIGHT' ? 1 : prev;
+}
 /** An intent's optional direction: undefined / null ⇒ RIGHT, a direction name ⇒ itself, anything else ⇒ null (invalid). */
 export const parseDir = (d) => (d === undefined || d === null ? DEFAULT_DIR : isDir(d) ? d : null);
 export const inField = (r, c) => Number.isInteger(r) && Number.isInteger(c) && r >= FIELD.r0 && r <= FIELD.r1 && c >= FIELD.c0 && c <= FIELD.c1;

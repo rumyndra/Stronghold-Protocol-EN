@@ -459,7 +459,9 @@ test('助力: all operators DEF ×(1.15+0.012·L) and redeploy time ×0.7', () =
   checkInvariants(h.b);
 });
 
-test('突袭: idle member relocates next to a ground enemy (SP kept) with ATK/HP ×(1.25+0.01·L); ≥50 layers all ASPD +50', () => {
+// [CUSTOM 2026-12-08] (owner: Raid "change it to how the game does it") the ATK / HP bonus is the game's [skill] part —
+// while the member's skill runs, not from the jump (act1autochess_bond_eff_raid[skill]: CheckCharSkillAffecting)
+test('突袭: idle member relocates next to a ground enemy (SP kept), no bonus without a running skill; ATK/HP ×(1.25+0.01·L) while one runs; ≥50 layers all ASPD +50', () => {
   const bb = bondBb('raidShip');
   const defs = { chess: { r_m: op('r_m', ['raidShip']), r_x: op('r_x', []) }, enemies: DUMMY };
   const h = makeBattle({
@@ -475,8 +477,8 @@ test('突袭: idle member relocates next to a ground enemy (SP kept) with ATK/HP
   assert.notDeepEqual([u.tileR, u.tileC], [12, 3], 'relocated');
   assert.ok(Math.max(Math.abs(u.tileR - 9), Math.abs(u.tileC - 8)) <= 2, 'next to the enemy');
   assert.ok(inRange(u, e), 'enemy in range after the jump');
-  close(u.s.atk, 500 * (1 + bb.base_atk + bb.atk_per_stack * 10), 'ATK');
-  close(u.s.maxHp, 2000 * (1 + bb.base_max_hp + bb.max_hp_per_stack * 10), 'HP');
+  close(u.s.atk, 500, 'no skill running: no ATK bonus');
+  close(u.s.maxHp, 2000, 'no skill running: no HP bonus');
   assert.deepEqual([h.unit('r_x').tileR, h.unit('r_x').tileC], [11, 3], 'non-member stays');
   checkInvariants(h.b);
 
@@ -490,6 +492,12 @@ test('突袭: idle member relocates next to a ground enemy (SP kept) with ATK/HP
   const s = h2.unit('r_s');
   assert.notDeepEqual([s.tileR, s.tileC], [12, 3], 'ready skill → relocated at once');
   close(h2.unit('r_x').s.aspd, 100 + bb.power_attack_speed, 'ASPD milestone');
+  // its skill running: the bonus; ended: gone
+  if (!s.skill.active) assert.ok(s.skill.activate('test', { free: true }));
+  const L = bb.power_bond_stack_cnt;
+  close(s.s.atk, s.base.atk * (1 + bb.base_atk + bb.atk_per_stack * L), 'ATK while the skill runs', 1e-6);
+  s.skill.end('test');
+  close(s.s.atk, s.base.atk, 'ATK after it ends', 1e-6);
   checkInvariants(h2.b);
 });
 
@@ -513,7 +521,7 @@ test('突袭: the jump is a redeployment — deploy fires (部署时 effects), f
   assert.ok(h.hooksOf('death').some((c) => c.unit === u && c.reason === 'raid'), 'left the field as a retreat, not a knock-out');
   close(u.skill.sp, sp, `SP kept (${u.skill.sp} vs ${sp})`, 0.1);
   close(u.hp, u.s.maxHp, 'fresh deployment: full HP');
-  close(u.s.maxHp, 2000 * (1 + bb.base_max_hp), 'raid HP bonus');
+  close(u.s.maxHp, 2000, 'no raid HP bonus: its skill is not running ([CUSTOM 2026-12-08] the game\'s [skill] part)');
   assert.equal(h.result?.().perPlayer?.p1?.deaths ?? 0, 0, 'not counted as a death');
   // knocked out later: it lies on its landing tile and comes back there ("原地留下一个“倒地干员”…满足再部署条件时…
   // 自动部署至该位置", PRTS 卫戍协议/帮助 — player report F5 after 0.1.0), without the raid bonus; its home stays the
@@ -620,7 +628,10 @@ test('突袭 #49: a passive skill that is on, or a deploy-timed skill while it r
   checkInvariants(h.b);
 });
 
-test('突袭 #49 with #109: a deploy-timed skill counts only while its window runs — once it has ended, only the idle trigger is left', () => {
+// [CUSTOM 2026-12-08] (owner: Raid "change it to how the game does it") 缄默德克萨斯's skills are PASSIVE in the skill data:
+// the game jumps such a member once per deployment whatever its window does (act1autochess_bond_eff_raid's PASSIVE
+// branch tests only the [spawn] buff a jump leaves); after that only the idle trigger moves her
+test('突袭: a PASSIVE-skill member jumps once per deployment even with its window ended; then only the idle trigger', () => {
   const tex = 'chess_char_4_16_a';
   const idle = bondBb('raidShip').no_attack_duration;
   const h = makeBattle({
@@ -629,13 +640,16 @@ test('突袭 #49 with #109: a deploy-timed skill counts only while its window ru
   });
   h.step();
   const u = h.unit(tex);
-  u.skill.end('duration'); // her window over before the first poll, as after its duration
-  assert.deepEqual([u.skill.active, u.skill.ready], [false, false], 'ended: no charge until the next deployment');
+  u.skill.end('duration'); // her window over before the first poll
+  h.run(0.3);
+  assert.equal(raidJumps(h).length, 1, 'the PASSIVE jump at once');
+  const t1 = h.b.time;
+  h.b.dealDamage(null, h.enemy('enemy_addon_dummy'), { amount: 1e12, type: 'true' });   // nothing left to attack
+  h.spawn('enemy_addon_dummy', { pos: [12, 8] });
   h.run(3);
-  assert.equal(raidJumps(h).length, 0, 'no 技能就绪 jump once the window has ended');
-  assert.ok(h.runUntil(() => raidJumps(h).length > 0, idle + 1), 'the idle trigger');
-  assert.ok(h.b.time >= idle - 1e-6, `at ${h.b.time.toFixed(2)} s`);
-  assert.ok(u.skill.active, 'the landing is a new deployment: a new window');
+  assert.equal(raidJumps(h).length, 1, 'no second PASSIVE jump in this deployment');
+  assert.ok(h.runUntil(() => raidJumps(h).length > 1, idle + 1), 'the idle trigger');
+  assert.ok(h.b.time - t1 >= idle - 0.6, `at ${(h.b.time - t1).toFixed(2)} s after the first`);
   checkInvariants(h.b);
 });
 
@@ -998,4 +1012,62 @@ test('调和 (match side): +1 to core bonds that already have a real member', ()
   assert.equal(ps.bonds.yanShip.count, 3);
   assert.equal(ps.bonds.yanShip.active, true, '1 调和 + 2 炎 activates 炎');
   m.dispose();
+});
+
+test('[CUSTOM] 突袭: a passive member\'s readiness is spent by its jump — its range emptying again waits for the idle time', () => {
+  const idle = bondBb('raidShip').no_attack_duration;
+  const defs = { chess: { r_p: chessRec({ id: 'r_p', bonds: ['raidShip'], skill: { skillType: 'PASSIVE', spCost: 0, duration: -1, spType: 8 } }) }, enemies: DUMMY };
+  const h = makeBattle({
+    defs, bonds: { raidShip: bond(1, 10, 3) }, enemies: [{ key: 'enemy_addon_dummy', pos: [9, 8] }, { key: 'enemy_addon_dummy', pos: [12, 5] }],
+    units: [{ chessId: 'r_p', row: 10, col: 3 }], hooks: ['deploy', 'death'], autoFinish: false, timeLimit: 60,
+  });
+  h.step();
+  const p = h.unit('r_p');
+  assert.ok(h.runUntil(() => raidJumps(h).length > 0, 2), 'first jump: at once');
+  const t0 = h.b.time;
+  // the enemy it landed by dies: its range is empty again, the other enemy is elsewhere
+  for (const e of h.b.enemies) if (e.alive && h.b.enemiesInKeys(p.rangeKeys || [], p, p.profile).includes(e)) h.b.dealDamage(null, e, { amount: 1e12, type: 'true' });
+  h.run(3);
+  assert.equal(raidJumps(h).length, 1, 'no second jump on the spent readiness');
+  assert.ok(h.runUntil(() => raidJumps(h).length > 1, idle + 1), 'the idle trigger moves it on');
+  assert.ok(h.b.time - t0 >= idle - 0.6, `after the idle time: ${(h.b.time - t0).toFixed(2)} s`);
+  checkInvariants(h.b);
+});
+
+test('[CUSTOM] 突袭: the landing adds the deployment\'s initial SP to the kept SP (official footage: 耀骑士临光 26 → 41 of 55)', () => {
+  const idle = bondBb('raidShip').no_attack_duration;
+  // 瑕光-like: initial 15, cost 29, SP only from taking hits — idle at the back for 10 s keeps 15 → lands with 30 = ready
+  const defs = { chess: { r_b: chessRec({ id: 'r_b', bonds: ['raidShip'], skill: { spCost: 29, initSp: 15, spType: 'INCREASE_WHEN_TAKEN_DAMAGE' } }) }, enemies: DUMMY };
+  const h = makeBattle({
+    defs, bonds: { raidShip: bond(1, 10, 3) }, enemies: [{ key: 'enemy_addon_dummy', pos: [9, 8] }],
+    units: [{ chessId: 'r_b', row: 12, col: 3 }], hooks: ['deploy', 'death'], autoFinish: false, timeLimit: 60,
+  });
+  h.step();
+  const b = h.unit('r_b');
+  assert.equal(b.skill.sp, 15);
+  assert.ok(h.runUntil(() => raidJumps(h).length > 0, idle + 1), 'idle jump');
+  assert.ok(b.skill.ready || b.skill.active, `15 kept + 15 initial ≥ 29: ready on landing (sp ${b.skill.sp}, charges ${b.skill.charges})`);
+});
+
+// [CUSTOM 2026-11-24] (owner's request; the client's battle/prefabs/[uc]globalbuffs.ab: every bond GlobalBuff targets the
+// ally side with professionMask 639 — the eight classes, not TOKEN) 外勤医疗's map characters (Touch, MEDIC, RANGED) get an
+// alliance's "所有干员" / "所有远程干员" parts like an operator; member-only parts and summons (TOKEN) do not.
+test('map characters (Touch): 精准 tier 2 ranged scope, 突袭 50-layer ASPD, 坚守 HP, 协防 taken; no member parts; summons none', () => {
+  const pre = bondBb('preciShip'), stead = bondBb('steadShip');
+  const defs = { chess: { m: op('m', ['preciShip']) } };
+  const h = makeBattle({ defs, units: [{ chessId: 'm', row: 10, col: 3 }], enemies: [],
+    bonds: { preciShip: bond(2, 0, 3), raidShip: bond(1, 60), steadShip: bond(1, 0), emptyShip: bond(1, 0) } });
+  h.step();
+  const touch = h.b.spawnToken('p1', 'char_613_acmedc', 12, 2);
+  assert.ok(touch, 'Touch spawned');
+  h.step(2);
+  const base = touch.def.stats;
+  close(touch.s.atk, base.atk * (1 + pre.base_atk), '精准: ranged in the tier-2 scope');
+  close(touch.s.defIgnorePct, pre.power_def_penetrate, '精准: DEF ignore');
+  assert.ok(touch.buffs.some((b) => b.key === 'bond:raidShip:aspd'), '突袭 ≥50 layers: every operator');
+  assert.ok(!touch.buffs.some((b) => b.key === 'bond:raidShip'), '突袭 member part: no');
+  close(touch.s.maxHp, base.maxHp * (1 + stead.base_max_hp), '坚守: every operator');
+  assert.ok(touch.buffs.some((b) => b.key === 'bond:emptyShip'), '协防: damage taken for every operator');
+  assert.ok(!touch.buffs.some((b) => b.key === 'bond:emptyShip:dmg'), '协防 member part: no');
+  checkInvariants(h.b);
 });

@@ -101,7 +101,12 @@ function evolve(battle, t) {
   });
   t.mem.lingAdvanced = true;
   t.hp = t.s.maxHp;
-  battle.fx('soul', { x: t.x, y: t.y, id: t.id });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own: 弦惊's evolution abilities (token prefab
+  // token_10020_ling_soul3, abilities Evolution_Self / Evolution_Another) cast token_soul_03_reborn_range_01 and
+  // token_soul_03_reborn_start_01..04 (token_ling.json) on it. _04 is a loop held to the ability's end (unknown here):
+  // left out rather than looped for a guessed time.
+  battle.fx('ofx', { x: t.x, y: t.y, id: t.id, name: ['token_soul_03_reborn_range_01', 'token_soul_03_reborn_start_01',
+    'token_soul_03_reborn_start_02', 'token_soul_03_reborn_start_03'] });
 }
 
 /** The summons' kit: 禁疗, her skills' effects on them, S3's pulses, the 弦惊 merge. `owner` = 令. */

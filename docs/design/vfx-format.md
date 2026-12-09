@@ -482,7 +482,7 @@ into the descriptor's `materials`, `null` for a missing one — draw nothing wit
 
 **`particleSystemRenderer`**: `renderMode` / `m_RenderMode` — `billboard` (0), `stretch` (1), `horizontalBillboard` (2),
 `verticalBillboard` (3), `mesh` (4), `none` (5); `renderAlignment` / `m_RenderAlignment` — `view` (0, face the camera
-plane), `world` (1), `local` (2, the system's transform orientation — 9,422 renderers: most mesh particles and many
+plane; a mesh particle too: its x along the screen's right, mirrored with the owner — render/ofx/player.js `_instFrame`, [CUSTOM 2026-12-06] 山's Dark Cloud hit wave, drawn in the system's axes until then, stood 5 tiles tall), `world` (1), `local` (2, the system's transform orientation — 9,422 renderers: most mesh particles and many
 quads are local), `facing` (3, face the camera position), `velocity` (4); `m_SortMode` (0 none, 1 by distance, 2 oldest
 in front, 3 youngest in front), `m_SortingFudge` (bias of the camera distance used to sort this system against
 others), `m_MinParticleSize` / `m_MaxParticleSize` (on-screen size clamp, as a fraction of the viewport height),
@@ -491,7 +491,7 @@ Y size × lengthScale + speed × velocityScale, across it its X size — the par
 used set's stretched renderers with a pivot, 2,434 set it in Y and 9 in X, against 405 / 379 for plain billboards,
 and 2,130 of the 2,449 stretched systems with unequal X / Y sizes make Y the long one; 风笛's lance thrust, a Y 3.5 /
 X 0.5 flash flying along the thrust, was a vertical needle with the sizes the other way round, 0.3.1),
-`m_FreeformStretching`, `m_RotateWithStretchDirection`, `m_NormalDirection`, `m_Pivot` (in
+`m_FreeformStretching` / `m_RotateWithStretchDirection` (written as 1 only on the renderers that turn Freeform Stretching on — 95 of the install's 10,555 stretched renderers in 2026-11; dropped elsewhere. [CUSTOM 2026-11-28] Such a particle is a billboard of its X / Y size turned by its rotation on top of the travel direction, the texture's left edge leading at rotation 0, scaled along the travel by lengthScale — Civilight Eterna's epoque#50 birds, turned −90°, fly head first), `m_NormalDirection`, `m_Pivot` (in
 particle-size units: the quad or mesh is drawn at position + pivot × size along the particle's own axes, turning with
 its roll — 荒芜拉普兰德 S3's seal tips, Quads with a pivot of −0.5 / −0.81 left of the centre and their twins turned 180°
 about Y right of it, point outward only so, and of the used set's view billboards with a Y pivot 210 lift the quad
@@ -547,7 +547,7 @@ to the head).
 
 **Sorting and depth.** Transparent renderers sort by sorting layer, then `m_SortingOrder`, then the material's queue,
 then camera distance (with `m_SortingFudge`). 71 % of the effect materials have ZTest `Disabled` (§33.7): they ignore
-the board's depth; the rest test against it (ground decals, ranges). The units sort among them: an operator's Spine
+the board's depth; the rest test against it (ground decals, ranges — in the remake a map-frame mesh, and [CUSTOM 2026-12-07] a map-frame flat particle quad (local / world-aligned, horizontal, vertical: 异客 S3's border), loses the part under a raised tile: render/ofx/player.js `_meshClips`, FS `uClip`). The units sort among them: an operator's Spine
 renderers (its chararts' `Front` / `Back` / `Spine` MeshRenderers) sit on the Default layer (`m_SortingLayer` 0) at
 order 0, so an effect renderer on a lower layer, or on the Default layer with a negative order, is drawn before every
 unit — behind it (野鬃 S2's ring of lances at −3, a bubble's back half at −2; 5,637 of the used set's 34,061 enabled
@@ -732,6 +732,16 @@ texture slot, `<propertyName>0…3` = `_Rotation0` (texture 1, `_MainTex`), `_Ro
 `_Rotation2` (3, `_WeightTex`), `_Rotation3` (4, `_DisturbTex` / the ramp's disturb map). No material stores them: the
 behaviour sets them at run time. **Assumed**: R = (cos θ, sin θ, −sin θ, cos θ) for its angle θ (the standard 2D
 rotation, so u′ = cos θ·u − sin θ·v), and `_HG_UV_ROTATION` = 1 while it runs.
+**Drawn** ([CUSTOM 2026-12-04], owner's report: 浊心斯卡蒂's outfit S3 floor showed a hard rim): `tools/ofx/uvrot.py`
+gives each turned node a copy of its material with `uvr` [deg × 4] (id `<material>|uvr:a,b,c,d`); `render/ofx/player.js`
+`uvRotations` turns the main / dissolve / third / disturb UV on the seven shaders whose compiled HG_UV_ROTATION
+programs read the matrices (`UV_ROT_SHADERS`: the Particles and Particles-L2D Ram / Disturb / ZDistort / VertexDisturb
+`(CustomData)` ones and `Disturb(CustomData-RT)`) — found in the client's shader bundles by pairing each program's
+tiling row with its turn row (`Ram/Disturb(CustomData)`: `$Globals[2–5]` onto o1.xy, o1.zw, o3.xy, o3.zw; read with
+`tools/ofx/shdump.py`): slot 3 is the ramp or, where the shader has one, the weight texture; the `-RT` variant turns
+no main texture. On every other shader the behaviour turns nothing — the game has no program for it — so no copy is
+made. The behaviour is on 1,942 nodes in 112 client bundles (2026-12-04 scan); `uvrot.py --all` reads them all once
+and patched 1,120 nodes in 112 installed documents (the rest sit on shaders that do not read the turns).
 
 **`FollowMountPoint`**: keeps the effect on a mount point of its owner (*metadata* MountPointType): 0 FOOT, 1 HIT,
 2 MUZZLE, 3 HEAD, 4 UI, 5 SPECIAL_0, 6 SPECIAL_1, 7 GROUND, 8 SPECIAL_2, 9 SPECIAL_3, 10 SPECIAL_4, 11–29
@@ -792,7 +802,20 @@ is FROZEN (flag check 1, value 16); `buff_sleep` while the owner is not SLEEPING
 
 **`FxLODSetting`** (Torappu.Fx; 141 prefabs): the client's own low-quality reductions — `_disableObjects` (`[{node}]`
 removed at low quality), `_particleDetailsHookers` (`[{ _particle: {node, component}, _detailPercentage }]`: emission
-scaled by that share). A light tier can apply it.
+scaled by that share). A light tier can apply it. The
+client applies it when an effect is allocated (`Effect.OnAllocate`) while the device grading's `HIGH_LEVEL_EFFECT` is
+off — the LOW grading only: the listed GameObjects are set inactive, and each listed system's rate over time and every
+burst's count are multiplied by its percentage (`ParticleDetailsHooker.ApplyLowDetailPS`). The official-effects documents (`public/assets/ofx/<key>.json`) leave the behaviour out. **Drawn** ([CUSTOM 2026-12-07], owner: "can you make a low quality setting" — "Sorry not low, lite"):
+`tools/ofx/fxlod.py` reads every effect bundle (`OFX_AB`, the hot update first) and writes
+`public/assets/ofx/_lod.json` — `{ <prefab name lower>: { h: [[node, name] …], p: [[node, name, pct] …] } }`, node
+indexes in `export.py`'s depth-first order with the node's name, which the player checks before using one. 466 prefabs
+carry one (2026-12-07 scan of the EN Windows client; all 327 of them with an installed document match by name). The
+setting 精简特效 (`settings.gfx.liteFx`, off by default; docs/design/client.md) has `render/ofx/player.js` start each
+effect with `liteOf`: the game's version when the prefab has one (the parts off for good — an animation's `m_IsActive`
+key does not bring them back —, `Emitter.lod` / `burstLod` = the percentage; an animated emission rate replaces the
+scaled one [ASSUMED: Unity's animator writes over the property the hooker set]); otherwise our own thinning (`ownLiteShare`): a
+continuous spray whose top rate × top lifetime reaches `LITE_BUSY` (20 live particles) emits at `LITE_SHARE` (½) — its
+bursts, trails, ribbons, mesh particles and sub-emitters untouched. Effects already playing keep how they started.
 
 **Others**: `ColorModifier` (`_color` tint), `FunnelHitEffect` (`_randomRange`), `OnPlayAudioPlayer` (`_audioSignal`:
 a sound — the runtime's audio may play it), and the long tail (55 classes in the used set; most occur once or twice).
@@ -993,7 +1016,7 @@ and gives every effect a role — when the runtime plays it on the sim's skill t
 | role | when | from |
 |---|---|---|
 | `start` | once when the skill starts (for a one-cast skill — `ReplacementSkill` — its cast) | one-shot cast rows (start event 2 / 4 / 0), `_beginEffect`, `_overrideStartEffect` (an AppearSkill's: the unit's deploy effect while it fights with that skill — Character.GetStartEffect returns it before the mode's `overrideStartEffect` and the unit's `_startEffect`; 0.3.1), `_startEffect`, `_chantSuccessEffects`, a buff template's action at ON_BUFF_START / ON_SKILL_START |
-| `loop` | while the skill lasts (or the buff carrying it: `on` says on whom) | looping cast rows (start → end event), attach rows, a buff's effect (`overrideEffectKey`, else its template's `effectKey`), aura `_effects`, channel emitters, buffs a template creates |
+| `loop` | while the skill lasts (or the buff carrying it: `on` says on whom) | looping cast rows (start → end event; [CUSTOM 2026-12-08] the activation stops one that ends at 3 / 6 when its ability's own clip ends, at 4 / 5 on the strike — OfxBattle._castEnd; an ability without a clip of its own keeps it to the skill's end), attach rows, a buff's effect (`overrideEffectKey`, else its template's `effectKey`), aura `_effects`, channel emitters, buffs a template creates |
 | `range` | the skill's area marker (loop or one-shot by `oneshot`) | a cast row or a field named `*_range*`, `RangeEffectEmitter`, `_tileEffectKey` |
 | `cast` | each ability use while a buff lasts | a template's action at ON_ABILITY_START / ON_ABILITY_SPELL_ON / ON_BEFORE_ATTACK |
 | `hit` | each target hit (on the target) | hit / castTarget / inputTarget rows (and `MultiHitUberEffectEmitter` groups), `_hitEffect(Key)`, a template's action at ON_OUTPUT_DAMAGE / ON_AFTER_ATTACK / …, a target buff's start action |
@@ -1871,3 +1894,99 @@ Sources: local official v3 index/prefabs; `pkgrps/btl_pfb_tokens_0.ab` mode `_re
 `SwitchToMelee/Range`; `skill_table.json` (`skchr_wildmn_2`, `skchr_yu_3`, `skchr_mlyss_3`); official client
 `CastEffectOptions.CreateEffect`, `ParticleEffect.FaceTo`, `YuS3EffectBehaviour.OnPlay` and
 `YuS3EffectWithEdgeBehaviour` (addresses and replay evidence in history §34.31). No sim rules change.
+
+### Element bursts, 麻痹 and the enemies' stand-ins (2026-12-05)
+
+[CUSTOM 2026-12-05] (owner: "does the game have an elemental damage burst effect that we don't have" — "go ahead";
+"opfor: rebirth death effect also has generic ring"; "free revive also has the generic ring during his revive"; "check
+where else has this generic ring, and find the proper effect, or if you confirmed the game plays nothing there, remove it")
+
+- **Element bursts** (`render/ofx/battle.js` `ELEM_BURST_HIT`, `ELEM_STATUS_FX`): the buff templates
+  `ep_break_<fire|sanity|dark|water>_<char|enemy>` (battle/[uc]buff_template_data) name the effects: 灼燃 — an enemy
+  `common_firedamage_hit`, an operator `ep_fire_magic_res_down` wearing `buff_burn`; 神经 — an operator
+  `common_nerve_injury_01_hit` (`ep_break_sanity[epfree]`), an enemy `palsy[stack]`; 凋亡 — both `common_darkdamage_hit`
+  and `ep_break_dark[damage]` wearing `common_darkdamage_debuff`; 侵蚀 — an enemy `common_waterdamage_hit` and
+  `ep_break_water_enemy[effect]` wearing `common_waterdamage_debuff`, an operator `common_waterElementExplosion` and
+  `ep_water_def_down` wearing `buff_defdown`. The one-shots play on the sim's `burst` fx, the looped ones while the sim
+  buff standing for that game buff holds (the burst's `<el>Burst` lock, or `erosionDown`), by side. The effects.ab
+  prefabs were exported into `common.json` (`tools/ofx/mergedoc.py`); the generic element burst is left out.
+- **麻痹** (`PALSY_FX`): the sim's palsy buff carries `official: 'palsy[stack]'` and reports its stack count in `tfx` as
+  it is given and spent (`attack/element.js` `palsyChanged`); the client shows `common_061_numb_0N` for N stacks
+  ([ASSUMED] the pairing, by the bolt textures: the game picks them in `PalsyController`, not in data) and
+  `common_061_numb_hit_01` as a stack stops an attack (sim fx `palsy`).
+- **Rebirths** (`enemyReborn`): the Reborn mode's worn effects (“自在”'s `skulsr_buff_01_start`; `common_invincible_01`
+  stays FLAG_FX's), a `Reborn` ability of another mode (扎罗's M1 revive effects), a `[reborn]` talent buff
+  (主角阵营角色's `enemy_sgactr_die_01_end`); an enemy whose prefab has none of them plays nothing of ours. The
+  handle carries its view, so the frame's statusFx sweep keeps it (it was cut on the next frame — “复仇者” / 锏 too).
+  A Revive[Trigger] knock-out's `husk` form is the prefab's Prop mode (`FORM_MODE`), a reborn() second form the
+  enemy's mode (`FORM_MODE_BY_ENEMY`).
+- **Enemy telegraphs** (`ENEMY_TELEGRAPH_FX`, `STATUS_MODE_FX`, `DOC_STATUS_FX`, `PULSE_OFFICIAL`): each sim telegraph
+  kind checked against the buff templates and the enemies' prefabs. The game's own effects — 喷气人's take-off and
+  landing (and its Fly mode), 绯红歌伶's 战歌 range and buff, 水遁忍者's spin, “帝国的甲胄”'s barrage tile, W's C4 charge
+  and blast (projectile_enemy_cqbw_s1), 阿利斯泰尔's 王权号令 (projectile_enemy_vtlionk_s1) — were exported into the
+  enemies' documents; the skills whose casts are the game's drawing (腐败骑士, 鼠王, 城防自行炮, 孽罪奇美拉, “萨科塔昂首”,
+  阿利斯泰尔's 斥退) play them through `enemyCast`; the rest draw nothing in the game (乌顶巨角卢鲁's charge, “巨大的丑东西”'s
+  blast, 清明's veil, “自在”'s cross and 破桎而出, 凋零骑士's arrows' warning, 假想敌：再生's aura). An enemy's death or
+  skill spawns (sim `summon` of an enemy key) and 阿利斯泰尔's equipment arriving draw no ring of ours either (the
+  spawned units' own arrival effects), and 昆图斯's growth is its G1 / G2 mode.
+- **活性源石** (`DOC_STATUS_FX['terrain:infection']`): [CUSTOM 2026-12-05] (owner: "Active originium tile give an atk and
+  atk spd buff … This should have a status icon") the tile's timed effect on a unit (sim `devices.js` `touchInfection`,
+  now `visible`) wears the game's `common_acute_infection_buff_01` (effects/common.ab; its `tubiao` node is the red
+  three-streak mark, texture `kuangre_01`), exported into `common.json` with `tools/ofx/mergedoc.py`, looped while it holds.
+  Its location is HEAD, so it stands over the HP bar like the buff.ab head marks (`icon`), not at the model's head point
+  (owner: "its placed wrong positions on some units"). Its clip loops every 0.667 s at state speed 1 (checked in the
+  bundle's AnimatorController), the game's own timing.
+- Not yet checked against the game: 昆图斯's 物种爆发 (`speciesBurst`) and 阿利斯泰尔's equipment attacks (`sword`,
+  `vest`, `equip` wand) keep their stand-ins.
+
+### Abilities fired as a skill finishes; kit hits placed as the game's (2026-12-07)
+
+[CUSTOM 2026-12-07] (owner: "Audit operator mint fully"; "Ayerscarpes s2 is playing a generic effect on enemies hit …
+replace with games effect")
+
+- **A skill's finish ability.** A buff template whose `ON_SKILL_FINISH` runs `TriggerAbility` (gamedata
+  `battle/buff_template_data.json`; the whole list: `mint_s_2` → 薄绿 S2's `FinalAttack`, `gnosis_s_3` → 灵知 S3's) fires
+  that ability as the skill ends. The bindings' skill `cast` list is the union of the skill's abilities', so their casts
+  (`mint_skill_02_range_02`, `gnosis_skill_03_end`) played at the activation: `render/ofx/battle.js`
+  `SKILL_FINISH_ABILITIES` / `activationCasts` leaves them out of it (nothing generic in their place), and the kits place
+  them at the end with sim fx `'ofx'`. 薄绿's `FinalAttack` also hits each enemy it strikes with `mint_skill_01_hit` (its
+  `_hitEffects`; the burst damage itself is tagged `noHitFx`) and gives each its `mint_s_2[pull]` drag (docs/SIM.md).
+- **锏 S3's finisher (2026-12-08).** [CUSTOM 2026-12-08] (owner: "Degenbrechers s3 border at the skill end does not
+  lineup with tiles") `skchr_blkkgt_3` (`[uc]skills.ab`) is a sequence: `MultiAttack` (Damage + Pull, the skill's
+  duration), then `EndAttack`. `SKILL_FINISH_ABILITIES` names it too, so `EndAttack`'s casts (`blkkgt_skill_03_end`,
+  `_start_03`, `_start_04`) are no longer played at the activation; her kit sends them as `'ofx'` as the slashes end, and
+  `blkkgt_skill_03_hit_2` (its `_hitEffects`) on each enemy the finisher strikes — no generic `'finale'` blast.
+  [CUSTOM 2026-12-08] (owner: "Is degenbreacher operator supposed to be able to spam his s3 with swift alliance?")
+  `EndAttack` is the sequence's last ability, so the skill ends with its clip `Skill_3_End` (1.567 s; its strike at the
+  clip's 0.333 s OnAttack): the kit keeps the skill running that long, and `Skill.close()` shows it off to the client as
+  the clip starts (one `'skill'` 0, the SKILL bit off) — no SP back, no new cast and no 「技能结束时」 (迅捷) until it ends.
+- **香槟炸弹's own effects (2026-12-08).** [CUSTOM 2026-12-08] (owner: "I think it has a standin explosion effect?")
+  `token_10031_swire2_gdtrap` has bindings (`bindings.py --token pkgrps/btl_pfb_tokens_0.ab token_10031_swire2_gdtrap`)
+  and a document (`export.py <out> token_swire2:token_swire2_`, `OFX_EXTRA` the `btl_pfb_fx_token_*` packs): its birth
+  `token_swire2_birth_01_start` (not the generic drop), and its blast — sim fx `'explode'` `consumed` with its `id` →
+  `OfxBattle.champagne`: its Attack's cast effects, Default `token_swire2_attack_01_hit`, M2 (the two-hit blast)
+  `_hit` and `_hit_02` — not the generic blast. `token()` keeps the effect of a buff held in only some of its modes
+  (`token_gdtrap_passive[eff]` `token_swire2_buff_01_start`, M2's) out of the always-on `aura`.
+- **Model-less summons (2026-12-09).** [CUSTOM 2026-12-09] (owner: "Ulpianus s3 still has a diamond token") a token whose
+  prefab's Graphic holds an EmptyAnimator — 乌尔比安's 锚点 `token_10039_ulpia_block`, 圣聆初雪's frozen gate
+  `token_10058_sbell2_icetgt` — is its always-on effects alone in the game. `bindings.py --token` marks it `noModel`
+  and records `outfitFx[<outfit>]` (the token's `skinpack/<token id>.ab` prefab `<token id>_<outfit>`,
+  `_replaceEffectPairs`); `OfxBattle._always` plays its `aura` (the outfit's swap when its summoner wears one) without
+  waiting for a model and then hides the diamond (`view.ofxBody`). 锚点's look `token_ulpia_buff_01` is in the document
+  `token_ulpia` (`export.py <out> token_ulpia:token_ulpia_`, `OFX_EXTRA` the `btl_pfb_fx_token_*` packs).
+- **隐德来希's 心烛 (2026-12-09).** [CUSTOM 2026-12-09] (owner: "Entelechias candle didn't show. It's just a diamond")
+  `enemy_5601_entlec`'s battle prefab (`battle/enm_pfb_23.ab`) holds an EmptyAnimator — no model: the candle is her
+  effects. `etlchi_s3[to_enemy]` summons it with `entlec_effect` (sourced from the enemy it copies), whose
+  `overrideEffectKey` `etlchi_skill_03_ghosting_01` (the candle) loops on it and whose `CreateLineEffect` draws
+  `etlchi_skill_03_line_01` between the two. As it goes, the ghosting effect's finish spawner plays
+  `etlchi_skill_03_ghosting_01_end` and the line's `_endEffect` `etlchi_skill_03_ghosting_02`, where the candle stood.
+  The sim's fx `'candle'` (`id`, `of`, `by`: her unit) → `OfxBattle.candleLink`; `candleFx(views)` (every frame) draws
+  them from her document (her outfit's swaps included) and hides the diamond (`view.ofxBody`). A view built after the
+  event (a reconnect mid-skill) has the candle without its line.
+- **The skill's end effect.** `skill(view, false)` plays the `end` prefab it picks through `playFx` (the outfit's copy, a
+  ground spawn laid on the ground) — played raw with `player.play`, 锏's `blkkgt_skill_03_end` stood upright facing the
+  camera, in her default look — and skips it when it is one of the skill's finish-ability casts (`finishCastNames`: the
+  kit places those).
+- **断崖 S2's blades.** `skchr_ayer_2`'s `HitBlockee` ability (`battle/prefabs/[uc]skills.ab`; triggered by `ayer_s_2` on
+  every attack's spell) plays `ayer_skill_02_hit_02` on each enemy it strikes: the kit sends it as `'ofx'` (from her
+  effect file, on the enemy, mount `hit`) instead of the generic `'strike'`.

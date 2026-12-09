@@ -6,7 +6,7 @@
 
 import { PHASE, GEO } from '../../../shared/constants.js';
 import { TEST_PUBLIC_LOG } from '../../../shared/testMode.js';
-import { boardOrder, pieceDir } from '../board.js';
+import { boardOrder, pieceDir, pieceFace } from '../board.js';
 import { bondList, offBondCounts } from '../bondsMeta.js';
 import { cardView } from '../choices.js';
 import { bountySpawns, previewOf } from '../waves.js';
@@ -128,6 +128,8 @@ export class MatchViews {
         fieldId: this.fieldOf(ps),
         status: this.statusOf(ps),
         autoplay: ps.autoplay,
+        // [CUSTOM 2026-12-04] the 主盟约 star (botStar.js): the core bond the player plans to go for — omitted when none
+        ...(ps.star ? { star: ps.star } : {}),
         // 干员皮肤 (docs/SKINS.md): PUBLIC on purpose — this is how a teammate sees your skin, and the reason the
         // renderer reads the skin off the unit rather than off the local player. Omitted when empty, which is the normal
         // case: the appearance comes from a cosmetic plugin each player switches on for themself, so most have none.
@@ -171,6 +173,12 @@ export class MatchViews {
       const ur = this.uniteResultView;
       v.uniteResult = { through: ur.through, helpers: ur.helpers.slice(), leakers: ur.leakers.slice(), losses: { ...ur.losses } };
     }
+    // [CUSTOM 2026-12-08] (owner: "get the remaining banners … from game's") SETTLE: every alive player's LP charge of the
+    // round (settle.js roundLosses) — the official round result dialog's panel (the viewer's loss; 全员 when nobody lost
+    // any); and the run's ending in the last pause before RESULT (bossRounds.js / settle.js `ending`, the client's
+    // EndingStatus 1–4) for the official end dialog. Absent otherwise.
+    if (this.phase === PHASE.SETTLE && this.roundLosses) v.roundResult = { losses: { ...this.roundLosses } };
+    if (this.ending) v.ending = this.ending;
     // Test match (DESIGN §34.8). Omitted entirely when the flag is off, so a normal m.public stays identical.
     if (this.test === true) {
       v.test = true;
@@ -234,7 +242,7 @@ export class MatchViews {
    * LP a player's own battle of this normal round will cost at settlement so far — settle()'s min(lpCapPerRound,
    * counted leaks) — for the teammates' live LP (m.public players[].pendingLp, user playtest #3 item 2; the own client
    * counts its local battle itself). COMBAT: the recorded result once every field is done, else the field's result, else
-   * the authority's b.progress leaks (a server-run field reports none before its result is released); 联防: a leaker's
+   * the authority's b.progress leaks, a server-run (bot) field's own on its timeline ([CUSTOM 2026-11-25]); 联防: a leaker's
    * enemies still standing on the 联防 field (_uniteLeft, uncapped in `uniteLeft`, user playtest #6 item 7), anyone
    * else's own battle count (0: they were perfect). Omitted when 0 and in every other phase (boss rounds charge the
    * merged team LP live).
@@ -246,18 +254,28 @@ export class MatchViews {
     // 联防: a leaker's enemies still standing on the 联防 field (uncapped), the loss capped like settle()
     const left = this._uniteLeft(ps);
     if (left != null) {
-      const loss = Math.min(this.gd.lpCapPerRound, left);
+      // [CUSTOM] (user request 2026-10-30) the loss counts the enemies through the objective so far, not those standing
+      const loss = Math.min(this.gd.lpCapPerRound, this._uniteThrough(ps) ?? 0);
       return loss > 0 ? { uniteLeft: left, pendingLp: loss } : { uniteLeft: left };
     }
     let n = 0;
     if (this.lastResults.has(ps.playerId)) n = counted(this.lastResults.get(ps.playerId));
     else if (this.phase === PHASE.COMBAT) {
       const f = this.fields.find((x) => x && x.kind === 'normal' && Array.isArray(x.players) && x.players.includes(ps.playerId));
-      if (f && f.cc) n = f.done && f.result ? counted(f.result.perPlayer && f.result.perPlayer[ps.playerId]) : Number(f.progress && f.progress.leaks) || 0;
+      if (f && f.cc && !(f.done && f.result) && f.mode === 'server' && f.timeline) {
+        // [CUSTOM 2026-11-25] (owner: "live updates for bots") a server-run (bot) field: its own counted leaks on the field
+        // clock (the timeline sample's index 4, fields.js timelineSample) — it used to show nothing until its result
+        const sample = timelineAt(f.timeline, this._fieldElapsed(f));
+        const by = sample && sample[4] && typeof sample[4] === 'object' ? sample[4] : null;
+        n = by ? Number(by[ps.playerId]) || 0 : 0;
+      } else if (f && f.cc) n = f.done && f.result ? counted(f.result.perPlayer && f.result.perPlayer[ps.playerId]) : Number(f.progress && f.progress.leaks) || 0;
       else if (f && f.battle) { try { n = battleProgress(f.battle).leaks; } catch { n = 0; } }
     }
-    const loss = Math.min(this.gd.lpCapPerRound, Math.max(0, Math.trunc(Number(n) || 0)));
-    return loss > 0 ? { pendingLp: loss } : {};
+    const leaked = Math.max(0, Math.trunc(Number(n) || 0));
+    const loss = Math.min(this.gd.lpCapPerRound, leaked);
+    // [CUSTOM 2026-11-27] (owner: "I want leakers to also update live for teammates, including bots, just like -N")
+    // `leaked`: the same count uncapped, the row's ×N tag (ui/teamPanel.js rowLp)
+    return loss > 0 ? { pendingLp: loss, leaked } : {};
   }
 
   /** nextEnemies preview for m.private. */
@@ -319,7 +337,7 @@ export class MatchViews {
         area: 'board',
         name: rec ? rec.name : piece.id, tier: rec && Number.isInteger(rec.tier) ? rec.tier : 1, golden: !!(rec && rec.isGolden),
         spine: assets.spine || (rec && rec.charId) || piece.id, avatar: assets.avatar || (rec && rec.charId) || piece.id,
-        x: c, y: r, dir: pieceDir(piece), facing: pieceDir(piece) === 'LEFT' ? -1 : 1, maxHp: rec && rec.stats && Number.isFinite(rec.stats.maxHp) ? rec.stats.maxHp : 1,
+        x: c, y: r, dir: pieceDir(piece), facing: pieceFace(piece), maxHp: rec && rec.stats && Number.isFinite(rec.stats.maxHp) ? rec.stats.maxHp : 1,
         skillIndex: lo && Number.isInteger(lo.skillIndex) ? lo.skillIndex : undefined,
         moduleId: lo && typeof lo.moduleId === 'string' ? lo.moduleId : undefined,
         // the equipped items (like the sim's UnitInfo): a 变形同构体 wearer shows as a member of the bond it grants

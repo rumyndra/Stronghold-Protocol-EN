@@ -32,7 +32,9 @@ export default withDefaults({
       kind: 'duration',
       mods: { hpPct: num(bb.max_hp), defPct: num(bb.def) },
       attack: { noAttack: true },
-      onStart({ battle, unit }) { battle.fx('overclock', { x: unit.x, y: unit.y, id: unit.id }); },
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S2 effect stands for the generic buff glow: her
+      // skill buff cathy_s_2 → cathy_skill_02_buff (bindings skchr_cathy_2, played by ofx skill())
+      onStart({ battle, unit }) { battle.fx('overclock', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
     },
   }),
 });

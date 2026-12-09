@@ -18,8 +18,11 @@
 .pboot__stage { position: relative; width: calc(1920 * var(--px)); height: calc(1080 * var(--px)); }
 .pboot__stage > *, .pboot__scene > * { position: absolute; }
 .pboot__scene { inset: 0; animation: pboot-in 200ms 1200ms ease-out both; }
-.pboot::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: 0;
-  background: radial-gradient(ellipse at 50% 45%, rgba(150, 255, 225, .7), rgba(63, 214, 180, .45) 70%); animation: pboot-wash 700ms 1200ms ease-out forwards; }
+/* [CUSTOM 2026-11-23] (owner: "The protocol start animation … tends to be laggy and frame drops often") the wash in the
+   normal blend, a little lighter for it: `mix-blend-mode: screen` over the whole screen had the phone blend every layer
+   under it each frame */
+.pboot::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; will-change: opacity;
+  background: radial-gradient(ellipse at 50% 45%, rgba(170, 255, 232, .55), rgba(63, 214, 180, .32) 70%); animation: pboot-wash 700ms 1200ms ease-out forwards; }
 /* behind: the two mountains (top left, bottom right), the contour map and the ring around the ship, the mark above */
 .pboot__mtn { opacity: .55; }
 .pboot__mtn--1 { left: calc(-60 * var(--px)); top: calc(-40 * var(--px)); width: calc(750 * var(--px)); }
@@ -38,8 +41,11 @@
    thread is busy ~0.7 s right then): the near-white build-up is a brightened copy fading out, torn sideways a step at a
    time */
 .pboot__shipimg { display: block; width: 100%; height: 100%; }
-.pboot__shipimg--hot { position: absolute; inset: 0; filter: brightness(2.6) saturate(.3); will-change: transform, opacity;
+.pboot__shipimg--hot { position: absolute; inset: 0; will-change: transform, opacity;
   animation: pboot-hot 900ms 100ms linear both, pboot-tear 320ms 100ms steps(1, end) both; }
+/* ([CUSTOM 2026-11-23] the brightened copy is drawn once into an image as the sprites load — ui/protocolBoot.js
+   preloadBootArt —, not filtered on every frame of the zoom; the filter stays only where that drawing is not possible) */
+.pboot__shipimg--hot.is-css { filter: brightness(2.6) saturate(.3); }
 .pboot__lines { inset: 0; width: 100%; height: 100%; overflow: visible; }
 .pboot__lines line { stroke: var(--teal); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; animation: pboot-draw 300ms calc(1250ms + var(--i) * 60ms) ease-out forwards; }
 .pboot__node, .pboot__anchor { fill: var(--teal); opacity: 0; animation: pboot-show 150ms calc(1400ms + var(--i) * 60ms) forwards; }
@@ -51,6 +57,10 @@
   background: linear-gradient(90deg, rgba(63, 214, 180, .78), rgba(63, 214, 180, .95)); color: var(--teal-deep);
   transform-origin: 100% 50%; animation: pboot-card 420ms calc(1200ms + var(--i) * 40ms) cubic-bezier(.2, .8, .2, 1) both;
 }
+/* (the card opens white: a light layer over it fading — [CUSTOM 2026-11-23] in place of an animated brightness filter,
+   which repainted the card every frame) */
+.pboot__card::after { content: ''; position: absolute; inset: 0; background: #e9fffa; opacity: 0; pointer-events: none;
+  animation: pboot-flash 420ms calc(1200ms + var(--i) * 40ms) ease-out both; }
 .pboot__card--r { flex-direction: row-reverse; background: linear-gradient(270deg, rgba(63, 214, 180, .78), rgba(63, 214, 180, .95)); transform-origin: 0 50%; }
 .pboot__card--c { transform-origin: 50% 50%; }
 /* a solo run: the one card under the ring, the words lower (the footage, video 7:50) */
@@ -92,8 +102,10 @@
   60% { transform: translateX(1.2%); } 80% { transform: translateX(-.5%); } 100% { transform: none; }
 }
 @keyframes pboot-draw { to { stroke-dashoffset: 0; } }
-@keyframes pboot-card { 0% { opacity: 0; transform: scaleX(.55); filter: brightness(2.4) saturate(.25); } 30% { opacity: 1; } 60% { filter: brightness(1.5) saturate(.6); } 100% { opacity: 1; transform: none; filter: none; } }
-@keyframes pboot-title { 0% { opacity: 0; transform: scale(1.3); filter: brightness(2) blur(3px); } 40% { opacity: 1; } 100% { transform: none; filter: none; } }
+@keyframes pboot-card { 0% { opacity: 0; transform: scaleX(.55); } 30% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes pboot-flash { 0% { opacity: .75; } 60% { opacity: .35; } 100% { opacity: 0; } }
+/* ([CUSTOM 2026-11-23] without the blur and brightness filter: transform and opacity only, on the compositor) */
+@keyframes pboot-title { 0% { opacity: 0; transform: scale(1.3); } 40% { opacity: 1; } 100% { transform: none; } }
 @keyframes pboot-dots { from { width: 0; } to { width: 1.2em; } }
 @media (prefers-reduced-motion: reduce) {
   .pboot, .pboot *, .pboot *::after { animation: none; }

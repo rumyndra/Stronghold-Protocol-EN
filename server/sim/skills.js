@@ -12,7 +12,7 @@
 //   the owner's larger-range rule, 2026-10-06: kits/shared/summoner.js summonTriggerArea);
 //   SKILL_RANGE — a MANUAL skill with a 技能范围 of its own: "不通过普通攻击/治疗触发技能，仅在技能范围内存在敌人（无视其
 //   不可选中）时释放技能": any living enemy on the trigger grid (the skill range; stealthed / untargetable / flying ones
-//   too), checked every tick, no attack needed. Kit option `trigger.allies` (+ `hpAtMost`, default 1): a healable,
+//   too — [CUSTOM 2026-11-23] but a stealthed 隐匿 enemy, which operators cannot see, not), checked every tick, no attack needed. Kit option `trigger.allies` (+ `hpAtMost`, default 1): a healable,
 //   injured ally of the grid whose HP ratio is at most that instead (an AUTO heal skill's own rule — 古米 S1 waits in
 //   its heal mode until it has healed);
 //   ACTIVE_RANGE — the owner's rule (2026-10-05, a deliberate deviation): a MANUAL skill on the basic strategy (深巡 S2's
@@ -54,9 +54,14 @@
 
 import { absoluteRangeKeys, canTargetEnemy } from './targeting.js';
 import { AUTO_OP_COOLDOWN, COLS, ROWS } from './constants.js';
+import { ALLY_ATTACK_CLIPS } from '../../shared/allyAttackClips.js';
+import { FROM_ANIMATION_CASTS } from '../../shared/animScale.js';
+import { SKILL_ATTACK_MODES } from '../../shared/skillAttackModes.js';
 import { boundedCount } from '../../shared/plugins/limits.js';
 import { fieldCap } from '../../shared/plugins/officialBounds.js';
 
+/** [CUSTOM] The game client's skill check step (AutoChessBattleTrigger.AUTO_TRIGGER_INTERVAL), s. */
+const SKILL_GRID_STEP = 0.2;
 const TICK_RULES = new Set(['SP_FULL', 'SEARCH', 'CUSTOM_RANGE', 'SKILL_RANGE', 'ACTIVE_RANGE', 'GDGLOW_SKILL_2']);
 /** True when a SkillSpec `targeting` changes the unit's range while the skill runs (Battle._refreshRange). */
 const changesRange = (tg) => !!(tg && (tg.rangeGrid || tg.rangeExtend || tg.noRangeExtend));
@@ -117,6 +122,7 @@ export class SkillRuntime {
     this.sp = 0;
     this.charges = 0;
     this.active = false;
+    this.closing = false;         // [CUSTOM 2026-12-08] its closing step runs (close): shown off, still active
     this.timeLeft = 0;
     this.ammoLeft = 0;
     this.ammoMax = 0;             // ammo kind: the most bullets this activation held (snapshot's draining bar)
@@ -268,6 +274,7 @@ export class SkillRuntime {
    */
   reset(carry = null) {
     this.active = false;
+    this.closing = false;
     this.pending = false;
     this.timeLeft = 0;
     this.ammoLeft = 0;
@@ -293,6 +300,7 @@ export class SkillRuntime {
   _startPassive() {
     this.active = true;
     this._applyMods();
+    this._enterMode();
     this._call('onStart', { reason: 'passive' });
     // A deploy-time passive (琳琅诗怀雅 S1 仗义疏财 / S2 “见面礼”: kind 'passive' with no duration) never goes through
     // `activate()`, so the client saw no 'skill' event at all and its model never played the skill clip the manifest
@@ -395,7 +403,7 @@ export class SkillRuntime {
     // when an enemy is in its running range. Use the manual close so the kit enters 临死模式.
     if (this.rule === 'AUTO_STOP' && this.active && this.timeLeft < this.duration / 2 && !this._opCooling() && !u.s.flags.silence) {
       if (this.battle.rangeChanged(u)) this.battle._refreshRange(u);
-      if (this.battle.anyEnemyInKeys(u.rangeKeys, u)) {
+      if (this.battle.anyEnemyInKeys(u.rangeKeys, u, { seen: true })) {   // ([CUSTOM 2026-11-23] not on an enemy it cannot see)
         this.opReadyAt = this.battle.time + AUTO_OP_COOLDOWN;
         this.end('manual');
       }
@@ -408,13 +416,21 @@ export class SkillRuntime {
     }
     if (!this.ready || u.s.flags.silence) return;
     if (this.active && this.isTimed) return;
+    // [CUSTOM 2026-11-20] (owner: "The deploy animation timer should block skills as well") no cast while the operator
+    // is still landing (battle/deploy.js bornUntil — the timer that holds its attacks)
+    if (u.bornUntil > this.battle.time + 1e-9) return;
     // a cast "next attack" still waits for its attack: another charge now would be spent on the same attack
     if (this.pending || this._opCooling()) return;
     // an instant / charge skill with no attack of its own is cast at most once per attack interval of its unit
     // (activate sets nextCastAt; GitHub #298): the casts checked here wait for it — the unit's attacks are not touched
     if (!this.isTimed && !this.spec.attack && this.battle.time < this.nextCastAt - 1e-9) return;
     if (TICK_RULES.has(this.rule)) {
+      // (what the cast does to the attack under way and to the attack cooldown: activate → _cutAttack / _enterMode, from
+      // the client's data — shared/skillAttackModes.js)
       if (this._tickRuleSatisfied()) this.activate(this.rule);
+    } else if (this._gridRule()) {
+      // [CUSTOM] (owner's request 2026-11-05, from the game client) the official basic strategy: see _gridCheck
+      if (this._gridCheck() && this._gridDefaultSatisfied()) this.activate('DEFAULT');
     } else if (this.rule !== 'TAKE_DAMAGE' && this.rule !== 'NEVER') {
       // DEFAULT (and unknown rules) for units that cannot attack right now: check the initial range every tick;
       // content trigger ranges are checked every tick for everyone (nothing may be in the unit's own range)
@@ -423,6 +439,88 @@ export class SkillRuntime {
         if (this._defaultCondition()) this.activate('DEFAULT');
       } else if (this.triggerRanges.length && !this.healSkill && this._extraTriggerSatisfied(false)) this.activate('DEFAULT');
     }
+  }
+
+  /**
+   * [CUSTOM] (owner's request 2026-11-05) The official basic strategy (DEFAULT) as the game client runs it — read from
+   * its code (GameAssembly.dll, Torappu.Battle.AutoChess.AutoChessBattleTrigger): a coroutine `AutoTrigger` checks every
+   * skill every 0.2 s of battle time (AUTO_TRIGGER_INTERVAL, AsyncUtil.WaitForFixedSeconds); for DEFAULT a MANUAL skill
+   * (_DoDefaultCheck: skill type MANUAL, IsAvailable, not running, canCastCheck) is used — UseSkill, as the player's
+   * press — as soon as its operator is engaged (_DefaultTriggerSkill: Character state ATTACK or COMBAT; a skill with a
+   * range of its own: a target inside it), not at its next attack (what the cast does to the attack under way: _cutAttack). True on the battle ticks that reach the next 0.2 s step, for a MANUAL DEFAULT skill (unknown rules
+   * act as DEFAULT; _gridRule); battle flag `skillGrid` false (the test harness default) keeps the attack-paced cast
+   * (onAboutToAttack). The other rules keep their every-tick checks [ASSUMED close enough: ≤ 0.2 s earlier].
+   */
+  _gridRule() {
+    return this.manual && this.rule !== 'TAKE_DAMAGE' && this.rule !== 'NEVER' && !TICK_RULES.has(this.rule)
+      && this.battle.flags?.skillGrid !== false;
+  }
+
+  _gridCheck() {
+    const k = Math.floor((this.battle.time + 1e-9) / SKILL_GRID_STEP);
+    if (k === this._gridK) return false;
+    this._gridK = k;
+    return true;
+  }
+
+  /** The DEFAULT condition on a 0.2 s step (_gridCheck): engaged — an enemy it can target or block in its initial range,
+   *  an injured ally for a heal skill (trigger.allies: the kit's own ally rule) — and the kit lets it start. */
+  _gridDefaultSatisfied() {
+    if (typeof this.spec.canStart === 'function' && !this.spec.canStart({ battle: this.battle, unit: this.unit })) return false;
+    return this.triggerAllies ? this._allyTriggerSatisfied() : this._defaultCondition();
+  }
+
+  /**
+   * [CUSTOM 2026-12-06] (owner: "find every instance of operators using a separate attack interval for skills and
+   * implement, remove our makeshift solution") What a skill's start and end do to the operator's attack, from the client
+   * (shared/skillAttackModes.js, tools/ofx/skillmodes.py): a cast that switches the Character to its SKILL state, or a
+   * start that moves it to another mode and restarts its state machine, cuts the attack being cast — AttackState.OnExit
+   * → Ability.InterruptIfNot → FinishIfNot(INTERRUPTED, resetCd false): a swing short of its strike frame is lost and its
+   * cooldown is NOT reset (it keeps counting from that swing's start). A skill that does neither leaves the attack alone.
+   * Replaces the 2026-11-13 rule that restarted the attack of every skill with a clip of its own at once: the game
+   * reaches that only through a mode of its own (Unit.switchAttackMode).
+   */
+  _cutAttack() {
+    const rec = SKILL_ATTACK_MODES[this.id];
+    const u = this.unit;
+    if (rec && rec[2] && u.swing && this.battle.time + 1e-9 < u.swing.at) u.swing = null;
+  }
+
+  /** The skill's start moves its operator to the mode of its own (an attack with its own cooldown), if it has one. */
+  _enterMode() {
+    // (a timed or passive skill: the mode lasts while it runs. An instant / charge skill here ends with its one cast,
+    // while the game's mode lasts its buff — what follows the cast is its kit's: only the cast itself, _castNow)
+    if (!this.isTimed && this.kind !== 'passive') return;
+    const rec = SKILL_ATTACK_MODES[this.id];
+    if (rec && rec[0] >= 0) this.unit.switchAttackMode?.(rec[0]);
+  }
+
+  /** The skill's end moves it back to Default — or to the end mode the skill names (SKILL_ATTACK_MODES [1]). */
+  _leaveMode() {
+    if (!this.isTimed && this.kind !== 'passive') return;
+    const rec = SKILL_ATTACK_MODES[this.id];
+    if (rec && (rec[0] >= 0 || rec[1] > 0)) this.unit.switchAttackMode?.(rec[1] || 0);
+  }
+
+  /**
+   * [CUSTOM 2026-11-27] (owner: "For those 5 yes fix") a FROM_ANIMATION cast that is no attack (shared/animScale.js
+   * FROM_ANIMATION_CASTS) lasts its clip at 1× (shared/allyAttackClips.js `s`): a swing not struck yet is cut and the next
+   * attack waits for the clip's end (the interval still counts down meanwhile: whichever ends later), the 'skill' anim
+   * code held as long — as 德克萨斯's kit holds 剑雨.
+   */
+  _holdForCast() {
+    if (this.pending || !FROM_ANIMATION_CASTS.has(this.id)) return;
+    const u = this.unit;
+    const d = u.def || {};
+    const rec = ALLY_ATTACK_CLIPS[d.spine ?? d.charId ?? u.defId];
+    const idx = Number.isInteger(this.def?.index) ? this.def.index : Number.isInteger(d.skill?.index) ? d.skill.index : null;
+    const dur = idx != null ? rec?.s?.[idx]?.[0] : null;
+    if (!(dur > 0) || !u.alive) return;
+    const b = this.battle;
+    if (u.swing && b.time + 1e-9 < u.swing.at) u.swing = null;
+    u.atkCd = Math.max(u.atkCd || 0, dur);
+    if (u.atkCd === dur) u.atkCdFixed = true;   // [CUSTOM 2026-12-06] FROM_ANIMATION: the attack-speed rescale leaves it (Unit.markDirty)
+    u.skillAnimUntil = Math.max(u.skillAnimUntil ?? -1, b.time + dur);
   }
 
   /** The automatic operations of a MANUAL skill are cooling down (AUTO_OP_COOLDOWN). */
@@ -477,7 +575,10 @@ export class SkillRuntime {
     if (this.rule === 'SKILL_RANGE') {
       if (this.triggerAllies) return this._allyTriggerSatisfied();
       if (!this.triggerGrid) return this._defaultCondition();
-      return b.anyEnemyInKeys(this._triggerKeys(), u) || this._allyTargetIn(this._trigSet);
+      // [CUSTOM 2026-11-23] (owner: "Invisible enemies should not cause operators to use skills, because they can't see
+      // them") a stealthed enemy (隐匿 while not revealed, targeting.js enemyStealthed) does not open it — the official
+      // wording counts enemies "无视其不可选中"; flying and otherwise untargetable ones still do
+      return b.anyEnemyInKeys(this._triggerKeys(), u, { seen: true }) || this._allyTargetIn(this._trigSet);
     }
     if (this.rule === 'ACTIVE_RANGE') return this._defaultCondition(this.triggerGrid ? this._triggerKeys() : null);
     // GDGLOW_SKILL_2 "全场存在可选目标时释放技能": a targetable enemy anywhere (heal skill: an ally that needs healing)
@@ -518,11 +619,15 @@ export class SkillRuntime {
   /** Called by the attack loop right before a normal attack/heal. Returns true when the skill fired. */
   onAboutToAttack() {
     if (!this.ready || this.unit.s.flags.silence) return false;
+    // (the official basic strategy casts on its 0.2 s steps instead — _gridCheck)
+    if (this._gridRule()) return false;
     if (this.active && this.isTimed) return false;
     if (this.rule === 'TAKE_DAMAGE' || this.rule === 'NEVER' || TICK_RULES.has(this.rule)) return false;
     if (this.pending || this._opCooling()) return false;
     // Guardian charged heals supply their own attack target; no enemy is required (#406).
     if (this.triggerAllies ? !this._allyTriggerSatisfied() : !this._defaultCondition()) return false;
+    // [CUSTOM] SkillSpec `canStart({ battle, unit })`: false holds an automatic cast back (the attack goes on as usual)
+    if (typeof this.spec.canStart === 'function' && !this.spec.canStart({ battle: this.battle, unit: this.unit })) return false;
     this._beforeAttack = true;   // the attack follows this cast in the same check (ai.js updateAlly): attacks pace it
     try { return this.activate('DEFAULT'); } finally { this._beforeAttack = false; }
   }
@@ -543,6 +648,9 @@ export class SkillRuntime {
     if (this.active && this.isTimed) return false;
     const u = this.unit;
     if (!u.alive || !u.deployed) return false;
+    // [CUSTOM 2026-11-20] still landing (bornUntil): no cast of its own (a content-granted free one, and a skill that starts
+    // with the deployment itself — activateOnDeploy, 缄默德克萨斯's — aside)
+    if (!free && reason !== 'deploy' && u.bornUntil > this.battle.time + 1e-9) return false;
     if (!free) {
       const wasFull = this.charges >= this.maxCharges;
       this.charges--;
@@ -552,6 +660,7 @@ export class SkillRuntime {
     this.lastStart = this.battle.time;
     const b = this.battle;
     if (this.manual) this.opReadyAt = b.time + AUTO_OP_COOLDOWN;
+    this._cutAttack();
     if (this.isTimed) {
       this.active = true;
       this.timeLeft = this.kind === 'duration' ? Math.max(0.01, this.duration) : (this.kind === 'ammo' && this.duration > 0 ? this.duration : Infinity);
@@ -565,9 +674,18 @@ export class SkillRuntime {
       // (a targeting-only instant skill must still switch to its skill range for the pending attack)
       if (this.spec.mods || this.spec.flags || this.spec.targeting) this._applyMods();
     }
+    this._enterMode();
+    // [CUSTOM 2026-12-06] an instant skill the game casts in the SKILL state (shared/skillAttackModes.js [2]) is its own
+    // ability: its attack goes off now, whatever the attack cooldown — which runs on meanwhile and is given back after
+    // (松果 S1 "立即…进行一次攻击"); one the game casts as the next attack (NextAttackOrCombatSkill: no state) waits for it
+    const cm = SKILL_ATTACK_MODES[this.id];
+    if (this.pending && cm && cm[2]) { this._castNow = { r: Math.max(0, u.atkCd || 0), at: b.time }; u.atkCd = 0; }
+    else this._castNow = null;
+    this.closing = false;
     b._ev(['skill', u.id, 1]);
     u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
     this._call('onStart', { reason });
+    this._holdForCast();
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason });
     // bullets added in skillStart (拉特兰's ×(1.05 + 0.015 × layers), 逃犯引渡手续, talents): the bar's full mark
     // (community report #35: the extra bullets sat above a full bar until fewer than the base count were left)
@@ -629,14 +747,36 @@ export class SkillRuntime {
     this.ammoLeft = 0;
     this.ammoMax = 0;
     const n = this.activations;
+    // (back to the Default attack before the kit's end: a hold it puts on the attacks — 格拉蒂 S3's finish — stays)
+    this._leaveMode();
     this._call('onEnd', { reason });
     // onEnd started the next cast (耀骑士临光 S2 retreats on its duration end and 不屈 redeploys her inside that call; the
     // deploy-timed skill starts again, PR #109): that cast owns the mods and its events — a trailing skillEnd would make
     // listeners (骑士戒律) clear the new cast and the client would see the skill off while it runs
     if (this.active || this.activations !== n) return;
     this._removeMods();
+    if (this._castNow) {
+      const c = this._castNow;
+      this._castNow = null;
+      u.atkCd = Math.max(0, c.r - (b.time - c.at));
+      u.atkCdKeep = true;   // (ai.js: the attack that spent it does not restart the attack cooldown)
+    }
     if (b._hooks.skillEnd) b.emit('skillEnd', { unit: u, skill: this, reason });
-    if (this.kind !== 'passive') b._ev(['skill', u.id, 0]);
+    if (this.kind !== 'passive' && !this.closing) b._ev(['skill', u.id, 0]);
+    this.closing = false;
+  }
+
+  /**
+   * [CUSTOM 2026-12-08] (owner: "Is degenbreacher operator supposed to be able to spam his s3 with swift alliance? … he
+   * skips his skill end animation or cuts it short") The skill's closing step has begun: a skill whose last ability is
+   * its own closing attack with the End clip (锏 S3's EndAttack, Skill_3_End) goes on — no SP back, no new cast, no
+   * 「技能结束时」 — until that clip is over, as the game's sequence ability does. The client is told the skill is off now
+   * (its 'skill' 0, the snapshot's SKILL bit) so that the End clip plays from here; end() sends no second one.
+   */
+  close() {
+    if (!this.active || this.closing || this.kind === 'passive') return;
+    this.closing = true;
+    this.battle._ev(['skill', this.unit.id, 0]);
   }
 
   /** The attack override to use for the next attack, or null. */

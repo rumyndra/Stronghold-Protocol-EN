@@ -130,9 +130,10 @@ test('信仰搅拌机 S1 reloads the latest-deployed 拉特兰 ammo user around 
     assert.ok(u.skill.activate('test', { free: true }));
     h.b.forceAttack(u, [e]);
     h.run(0.5);
-    const reloads = h.eventsOf('fx').filter((x) => x[1] === 'reload');
+    // ([CUSTOM] owner's request 2026-11-03: no fallbacks — the reload is the game's own tip, rmixer_skill_01_tip_01, on it)
+    const reloads = h.eventsOf('fx').filter((x) => x[1] === 'ofx' && x[4]?.name === 'rmixer_skill_01_tip_01');
     assert.ok(reloads.length > 0, 'a reload happened');
-    assert.ok(reloads.every((x) => x[4].id === latest.id), `${redeploy ? 'after a redeploy, the redeployed one' : 'the later-deployed diagonal one'} is reloaded`);
+    assert.ok(reloads.every((x) => x[4].on === latest.id), `${redeploy ? 'after a redeploy, the redeployed one' : 'the later-deployed diagonal one'} is reloaded`);
     checkInvariants(h.b);
   }
 });
@@ -540,7 +541,22 @@ test('歌蕾蒂娅 S1 缺水的大洋裂断: charges; next attack atk_scale (×1
   }
 });
 
-test('歌蕾蒂娅 S2 缺水的掌握怒海: BAT +0.5 s, wider range, 2 targets at attack@atk_scale, both pulled to her front', () => {
+test('歌蕾蒂娅 S1: the charged hit picks the FARTHEST enemy in range (selector DIST_TO_SOURCE_DES)', () => {
+  for (const id of pair('chess_char_4_12_a')) {
+    const h = battle([U(id, 10, 3, 0)]);
+    h.step();
+    const u = h.unit(id);
+    h.spawn('enemy_dummy', { pos: [10, 4] });
+    const far = h.spawn('enemy_dummy', { pos: [10, 6] });
+    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(h.runUntil(() => !u.skill.active, 10));
+    h.run(0.5);
+    const sk = dmgBy(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill);
+    assert.equal(sk[0]?.target, far, `${id}: farthest`);
+  }
+});
+
+test('歌蕾蒂娅 S2 缺水的掌握怒海: attack interval ×1.5 (BAT MULTIPLIER), wider range, 2 targets at attack@atk_scale, both pulled to her front', () => {
   for (const id of pair('chess_char_4_12_a')) {
     const d = D(id, 1), bb = d.skill.bb, t1 = d.talents[1].bb;
     const h = battle([U(id, 10, 3, 1)]);
@@ -548,7 +564,7 @@ test('歌蕾蒂娅 S2 缺水的掌握怒海: BAT +0.5 s, wider range, 2 targets 
     const u = h.unit(id);
     const es = [h.spawn('enemy_dummy', { pos: [10, 6] }), h.spawn('enemy_dummy', { pos: [11, 6] }), h.spawn('enemy_dummy', { pos: [9, 6] })];
     assert.ok(u.skill.activate('test', { free: true }));
-    approx(u.s.interval, (u.base.bat + bb.base_attack_time) * 100 / u.s.aspd, 1e-6, 'BAT +0.5 s');
+    approx(u.s.interval, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, 1e-6, 'glady_s_2 BAT MULTIPLIER');
     assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 10));
     const atk = h.hooksOf('attack').find((c) => c.attacker === u);
     assert.equal(atk.targets.length, bb['attack@max_target'], `${id}: two targets`);
@@ -792,7 +808,7 @@ test('星熊 S1 战意 (TAKE_DAMAGE: DEF/ATK up, no thorns) and S3 力之锯 (AT
     let h = battle([U(id, 10, 4, 0)], { enemies: { enemy_hitter: dummy({ key: 'enemy_hitter', atk: 300, bat: 1 }) } });
     h.step();
     let u = h.unit(id);
-    assert.equal(u.skill.rule, 'TAKE_DAMAGE');
+    assert.equal(u.skill.rule, 'DEFAULT');
     u.skill.gainSp(1000);
     h.spawn('enemy_hitter', { pos: [10, 4] });
     assert.ok(h.runUntil(() => u.skill.active, 5), `${id}: armed by a hit`);
@@ -831,7 +847,7 @@ test('泥岩 S1 防御力强化·γ型 (TAKE_DAMAGE) and S3 秽壤的血脉 (闭
     let h = battle([U(id, 10, 4, 0)], { enemies: { enemy_hitter: dummy({ key: 'enemy_hitter', atk: 300, bat: 1 }) } });
     h.step();
     let u = h.unit(id);
-    assert.equal(u.skill.rule, 'TAKE_DAMAGE');
+    assert.equal(u.skill.rule, 'DEFAULT');
     u.skill.gainSp(1000);
     h.spawn('enemy_hitter', { pos: [10, 4] });
     assert.ok(h.runUntil(() => u.skill.active, 5));
@@ -862,7 +878,7 @@ test('泥岩 S1 防御力强化·γ型 (TAKE_DAMAGE) and S3 秽壤的血脉 (闭
     h.run(0.2);
     for (const e of near) assert.ok(e.s.flags.stun, 'ground enemies around stunned');
     approx(u.s.atk, u.base.atk * (1 + b3.atk) * (u.findBuff('mudrok:module') ? 1 + (u.def.traitBb.atk ?? 0) : 1), 1e-6, 'ATK');
-    approx(u.s.interval, (u.base.bat + b3.base_attack_time) * 100 / u.s.aspd, 1e-6, 'BAT −0.3 s');
+    approx(u.s.interval, u.base.bat * (1 + b3.base_attack_time) * 100 / u.s.aspd, 1e-6, 'BAT ×0.7 (mudrok_s_3 MULTIPLIER)');
     assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u && c.t > t0), 5));
     assert.equal(h.hooksOf('attack').find((c) => c.attacker === u && c.t > t0).targets.length, 3, 'attacks every blocked enemy');
     assert.ok(h.runUntil(() => u.blocking.length === 3, 4), `${id}: she blocks again once awake (their stun over)`);
@@ -1118,8 +1134,30 @@ test('百炼嘉维尔 S2 链锯强袭: wider range, ATK/DEF up, unblocked enemie
     assert.ok(u.skill.activate('test', { free: true }));
     approx(u.s.atk, u.base.atk * (1 + bb.atk + D(id, 1).talents[0].bb.atk), 1e-6, 'ATK (+ 战地巨斧)');
     assert.ok(h.runUntil(() => dmgBy(h, u).length > 0, 5), `${id}: reaches 2 tiles ahead`);
-    assert.ok(e.x < 6 - 0.4, `pulled (${e.x})`);
+    // [CUSTOM 2026-11-25] her harpoon (HarpoonProjectile, 10 tiles/s) reaches the target before the pull starts
+    assert.ok(e.x > 6 - 0.05, `not pulled yet at the hit (${e.x})`);
+    h.run(0.4);
+    assert.ok(e.x < 6 - 0.4, `pulled once the harpoon is there (${e.x})`);
   }
+});
+
+test('Battle.harpoonPull: the pull waits for the flight (distance / HARPOON_SPEED); none on a blocked target', async () => {
+  const { HARPOON_SPEED } = await import('../../server/sim/battle/displacement.js');
+  assert.equal(HARPOON_SPEED, 10);
+  const id = 'chess_char_4_23_a';
+  const h = battle([U(id, 10, 4, 1)]);
+  h.step();
+  const u = h.unit(id);
+  const e = h.spawn('enemy_dummy', { pos: [10, 7] });
+  h.step();
+  const x0 = e.x;
+  assert.equal(h.b.harpoonPull(e, u, 1), true);
+  h.run((x0 - u.x) / HARPOON_SPEED - 0.05);
+  approx(e.x, x0, 1e-6, 'still flying');
+  h.run(0.6);
+  assert.ok(e.x < x0 - 1, `pulled (${e.x})`);
+  e.blockedBy = { id: 'x' };
+  assert.equal(h.b.harpoonPull(e, u, 1), false, 'blocked: no harpoon');
 });
 
 test('百炼嘉维尔 module CEN-Y 好锯多磨: −20 % physical damage taken above 50 % HP', () => {
@@ -1335,4 +1373,23 @@ test('module none on single-module elites removes the module effect (寒芒克�
     return h.hooksOf('heal').slice(n0).find((c) => c.source === u && c.target === hs).amount / u.s.atk;
   };
   approx(heal(null) / heal('none'), C.chess_char_4_26_b.trait.bb.heal_scale, 1e-6);
+});
+
+// [CUSTOM 2026-11-25] (owner: "leonhardt s2's smash wave timing looks kind of off") the blast lands on his Skill clip's
+// strike (LIONHD_BLAST_AT after the activation), as the game's ability does
+test('莱恩哈特 S2: the blast lands LIONHD_BLAST_AT after the activation, not at it', async () => {
+  const { LIONHD_BLAST_AT } = await import('../../server/sim/content/kits/ops/chess_char_4_14-lionhd.js');
+  assert.equal(LIONHD_BLAST_AT, 0.3);
+  const id = 'chess_char_4_14_a';
+  const h = battle([U(id, 10, 4, 1)]);
+  h.step();
+  const u = h.unit(id);
+  h.spawn('enemy_dummy', { pos: [10, 5] });
+  h.step();
+  const burst = () => dmgBy(h, u, (c) => c.dmg?.tags?.includes('burst')).length;
+  assert.ok(u.skill.activate('test', { free: true }));
+  h.run(LIONHD_BLAST_AT - 0.1);
+  assert.equal(burst(), 0, 'not yet');
+  h.run(0.25);
+  assert.ok(burst() > 0, 'the blast');
 });

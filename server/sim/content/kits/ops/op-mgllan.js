@@ -100,7 +100,10 @@ function droneKit(t, owner, opts) {
         if (c.unit !== d) return;
         if (hidden > 0) {
           battle.addBuff(d, { key: 'mgllan:drone:hidden', flags: { stealth: true }, duration: hidden, status: 'stealth', tags: ['talent'] });
-          battle.fx('stealth', { x: d.x, y: d.y, id: d.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own: the token talent mgllan_drone_t gives
+          // mgllan_drone_hidden (INVISIBLE, hidden_duration) with overrideEffectKey token_mgllan_skill_03_buff_02
+          // (token_mgllan.json, looping) — held on the drone for the window
+          battle.fx('ofx', { x: d.x, y: d.y, id: d.id, name: 'token_mgllan_skill_03_buff_02', dur: hidden });
         }
         syncDrone(battle, owner, d, opts);
       }, { owner: d });
@@ -166,8 +169,11 @@ export default {
             const deck = unit.mem.summonDeck;
             const want = up(unit) && !!deck && deck.standing().some((d) => battle.time < d.deployedAt + dur - 1e-9
               && absoluteRangeKeys(grid, d.tileR, d.tileC, d.dir, 0).includes(unit.tileR * COLS + unit.tileC));
+            // [CUSTOM 2026-11-26] (owner: "every unit and token that has stealth plays a stealth effect") no effect for this
+            // 隐匿 was found in the game's files (its buff is not in buff_template_holder.ab, the drone tokens' prefabs name
+            // none): [ASSUMED] the generic grey fog common_invisible — snapshot.js stealthFxView
             const has = unit.findBuff('mgllan:eHidden');
-            if (want && !has) battle.addBuff(unit, { key: 'mgllan:eHidden', flags: { stealth: true }, status: 'stealth', tags: ['module'] });
+            if (want && !has) battle.addBuff(unit, { key: 'mgllan:eHidden', flags: { stealth: true }, status: 'stealth', tags: ['module'], data: { stealthFx: 'common_invisible' } });
             else if (!want && has) battle.removeBuff(unit, 'mgllan:eHidden');
           }, { owner: unit });
         } },
@@ -196,9 +202,15 @@ export default {
               if (done.has(e)) continue;
               done.add(e);
               battle.applyStatus(e, key, { duration, source: src });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the running S1's 束缚 is the game's mgllan_frozen
+              // (buff templates mgllan_s_1[active] / mgllan_s_1_token[active]: overrideEffectKey mgllan_skill_01_buff_02),
+              // held on each bound enemy for its duration; the passive 停顿 (sluggish) shows no effect of its own
+              if (active) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'mgllan_skill_01_buff_02', dur: duration });
             }
           }
-          battle.fx('coldWind', { x: unit.x, y: unit.y, id: unit.id, n: done.size });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no generic gust: the game draws no pulse effect (the binds'
+          // mgllan_skill_01_buff_02 above, the mode's mgllan_skill_01_buff while S1 runs); kept for its `n`
+          battle.fx('coldWind', { x: unit.x, y: unit.y, id: unit.id, n: done.size, nofx: true });
         }, { owner: unit });
       },
     };

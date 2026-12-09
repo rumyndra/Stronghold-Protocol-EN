@@ -84,7 +84,7 @@ function ItemCard({ id, item, rec, selected = false, option = false, onPick }) {
       <${UnitThumb} kind="item" id=${id} size="md" showTier=${false} />
     </span>
     <span class="eqr__meta">
-      <span class="eqr__chips">${tier ? html`<${TierChip} tier=${tier} golden=${!!rec?.isGolden} size="sm" />` : null}
+      <span class="eqr__chips">${tier ? html`<${TierChip} tier=${tier} size="sm" />` : null}
         ${rec?.isGolden ? html`<span class="eqr__elite">${t('进阶')}</span>` : null}</span>
       <b class="eqr__name">${rec?.name || item?.name || id}</b>
     </span>

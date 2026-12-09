@@ -96,8 +96,13 @@ export default {
       if (glass.stun > 0) for (const e of victims) battle.applyStatus(e, 'stun', { duration: glass.stun, source: lin });
       for (const e of victims) {
         if (e.alive && glass.atkScale > 0) battle.dealDamage(lin, e, { amount: lin.s.atk * glass.atkScale, type: 'arts', tags: ['talent', 'lin:glass'] });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) her talent's (passive) hit lin_passive_hit_01 on
+        // each enemy the break strikes
+        if (e.alive) battle.fx('ofx', { x: e.x, y: e.y, id: lin.id, on: e.id, name: 'lin_passive_hit_01' });
       }
-      battle.fx('aoe', { x: holder.x, y: holder.y, radius: 1.5, id: lin.id, skill: 'lin:glass' });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the break: her talent's (passive) range effect
+      // lin_passive_range_01 (a ground effect) at the holder, instead of the generic 'aoe'
+      battle.fx('ofx', { x: holder.x, y: holder.y, id: lin.id, at: 'spot', name: 'lin_passive_range_01' });
     };
     /** Break `holder`'s 琉璃璧; it grows back `interval` s later (an S2 copy only while 荫庇 still covers it), or at once. */
     const shatter = (battle, lin, holder, now = false) => {
@@ -168,7 +173,8 @@ export default {
           onStart({ battle, unit }) { // the threshold ×talent_scale: a standing 琉璃璧 grows to it
             const g = unit.findBuff(GLASS_KEY);
             if (g) { g.shield = thresholdOf(unit, unit); unit.markDirty(); }
-            battle.fx('aoe', { x: unit.x, y: unit.y, radius: 2, id: unit.id, skill: 'lin:s3' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no 'aoe' at the start: S3's own effects
+            // (skchr_lin_3 buff lin_skill_03_buff_01 with lin_skill_03_buff_02 / _range_02) play
           },
           onAttack({ battle, unit, targets }) { // a knock-out by this attack: break and raise again, once per attack
             if (!(targets || []).some((t) => t && t.side === 'enemy' && !t.alive)) return;

@@ -25,8 +25,8 @@
 // screen is complete before data is generated. Rounds: solo 标准 = 9, everything else 14 (+R15
 // hidden core on 险境+), per research 00-INDEX §2. Battlefield pool (`modes[].stages`): 标准 always
 // plays 战场#01, 险境 draws one of 8, 绝境 / 终极 one of 7 (m01 excluded).
-// Official versions (DESIGN §35.23, M1; versions.js): with welcome.versions the top bar shows the version chip (ui/
-// versionPicker.js VersionSwitch — this browser's choice, its data loaded and checked by content.js), the title names a
+// Official versions (DESIGN §35.23, M1; versions.js): the top bar's version chip is gone [CUSTOM 2026-11-20: the version is
+// chosen in the room's pill menu]; the lobby shows the server's default version, the title names a
 // version other than 第二期下半, 选择模拟协议 offers the difficulties of the version shown (its config's modes: 第一期 and
 // 第二期上半 have no 终极; the remembered difficulty, when it is not offered, shows as the server's fallback — the highest
 // offered below it — and stays remembered until the player picks one; the cards wait while the version loads), 创建同盟 /
@@ -38,21 +38,20 @@ import { TestMark } from '../ui/testConsole.js';
 import { ResumeMatchButton } from '../ui/resumeMatch.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, ROOM_CODE_LEN, MAX_SEATS, MAX_SPECTATORS, modeIdFor, ERR } from '../../../shared/constants.js';
-import { html, confirmDialog, Button, Icon, MicroLabel, Modal, PingPill, Spinner, DifficultyIcon, TextField } from '../ui/components.js';
+import { html, confirmDialog, Button, Icon, MicroLabel, Modal, PingPill, PlayersPill, Spinner, DifficultyIcon, TextField, Tooltip } from '../ui/components.js';
 import { Sprite, Img } from '../ui/gameComponents.js';
 import { uiUrl } from '../ui/assetUrls.js';
 import { peekStatsRecords, trophyMedalOf, aggregateStats, recordsOfSeason } from '../ui/stats.js';
 import { levelProgress, levelOf } from './settle.js';
 import { OwnBackdrop, LobbyScene, LobbyMediaButton } from '../ui/lobbyMedia.js';
 import { toast, toastError } from '../ui/toasts.js';
-import { GuideButton, openGuide } from '../ui/guide.js';
 import { RadarScene, CreateArt, JoinArt } from '../ui/allyArt.js';
 import { ProtocolScene } from '../ui/protocolScene.js';
 import { AchievementDialog, useStatsOpen } from './stats.js';
 import { SweepReport } from './sweep.js';
 import { Emblem } from './title.js';
 import { SettingsButton } from '../ui/settings.js';
-import { PwaInstallButton, detectFeatures, useMediaQuery, SHORT_SCREEN_QUERY } from '../ui/device.js';
+import { detectFeatures, useMediaQuery, SHORT_SCREEN_QUERY, fullscreen, useFullscreen } from '../ui/device.js';
 import { LoadoutButton } from './loadout.js';
 import { net, identity } from '../net.js';
 import { store, useStore, shallowEqual, loadPref, savePref } from '../store.js';
@@ -60,7 +59,6 @@ import { data, getConfig, getMode, getStage, useData } from '../data.js';
 import { t, tc, N_ } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
 import { NoticesButton } from '../ui/notices.js';
-import { VersionSwitch } from '../ui/versionPicker.js';
 import { contentSet, retryContentSet } from '../content.js';
 import { DEFAULT_VERSION, lobbyVersion, offeredDifficulties, fallbackDifficulty, seasonOf, soloTimedOf, soloTimeMsgid, versionLabel } from '../versions.js';
 
@@ -356,8 +354,10 @@ export function HubEntry({ card, onOpen, timePoint = null, timeShort = null }) {
     : card.pointShort
       ? html`<span class="hub-entry__long">${t(card.points[0], card.pointParams)}</span><span class="hub-entry__short">${t(card.pointShort, card.pointParams)}</span>`
       : t(card.points[0], card.pointParams);
-  return html`<div class="hub-entry-wrap">
-    <span class="hub-entry__group"><${Icon} name=${card.icon} />${line}</span>
+  // [CUSTOM 2026-11-22] (owner: "remove the small text above the solo simulation button and the one above team simulation
+  // button, and move them close together to the right") the line now only titles the entry (its tooltip keeps the card's
+  // description); the two entries sit side by side at the right
+  return html`<div class="hub-entry-wrap" title=${typeof line === 'string' ? line : undefined}>
     <button type="button" class=${`mode-card hub-entry hub-entry--${card.id}`} data-mode=${card.id} onClick=${() => onOpen(card.id)}
         title=${t(card.desc, card.params)}>
       <span class="hub-entry__icon" aria-hidden="true"><${Icon} name=${card.icon} /></span>
@@ -613,7 +613,6 @@ export function AllianceSelect({ onClose, onCreate, difficulty = 'FUNNY', code, 
       <div class="proto-body ally-body">
         <section class="ally-stage">
           <${RadarScene} />
-          <button type="button" class="ally-guide" onClick=${() => openGuide(0)}><span class="ally-guide__icon"><${Icon} name="book" /></span>${t('玩法说明')}</button>
         </section>
         <section class="ally-side">
           <button type="button" class="ally-card ally-card--create ally-create" data-testid="alliance-create" data-difficulty=${difficulty}
@@ -654,6 +653,21 @@ export function AllianceSelect({ onClose, onCreate, difficulty = 'FUNNY', code, 
 }
 
 /** Lobby screen component. */
+/**
+ * [CUSTOM 2026-11-20] The lobby's fullscreen toggle (beside ⚙): the title's 开始 enters fullscreen, and after an alt-tab (or
+ * Esc) leaves it this brings it back — or leaves it again. Hidden where the browser has no fullscreen.
+ */
+export function LobbyFullscreenButton({ placement = 'bottom' }) {
+  const on = useFullscreen();
+  const [ok] = useState(() => fullscreen.supported());
+  if (!ok) return null;
+  const label = on ? t('退出全屏') : t('全屏');
+  return html`<${Tooltip} text=${label} placement=${placement}>
+      <${Button} variant="secondary" size="sm" square=${true} icon=${on ? 'collapse' : 'expand'} class="lobby-fs" data-testid="lobby-fullscreen"
+        aria-pressed=${on ? 'true' : 'false'} onClick=${() => fullscreen.toggle()} aria-label=${label} />
+    <//>`;
+}
+
 export function LobbyScreen() {
   const conn = useStore((s) => s.connection, shallowEqual);
   useData('config', 'assets');
@@ -755,20 +769,24 @@ export function LobbyScreen() {
       <div class="topbar__left">
         <${Button} variant="ghost" size="sm" icon="chevronLeft" onClick=${backToTitle} title=${t('返回标题')}>${t('返回')}<//>
         <${PingPill} ms=${conn.ping} online=${online} />
-        <span class="topbar__sep" aria-hidden="true"></span>
+        <${PlayersPill} n=${conn.players} online=${online} />
         <div class="topbar__tools">
           <${NoticesButton} />
-          <${SettingsButton} class="lobby-settings" variant="secondary" square=${true} />
-          <${GuideButton} class="lobby-guide" variant="secondary" square=${true} />
-          <${LobbyMediaButton} />
-          <${PwaInstallButton} class="lobby-pwa" square=${true} />
+          ${/* [CUSTOM 2026-11-22] (owner: "remove the add to home page button") no 添加到桌面 here */ ''}
         </div>
       </div>
       <div class="topbar__right">
-        <${VersionSwitch} />
         <${ResumeMatchButton} />
       </div>
     </header>
+
+    ${/* [CUSTOM 2026-11-22] (owner: "move the three buttons to bottom left of the page") 设置 / 大厅背景与音乐 / 全屏 at the
+      bottom-left corner, their tooltips above them */ ''}
+    <div class="hub-tools topbar__tools">
+      <${SettingsButton} class="lobby-settings" variant="secondary" square=${true} placement="top" />
+      <${LobbyMediaButton} placement="top" />
+      <${LobbyFullscreenButton} placement="top" />
+    </div>
 
     <main class="hub-stage">
       <${HubTitle} />

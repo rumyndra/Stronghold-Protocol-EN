@@ -25,6 +25,7 @@
 import { loadoutOptions, checkLoadout, checkLoadoutOps, resolveLoadout, MODULE_NONE, LOADOUT_LIMITS } from '../../../shared/protocol.js';
 import { isPotential, isCultivate, POTENTIAL_DEFAULT, CULTIVATE_DEFAULT } from '../../../shared/potential.js';
 import { t, N_ } from '../../../shared/i18n.js';
+import { foldSearch } from '../../../shared/searchFold.js';
 
 export { MODULE_NONE };
 
@@ -497,7 +498,8 @@ function opsVisibleChange(ops, charId, potentialCounts) {
  */
 
 export function filterRoster(roster, f = {}, entries = {}, getChess = () => null, getBond = () => null, ops = null, potentialCounts = null) {
-  const q = String(f.query || '').trim().toLowerCase();
+  // ([CUSTOM 2026-12-05] both sides folded: 'aegir' finds Ægir — shared/searchFold.js)
+  const q = foldSearch(String(f.query || '').trim());
   return roster.filter((c) => {
     if (f.tier && c.tier !== f.tier) return false;
     if (f.prof && c.profession !== f.prof) return false;
@@ -508,8 +510,8 @@ export function filterRoster(roster, f = {}, entries = {}, getChess = () => null
     }
     if (q) {
       const hay = [c.name, c.appellation, c.subProfessionName, t(PROF_NAME[c.profession]), ...(c.bonds || []).map((b) => getBond(b)?.name)]
-        .filter(Boolean).join(' ').toLowerCase();
-      if (!hay.includes(q)) return false;
+        .filter(Boolean).join(' ');
+      if (!foldSearch(hay).includes(q)) return false;
     }
     return true;
   });
@@ -598,7 +600,9 @@ export function skillTags(rec) {
     init: passive ? null : Number.isFinite(rec.initSp) ? rec.initSp : 0,
     cost: passive ? null : Number.isFinite(rec.spCost) ? rec.spCost : 0,
     duration,
-    charges: Number(rec.maxChargeTime) > 1 ? Number(rec.maxChargeTime) : null,
+    // [CUSTOM 2026-11-27] (owner: "they are different from skills that can stack. charged is its own definition") a 蓄力
+    // skill (its text names the term ba.charged) stores 2× SP, not casts: no 充能 N tag
+    charges: Number(rec.maxChargeTime) > 1 && !/ba\.charged/.test(String(rec.descRaw ?? '')) ? Number(rec.maxChargeTime) : null,
     passive,
   };
 }

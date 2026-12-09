@@ -91,7 +91,8 @@ export function foldCamera(s) {
   if (!s || !s.ownPrep || s.pen || s.busy) return null;
   const want = prepCameraFor(s.pub, s.myId, !!s.folded);
   const cur = s.current;
-  if (cur && cur.kind === want.kind && (cur.opts?.shop !== false) === want.opts.shop) return null;
+  // (a deploy's fold camera — opts.deploy, no corner band — is no hand-made fold: it gives way to the player's own)
+  if (cur && cur.kind === want.kind && (cur.opts?.shop !== false) === want.opts.shop && !cur.opts?.deploy) return null;
   return want;
 }
 
@@ -105,12 +106,14 @@ export function foldCamera(s) {
  * Unlike a hand-made fold this one never waits for the interaction to end — it zooms as the piece is picked up. It is
  * derived from the interaction state and never writes the player's 收起/展开 state. `enabled` omitted stays on (callers
  * and the default of 设置「部署时收起商店」). Only an explicit false turns the temporary fold off. [ASSUMED] that label.
- * @param {{ ownPrep?: boolean, editable?: boolean, pen?: boolean, drag?: boolean, facing?: boolean, enabled?: boolean }|null|undefined} o
+ * @param {{ ownPrep?: boolean, editable?: boolean, pen?: boolean, drag?: boolean, facing?: boolean, select?: boolean, enabled?: boolean }|null|undefined} o
  * @returns {boolean}
  */
 export function deployFoldsShop(o) {
   if (!o || o.enabled === false) return false;
-  return !!o.ownPrep && !!o.editable && !o.pen && (!!o.drag || !!o.facing);
+  // [CUSTOM] (owner's report 2026-11-19, the official recording) a tapped own piece (`select`: the game's
+  // AutoChessHighlightState, its 出售 menu up) folds the shop as well
+  return !!o.ownPrep && !!o.editable && !o.pen && (!!o.drag || !!o.facing || !!o.select);
 }
 
 /**
@@ -150,16 +153,32 @@ export function deployZoomRemember(step, frame) {
  * the setting off mid-drag cannot leave the camera zoomed. A hand-made fold while the setting is off and no deploy
  * zoom is in effect still defers (`busy`).
  * @param {{ pub: any, myId: string|null, deployFold?: boolean, releaseDeploy?: boolean, folded: boolean,
- *   ownPrep: boolean, pen?: boolean, busy?: boolean,
- *   current?: { kind: string, opts?: { shop?: boolean } }|null }|null|undefined} s
+ *   ownPrep: boolean, pen?: boolean, busy?: boolean, focusUid?: number|string|null,
+ *   current?: { kind: string, opts?: { shop?: boolean, focusUid?: number|string } }|null }|null|undefined} s
  * @returns {{ kind: 'prep'|'bossPrep', opts: object }|null}
  */
 export function prepDeployCamera(s) {
   if (!s) return null;
+  // [CUSTOM] (decompiled AutoChessCameraPlugin._RefreshPositionInNoBattleState, 2026-11-19) while an own piece is
+  // selected (AutoChessDummyManager.activeCharacter, set by AutoChessHighlightState) the game frames it: its
+  // CUSTOM_CHARACTER camera puts the rig at the piece's (x, y) and keeps the rig's height — `focusUid` (the view resolves
+  // the piece's position, render/projection.js presetCamera `focus`); the selection ending gives the plain camera back
+  const focus = s.focusUid ?? null;
+  const cur = s.current;
+  const sameFocus = (cur?.opts?.focusUid ?? null) === focus;
   if (s.deployFold) {
     const want = prepCameraFor(s.pub, s.myId, true);
-    const cur = s.current;
-    if (cur && cur.kind === want.kind && cur.opts?.shop === false) return null;
+    if (focus != null) want.opts.focusUid = focus;
+    // [CUSTOM 2026-11-20] (owner: "The camera is wrong during dragging") a deploy's fold is the game's collapsed camera
+    // as it is: the operator card docks over the corner buttons meanwhile, so their band no longer pans the board up
+    want.opts.deploy = true;
+    if (cur && cur.kind === want.kind && cur.opts?.shop === false && cur.opts?.deploy === true && sameFocus) return null;
+    return want;
+  }
+  if (s.ownPrep && !s.pen && (focus != null || !sameFocus)) {
+    const want = prepCameraFor(s.pub, s.myId, !!s.folded);
+    if (focus != null) want.opts.focusUid = focus;
+    if (cur && cur.kind === want.kind && (cur.opts?.shop !== false) === want.opts.shop && !cur.opts?.deploy && sameFocus) return null;
     return want;
   }
   return foldCamera({

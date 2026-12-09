@@ -4,15 +4,18 @@
 // interfere (injected kits are honoured, unlike content 'none'); allies are
 // synthetic (t_wall: blocks, never attacks; t_gun / t_mage: instant long-range phys / arts; t_blade: melee).
 
+import { DEATH_EYE_SFX } from '../../server/sim/content/enemies/element.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
-import { grantHitShield } from '../../server/sim/content/enemies/helpers.js';
+import { grantHitShield, elem as elemOf } from '../../server/sim/content/enemies/helpers.js';
 import { spawnYanyou } from '../../server/sim/content/tokens.js';
 import { attackWindup } from '../../server/sim/ai.js';
+import { animOf, flagsOf } from '../../server/sim/snapshot.js';
+import { ANIM, UF } from '../../shared/constants.js';
 
 const E = JSON.parse(fs.readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
 const W = JSON.parse(fs.readFileSync(new URL('../../data/waves.json', import.meta.url), 'utf8'));
@@ -63,8 +66,10 @@ test('every enemy key is authored (enemies.js / bosses.js) or listed as stats-on
     const n = (KITS[k] ? 1 : 0) + (BOSS_KITS[k] ? 1 : 0) + (STATS_ONLY[k] ? 1 : 0);
     assert.equal(n, 1, `${k} ${E[k].name}`);
   }
-  for (const k of [...Object.keys(KITS), ...Object.keys(BOSS_KITS), ...Object.keys(STATS_ONLY)]) assert.ok(E[k], `unknown key ${k}`);
+  // [CUSTOM] (2026-11-05) 子代 / 黄金回响: trap tokens of the boss kits with an inline def (bosses.js OFFSPRING_DEF / GOLDEN_ECHO_DEF)
+  for (const k of [...Object.keys(KITS), ...Object.keys(BOSS_KITS), ...Object.keys(STATS_ONLY)]) if (!INLINE_DEF.has(k)) assert.ok(E[k], `unknown key ${k}`);
 });
+const INLINE_DEF = new Set([bossesMod.OFFSPRING_KEY, bossesMod.GOLDEN_ECHO_KEY]);
 
 test('stats-only enemies attach no ability and fight with their data stats', () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
@@ -85,6 +90,7 @@ test('沉默: exactly the abilities whose handbook line is SILENCE-flagged can b
   const h = arena();
   h.step();
   for (const key of [...Object.keys(KITS), ...Object.keys(BOSS_KITS)]) {
+    if (INLINE_DEF.has(key)) continue;   // no handbook line (inline defs)
     const e = put(h, key, [10, 7]);
     const data = E[key].abilities.some((a) => a.format === 'SILENCE') || SILENCE_BY_TEMPLATE.has(key);
     const kit = !!(e.mem.ab && e.mem.ab.list.some((a) => a && (a.sil || a.silAware)));
@@ -170,6 +176,23 @@ test(`${nm('enemy_10034_cnvsax')}: never attacks while stealthed; once blocked i
   assert.ok(e.stats.attacks > 0);
   assert.ok(w.elem.burn > 0, '狂欢式演奏 burns its target (the blocker)');
 });
+
+// [CUSTOM 2026-12-02] (owner: "The festival jazz musician enemy does a kick first before his fire skill. Fix") the cast
+// of 狂欢式演奏 / 死亡之眼 carries no attack-turn clip (the client swung the Attack clip — his kick — before the channel); the
+// channel is drawn in the model's skill clip
+for (const [key, sk, put0] of [['enemy_10034_cnvsax', 'fire', [10, 5]], ['enemy_1275_dwlock_2', 'DeathEye', [10, 7]]]) {
+  test(`${nm(key)}: its channel's cast swings no Attack clip; the channel plays its skill clip`, () => {
+    const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
+    h.step();
+    const e = put(h, key, put0);
+    h.runUntil(() => casts(e, sk) > 0, 40);
+    const c = h.eventsOf('cast').filter((v) => v[1] === e.id).at(-1);
+    assert.ok(c, 'a cast');
+    assert.equal(c[4], undefined, 'no attack-turn clip');
+    h.run(0.3);
+    assert.equal(animOf(e, h.b.time), ANIM.SKILL);
+  });
+}
 
 test(`${nm('enemy_10034_cnvsax')}: revealed (反隐) and not blocked it makes no normal attack and walks on — 反击模式 "仅进行阻挡攻击"`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }] });
@@ -321,7 +344,7 @@ test('频次 器物: hits = data × hpMul / supplyHpMul (补给线\'s share out,
   const parent = put(h, 'enemy_1199_sfjin', [10, 9], { mods });
   approx(parent.s.maxHp, E.enemy_1199_sfjin.stats.maxHp * 2.239488, 1e-9, '身观 itself takes 补给线');
   h.b.kill(parent, null);
-  h.step();
+  h.run(0.75);   // DeadSpawn: SummonEnemiesFollowMyRoute random delay ≤ 0.7 s
   const child = h.enemies().find((e) => e.defId === 'enemy_1200_msfjin' && e !== jin);
   assert.ok(child, '身观 leaves its 青铜镜');
   assert.equal(child.s.maxHp, 62);
@@ -344,7 +367,8 @@ for (const key of ['enemy_1200_msfjin', 'enemy_1204_msfhu', 'enemy_1288_duskls']
     h.step();
     const e = put(h, key, [10, 7]);
     const g = h.unit('t_mage');
-    if (/duskls/.test(key)) { killed(h, e, g); assert.ok(e.alive, 'ember'); h.run(HUSK_REBIRTH + 0.05); }
+    // ([CUSTOM 2026-12-06] past its BornAnim too: 1 s standing 无敌 after the 重生 — custom-ember-revive.test.js)
+    if (/duskls/.test(key)) { killed(h, e, g); assert.ok(e.alive, 'ember'); h.run(HUSK_REBIRTH + EMBER_BORN + 0.05); }
     const hits = e.s.maxHp;
     assert.ok(hits > 1 && hits <= 30);
     let n = 0;
@@ -383,11 +407,16 @@ for (const [key, n] of Object.entries(DEATH_SPAWN)) {
     h.run(1);
     killed(h, e, null);
     const child = E[key].talents.bbStr['DeadSpawn.enemy_key'];
+    assert.equal(alive(h, child).length, 0, 'SummonEnemiesFollowMyRoute _useRandomDelay: up to 0.7 s late');
+    h.run(0.75);
     const kids = alive(h, child);
     assert.equal(kids.length, n);
     assert.equal(kids[0].s.maxHp, E[child].stats.maxHp);
     h.run(3);
     assert.ok(kids[0].x < 7, 'the children walk on');
+    // [CUSTOM 2026-12-02] (owner: "Is the grindstone enemy using a fallback death effect when he spawns totems upon death?")
+    // no generic 'summon' burst: the game's own death effect of the dying one is all there is (render/ofx enemyDeath)
+    assert.ok(!h.eventsOf('fx').some((f) => f[1] === 'summon'), 'no generic summon fx');
   });
 }
 
@@ -413,6 +442,7 @@ for (const key of ['enemy_1207_sfji', 'enemy_1207_sfji_2']) {
     assert.ok(h.b.time - tLast < e.s.interval / 2);
     const child = E[key].talents.bbStr['DeadSpawn.enemy_key'];
     killed(h, e, null);
+    h.run(0.75);   // enemy_dead_spawn[sfji]: random delay ≤ 0.7 s
     assert.equal(alive(h, child).length, 1, 'no blade left: still one 矛头');
     // killed after two attacks: the two unspent blades; untouched: all four
     const h2 = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
@@ -420,11 +450,13 @@ for (const key of ['enemy_1207_sfji', 'enemy_1207_sfji_2']) {
     const e2 = put(h2, key, [9, 5]);
     h2.runUntil(() => e2.stats.attacks >= 2, 20);
     killed(h2, e2, null);
+    h2.run(0.75);
     assert.equal(alive(h2, child).length, cnt + tb(key, 'DeadSpawn.cnt_add') * 2);
     const h3 = arena();
     h3.step();
     const e3 = put(h3, key, [10, 7]);
     killed(h3, e3, null);
+    h3.run(0.75);
     assert.equal(alive(h3, child).length, cnt);
   });
 }
@@ -437,10 +469,12 @@ for (const key of ['enemy_1209_sfden', 'enemy_1209_sfden_2']) {
     h.step();
     put(h, key, [10, 7]);
     const o = put(h, 'enemy_1007_slime', [10, 6]);
+    const far = put(h, 'enemy_1007_slime', [8, 7]);
     const s = skb(key, 'InvisibleShield');
     assert.equal(tb(key, 'InvisibleShield.duration'), 3);
     h.run(s.initCooldown + 0.1);
     assert.ok(o.s.flags.stealth);
+    assert.ok(!far.s.flags.stealth, 'AuraInvisible r 1.0: 2 away is outside');
     h.run(3 - 0.3);
     assert.ok(o.s.flags.stealth, 'still veiled at 2.8 s');
     h.run(0.4);
@@ -469,7 +503,6 @@ for (const key of ['enemy_1203_sfhu', 'enemy_1203_sfhu_2']) {
     const atk = e.s.atk;
     const taken0 = new Map(h.allies().map((u) => [u, u.stats.taken]));
     killed(h, e, null);
-    assert.equal(alive(h, E[key].talents.bbStr['DeadSpawn.enemy_key']).length, tb(key, 'DeadSpawn.cnt'));
     const g = h.unit('t_gun'), w = h.unit('t_wall'), w2 = h.unit('t_wall2');
     approx(g.stats.taken - taken0.get(g), atk, 1e-6, '1.0 away: blasted');
     assert.equal(w2.stats.taken - taken0.get(w2), 0, '2.0 away: outside 1.25');
@@ -477,14 +510,20 @@ for (const key of ['enemy_1203_sfhu', 'enemy_1203_sfhu_2']) {
     approx(g.s.aspd, 100 + tb(key, 'DeadBoom.attack_speed'));
     assert.equal(w.s.aspd, 100);
     h.run(tb(key, 'DeadBoom.duration') - 0.5);
+    // DeadSpawn: each 茶器 up to 0.7 s late (SummonEnemiesFollowMyRoute _useRandomDelay)
+    assert.equal(h.enemies().filter((o) => o.defId === E[key].talents.bbStr['DeadSpawn.enemy_key']).length, tb(key, 'DeadSpawn.cnt'));
     approx(g.s.aspd, 100 + tb(key, 'DeadBoom.attack_speed'), 1e-6, 'one layer for 15 s');
     h.run(1);
     assert.equal(g.s.aspd, 100);
   });
 }
 
+// [CUSTOM 2026-12-06] (owner: "dublinn flamechaser soldier … supposed to be stationary during it") the ember's BornAnim
+// (EMBER_BORN s standing 无敌 after the 重生) and its way back, a 重生 of its Revive clip (EMBER_RISE)
+const EMBER_BORN = 1;
+const EMBER_RISE = { enemy_1288_duskls: 1, enemy_1288_duskls_2: 1, enemy_1292_duskld: 1.2 };
 for (const key of ['enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskld']) {
-  test(`${nm(key)}: knocked out ⇒ ${HUSK_REBIRTH} s 重生, then a walking, disarmed, 隐匿 ember needing ${tb(key, 'Revive[Trigger].prop_max_hp')} hits; full HP again ${tb(key, 'Revive[Trigger].interval')} s later`, () => {
+  test(`${nm(key)}: knocked out ⇒ ${HUSK_REBIRTH} s 重生 + ${EMBER_BORN} s standing, then a walking, disarmed, 隐匿 ember needing ${tb(key, 'Revive[Trigger].prop_max_hp')} hits; full HP again ${tb(key, 'Revive[Trigger].interval')} s (+ its ${EMBER_RISE[key]} s 重生 back) later`, () => {
     const h = arena({ units: [{ chessId: 't_gun', row: 12, col: 3 }] });
     h.step();
     const e = put(h, key, [10, 7]);
@@ -494,15 +533,19 @@ for (const key of ['enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskl
     assert.equal(e.s.maxHp, tb(key, 'Revive[Trigger].prop_max_hp'));
     assert.ok(e.s.flags.invulnerable && e.s.flags.unblockable && e.s.flags.noMove, '重生');
     h.run(HUSK_REBIRTH + 0.05);
+    assert.ok(e.s.flags.invulnerable && e.s.flags.noMove && !e.s.flags.untargetable, 'its BornAnim: 无敌, standing, selectable');
+    h.run(EMBER_BORN);
     assert.ok(e.s.flags.stealth && e.s.flags.disarm && e.profile.noAttack, '余烬: 隐匿, 缴械');
     assert.ok(!e.s.flags.unblockable && !e.s.flags.noMove, 'blockable, walks');
-    h.run(tb(key, 'Revive[Trigger].interval'));
+    h.run(tb(key, 'Revive[Trigger].interval') - EMBER_BORN);
+    assert.ok(e.s.flags.noMove && e.s.flags.invulnerable && e.s.flags.untargetable, 'its 重生 back: standing');
+    h.run(EMBER_RISE[key]);
     assert.equal(e.s.maxHp, max);
     assert.equal(e.hp, max);
     assert.ok(!e.s.flags.stealth);
     // an ember hit N times dies for good
     killed(h, e, null);
-    h.run(HUSK_REBIRTH + 0.05);
+    h.run(HUSK_REBIRTH + EMBER_BORN + 0.05);
     for (let i = 0; i < tb(key, 'Revive[Trigger].prop_max_hp'); i++) h.b.dealDamage(null, e, { amount: 1, type: 'arts' });
     assert.ok(!e.alive);
   });
@@ -619,7 +662,13 @@ for (const key of ['enemy_1161_tidmag', 'enemy_1161_tidmag_2', 'enemy_1162_magmo
     const ratio = tb(key, 'EpDamage.attack@ep_damage_ratio');
     approx(h.unit('t_wall2').elem[EROSION], e.s.atk * ratio);
     assert.equal(h.unit('t_wall3').stats.taken, 0, 'two tiles away: not hit');
-    if (key === 'enemy_1162_magmot') { killed(h, e, null); assert.equal(alive(h, 'enemy_1161_tidmag').length, 1); }
+    if (key === 'enemy_1162_magmot') {
+      killed(h, e, null);
+      // magmot_deathrattle blackboard delay 0.8 s
+      assert.equal(alive(h, 'enemy_1161_tidmag').length, 0);
+      h.run(0.85);
+      assert.equal(alive(h, 'enemy_1161_tidmag').length, 1);
+    }
   });
 }
 
@@ -648,20 +697,90 @@ test(`${nm('enemy_1275_dwlock_2')}: apoptosis on hit; DeathEye channels arts dam
   assert.ok(h.b.time >= s.initCooldown - 1e-6);
   h.run(s.bb.hit_duration + 1);
   assert.ok(h.eventsOf('fx').some((f) => f[1] === 'beam' && f[4].kind === 'deathEye'));
+  // [CUSTOM] (owner's report 2026-11-15) the game's effects and sounds: cast, each tick, the burst (render/ofx deathEye)
+  const fx = h.eventsOf('fx').filter((f) => f[1] === 'beam' && /^deathEye/.test(f[4].kind));
+  assert.equal(fx.find((f) => f[4].kind === 'deathEye')[4].sfx, DEATH_EYE_SFX.cast);
+  assert.equal(fx.filter((f) => f[4].kind === 'deathEyeTick').length, s.bb.hit_duration);
+  assert.ok(fx.some((f) => f[4].kind === 'deathEyeEnd' && f[4].burst === 1 && f[4].sfx === DEATH_EYE_SFX.burst));
+  assert.ok(!h.eventsOf('fx').some((f) => f[1] === 'explode' && f[4]?.kind === 'apoptosis'), 'no generic blast');
   const w2 = h.unit('t_wall2');
   assert.ok(w2.elem.apoptosis >= e.s.atk * s.bb.ep_damage_ratio - 1e-6 || w2.findBuff('apoptosisBurst'));
 });
 
+// [CUSTOM 2026-12-02] (owner: "stays stationary for a long time. However on client side … keeps attacking and walking like
+// normal") he stands through 死亡之眼 in his skill clip, and walks on once it ends
+test(`${nm('enemy_1275_dwlock_2')}: 死亡之眼 — stands still, drawn in its skill clip, for the whole channel`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 4 }] });
+  h.step();
+  const e = put(h, 'enemy_1275_dwlock_2', [9, 6], { move: true });
+  const s = skb('enemy_1275_dwlock_2', 'DeathEye');
+  h.runUntil(() => casts(e, 'DeathEye') > 0, s.initCooldown + 2 * e.s.interval + 1);
+  h.run(0.2);
+  const x0 = e.x, y0 = e.y, until = h.b.time + s.bb.hit_duration - 0.6;
+  let swings = 0;
+  while (h.b.time < until) {
+    h.run(0.25);
+    assert.equal(animOf(e, h.b.time), ANIM.SKILL, `skill clip at ${h.b.time.toFixed(2)}`);
+    assert.ok(!e.moving, 'not walking');
+    if (e.swing) swings++;
+  }
+  assert.ok(Math.hypot(e.x - x0, e.y - y0) < 1e-6, 'stood still');
+  assert.equal(swings, 0, 'no normal attack');
+  h.run(1.2);
+  assert.notEqual(animOf(e, h.b.time), ANIM.SKILL, 'the skill clip ends with the channel');
+});
+
 for (const key of ['enemy_1439_dslntf', 'enemy_1439_dslntf_2']) {
-  test(`${nm(key)}: first damage ⇒ combat state (move ×${tb(key, '0.move_speed')}) and a neural pulse around it every s`, () => {
+  test(`${nm(key)}: first damage ⇒ combat state (move ×(1 + ${tb(key, '0.move_speed')}), MULTIPLIER) and a neural pulse around it every s`, () => {
     const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
     h.step();
     const e = put(h, key, [10, 7], { move: true });
     const v0 = e.s.moveSpeed;
     h.b.dealDamage(null, e, { amount: 1, type: 'true' });
-    approx(e.s.moveSpeed, v0 * tb(key, '0.move_speed'));
+    approx(e.s.moveSpeed, v0 * (1 + tb(key, '0.move_speed')));
     h.run(1.05);
     approx(h.unit('t_wall').elem.neural, e.s.atk * tb(key, '1.ep_damage_ratio'), 1e-6);
+  });
+
+  // [CUSTOM 2026-11-27] (owner: "Nucleic maleficent needs audit")
+  test(`${nm(key)}: "初始状态下不进行攻击" — its blocker is safe until it is hurt; a 流失 is no 受到伤害; the combat state is mode "1" (form fx) and wears the aura's ripple (dslntf_tr_1[aura_effect])`, () => {
+    const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
+    h.step();
+    const e = put(h, key, [10, 5]);
+    const w = h.unit('t_wall');
+    h.run(10);
+    assert.equal(e.stats.attacks, 0, 'no attack in its initial state');
+    assert.equal(w.stats.taken, 0);
+    h.b.dealHPLose({ target: e, amount: 1 });
+    assert.equal(e.findBuff('ab:combat'), null, 'a 流失 does not start the combat state');
+    assert.equal(e.profile.noAttack, true);
+    h.b.dealDamage(null, e, { amount: 1, type: 'true' });
+    assert.ok(e.findBuff('ab:combat'));
+    const f = h.eventsOf('fx').find((x) => x[1] === 'nucleusCombat');
+    assert.ok(f && f[4].id === e.id && f[4].form === '1' && f[4].nofx === true, 'form "1": the battle prefab mode of its combat state');
+    assert.ok(h.runUntil(() => e.stats.attacks >= 1, 10), 'it attacks once in the combat state');
+    assert.ok(w.stats.taken > 0);
+    h.run(1.05);
+    // [CUSTOM 2026-11-28] (owner: "nucleic maleficient's ripple effect is supposed to be from himself … not on operators
+    // taking damage") the aura's ripple is worn by the enemy itself; the units it reaches carry none
+    const own = e.findBuff('ab:nucleusAura');
+    assert.ok(own && own.official === 'dslntf_tr_1[aura_effect]');
+    assert.ok(h.eventsOf('tfx').some((x) => x[1] === e.id && x[2] === 'dslntf_tr_1[aura_effect]' && x[3] > 0 && x[5] == null), 'on itself (no other source)');
+    assert.ok(!h.eventsOf('tfx').some((x) => x[1] === w.id && x[2] === 'dslntf_tr_1[aura_effect]'), 'none on the operator it hurts');
+    assert.ok(w.elem.neural > 0, 'the pulse still lands');
+  });
+
+  // [CUSTOM 2026-11-27] the client side of that form: mode 1's clips (all on its skeleton) and a silent fx kind
+  test(`${nm(key)}: render FORMS '1' = Skill_Begin → Skill_Idle / Skill_Move / Skill_Attack, clips its skeleton has`, async () => {
+    const { FORMS } = await import('../../public/js/render/units.js');
+    const { FX_KINDS } = await import('../../public/js/render/fx.js');
+    const A = JSON.parse(fs.readFileSync(new URL('../../data/assets.json', import.meta.url), 'utf8'));
+    const f = FORMS[E[key].spine]?.['1'];
+    assert.ok(f, 'a clip set for form 1');
+    const clips = Object.keys(A.enemies[E[key].spine].spine.animations);
+    for (const c of [f.change, f.roles.idle, f.roles.move.loop, f.roles.attack.loop, f.roles.die]) assert.ok(clips.includes(c), c);
+    assert.equal(f.change, 'Skill_Begin');
+    assert.equal(FX_KINDS.nucleusCombat?.a, 'none');
   });
 }
 
@@ -719,6 +838,8 @@ test(`${nm('enemy_10067_ftsjc')} + ${nm('enemy_10065_ftzlc')}: ATK ramps until t
   const cab = put(h, 'enemy_10065_ftzlc', [9, 6]);
   h.b.relocate(h.unit('t_wall'), 9, 7);
   v.x = 7; v.y = 9;                                             // bring the vine to the wall
+  // [CUSTOM] (2026-11-15) lit by contact with the vine's 0.5 trigger (content/enemies/element.js IGNITE_REACH), not on its attack
+  cab.x = 7.4; cab.y = 9;
   h.runUntil(() => v.stats.attacks >= 1, 10);
   assert.ok(h.unit('t_wall').elem.burn > 0);
   assert.ok(!v.findBuff('ab:pow'), 'ramp ends at the first attack');
@@ -752,7 +873,7 @@ for (const key of ['enemy_1234_dsubrl', 'enemy_1234_dsubrl_2']) {
     const g = h.unit('t_gun');
     h.b.addBuff(g, { key: 'test:noBlock', persist: true, flags: { noBlock: true } });
     g.profile.noAttack = true;
-    const e = put(h, key, [9, 8], { move: true, route: { motion: 'WALK', start: [9, 8], end: [9, 1], checkpoints: [] } });
+    const e = put(h, key, [9, 8], { move: true, route: { motion: 'WALK', start: [9, 8], end: [9, 2], checkpoints: [] } });
     const x0 = e.x;
     h.run(4);
     assert.ok(e.profile.noAttack && e.stats.attacks === 0, 'never attacks');
@@ -781,8 +902,9 @@ test('GitHub #93: 深溟巢涌者 keeps walking with the 炎佑 dragon in range;
   h.step();
   const [y] = spawnYanyou(h.b, 'p1', { atk: 0, hp: 50000 });
   assert.ok(y && y.isFlying, 'a flying ally');
-  const e = h.spawn('enemy_1234_dsubrl', { pos: [Math.round(y.y), Math.round(y.x) + 2], routeIndex: 0, mods: { speedMul: 1 },
-    route: { motion: 'WALK', start: [Math.round(y.y), Math.round(y.x) + 2], end: [Math.round(y.y), 0], checkpoints: [] } });
+  // (on the dragon's tile — col 10, the field's last: two columns right of it was off the field, where no path starts)
+  const e = h.spawn('enemy_1234_dsubrl', { pos: [Math.round(y.y), Math.round(y.x)], routeIndex: 0, mods: { speedMul: 1 },
+    route: { motion: 'WALK', start: [Math.round(y.y), Math.round(y.x)], end: [Math.round(y.y), 3], checkpoints: [] } });
   const x0 = e.x;
   h.run(5);
   assert.equal(e.stats.attacks, 0, 'no normal attack');
@@ -844,6 +966,13 @@ for (const key of ['enemy_1270_nhstlk', 'enemy_1270_nhstlk_2']) {
     approx(w.stats.taken - t0, 2 * tb(key, 'Bleeding.attack@bleeding_damage'));
     h.b.heal(h.unit('t_wall'), w, 1);
     assert.ok(!w.findBuff('ab:bleed'));
+    // enemy_nhstlk_t[bleeding] NoSourceDamage _isUndeadable: the bleed never knocks the unit out
+    const e2 = put(h, key, [9, 5]);
+    h.runUntil(() => e2.stats.attacks >= 2 || w.findBuff('ab:bleed'), 10);
+    killed(h, e2, null);
+    w.hp = 1.5;
+    h.run(3);
+    assert.ok(w.alive && w.hp >= 1 - 1e-9, 'left at 1 HP');
   });
 }
 
@@ -925,6 +1054,34 @@ for (const key of ['enemy_1169_duphlx', 'enemy_1169_duphlx_2']) {
     assert.ok(a.s.res >= 70);
   });
 }
+
+test(`${nm('enemy_1169_duphlx')} / ${nm('enemy_1169_duphlx_2')}: auraDefup — DEF +${tb('enemy_1169_duphlx', 'auraDefup.def')} per other phalanx (either variant) within 1.0`, () => {
+  const h = arena();
+  h.step();
+  const a = put(h, 'enemy_1169_duphlx', [10, 7]);
+  const c = put(h, 'enemy_1169_duphlx_2', [10, 7.8]);
+  const far = put(h, 'enemy_1169_duphlx', [10, 9.5]);
+  h.run(0.6);
+  const d = tb('enemy_1169_duphlx', 'auraDefup.def');
+  approx(a.s.def, E.enemy_1169_duphlx.stats.def + d, 1e-6, 'the commander counts for the infantry');
+  approx(c.s.def, E.enemy_1169_duphlx_2.stats.def + d);
+  approx(far.s.def, E.enemy_1169_duphlx.stats.def, 1e-6, '1.7 away: outside 1.0');
+});
+
+test(`${nm('enemy_1387_winshd')}: ColdShield — a layer every ${tb('enemy_1387_winshd', 'ColdShield.interval')} s (DEF ×+${tb('enemy_1387_winshd', 'ColdShield.def')}, RES +${tb('enemy_1387_winshd', 'ColdShield.magic_resistance')}), up to ${tb('enemy_1387_winshd', 'ColdShield.max_stack_cnt')}`, () => {
+  const h = arena();
+  h.step();
+  const e = put(h, 'enemy_1387_winshd', [10, 7]);
+  const iv = tb('enemy_1387_winshd', 'ColdShield.interval'), max = tb('enemy_1387_winshd', 'ColdShield.max_stack_cnt');
+  const d0 = E.enemy_1387_winshd.stats.def, r0 = E.enemy_1387_winshd.stats.res;
+  h.run(iv - 0.2);
+  approx(e.s.def, d0, 1e-6, 'none before the first interval');
+  h.run(iv * 2);
+  approx(e.s.def, d0 * (1 + 2 * tb('enemy_1387_winshd', 'ColdShield.def')));
+  approx(e.s.res, r0 + 2 * tb('enemy_1387_winshd', 'ColdShield.magic_resistance'));
+  h.run(iv * (max + 2));
+  approx(e.s.def, d0 * (1 + max * tb('enemy_1387_winshd', 'ColdShield.def')), 1e-6, 'capped');
+});
 
 for (const key of ['enemy_1172_dugago', 'enemy_1172_dugago_2']) {
   test(`${nm(key)}: melee only while blocked; first knock-out ⇒ unblockable statue (DEF +${tb(key, 'stone.def')}, 失衡 / 浮空 immune) for ${tb(key, 'stone.duration')} s, then a flyer with ranged arts attacks that skip flyers (PRTS 天赋)`, () => {
@@ -1127,8 +1284,9 @@ test(`${nm('enemy_9009_acfort')}: grabs ≤ 3 normal flyers within 2.5 × range_
   assert.ok(out.alive, 'out of reach');
   const w1 = h.unit('t_wall'), w2 = h.unit('t_wall2');
   // 全弹发射 fires as soon as it has ammo: 3 hits of ATK×1.3, each on a random ally of the whole field
-  assert.ok(h.runUntil(() => w1.stats.taken + w2.stats.taken > 0, f.cooldown + 1));
-  h.run(0.1);
+  assert.ok(h.runUntil(() => w1.stats.taken + w2.stats.taken > 0, f.cooldown + 2));
+  // ([CUSTOM] owner's report 2026-11-17: the shots 0.3 s apart, each landing as it arrives at 10 tiles/s)
+  h.run(2 * 0.3 + 1.2);
   approx(w1.stats.taken + w2.stats.taken, 3 * e.s.atk * f.bb.atk_scale, 1e-6, 'one hit per ammo');
   assert.equal(e.mem.ab.ammo, 0, 'all SP spent');
   checkInvariants(h.b);
@@ -1146,6 +1304,8 @@ test(`${nm('enemy_1112_emppnt')} / 中枢: every attack is a shell that lands 3 
     assert.ok(h.events.some((ev) => ev[0] === 'atk' && ev[1] === e.id && ev[3] === 'mortar'), 'attack event without a projectile');
     const shell = h.eventsOf('fx').find((ev) => ev[1] === 'bombardShell');
     assert.ok(shell, 'the shell fx (3 s flight)');
+    // [CUSTOM] (owner's report 2026-11-04) the lock's beep: the attack ability's official ON_ABILITY_END bank
+    assert.equal(shell[4].sfx, `battle.ON_ABILITY_END.${key}.attack`);
     h.run(2.8);
     assert.equal(w1.stats.taken + w2.stats.taken + w3.stats.taken, 0, 'still in the air');
     h.run(0.3);
@@ -1153,6 +1313,7 @@ test(`${nm('enemy_1112_emppnt')} / 中枢: every attack is a shell that lands 3 
     // the target (latest deployed in range 2) is t_wall3 or t_wall2; the blast covers every wall within 1.2 of it
     assert.ok(hit.length >= 2 && hit.every((w) => Math.abs(w.stats.taken - e.s.atk) < 1e-6), `${key}: ${hit.map((w) => w.defId)}`);
     assert.ok(h.b.time - t0 >= 3 - 1e-6);
+    assert.equal(h.eventsOf('fx').find((ev) => ev[1] === 'bombard')?.[4]?.sfx, 'battle.ON_PROJECTILE_HIT.projectile_enemy_emppnt', 'the landing bank');
   }
 });
 
@@ -1195,10 +1356,17 @@ test(`${nm('enemy_10084_hlegle')}: never attacks a flying ally (不会攻击飞�
 test(`${nm('enemy_1321_wdarft')} + ${nm('enemy_1269_nhfly')}: the apostle spawns seeds that dive onto operators and self-destruct`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 4 }] });
   h.step();
-  put(h, 'enemy_1321_wdarft', [9, 8], { route: 2, move: true });
+  const apostle = put(h, 'enemy_1321_wdarft', [9, 8], { route: 2, move: true });
+  const born = [];
+  h.b.on('enemySpawn', ({ enemy }) => { if (enemy.defId === 'enemy_1269_nhfly') born.push(enemy); });
   h.run(skb('enemy_1321_wdarft', 'BornBugs').initCooldown + 0.1);
-  const seeds = alive(h, 'enemy_1269_nhfly');
-  assert.ok(seeds.length > 0);
+  assert.equal(born.length, 0, 'enemy_wdarft[skill] _delayTime 0.7');
+  // [CUSTOM 2026-12-02] the cast plays its Skill clip (0.833 s), and the seeds arrive with no generic summon burst
+  assert.ok(apostle.skillAnimUntil > h.b.time && apostle.skillAnimUntil - h.b.time <= 0.833, 'Skill clip held');
+  h.run(0.75);
+  assert.equal(born.length, 3, 'three, at x +1 / 0 / −1');
+  assert.ok(!h.eventsOf('fx').some((f) => f[1] === 'summon'), 'no generic summon fx');
+  const seeds = born;
   h.runUntil(() => seeds.some((s) => !s.alive), 60);
   assert.ok(seeds.some((s) => !s.alive), 'a seed self-destructed');
   approx(h.unit('t_wall').stats.taken % E.enemy_1269_nhfly.stats.atk, 0, 1e-6);
@@ -1216,6 +1384,7 @@ test(`${nm('enemy_1269_nhfly')}: entering its 2-tile self-destruct range turns i
   assert.equal(shot.speed, 10);
   assert.equal(shot.target, h.unit('t_wall'));
   assert.ok(seed.s.flags.untargetable, 'operators cannot target the seed after launch');
+  assert.equal(seed.form, 'dieMode', 'its prefab mode DieMode from the dive (Die → Die_2)');
   const x = seed.x;
   h.run(0.1);
   assert.ok(x - seed.x > 0.8, 'the diving seed travels at projectile speed');
@@ -1223,6 +1392,9 @@ test(`${nm('enemy_1269_nhfly')}: entering its 2-tile self-destruct range turns i
   assert.equal(seed.stats.taken, 0, 'the seed cannot be hit in flight');
   assert.ok(h.runUntil(() => !seed.alive, 1), 'the seed reaches its target and self-destructs');
   assert.ok(h.unit('t_wall').stats.taken > 0);
+  // [CUSTOM 2026-12-02] its burst is its projectile's own hit effect (render shotHitOf), so the fx carries shot + id
+  const boom = h.eventsOf('fx').find((f) => f[1] === 'explode' && f[4]?.kind === 'seed');
+  assert.ok(boom && boom[4].shot === 1 && boom[4].id === seed.id, 'explode fx names its shooter');
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1266,7 +1438,7 @@ for (const key of ['enemy_1116_liprr', 'enemy_1116_liprr_2', 'enemy_1118_lidbox_
 const DL = 'enemy_1072_dlancer';
 const dlBase = () => E[DL].stats.moveSpeed;
 const dlMul = (n) => 1 + tb(DL, 'rush.dlancer_t[trigger].move_speed') * n;
-const DL_ROUTE = { motion: 'WALK', start: [9, 18], end: [9, 2], checkpoints: [] };
+const DL_ROUTE = { motion: 'WALK', start: [9, 10], end: [9, 2], checkpoints: [] };
 test(`${nm(DL)}: a layer of move speed +${tb(DL, 'rush.dlancer_t[trigger].move_speed') * 100} % every ${tb(DL, 'rush.dlancer_t[trigger].interval')} s while it walks, at most ${tb(DL, 'rush.dlancer_t[trigger].trig_cnt')}`, () => {
   const h = arena();
   h.step();
@@ -1332,8 +1504,12 @@ test(`${nm('enemy_1320_wdrrl_2')}: only blockers with block ≥3; first attack s
   const h2 = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall2', row: 10, col: 5 }] });
   h2.step();
   const e2 = put(h2, 'enemy_1320_wdrrl_2', [9, 5]);
-  h2.runUntil(() => e2.stats.attacks >= 2, 20);
-  approx(h2.unit('t_wall2').stats.taken, e2.s.atk * tb('enemy_1320_wdrrl_2', 'AOEAttack.atk_scale'));
+  h2.runUntil(() => e2.stats.attacks >= 1, 20);
+  h2.step();
+  // enemy_wdrrl[AOE_attack]: the first attack's hit is replaced — the target and the x-5 cross take ATK × atk_scale
+  const sc = tb('enemy_1320_wdrrl_2', 'AOEAttack.atk_scale');
+  approx(h2.unit('t_wall2').stats.taken, e2.s.atk * sc);
+  approx(h2.unit('t_wall').stats.taken, e2.s.atk * sc);
 });
 
 test(`${nm('enemy_1302_ymtro_2')}: only blockers with block ≥4`, () => {
@@ -1423,15 +1599,15 @@ for (const key of ['enemy_1425_lrcmra', 'enemy_1425_lrcmra_2']) {
   });
 }
 
-test(`${nm('enemy_1430_lrrook')}: absorbs ${tb('enemy_1430_lrrook', 'takeDmg.damage_scale') * 100} % of the damage dealt to nearby ground enemies`, () => {
+test(`${nm('enemy_1430_lrrook')}: absorbs ${100 - tb('enemy_1430_lrrook', 'takeDmg.damage_scale') * 100} % of the damage dealt to nearby ground enemies (as true damage)`, () => {
   const h = arena();
   h.step();
   const c = put(h, 'enemy_1430_lrrook', [10, 7], { route: 2 });
   const o = put(h, 'enemy_1007_slime', [10, 6]);
   h.b.dealDamage(null, o, { amount: 100, type: 'true' });
   const share = tb('enemy_1430_lrrook', 'takeDmg.damage_scale');
-  approx(o.s.maxHp - o.hp, 100 * (1 - share));
-  approx(c.s.maxHp - c.hp, 100 * share);
+  approx(o.s.maxHp - o.hp, 100 * share, 1e-9, 'the enemy keeps damage_scale (enemy_lrrook[dmgCore] DamageScale)');
+  approx(c.s.maxHp - c.hp, 100 * (1 - share), 1e-9, 'the chalice takes the cut');
 });
 
 test(`${nm('enemy_1025_reveng')}: ATK +${tb('enemy_1025_reveng', 'atkup.atk') * 100} % below half HP`, () => {
@@ -1440,6 +1616,10 @@ test(`${nm('enemy_1025_reveng')}: ATK +${tb('enemy_1025_reveng', 'atkup.atk') * 
   const e = put(h, 'enemy_1025_reveng', [10, 7]);
   h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.6, type: 'true' });
   approx(e.s.atk, E.enemy_1025_reveng.stats.atk * (1 + tb('enemy_1025_reveng', 'atkup.atk')));
+  // HpRatioToggleChecker (_toggleOnce 0): healed back above half, the buff goes
+  h.b.heal(null, e, e.s.maxHp);
+  h.step();
+  approx(e.s.atk, E.enemy_1025_reveng.stats.atk);
 });
 
 test(`${nm('enemy_1021_bslime')}: death blast deals ATK×${tb('enemy_1021_bslime', 'boom.atk_scale')} physical around it`, () => {
@@ -1541,7 +1721,7 @@ test(`${nm('enemy_10159_mntrjn')}: unblockable`, () => {
   assert.ok(put(h, 'enemy_10159_mntrjn', [10, 7]).s.flags.unblockable);
 });
 
-test(`${nm('enemy_10001_trslim')}: below half HP it runs (move ×${1 + skb('enemy_10001_trslim', 'StartRun').bb.move_speed}, unblockable ${skb('enemy_10001_trslim', 'StartRun').bb.block_free_time} s)`, () => {
+test(`${nm('enemy_10001_trslim')}: below half HP it runs for good (move ×${skb('enemy_10001_trslim', 'StartRun').bb.move_speed} FINAL_SCALER), unblockable ${skb('enemy_10001_trslim', 'StartRun').bb.block_free_time} s`, () => {
   const h = arena();
   h.step();
   const e = put(h, 'enemy_10001_trslim', [10, 7], { move: true });
@@ -1549,14 +1729,19 @@ test(`${nm('enemy_10001_trslim')}: below half HP it runs (move ×${1 + skb('enem
   h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.6, type: 'true' });
   h.step();
   assert.ok(e.s.flags.unblockable);
-  approx(e.s.moveSpeed, v * (1 + skb('enemy_10001_trslim', 'StartRun').bb.move_speed));
+  approx(e.s.moveSpeed, v * skb('enemy_10001_trslim', 'StartRun').bb.move_speed);
+  h.run(skb('enemy_10001_trslim', 'StartRun').bb.block_free_time + 0.2);
+  assert.ok(!e.s.flags.unblockable, 'blockable again');
+  approx(e.s.moveSpeed, v * skb('enemy_10001_trslim', 'StartRun').bb.move_speed, 1e-9, 'still running');
 });
 
 test(`${nm('enemy_10027_vtsk')}: entrance barrage (${skb('enemy_10027_vtsk', 'Appear').bb.times} hits on the highest-HP unit); ranged hits ×0.8; charged triple attack`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 7 }, { chessId: 't_gun', row: 12, col: 3 }], captureNoisy: true, hooks: ['damaged'], chess: { t_wall: WALL('t_wall', { stats: { maxHp: 2e7 } }) } });
   h.step();
   const e = put(h, 'enemy_10027_vtsk', [10, 8]);
-  h.run(0.6);
+  h.run(0.6 + 0.8);
+  assert.equal(h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack).length, 1, 'the first strike 0.8 s in (projectile _delayToStart)');
+  h.run(0.5333 * (skb('enemy_10027_vtsk', 'Appear').bb.times - 1) + 0.05);
   const barrage = h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack);
   assert.equal(barrage.length, skb('enemy_10027_vtsk', 'Appear').bb.times);
   assert.ok(barrage.every((c) => c.target === h.unit('t_wall')), 'the highest-HP unit');
@@ -1579,6 +1764,15 @@ test(`${nm('enemy_10044_wintun')}: fast with its barrel; first hit ×${skb('enem
   assert.ok(!e.findBuff('ab:barrel'));
   h.run(0.6);
   approx(e.s.dodgePhys, skb('enemy_10044_wintun', 'BlockedBoom').bb.prob);
+  // [CUSTOM 2026-11-22] its official effects: the zone fx names it and the unit hit (ofx boomZone), it turns M2 (FORMS),
+  // the zone buff is visible with its source (ofx DOC_STATUS_FX enemy_wintun_range_buff)
+  const z = h.eventsOf('fx').find((x) => x[1] === 'zone' && x[4]?.kind === 'barrel');
+  assert.equal(z[4].id, e.id);
+  assert.equal(z[4].tgt, h.unit('t_wall').id);
+  assert.equal(e.form, 'M2');
+  assert.ok(h.eventsOf('fx').some((x) => x[4]?.id === e.id && x[4].form === 'M2' && x[4].nofx));
+  const zb = e.findBuff('ab:barrelZone');
+  assert.ok(zb && zb.visible && zb.source === e);
 });
 
 test(`${nm('enemy_10045_parrot')}: 近地悬浮; sprints when first hit (final ×M0SpeedUp.move_speed — PRTS "最终提升至300%")`, () => {
@@ -1599,6 +1793,11 @@ test(`${nm('enemy_10087_hlchgr')}: spends ammo every ${tb('enemy_10087_hlchgr', 
   const e = put(h, 'enemy_10087_hlchgr', [10, 7]);
   h.run(2 * tb('enemy_10087_hlchgr', 'SkillTrigger.interval') + 0.1);
   approx(e.s.atk, E.enemy_10087_hlchgr.stats.atk * (1 + 2 * skb('enemy_10087_hlchgr', 'ForeverEnhance').bb.atk_add));
+  approx(e.s.moveSpeed, e.base.moveSpeed * (1 + 2 * skb('enemy_10087_hlchgr', 'ForeverEnhance').bb.move_speed_add));
+  // up to SkillTrigger.max_stack_cnt (10) enhancements
+  const max = tb('enemy_10087_hlchgr', 'SkillTrigger.max_stack_cnt');
+  h.run((max + 2) * tb('enemy_10087_hlchgr', 'SkillTrigger.interval'));
+  if (e.alive) approx(e.s.atk, E.enemy_10087_hlchgr.stats.atk * (1 + max * skb('enemy_10087_hlchgr', 'ForeverEnhance').bb.atk_add));
 });
 
 test(`${nm('enemy_10097_crshd')}: neural damage to its blocker every second`, () => {
@@ -1623,6 +1822,18 @@ test(`${nm('enemy_10116_ymgtop')}: spinning phase deals ATK×${tb('enemy_10116_y
   const t0 = w.stats.taken;
   h.run(3);
   assert.equal(w.stats.taken, t0, 'no more spin damage');
+});
+
+test(`${nm('enemy_10116_ymgtop')}: ymgtop_t[protection] — a 失衡 in the first ${tb('enemy_10116_ymgtop', 'ProtectionTime.protection_duration')} s of the spin does not stop it`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 6 }] });
+  h.step();
+  const e = put(h, 'enemy_10116_ymgtop', [10, 7]);
+  h.run(skb('enemy_10116_ymgtop', 'SwitchModeTrigger').initCooldown + 0.05 + 0.3);
+  h.b.displace(e, { x: -1, y: 0 }, 0.2, { force: 3 });
+  h.step();
+  const w = h.unit('t_wall'), t0 = w.stats.taken;
+  h.run(3);
+  assert.ok(w.stats.taken > t0, 'still spinning');
 });
 
 test(`${nm('enemy_10116_ymgtop')}: 漩涡形态 — no normal attack on its blocker while it spins; no spin damage while stunned (阻止攻击)`, () => {
@@ -1656,13 +1867,16 @@ test(`${nm('enemy_10118_ymgprc')}: double hits; after ${skb('enemy_10118_ymgprc'
   assert.deepEqual(d.slice(0, exp.length), exp);
 });
 
-test(`${nm('enemy_10127_rkmbst_2')}: M0 shield — damage taken ×${1 - tb('enemy_10127_rkmbst_2', 'M0Shield.damage_resistance')}, ASPD +${tb('enemy_10127_rkmbst_2', 'M0Shield.attack_speed')}, barrier`, () => {
-  const h = arena();
+test(`${nm('enemy_10127_rkmbst_2')}: M0 — physical/arts damage ×${1 - tb('enemy_10127_rkmbst_2', 'M0Shield.damage_resistance')} (true not), ASPD +${tb('enemy_10127_rkmbst_2', 'M0Shield.attack_speed')}, no barrier (its shield only takes 主线16 creeps' hits)`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 4, col: 2 }] });
   h.step();
   const e = put(h, 'enemy_10127_rkmbst_2', [10, 7]);
+  const g = h.unit('t_wall');
   assert.equal(e.s.aspd, 100 + tb('enemy_10127_rkmbst_2', 'M0Shield.attack_speed'));
-  approx(e.s.shield, e.s.maxHp * tb('enemy_10127_rkmbst_2', 'M0Shield.init_shield_hp_ratio'));
-  approx(e.s.dmgTakenMul, 1 - tb('enemy_10127_rkmbst_2', 'M0Shield.damage_resistance'));
+  assert.ok(!(e.s.shield > 0));
+  const cut = 1 - tb('enemy_10127_rkmbst_2', 'M0Shield.damage_resistance');
+  let hp = e.hp; h.b.dealDamage(g, e, { amount: 1000, type: 'arts', canDodge: false }); approx(hp - e.hp, 1000 * cut * (1 - e.s.res / 100), 1);
+  hp = e.hp; h.b.dealDamage(g, e, { amount: 1000, type: 'true', canDodge: false }); approx(hp - e.hp, 1000, 1);
 });
 
 test(`${nm('enemy_10156_mncrer')}: death heals nearby enemies (ATK×${tb('enemy_10156_mncrer', 'Boom.heal_scale')})`, () => {
@@ -1672,6 +1886,8 @@ test(`${nm('enemy_10156_mncrer')}: death heals nearby enemies (ATK×${tb('enemy_
   const o = put(h, 'enemy_1007_slime', [10, 6.5]);
   h.b.dealDamage(null, o, { amount: 500, type: 'true' });
   killed(h, e, null);
+  assert.ok(o.hp < o.s.maxHp, 'projectile_enemy_mncrer_heal: lands 0.7 s later');
+  h.run(0.75);
   assert.equal(o.hp, o.s.maxHp);
 });
 
@@ -1680,7 +1896,7 @@ test(`${nm('enemy_10162_mnctpt')}: three hits per attack with a small splash`, (
   h.step();
   const e = put(h, 'enemy_10162_mnctpt', [10, 7]);
   h.runUntil(() => e.stats.attacks >= 1, 10);
-  h.run(0.7); // stones at 0, 0.3 and 0.6 s (Attack.attack@hit_interval)
+  h.run(0.7 + 3 / 8 + 0.05); // stones thrown at 0, 0.3 and 0.6 s (Attack.attack@hit_interval), each landing 3 tiles / speed 8 later
   approx(h.unit('t_wall').stats.taken, tb('enemy_10162_mnctpt', 'Attack.attack@times') * e.s.atk);
 });
 
@@ -1891,6 +2107,68 @@ test(`${nm('enemy_1513_dekght')} + ${nm('enemy_1513_dekght_2')}: plus-shaped hit
   approx(a.s.atk, E.enemy_1513_dekght.stats.atk * (1 + tb('enemy_1513_dekght', 'triggerrage.atk')));
 });
 
+// [CUSTOM 2026-11-27] (owner: "Corrupted Knight kit needs an audit")
+test(`${nm('enemy_1513_dekght')}: the 周围四格 take a 溅射伤害 splash (no normal attack, no dodge) of ATK×${tb('enemy_1513_dekght', 'aoe.attack@dekght[aoe].atk_scale')}; the diagonal is spared`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall2', row: 10, col: 5 }, { chessId: 't_wall3', row: 10, col: 6 }], hooks: ['damaged'], captureNoisy: true });
+  h.step();
+  const a = put(h, 'enemy_1513_dekght', [9, 5]);
+  h.b.addBuff(h.unit('t_wall2'), { key: 't:dodge', mods: { dodgePhys: 1 }, persist: true });
+  h.runUntil(() => a.stats.attacks >= 1, 10);
+  h.run(0.1);
+  const of = (id) => h.hooksOf('damaged').filter((c) => c.source === a && c.target.id === h.unit(id).id);
+  assert.ok(of('t_wall').some((c) => c.dmg.isAttack), 'the blocker: the normal attack');
+  const sp = of('t_wall2');
+  assert.ok(sp.length > 0 && sp.every((c) => !c.dmg.isAttack && c.dmg.tags.includes('splash')), 'the neighbour: a splash');
+  approx(sp[0].amount, a.s.atk * tb('enemy_1513_dekght', 'aoe.attack@dekght[aoe].atk_scale'), 1e-6, 'not dodged (100 % 闪避)');
+  assert.equal(of('t_wall3').length, 0, 'diagonal tile');
+});
+
+test(`${nm('enemy_1513_dekght')} / ${nm('enemy_1513_dekght_2')}: rage only on the PARTNER's knock-out (not a same-kind death, not a leak); the official dekght[rage] effect`, () => {
+  const h = arena({ units: [], captureNoisy: true });
+  h.step();
+  const a = put(h, 'enemy_1513_dekght', [9, 5]);
+  const a2 = put(h, 'enemy_1513_dekght', [9, 8]);
+  const b = put(h, 'enemy_1513_dekght_2', [11, 8]);
+  killed(h, a2, null);
+  assert.equal(a.findBuff('ab:rage'), null, 'another 腐败骑士 died: no rage');
+  h.b.leak(b);
+  assert.equal(a.findBuff('ab:rage'), null, 'its 凋零骑士 leaked: no rage');
+  const c = put(h, 'enemy_1513_dekght_2', [11, 9]);
+  killed(h, a, null);
+  h.step();
+  assert.ok(c.findBuff('ab:rage'), '腐败骑士 knocked out: 凋零骑士 rages');
+  approx(c.s.aspd, 100 + tb('enemy_1513_dekght_2', 'triggerrage.attack_speed'));
+  assert.ok(h.eventsOf('tfx').some((e) => e[1] === c.id && e[2] === 'dekght[rage]' && e[3] > 0), 'tfx dekght[rage]');
+});
+
+test(`${nm('enemy_1513_dekght')}: 蓄力攻击 shows the model's skill state (no Attack swing at the cast) and it stands while charging`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }], captureNoisy: true });
+  h.step();
+  const e = put(h, 'enemy_1513_dekght', [10, 5]);
+  const s = skb('enemy_1513_dekght', 'ChargeAttack');
+  h.runUntil(() => casts(e, 'ChargeAttack') > 0, s.initCooldown + 2 * e.s.interval + 1);
+  const cast = h.eventsOf('cast').find((x) => x[1] === e.id);
+  assert.ok(cast && cast.length <= 4, `no attack-turn clip: ${JSON.stringify(cast)}`);
+  assert.ok(e.s.flags.skillAnim && e.s.flags.noMove && e.s.flags.disarm);
+  h.run(s.bb.duration - 1.1 + 0.05);
+  assert.ok(!e.s.flags.skillAnim, 'Skill_End from duration − its slam frame');
+  assert.ok(e.s.flags.noMove, 'still charging');
+});
+
+// [CUSTOM 2026-11-27] (owner approved: the cooldown "start when the skill ends") PRTS 「同一技能的冷却时间于该技能结束时开始计时」
+test(`${nm('enemy_1513_dekght')}: 蓄力攻击's cooldown counts from the blow (cd ${skb('enemy_1513_dekght', 'ChargeAttack').cooldown} + duration ${skb('enemy_1513_dekght', 'ChargeAttack').bb.duration} s after the cast)`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
+  h.step();
+  const e = put(h, 'enemy_1513_dekght', [10, 5]);
+  const s = skb('enemy_1513_dekght', 'ChargeAttack');
+  h.runUntil(() => casts(e, 'ChargeAttack') > 0, s.initCooldown + 2 * e.s.interval + 1);
+  const t0 = h.b.time;
+  const left = abl(e, 'ChargeAttack').left;
+  assert.ok(Math.abs(left - (s.cooldown + s.bb.duration)) < 0.1, `ready again in ${left} s (the cast's tick already counted)`);
+  h.runUntil(() => casts(e, 'ChargeAttack') > 1, s.cooldown + s.bb.duration + 2 * e.s.interval + 1);
+  assert.ok(h.b.time - t0 >= s.cooldown + s.bb.duration - 1e-6, `second cast ${(h.b.time - t0).toFixed(2)} s later`);
+});
+
 test(`${nm('enemy_1539_reid')}: ATK up below half; first KO ⇒ ${tb('enemy_1539_reid', 'Reborn.duration')} s rebirth (invulnerable, inert), back at ${tb('enemy_1539_reid', 'Reborn.hp_ratio') * 100} %; 【冲锋】 speeds up near a unit`, () => {
   const h = arena({ units: [{ chessId: 't_gun', row: 12, col: 3 }], kits: { t_gun: NOATK } });
   h.step();
@@ -1926,6 +2204,28 @@ test(`${nm('enemy_1539_reid')}: ATK up below half; first KO ⇒ ${tb('enemy_1539
   assert.ok(!charge([{ chessId: 't_wall', row: 9, col: 4 }]).findBuff('ab:rush'), '4 tiles ahead: beyond 3.0');
   assert.ok(!charge([{ chessId: 't_wall', row: 9, col: 6 }], 'stealth').findBuff('ab:rush'), 'a 隐匿 unit is no selectable target');
   assert.ok(!charge([{ chessId: 't_wall', row: 9, col: 6 }], 'camou').findBuff('ab:rush'), 'nor a 迷彩 one');
+});
+
+// [CUSTOM 2026-12-02] (owner: "audit hateful avenger bounty enemy") the game's looks: the ATK up's and the charge's
+// official buff keys (their effects), the charge run in Skill_Loop while it moves unblocked, no generic charge smoke
+test(`${nm('enemy_1539_reid')}: its ATK up and 【冲锋】 carry the game's buff keys; the charge runs in its skill clip, no generic smoke`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step();
+  const r = put(h, 'enemy_1539_reid', [9, 8], { move: true });
+  h.step(2);
+  assert.equal(r.findBuff('ab:rush')?.official, 'enemy_reid_switch_mode');
+  assert.ok(h.eventsOf('tfx').some((v) => v[1] === r.id && v[2] === 'enemy_reid_switch_mode' && v[3] > 0));
+  h.run(0.2);
+  // ([CUSTOM 2026-12-03] the SKILL flag — the state a moving enemy's model plays — not just the ANIM code)
+  if (!r.blockedBy) assert.ok(flagsOf(r) & UF.SKILL, 'Skill_Begin → Skill_Loop as its run');
+  assert.ok(!h.eventsOf('fx').some((f) => f[1] === 'charge'), 'no generic charge fx');
+  h.runUntil(() => !!r.blockedBy, 10);
+  h.run(0.5);
+  assert.notEqual(animOf(r, h.b.time), ANIM.SKILL, 'blocked: it fights in its own clips');
+  assert.ok(!(flagsOf(r) & UF.SKILL), 'blocked: no run clip');
+  h.b.dealDamage(null, r, { amount: r.hp - r.s.maxHp * 0.4, type: 'true' });
+  h.step();
+  assert.equal(r.findBuff('ab:lowhp')?.official, 'enemy_reid_atkup_effect');
 });
 
 test(`${nm('enemy_2003_rockman')}: boulder stuns a non-stunned unit for ${skb('enemy_2003_rockman', 'StunAttack').bb.stun} s`, () => {
@@ -2014,6 +2314,23 @@ test(`${nm('enemy_1275_dwlock_2')}: a stun during 死亡之眼 interrupts the ch
   assert.ok(!e.findBuff('ab:channel'));
 });
 
+test(`${nm('enemy_1275_dwlock_2')}: a silence during 死亡之眼 does not break it (dwlock_skill_anti_flag[silence])`, () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
+  h.step();
+  const e = put(h, 'enemy_1275_dwlock_2', [9, 7]);
+  e.profile.noAttack = true;
+  const s = skb('enemy_1275_dwlock_2', 'DeathEye');
+  h.run(s.initCooldown + 2.1);
+  const w = h.unit('t_wall');
+  assert.ok(w.stats.taken > 0, 'channel ticking');
+  let ep = 0;
+  h.b.on('damaged', (c) => { if (c.target === w && c.dmg.type === 'element') ep += c.amount; });
+  const ep0 = w.elem.apoptosis;
+  h.b.applyStatus(e, 'silence', { duration: 3 });
+  h.run(s.bb.hit_duration + 1);
+  assert.ok(w.elem.apoptosis > ep0 + 1 || ep > 0, 'the apoptosis burst came');
+});
+
 test(`${nm('enemy_10044_wintun')}: its first attack (SILENCE-flagged) is plain while silenced — the barrel is kept for later`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], captureNoisy: true, hooks: ['damaged'] });
   h.step();
@@ -2073,7 +2390,8 @@ test(`${nm('enemy_1513_dekght')}: 蓄力攻击 — ${skb('enemy_1513_dekght', 'C
   h.run(s.bb.duration - 0.2);
   assert.equal(e.stats.attacks, n0, 'disarmed while charging');
   h.run(0.3);
-  const blow = (id) => h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack && c.target.id === h.unit(id).id);
+  // (not the 溅射 of its normal attacks before the charge — splashAttack's 'splash' tag)
+  const blow = (id) => h.hooksOf('damaged').filter((c) => c.source === e && !c.dmg.isAttack && !c.dmg.tags.includes('splash') && c.target.id === h.unit(id).id);
   approx(blow('t_wall2')[0].amount, e.s.atk * s.bb.atk_scale);
   approx(blow('t_wall')[0].amount, e.s.atk * s.bb.atk_scale);
   assert.equal(blow('t_wall3').length, 0, 'two tiles away');
@@ -2087,6 +2405,9 @@ test(`${nm('enemy_1513_dekght_2')}: 爆炸箭 — 3 targets, ${skb('enemy_1513_d
   const s = skb('enemy_1513_dekght_2', 'TripleAttack');
   h.run(s.initCooldown + 0.1);
   assert.equal(h.eventsOf('fx').filter((f) => f[1] === 'telegraph' && f[4].kind === 'blastArrow').length, 3);
+  // [CUSTOM 2026-11-27] each arrow: the skill's official projectile, from it to its target (ofx shot)
+  const shots = h.eventsOf('fx').filter((f) => f[1] === 'shot' && f[4].proj === 'projectile_enemy_dekght_s' && f[4].id === e.id);
+  assert.deepEqual(shots.map((f) => f[4].to).sort(), ['t_wall', 't_wall2', 't_wall3'].map((id) => h.unit(id).id).sort());
   assert.equal(h.unit('t_wall').stats.taken, 0, 'delayed');
   h.run(s.bb['dekght_2[aoe].interval']);
   approx(h.unit('t_wall').stats.taken, e.s.atk * s.bb['dekght_2[aoe].atk_scale']);
@@ -2245,7 +2566,7 @@ test('失衡: 弧光锋卫 bleeds every 0.066 s while unbalanced; 冒失的小�
   assert.equal(statuses(h, g.id, 'stun').length, 1);
   approx(statuses(h, g.id, 'stun')[0].duration, tb('enemy_10112_ymgds', 'StunAfterUnbalance.stun'));
   assert.ok(p.s.flags.unblockable);
-  assert.equal(p.findBuff('ab:noEgg').mods.moveMul, 1 + tb('enemy_10141_xdpeng_2', 'speed.move_speed'));
+  assert.equal(p.findBuff('ab:noEgg').mods.moveMul, tb('enemy_10141_xdpeng_2', 'speed.move_speed'), 'enemy_xdpeng_t[speed]: FINAL_SCALER');
   assert.ok(p.profile.noAttack, '拥霜羽兽 失去蛋的模式: 不进行普通攻击 (no attack, so no stand for its clip)');
   assert.equal(typeof p.profile.canTarget === 'function' && p.profile.canTarget({ isFlying: true }), false, '拥霜羽兽: 不会攻击飞行单位');
   h.run(0.8);
@@ -2292,14 +2613,34 @@ test(`${nm('enemy_1512_mcmstr')}: melee ×${tb('enemy_1512_mcmstr', 'combat.atta
   approx(st[0].duration, skb('enemy_1512_mcmstr', 'bomb[reborning]').bb.stun);
   h.run(tb('enemy_1512_mcmstr', 'reborn.duration') - 2.3 + 0.1);
   assert.ok(e.profile.noAttack && e.s.flags.unblockable);
-  assert.equal(e.s.def, tb('enemy_1512_mcmstr', 'bird_run.def'));
-  assert.equal(e.s.res, tb('enemy_1512_mcmstr', 'bird_run.magic_resistance'));
+  // mcmstr_state_2_run: ADDITION modifiers (formulaItem 0) — base + bird_run.*
+  assert.equal(e.s.def, e.base.def + tb('enemy_1512_mcmstr', 'bird_run.def'));
+  assert.equal(e.s.res, e.base.res + tb('enemy_1512_mcmstr', 'bird_run.magic_resistance'));
+  approx(e.s.moveSpeed, e.base.moveSpeed + tb('enemy_1512_mcmstr', 'bird_run.move_speed'));
   const hp = e.hp;
   h.run(1);
   approx(hp - e.hp, tb('enemy_1512_mcmstr', 'bird_run.damage'), 0.01);
   killed(h, e, h.unit('t_wall'));
   assert.ok(!e.alive);
   assert.equal(h.result().perPlayer.p1.coins, 4);
+});
+
+test('[CUSTOM] (owner\'s report 2026-11-07) a 重生 cannot be cut short: HP loss while Jesselton lies in it leaves him at 1 HP, and he gets up (no bounty paid on the first KO)', () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 3 }] });
+  h.step();
+  const e = put(h, 'enemy_1516_jakill', [10, 7]);
+  e.bounty = { coins: 4, ownerPlayerId: h.b.players[0]?.playerId ?? null };
+  const coins0 = h.events.filter((x) => x[0] === 'bounty').length;
+  h.b.dealDamage(h.unit('t_wall'), e, { amount: 1e9, type: 'true' });
+  assert.ok(e.alive, 'first KO: the rebirth');
+  h.b.loseHp(e, 500, { source: h.unit('t_wall') });
+  assert.ok(e.alive);
+  assert.equal(e.hp, 1, 'HP loss stops at 1 during the rebirth');
+  h.run(tb('enemy_1516_jakill', 'reborn.duration') + 0.1);
+  assert.ok(e.alive && e.hp > 1, 'killer form');
+  assert.equal(h.eventsOf('bounty').length, coins0, 'no bounty for the first KO');
+  h.b.dealDamage(h.unit('t_wall'), e, { amount: 1e9, type: 'true' });
+  assert.ok(!e.alive, 'the second KO is final');
 });
 
 test(`${nm('enemy_1516_jakill')}: 狱警 — RES +${tb('enemy_1516_jakill', 'enhance.magic_resistance')}, ranged arts, every 4th attack stuns 2 units; KO frees every prisoner ⇒ 杀手 — melee phys, DEF +${tb('enemy_1516_jakill', 'enhance.def')}, every 4th attack twice ignoring ${skb('enemy_1516_jakill', 'armorpiercing').bb.def_penetrate * 100} % DEF`, () => {
@@ -2435,7 +2776,10 @@ test(`${nm('enemy_1535_wlfmster')}: −${tb('enemy_1535_wlfmster', 'Passive.dama
   h.step();
   const e = put(h, 'enemy_1535_wlfmster', [10, 6]);
   e.profile.noAttack = true;
-  approx(e.s.dmgTakenMul, 1 - tb('enemy_1535_wlfmster', 'Passive.damage_resistance'));
+  // ([CUSTOM 2026-12-04] the client's reduce_damage: DamageScale PHYSICAL_AND_MAGICAL — true damage unreduced; see below)
+  approx(e.s.physTakenMul, 1 - tb('enemy_1535_wlfmster', 'Passive.damage_resistance'));
+  approx(e.s.artsTakenMul, 1 - tb('enemy_1535_wlfmster', 'Passive.damage_resistance'));
+  assert.equal(e.s.dmgTakenMul, 1);
   assert.equal(h.b.applyStatus(e, 'stun', { duration: 2 }), false);
   const fc = skb('enemy_1535_wlfmster', 'FearCage');
   h.run(fc.spCost + 0.1);
@@ -2472,10 +2816,79 @@ test(`${nm('enemy_1535_wlfmster')}: −${tb('enemy_1535_wlfmster', 'Passive.dama
   assert.equal(h.unit('t_wall').s.aspd, 100 - 50, 'second form: 远古威慑 still on');
   assert.equal(e.base.rangeRadius, 1.25, 'second-form attack radius');
   approx(e.hpRatio, 1);
-  assert.equal(e.s.dmgTakenMul, 1, 'no damage reduction any more');
+  assert.equal(e.s.physTakenMul, 1, 'no damage reduction any more');
+  assert.equal(e.s.artsTakenMul, 1);
   assert.equal(e.profile.melee, false);
   assert.ok(e.s.flags.invulnerable, 'Passive2.invincible_time');
   assert.equal(h.b.applyStatus(e, 'stun', { duration: 1 }), true, 'stunnable in the second form');
+});
+
+test(`${nm('enemy_1535_wlfmster')}: the client's kit (enm_pfb_18.ab) — true damage unreduced, 失衡免疫, 溶血骇惧 takes the top 3 by aggro (airborne too) as true damage without 受击回复, its SP keeps rising, the 7 s wait only after the 20 % cure, 狂暴怒嗥 stops its attack in form 2`, () => {
+  // [CUSTOM 2026-12-04] (owner: "Audit his kit for accuracy vs game" — "Audit against game install") the EN client's prefab
+  // and global-metadata enums: reduce_damage PHYSICAL_AND_MAGICAL; abnormal flag 8 UNBALANCE_IMMUNE on both passives;
+  // FearCage's selector MotionMask.ALL / EntityCategory.DEFAULT / FilterType.HATRED_DES; BleedingDamagePerSec PURE with
+  // _ignoreForSp; has_cage = SKILL_NOT_ACTIVATABLE only; damage_record → self_wait only on the HP cure; WildCalling 40 / 5 / 5.5
+  const id = 'enemy_1535_wlfmster';
+  const fc = skb(id, 'FearCage');
+  const wc = skb(id, 'WildCalling');
+  const units = [{ chessId: 't_wall', row: 10, col: 3 }, { chessId: 't_wall2', row: 11, col: 3 }, { chessId: 't_wall3', row: 12, col: 3 }, { chessId: 't_wall4', row: 9, col: 3 }];
+  let h = arena({ units, hooks: ['damaged'], captureNoisy: true });
+  h.step();
+  let e = put(h, id, [10, 7]);
+  e.profile.noAttack = true;
+  // true damage unreduced, physical reduced
+  const hp = e.hp;
+  h.b.dealDamage(null, e, { amount: 1000, type: 'true', canDodge: false });
+  approx(hp - e.hp, 1000, 1e-6, 'true damage: no −30 %');
+  assert.ok(e.s.flags.noDisplace, 'UNBALANCE_IMMUNE (form 1)');
+  // the top 3 by aggro: the latest deployed first (t_wall4, t_wall3, t_wall2 — t_wall, the first, left out); t_wall3 airborne
+  const order = h.allies().slice().sort((p, q) => (q.aggroSeq || q.deploySeq) - (p.aggroSeq || p.deploySeq));
+  h.b.addBuff(order[1], { key: 'test:liftoff', persist: true, flags: { liftoff: true } });
+  h.run(fc.spCost + 0.1);
+  const caged = h.allies().filter((u) => u.findBuff('ab:fearCage'));
+  assert.deepEqual(new Set(caged.map((u) => u.id)), new Set(order.slice(0, fc.bb.max_target).map((u) => u.id)), 'HATRED_DES, the airborne one included');
+  h.run(3);
+  const bleed = h.hooksOf('damaged').filter((c) => c.source === e && c.target === caged[0]);
+  assert.ok(bleed.length >= 2, 'BleedingDamagePerSec: a damage instance per second (an airborne unit too)');
+  assert.ok(bleed.every((c) => c.dmg.type === 'true' && c.dmg.noSp && c.dmg.tags.includes('dot')), 'PURE, _ignoreForSp');
+  // its SP keeps rising while units are caught (SKILL_NOT_ACTIVATABLE only); the caught units knocked out ⇒ no 7 s wait
+  const cast = e.mem.ab.list.find((a) => a.id == null && a.sk === e.mem.ab.sk.FearCage);
+  const left = cast.left;
+  h.run(1);
+  assert.ok(cast.left < left - 0.9, 'the SP keeps rising');
+  cast.left = 0;                                                // SP full (the drain would knock the walls out first)
+  h.run(0.3);
+  assert.equal(h.allies().filter((u) => u.findBuff('ab:fearCage')).length, fc.bb.max_target, 'no cast while units are caught');
+  for (const u of caged) killed(h, u, e);
+  h.run(0.3);
+  assert.ok(h.allies().filter((u) => u.alive).some((u) => u.findBuff('ab:fearCage')), 'cast again at once: no self_wait without the HP cure');
+  // the HP cure: the 7 s wait (the cast's cooldown long over)
+  h = arena({ units });
+  h.step();
+  e = put(h, id, [10, 7]);
+  e.profile.noAttack = true;
+  h.run(fc.spCost + 0.1);
+  e.mem.ab.list.find((a) => a.id == null && a.sk === e.mem.ab.sk.FearCage).left = 0;   // SP full again while caught
+  h.b.loseHp(e, e.s.maxHp * (-fc.bb.hp_ratio_offset + 0.01));
+  h.run(0.3);
+  assert.equal(h.allies().filter((u) => u.findBuff('ab:fearCage')).length, 0, 'cured at 20 %');
+  h.run(fc.bb.duration_wait - 0.6);
+  assert.equal(h.allies().filter((u) => u.findBuff('ab:fearCage')).length, 0, 'self_wait');
+  h.run(0.6);
+  assert.equal(h.allies().filter((u) => u.findBuff('ab:fearCage')).length, fc.bb.max_target, 'cast at once after the wait: the SP was full');
+  // form 2: 失衡免疫 still; 狂暴怒嗥 initCooldown s after the revival, duration s disarmed, every cooldown s
+  killed(h, e, null);
+  h.run(tb(id, 'Reborn.duration') + 0.1);
+  assert.ok(e.s.flags.noDisplace, 'UNBALANCE_IMMUNE (form 2)');
+  assert.ok(!e.findBuff('ab:wildCalling'));
+  h.run(wc.initCooldown);
+  assert.ok(e.findBuff('ab:wildCalling') && e.s.flags.disarm, '狂暴怒嗥: no attack meanwhile');
+  h.run(wc.bb.duration + 0.1);
+  assert.ok(!e.s.flags.disarm, 'over after duration s');
+  h.run(wc.cooldown - wc.bb.duration - 0.3);
+  assert.ok(!e.findBuff('ab:wildCalling'));
+  h.run(0.4);
+  assert.ok(e.findBuff('ab:wildCalling'), 'every cooldown s');
 });
 
 test(`${nm('enemy_10081_mpplai')}: original form cancels every damage instance; 4th physical hit ⇒ 寻仇者 (melee), 4th arts hit ⇒ 特战术师 (ranged arts), blocked ⇒ 幽灵 (unblockable) — each after a ${TRANSLATOR_CHANGE} s change`, () => {
@@ -2510,7 +2923,7 @@ test(`${nm('enemy_10081_mpplai')}: original form cancels every damage instance; 
   assert.equal(g.stats.attacks, 0);
 });
 
-test(`${nm('enemy_10144_xdelk_2')}: 角力对决 — blocked ⇒ ${skb('enemy_10144_xdelk_2', 'skill').bb.duration} s charge; the push fails ⇒ ×2 damage and a ${tb('enemy_10144_xdelk_2', 'data.attack@fail_duration')} s stun; a stun interrupts`, () => {
+test(`${nm('enemy_10144_xdelk_2')}: 角力对决 — blocked ⇒ ${skb('enemy_10144_xdelk_2', 'skill').bb.duration} s charge; the push fails ⇒ ×2 damage and a 5 s stun [ASSUMED]; a stun interrupts ⇒ Fail_stun ${tb('enemy_10144_xdelk_2', 'data.attack@fail_duration2')} s`, () => {
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], captureNoisy: true, hooks: ['statusApplied', 'damaged'] });
   h.step();
   const e = put(h, 'enemy_10144_xdelk_2', [9, 5]);
@@ -2524,13 +2937,20 @@ test(`${nm('enemy_10144_xdelk_2')}: 角力对决 — blocked ⇒ ${skb('enemy_10
   h.runUntil(() => statuses(h, h.unit('t_wall').id, 'stun').length > 0, 3);
   const clash = h.hooksOf('damaged').find((c) => c.source === e && !c.dmg.isAttack);
   approx(clash.amount, e.s.atk * s.bb.atk_scale_s * 2);
-  approx(statuses(h, h.unit('t_wall').id, 'stun')[0].duration, tb('enemy_10144_xdelk_2', 'data.attack@fail_duration'));
+  approx(statuses(h, h.unit('t_wall').id, 'stun')[0].duration, 5);
+  assert.ok(!e.findBuff('ab:elkFail'), 'a charge that lands is no fail');
   // interrupted
   const h2 = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }], hooks: ['statusApplied'] });
   h2.step();
   const k = put(h2, 'enemy_10144_xdelk_2', [9, 5]);
   h2.run(1);
   h2.b.applyStatus(k, 'stun', { duration: 1 });
+  h2.step();
+  // enemy_xdelk_s[end]: broken while 晕眩 ⇒ Fail_stun — fail_duration2 s without attacking
+  approx(k.findBuff('ab:elkFail').remaining ?? k.findBuff('ab:elkFail').duration, tb('enemy_10144_xdelk_2', 'data.attack@fail_duration2'), 0.1);
+  const n2 = k.stats.attacks;
+  h2.run(tb('enemy_10144_xdelk_2', 'data.attack@fail_duration2') - 0.3);
+  assert.equal(k.stats.attacks, n2);
   h2.run(s.bb.duration + 1);
   assert.equal(statuses(h2, h2.unit('t_wall').id, 'stun').length, 0);
 });
@@ -2587,7 +3007,7 @@ test('leader summons take the round\'s enemy effects (flags.enemyScale): HP — 
     assert.ok(h.runUntil(() => alive(h, 'enemy_9016_acstmr').length > 0, 90), `${key}: 刺胄之弹`);
     const shell = alive(h, 'enemy_9016_acstmr')[0];
     stats(shell, `${key} 刺胄之弹`);
-    assert.equal(shell.s.maxHp, E.enemy_9016_acstmr.stats.maxHp * 2, `${key} 刺胄之弹: hits × the round's HP`);
+    assert.equal(shell.s.maxHp, Math.round(E.enemy_9016_acstmr.stats.maxHp * 2 / enemyScale.supplyHpMul), `${key} 刺胄之弹: hits × the round's HP without 补给线 (enemy_exclude)`);
   }
   const p = bossArena({ flags: { enemyScale }, setup: setTpl('act1autochess_h07_03') });
   p.step();
@@ -2595,7 +3015,7 @@ test('leader summons take the round\'s enemy effects (flags.enemyScale): HP — 
   assert.ok(p.runUntil(() => alive(p, 'enemy_9023_acdums').length > 0, 90), '假想敌：管 summons');
   const echo = alive(p, 'enemy_9023_acdums')[0];
   stats(echo, '余音');
-  assert.equal(echo.s.maxHp, E.enemy_9023_acdums.stats.maxHp * 2, '余音: hits × the round\'s HP');
+  assert.equal(echo.s.maxHp, Math.round(E.enemy_9023_acdums.stats.maxHp * 2 / enemyScale.supplyHpMul), '余音: hits × the round\'s HP without 补给线 (enemy_exclude)');
   // without the flag (tools, tests): the data's numbers
   const q = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }], setup: setTpl('act1autochess_h07_01') });
   q.step();
@@ -2623,7 +3043,7 @@ test('假想敌：胄: arts ray on a random target in range; <20 % pool: damage 
   assert.equal(alive(h, 'enemy_9016_acstmr').length, 1);
 });
 
-test('假想敌：胄 + 刺胄之弹: the shell flies to the highest-ATK operator; on arrival 3×3 stun + physical DoT; 8 hits shoot it down', () => {
+test('假想敌：胄 + 刺胄之弹: the shell flies to the highest-ATK operator at its projectile speed; on arrival a 3×3 zone (stun + phys each second); 8 hits shoot it down', () => {
   const hi = WALL('t_wall', { atk: 900 });
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }, { chessId: 't_wall2', row: 10, col: 7 }, { chessId: 't_wall3', row: 12, col: 3 }], chess: { t_wall: hi }, hooks: ['statusApplied'] });
   h.step();
@@ -2634,18 +3054,28 @@ test('假想敌：胄 + 刺胄之弹: the shell flies to the highest-ATK operato
   assert.ok(shell, 'shell launched');
   assert.equal(shell.s.maxHp, E.enemy_9016_acstmr.stats.maxHp);
   const target = h.unit('t_wall');
+  // [CUSTOM] (owner's report 2026-11-04) a projectile of its own speed (no slow holds it), then the zone's pulses
+  const from = { x: shell.x, y: shell.y }, t0 = h.b.time;
   h.runUntil(() => !shell.alive, 60);
+  const flight = h.b.time - t0, dist = Math.hypot(target.tileC - from.x, target.tileR - from.y);
+  assert.ok(Math.abs(flight - dist / bossesMod.HELM_SHELL_SPEED) < 0.2, `flight ${flight} s over ${dist} tiles`);
+  h.run(bossesMod.HELM_ZONE_PULSES + 0.5);
   const st = statuses(h, target.id, 'stun');
-  assert.equal(st.length, 1);
-  approx(st[0].duration, tb('enemy_9016_acstmr', 'killed.duration'));
-  assert.equal(statuses(h, h.unit('t_wall2').id, 'stun').length, 1, 'neighbour tile stunned too');
+  assert.equal(st.length, bossesMod.HELM_ZONE_PULSES, 'one stun a pulse');
+  approx(st[0].duration, tb('enemy_9016_acstmr', 'killed.stun'));
+  assert.equal(statuses(h, h.unit('t_wall2').id, 'stun').length, bossesMod.HELM_ZONE_PULSES, 'neighbour tile stunned too');
   assert.equal(statuses(h, h.unit('t_wall3').id, 'stun').length, 0);
-  assert.ok(target.findBuff('boss:helmShellDot'));
+  assert.ok(target.stats.taken > 0, 'phys each pulse');
   // a second shell is shot down: 8 hits, no explosion
   // the next one: its cooldown counted from the end of its 2.333 s clip, then the next attack turn
   h.runUntil(() => alive(h, 'enemy_9016_acstmr').length > 0, skb('enemy_9013_acstmk', '1').cooldown + bossesMod.ATTACK_SKILL_CLIP.enemy_9013_acstmk[1] + e.s.interval + 0.2);
   const s2 = alive(h, 'enemy_9016_acstmr')[0];
   assert.ok(s2);
+  h.b.dealDamage(h.unit('t_wall3'), s2, { amount: 500, type: 'phys' });
+  assert.equal(s2.hp, s2.s.maxHp - 1, 'a hit counts 1');
+  // enemy_acstmr[check]: only a non-continuous hit is turned into 1 — a DoT tick lands in full
+  h.b.dealDamage(h.unit('t_wall3'), s2, { amount: 3, type: 'phys', tags: ['dot'] });
+  assert.equal(s2.hp, s2.s.maxHp - 4, 'a DoT tick in full');
   for (let i = 0; i < E.enemy_9016_acstmr.stats.maxHp; i++) h.b.dealDamage(h.unit('t_wall3'), s2, { amount: 1, type: 'phys' });
   assert.ok(!s2.alive);
 });
@@ -2782,7 +3212,8 @@ for (const key of ['enemy_9014_acstma', 'enemy_9015_acstmb']) {
     boss.profile.noAttack = true;
     const origin = handRoute(key, 'origin'), blink = handRoute(key, 'blink');
     const p = put(h, key, origin.start, { tag: 'part' });              // pinned: the dive never lands
-    assert.ok(p.s.flags.invulnerable && p.s.flags.untargetable && p.s.flags.unblockable);
+    // [CUSTOM] (owner's report 2026-11-04) invulnerable but selectable: it draws the operators' attacks
+    assert.ok(p.s.flags.invulnerable && !p.s.flags.untargetable && p.s.flags.unblockable);
     h.run(s.initCooldown + 0.1);
     assert.ok(!p.s.flags.invulnerable && !p.s.flags.untargetable, '出击模式');
     assert.deepEqual([p.y, p.x], blink.start, 'blinked to the start of its blink route');
@@ -2834,6 +3265,12 @@ test('“斩胄之剑” dive that lands: 3×3 stun + physical DoT at the lowest
   const s = skb('enemy_9014_acstma', '1');
   h.run(s.initCooldown + 0.1);
   assert.ok(p.alive && !p.s.flags.invulnerable, 'flying from the blink start (5,16) to t_wall (5,15)');
+  // [CUSTOM] (owner's report 2026-11-07, the game's video) the flight is drawn on its Move clip: the blade flies level
+  // (after its Launch_Begin clip, the skill's)
+  h.runUntil(() => !(h.b.time < (p.skillAnimUntil ?? -1)), 3);
+  h.step();
+  assert.ok(p.alive, "still flying");
+  assert.equal(animOf(p, h.b.time), ANIM.MOVE);
   p.hp -= 1000;
   h.runUntil(() => statuses(h, h.unit('t_wall').id, 'stun').length > 0, 30);
   approx(statuses(h, h.unit('t_wall').id, 'stun')[0].duration, s.bb.stun);
@@ -2868,7 +3305,8 @@ test('假想敌：铳: unblockable, targets the highest DEF in range, ASPD ramps
   h.runUntil(() => e.stats.attacks >= 3, 120);
   assert.equal(h.unit('t_wall').stats.taken, 0);
   assert.ok(h.unit('t_wall2').stats.taken > 0);
-  assert.equal(e.s.aspd, 2 * tb('enemy_9017_achunt', '2.attack_speed'));
+  // (every attack gains a stack, the first one on a target too: 3 attacks → 3 stacks)
+  assert.equal(e.s.aspd, 3 * tb('enemy_9017_achunt', '2.attack_speed'));
   assert.ok(h.unit('t_wall2').elem[EROSION] > 0);
 });
 
@@ -2882,6 +3320,46 @@ test('假想敌：铳 最终之罚: charges at the highest-DEF ground unit, tram
   h.run(8);
   assert.ok(e.x < 8, `moved toward the target (x ${e.x})`);
   assert.ok(h.unit('t_wall2').stats.taken >= e.s.atk * tb('enemy_9017_achunt', '3.atk_scale') - 1e-6, 'trampled on the way');
+});
+
+// [CUSTOM] (owner's report 2026-11-04: Hidden Core not lethal) the charge follows the ground paths to its target
+test('假想敌：铳 最终之罚: the charge chases its target along the paths (it no longer stops on the first blocked step)', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 5 }], chess: { t_wall: WALL('t_wall', { def: 300 }) } });
+  h.step();
+  const e = put(h, 'enemy_9017_achunt', [3, 10], { tag: 'boss' });
+  const s = skb('enemy_9017_achunt', '1');
+  h.run(s.initCooldown + 0.1);
+  assert.ok(h.eventsOf('fx').some((f) => f[1] === 'charge' && f[4].kind === 'finalPenance'));
+  const w = h.unit('t_wall');
+  assert.ok(h.runUntil(() => w.stats.taken > 0, tb('enemy_9017_achunt', '3.duration')), 'reached and trampled its target');
+  assert.ok(Math.hypot(e.x - w.x, e.y - w.y) <= 1.5, `next to it (${e.x}, ${e.y})`);
+});
+
+test('假想敌：管: with no dark 余音 it shoots an operator (3 projectiles, ATK arts each); below 50 % it dodges 10 %', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }], setup: setTpl('act1autochess_h07_03') });
+  h.step();
+  const e = put(h, 'enemy_9021_acduml', [3, 10], { tag: 'boss' });
+  for (const o of alive(h, 'enemy_9023_acdums')) h.b.kill(o, null);
+  const w = h.unit('t_wall');
+  assert.ok(h.runUntil(() => h.events.some((ev) => ev[0] === 'atk' && ev[1] === e.id && ev[2] === w.id), e.s.interval + 0.5), 'its attack event');
+  h.run(0.6);
+  const shots = h.eventsOf('fx').filter((f) => f[1] === 'beam' && f[4].kind === 'acdumlStrike' && f[4].to === w.id).length;
+  const atks = h.events.filter((ev) => ev[0] === 'atk' && ev[1] === e.id).length;
+  assert.equal(shots, 3 * atks, `${shots} shots, ${atks} attacks, pipes ${alive(h, 'enemy_9021_acduml').length}`);
+  assert.ok(w.stats.taken > 0);
+  h.b.sharedBoss.hp = h.b.sharedBoss.maxHp * 0.4;
+  h.run(0.5);
+  approx(e.s.dodgePhys, tb('enemy_9021_acduml', '1.prob'));
+});
+
+test('“余音” dark form: the phase fx names its Depression clip set (form), gold none', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }] });
+  h.step();
+  const echo = put(h, 'enemy_9023_acdums', [3, 6], { tag: 'part' });
+  bossesMod.setEchoForm(h.b, echo, 'dark');
+  bossesMod.setEchoForm(h.b, echo, 'gold');
+  const forms = h.eventsOf('fx').filter((f) => f[1] === 'phase' && f[4].id === echo.id).map((f) => f[4].form);
+  assert.deepEqual(forms.slice(-2), ['depression', null]);
 });
 
 test('假想敌：铳 (h07_02 override) never uses 最终之罚 in the regular boss round', () => {
@@ -3212,7 +3690,7 @@ for (const priority of [1000, -1000]) test(`spring elemental defence follows a b
   assert.equal(b.errors.length, 0);
 });
 
-test('“碎铳之簧”: damage taken costs 假想敌：铳 as much (等量, 无来源) and, split, the other springs (never passed on twice)', () => {
+test('“碎铳之簧”: damage taken costs 假想敌：铳 as much (等量, 无来源), the other springs nothing (BossSelector: one gun); a gun killed takes the springs with it', () => {
   // PRTS 碎铳之簧 "受到伤害时令全场范围内仇恨值最高的1名假想敌：铳受到等量的无来源生命流失" (DESIGN §20.10; v2.5: half)
   assert.equal(PART_TRANSFER, 1);
   const h = bossArena({ units: [{ chessId: 't_gun', row: 12, col: 3 }], kits: { t_gun: NOATK } });
@@ -3228,10 +3706,13 @@ test('“碎铳之簧”: damage taken costs 假想敌：铳 as much (等量, �
   const dealt = h.b.dealDamage(h.unit('t_gun'), a, { amount: 1e5, type: 'true' });
   assert.ok(dealt > 0);
   approx(pool0 - h.b.sharedBoss.hp, dealt);
-  approx(b0 - b.hp, dealt / 2);
-  approx(c0 - c.hp, dealt / 2);
+  assert.equal(b.hp, b0, 'no share for another spring');
+  assert.equal(c.hp, c0);
   assert.ok(seen.length === 1 && seen[0].source === null && seen[0].credit === h.unit('t_gun'), '无来源, credited to the attacker');
   assert.ok(h.result().perPlayer.p1.bossDamage >= dealt - 1e-6, 'the per-player pool tally');
+  // achunt_passive ON_OWNER_KILLED: kill_achunt_mark_boss on every achunt_mark carrier
+  h.b.kill(g, h.unit('t_gun'));
+  assert.ok(![a, b, c].some((x) => x.alive), 'the springs fall with the gun');
 });
 
 test('假想敌：管: strikes dark 余音 (their pulse hurts operators); 裂管之奏 at 40 s; summons 余音 every 40 s', () => {
@@ -3239,7 +3720,8 @@ test('假想敌：管: strikes dark 余音 (their pulse hurts operators); 裂管
   h.step();
   const e = put(h, 'enemy_9021_acduml', [3, 10], { tag: 'boss' });
   const echo = put(h, 'enemy_9023_acdums', [3, 6], { tag: 'part' });
-  assert.equal(echo.mem.ab.form, 'dark');
+  assert.equal(echo.mem.ab.form, 'gold', 'an echo starts in its base (gold) mode');
+  bossesMod.setEchoForm(h.b, echo, 'dark');
   assert.equal(e.s.interval, E.enemy_9021_acduml.stats.bat * 100 / 20);
   h.run(e.s.interval + 0.2);
   assert.ok(h.eventsOf('fx').some((f) => f[1] === 'beam' && f[4].kind === 'acdumlStrike'));
@@ -3248,8 +3730,27 @@ test('假想敌：管: strikes dark 余音 (their pulse hurts operators); 裂管
   assert.ok(h.runUntil(() => castsOf(e, '1') > 0, skb('enemy_9021_acduml', '1').initCooldown - h.b.time + e.s.interval + 0.2));
   h.run(1.2);
   const strikes = h.eventsOf('fx').filter((f) => f[1] === 'explode' && f[4].kind === 'pipeStrike').length;
-  assert.ok(strikes >= 3 && strikes % 3 === 0, `three strikes per dark echo (${strikes})`);
-  assert.ok(alive(h, 'enemy_9023_acdums').length >= 2, 'summoned');
+  assert.ok(strikes >= 3, `three strikes per dark echo (${strikes}; each shot costs the echo a hit, so one can fall mid-volley)`);
+  assert.ok(h.eventsOf('fx').some((f) => f[1] === 'summon' && f[4].key === 'enemy_9023_acdums'), 'summoned');
+});
+
+test('假想敌：管: each shot also hits the nearest operator within 1.8 of the echo (one, not a 隐匿 one) for ATK arts', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }, { chessId: 't_blade', row: 10, col: 7 }, { chessId: 't_gun', row: 10, col: 2 }],
+    kits: { t_wall: NOATK, t_blade: NOATK, t_gun: NOATK }, setup: setTpl('act1autochess_h07_03') });
+  h.step();
+  const e = put(h, 'enemy_9021_acduml', [3, 10], { tag: 'boss' });
+  const echo = put(h, 'enemy_9023_acdums', [3, 6], { tag: 'part' });
+  bossesMod.setEchoForm(h.b, echo, 'dark');
+  echo.x = 6.2; echo.y = h.unit('t_wall').y;
+  h.b.addBuff(h.unit('t_wall'), { key: 't:stealth', persist: true, flags: { stealth: true } });
+  const hit = [];
+  h.b.on('damaged', (c) => { if (c.source === e && c.target.side === 'ally' && c.dmg?.type === 'arts') hit.push(c.target === h.unit('t_blade') ? 'blade' : c.target === h.unit('t_wall') ? 'wall' : 'other'); });
+  h.run(e.s.interval + 0.8);
+  assert.ok(hit.length >= 3, `the 3 shots (${hit})`);
+  assert.ok(hit.every((k) => k === 'blade'), `only the nearest selectable one (${hit})`);
+  assert.equal(h.unit('t_gun').stats.taken, 0, 'out of the 1.8 circle');
+  assert.ok(echo.mem.ab.sp >= 3, 'each shot charges the echo');
+  assert.ok(echo.hp <= echo.s.maxHp - 3, 'and costs it a hit (PropLikeEnemy: any damage −1)');
 });
 
 test('假想敌：管 (隐秘核心) + 假想敌：弦: 弦 is invulnerable, 断弦之奏 flips gold 余音 dark; 弦 leaves when 管 falls', () => {
@@ -3268,13 +3769,14 @@ test('假想敌：管 (隐秘核心) + 假想敌：弦: 弦 is invulnerable, 断
   assert.ok(!str.alive);
 });
 
-test('“余音”: 10-hit unit held only by block ≥2; pulses when hit; forms swap after 10 strikes; 合奏 every 5 s', () => {
+test('“余音”: 10-hit unit held only by block ≥2; pulses when hit; forms swap after 10 strikes; 合奏 of every echo once one has full SP', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }, { chessId: 't_blade', row: 11, col: 6 }], kits: { t_blade: NOATK } });
   h.step();
   const e = put(h, 'enemy_9023_acdums', [3, 6], { tag: 'part' });
   assert.equal(e.s.maxHp, E.enemy_9023_acdums.stats.maxHp);
   assert.equal(e.blockWeight, 2);
-  assert.equal(e.mem.ab.form, 'dark');
+  assert.equal(e.mem.ab.form, 'gold', 'its base mode');
+  bossesMod.setEchoForm(h.b, e, 'dark');
   approx(e.s.atk, E.enemy_9023_acdums.stats.atk * (1 + tb('enemy_9023_acdums', '2.atk')));
   h.b.dealDamage(h.unit('t_blade'), e, { amount: 1e6, type: 'phys' });
   assert.equal(e.hp, e.s.maxHp - 1, 'one hit = 1');
@@ -3284,11 +3786,34 @@ test('“余音”: 10-hit unit held only by block ≥2; pulses when hit; forms 
   assert.equal(e.s.aspd, 100 + tb('enemy_9023_acdums', '1.attack_speed'));
   const e2 = put(h, 'enemy_9023_acdums', [4, 7], { tag: 'part' });
   const t0 = h.unit('t_wall').stats.taken;
-  h.run(skb('enemy_9023_acdums', 'Skill').initCooldown + 0.1);
-  assert.ok(h.eventsOf('fx').some((f) => f[1] === 'explode' && /ensemble/.test(f[4].kind)));
+  const ens = () => h.eventsOf('fx').filter((f) => f[1] === 'explode' && /ensemble/.test(f[4].kind)).length;
+  h.run(3);
+  assert.equal(ens(), 0, 'no 合奏 without full SP (no timer)');
+  assert.equal(e.mem.ab.sp, 1, '1 SP per damage instance taken');
+  e2.mem.ab.sp = skb('enemy_9023_acdums', 'Skill').spCost;
+  h.run(1.05);
+  assert.equal(ens(), 2, 'one full echo sets off every echo\'s 合奏 (SkillTrigger, checked every 1 s)');
+  assert.ok(e.mem.ab.sp === 0 && e2.mem.ab.sp === 0, 'each clears its SP');
   assert.ok(h.unit('t_wall').stats.taken > t0 && e2.alive);
   for (let i = 0; i < E.enemy_9023_acdums.stats.maxHp - 1; i++) h.b.dealDamage(h.unit('t_blade'), e, { amount: 1, type: 'phys' });
   assert.ok(!e.alive, 'the 10th hit knocks it out');
+});
+
+test('“余音”: its pulse leaves out the unit that hit it; 凋亡 on the echo bursts into 无来源 ticks, each a hit + pulse + SP', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }, { chessId: 't_blade', row: 10, col: 7 }], kits: { t_blade: NOATK, t_wall: NOATK } });
+  h.step();
+  const e = put(h, 'enemy_9023_acdums', [10, 6.5], { tag: 'part' });
+  const other = put(h, 'enemy_9023_acdums', [3, 2], { tag: 'part' });
+  e.x = 6.5; e.y = h.unit('t_wall').y;
+  h.b.dealDamage(h.unit('t_blade'), e, { amount: 50, type: 'phys' });
+  assert.equal(h.unit('t_blade').stats.taken, 0, 'acdums_t_3 `_excludeTargetType` SOURCE');
+  assert.ok(h.unit('t_wall').stats.taken > 0);
+  const hp = e.hp, sp = e.mem.ab.sp, pulses = () => h.eventsOf('fx').filter((f) => f[1] === 'explode' && f[4].kind === 'echoPulse').length;
+  const p0 = pulses();
+  elemOf(h.b, other, e, 'apoptosis', 2000);
+  assert.equal(e.hp, hp, 'a gauge fill is no HP modifier');
+  h.run(1.1);
+  assert.ok(e.hp < hp && pulses() > p0 && e.mem.ab.sp > sp, 'the burst tick: −1, a pulse, +1 SP');
 });
 
 test('盐风主教昆图斯: 2 highest-DEF targets + neural; 崩坍 / 大潮 / 断裂生殖; growth by lost HP; 物种爆发 LP loss', () => {
@@ -3312,7 +3837,7 @@ test('盐风主教昆图斯: 2 highest-DEF targets + neural; 崩坍 / 大潮 / �
   assert.ok(h.eventsOf('fx').some((f) => f[1] === 'tide') && h.unit('t_wall3').stats.taken > 0, 'global tide');
   // 断裂生殖 takes a turn too (§35.55): the first turn after its initial cooldown
   h.run(skb('enemy_1521_dslily', 'SummonTentac').initCooldown - h.b.time + e.s.interval + 0.2);
-  assert.ok(h.eventsOf('fx').some((f) => f[1] === 'tentacle'));
+  assert.ok(castsOf(e, 'SummonTentac') > 0, '断裂生殖 cast');
   const atk0 = e.s.atk;
   h.b.sharedBoss.hp = h.b.sharedBoss.maxHp * 0.6;
   h.run(0.5);
@@ -3390,6 +3915,25 @@ test('阿利斯泰尔: 王权号令 strikes a plus shape (ATK×2) and drops equi
   assert.equal(h.hooksOf('lpLoss')[0].amount, 100);
 });
 
+for (const order of [['t_wall', 't_wall2'], ['t_wall2', 't_wall']]) {
+  test(`阿利斯泰尔 (custom): 王权号令 aims at the most recently deployed operator in range (${order.join(' then ')})`, () => {
+    const tpl = W.act1autochess_h07_06;
+    const ov = JSON.parse(JSON.stringify(tpl.overrides));
+    ov.enemy_9032_aclionk.skills.find((s) => s.prefabKey === 'Suicide').initCooldown = 30;
+    const pos = { t_wall: [10, 9], t_wall2: [11, 10] };         // diagonal: one plus never covers both
+    const h = bossArena({ units: order.map((id) => ({ chessId: id, row: pos[id][0], col: pos[id][1] })), setup(b) { b.enemyOverrides = ov; } });
+    h.step();
+    const [first, last] = order.map((id) => h.unit(id));
+    first.deploySeq = 1; last.deploySeq = 2;                    // as if `last` was deployed after `first`
+    const e = put(h, 'enemy_9032_aclionk', [3, 11], { tag: 'boss' });
+    // (0.3.3 merge: 王权号令 is cast in the boss's attack turn — §35.29 — so it attacks here; the decree's telegraph names
+    // the tile it strikes)
+    assert.ok(h.runUntil(() => h.eventsOf('fx').some((x) => x[1] === 'telegraph' && x[4]?.kind === 'royalDecree'), ov.enemy_9032_aclionk.skills.find((s) => s.prefabKey === 'equip').spCost + 10));
+    const tg = h.eventsOf('fx').find((x) => x[1] === 'telegraph' && x[4]?.kind === 'royalDecree');
+    assert.deepEqual([tg[3], tg[2]], [last.tileR, last.tileC], 'the latest deployed is struck');
+  });
+}
+
 for (const key of ['enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwand']) {
   test(`${nm(key)}: dropped equipment is inert (invulnerable, untargetable, never moves) until animated`, () => {
     const h = bossArena({ units: [{ chessId: 't_gun', row: 12, col: 3 }] });
@@ -3400,6 +3944,24 @@ for (const key of ['enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwan
     assert.equal(q.stats.taken, 0);
   });
 }
+
+test('阿利斯泰尔 equipment as pickups: an operator on its tile takes it (sword ATK, vest DEF, wand +800 arts after 10 s quiet); one piece each', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }, { chessId: 't_gun', row: 10, col: 8 }], kits: { t_wall: NOATK } });
+  h.step();
+  const w = h.unit('t_wall'), g = h.unit('t_gun');
+  const atk0 = g.s.atk, def0 = w.s.def;
+  const sw = put(h, 'enemy_10028_vtswd', [10, 8], { tag: 'part' });
+  const vs = put(h, 'enemy_10029_vtshld', [10, 6], { tag: 'part' });
+  sw.x = g.tileC; sw.y = g.tileR; vs.x = w.tileC; vs.y = w.tileR;
+  h.run(0.3);
+  assert.ok(!sw.alive && !vs.alive, 'picked up');
+  approx(g.s.atk, atk0 * (1 + tb('enemy_10028_vtswd', '2.atk')));
+  approx(w.s.def, def0 * (1 + tb('enemy_10029_vtshld', '2.def')));
+  const wd = put(h, 'enemy_10030_vtwand', [10, 6], { tag: 'part' });
+  wd.x = w.tileC; wd.y = w.tileR;
+  h.run(0.3);
+  assert.ok(wd.alive, 'one piece per operator');
+});
 
 test('阿利斯泰尔 防护背心: an animated vest gives a barrier and −80 % damage from its side', () => {
   const h = bossArena({ units: [{ chessId: 't_gun', row: 10, col: 4 }, { chessId: 't_mage', row: 10, col: 16 }], kits: { t_gun: NOATK, t_mage: NOATK } });
@@ -3418,7 +3980,7 @@ test('阿利斯泰尔 防护背心: an animated vest gives a barrier and −80 %
   approx(v.shield, st.dynamic - 1000 * (1 - st.damage_resistance) - 1000);
 });
 
-test('阿利斯泰尔 未装配刀片 / 冲击式施术单元: sword strike (ATK×2) / next attack becomes arts and disarms', () => {
+test('阿利斯泰尔 未装配刀片 / 冲击式施术单元: sword strike (ATK×2) / a 黄金回响 (the golden lion) on the arts unit\'s tile', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 9 }], hooks: ['statusApplied'] });
   h.step();
   const e = put(h, 'enemy_9032_aclionk', [3, 10], { tag: 'boss' });
@@ -3429,8 +3991,49 @@ test('阿利斯泰尔 未装配刀片 / 冲击式施术单元: sword strike (ATK
   const w2 = put(h, 'enemy_10030_vtwand', [4, 8], { tag: 'part' });
   e.profile.noAttack = false;
   h.runUntil(() => !w2.alive, 30);
-  h.runUntil(() => statuses(h, h.unit('t_wall').id, 'disarm').length > 0, 30);
-  assert.ok(h.eventsOf('dmg').some((d) => d[1] === h.unit('t_wall').id && d[3] === 'arts'));
+  // [CUSTOM] (owner's request 2026-11-05) the wand summons 黄金回响 on its tile (bosses.js GOLDEN_ECHO_DEF)
+  const lion = alive(h, bossesMod.GOLDEN_ECHO_KEY)[0];
+  assert.ok(lion && lion.alive, '黄金回响 summoned');
+  assert.deepEqual([Math.round(lion.y), Math.round(lion.x)], [4, 8]);
+  assert.equal(lion.def.maxHp, 8000);
+  assert.equal(lion.s.interval, 3.8);
+});
+
+// [CUSTOM] (owner's request 2026-11-05) 黄金回响 attacks an operator within its range (arts), stands still
+test('黄金回响: stationary arts attacker (ATK 425, every 3.8 s, range 2); operators can kill it', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }] });
+  h.step();
+  const w = h.unit('t_wall');
+  const lion = h.b.spawnEnemy(bossesMod.GOLDEN_ECHO_KEY, { def: bossesMod.GOLDEN_ECHO_DEF, pos: [w.tileR - 1, w.tileC + 1], route: { motion: 'WALK', start: [w.tileR - 1, w.tileC + 1], end: [w.tileR - 1, w.tileC + 1], steps: [{ t: 'wait', s: 99999 }] }, tag: 'part', countInTotal: false });
+  const at = [lion.x, lion.y];
+  h.run(8);
+  assert.deepEqual([lion.x, lion.y], at, 'it never moves');
+  assert.ok(h.eventsOf('dmg').some((d) => d[1] === w.id && d[3] === 'arts'), 'arts hits on the operator');
+  h.b.dealDamage(w, lion, { amount: 1e6, type: 'true' });
+  assert.ok(!lion.alive);
+});
+
+// [CUSTOM] (owner's request 2026-11-05) 子代: appears when grown, seizes an operator around it — stun + phys + neural each
+// second — until it dies (operators can kill it) or its life runs out
+test('子代 (断裂生殖): seizes the nearest operator around it: 1 s stuns, ATK phys + ATK neural each second; killing it frees the target', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 6 }], hooks: ['statusApplied'] });
+  h.step();
+  const w = h.unit('t_wall');
+  const pos = [w.tileR, w.tileC + 1];
+  const o = h.b.spawnEnemy(bossesMod.OFFSPRING_KEY, { def: bossesMod.OFFSPRING_DEF, pos, route: { motion: 'WALK', start: pos, end: pos, steps: [{ t: 'wait', s: 99999 }] }, tag: 'part', countInTotal: false });
+  h.run(3.05);
+  const stuns = statuses(h, w.id, 'stun');
+  assert.ok(stuns.length >= 3, `stunned every second (${stuns.length})`);
+  assert.ok(w.stats.taken > 0 && w.elem.neural > 0, 'phys + neural');
+  assert.ok(w.s.flags.stun);
+  h.b.dealDamage(w, o, { amount: 1e6, type: 'true' });
+  assert.ok(!o.alive);
+  h.run(1.2);
+  assert.ok(!w.s.flags.stun, 'freed once it dies');
+  // its life: OFFSPRING_LIFE − OFFSPRING_GROW s after it appears
+  const o2 = h.b.spawnEnemy(bossesMod.OFFSPRING_KEY, { def: bossesMod.OFFSPRING_DEF, pos: [2, 2], route: { motion: 'WALK', start: [2, 2], end: [2, 2], steps: [{ t: 'wait', s: 99999 }] }, tag: 'part', countInTotal: false });
+  h.run(bossesMod.OFFSPRING_LIFE - bossesMod.OFFSPRING_GROW + 0.2);
+  assert.ok(!o2.alive, 'gone after its life');
 });
 
 test('“萨米的意志”: 冰凌 hits a whole column; 自然涌动 stun + arts/s; <50 %: damage ×(1−0.6) and 2 columns; Doom LP loss', () => {
@@ -3457,18 +4060,25 @@ test('“萨米的意志”: 冰凌 hits a whole column; 自然涌动 stun + art
   assert.equal(h.hooksOf('lpLoss')[0].amount, Math.abs(skb('enemy_9033_acdeer', 'Doom').bb.value));
 });
 
-test('“萨米的意志” on a two-player field: 冰凌 columns alternate between the players (both deploy at t = 0)', () => {
-  const players = ['p1', 'p2'].map((pid, i) => ({ playerId: pid, seat: i, side: i ? 'R' : 'L', colOffset: 0, units: [{ chessId: 't_wall', row: 10, col: 5 }], bonds: {}, playerEffects: [] }));
+test('[CUSTOM] (owner\'s report 2026-11-07) “萨米的意志” on a two-player field: each side takes its own 冰凌 — the rightmost column\'s lowest unit (latest deployed), mirrored on the right; 2 columns per side under 50 %', () => {
+  // board tiles (row 9 = the lowest field row): col 3 bottom, col 4 top, col 5 bottom + one above it
+  const units = [{ chessId: 't_wall', row: 9, col: 3 }, { chessId: 't_wall2', row: 12, col: 4 }, { chessId: 't_wall3', row: 9, col: 5 }, { chessId: 't_wall', row: 11, col: 5 }];
+  const players = ['p1', 'p2'].map((pid, i) => ({ playerId: pid, seat: i, side: i ? 'R' : 'L', colOffset: 0, units: units.map((u, k) => ({ ...u, uid: 10 * i + k + 1 })), bonds: {}, playerEffects: [] }));
   const h = arena({ kind: 'boss', sharedBoss: pool(1e6), players });
   h.step();
   const e = put(h, 'enemy_9033_acdeer', [3, 10], { tag: 'boss' });
-  h.run(e.s.interval * 3 + 0.2);
-  const cols = h.eventsOf('fx').filter((f) => f[1] === 'column').map((f) => f[4].c);
-  assert.equal(cols.length, 4);
-  assert.deepEqual(new Set(cols), new Set([5, 15]));
-  for (let i = 1; i < cols.length; i++) assert.notEqual(cols[i], cols[i - 1], 'alternates');
-  const [a, b] = h.allies();
-  assert.ok(a.stats.taken > 0 && b.stats.taken > 0);
+  const colsSince = (n0) => h.eventsOf('fx').slice(n0).filter((f) => f[1] === 'column').map((f) => f[4].c);
+  h.run(e.s.interval + 0.1);
+  let cols = colsSince(0);
+  assert.deepEqual(cols.slice(0, 2), [5, 15], 'one column per side each attack: col 5 on the left, its mirror (15) on the right');
+  const n0 = h.eventsOf('fx').length;
+  h.b.sharedBoss.hp = h.b.sharedBoss.maxHp * 0.4;
+  e.hp = e.s.maxHp * 0.4;
+  h.run(e.s.interval * 1.2);
+  cols = colsSince(n0);
+  const per = tb('enemy_9033_acdeer', 'Madness.enemy_smdeer_mad[attack].max_cnt');
+  assert.ok(per >= 2);
+  assert.deepEqual(cols.slice(0, 4), [5, 4, 15, 16], 'under 50 %: then the next column to the left (mirrored on the right)');
 });
 
 test('boss template: patrol leaders loop instead of leaking, and the mirrored copy spawns for two players', () => {
@@ -3648,6 +4258,9 @@ test(`${nm('enemy_10122_uacann_2')}: its 燃烧区域 (不可对空) spares a fl
   assert.ok(y && y.isFlying, 'a flying ally');
   const e = h.spawn('enemy_10122_uacann_2', { pos: [10, 9], routeIndex: 0, mods: { speedMul: 0 } });
   const w = h.unit('t_wall');
+  // custom: 炎佑 appears at its fixed spot and kites — set over the wall and held there for this check
+  y.x = w.x + 0.5; y.y = w.y;
+  h.b.addBuff(y, { key: 'test:still', persist: true, flags: { noMove: true } });
   assert.ok(Math.hypot(y.x - w.x, y.y - w.y) <= 1.5, 'the dragon stands inside the zone around the wall');
   h.runUntil(() => e.stats.attacks >= 1, 15);
   h.run(3.5);
@@ -3719,4 +4332,42 @@ test('enemy hit shield uses phys/arts filters and continuous acquisition order o
   assert.equal(shield.shieldHits, 4);
   assert.equal(draws, 0, 'the older shield absorbs before the later ordinary dodge');
   checkInvariants(b);
+});
+
+// [CUSTOM] (owner's request 2026-11-14) 冰凌's damage lands with each tile's icicle (render/ofx columnStrike's timing):
+// the run down from the field's first row at 5 tiles/s, then the 1 s fall — not the whole column at the cast
+test('[CUSTOM] “萨米的意志” 冰凌: each tile is hit as its icicle lands', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 9, col: 6 }, { chessId: 't_wall2', row: 12, col: 6 }] });
+  h.step();
+  put(h, 'enemy_9033_acdeer', [3, 10], { tag: 'boss' });
+  let tc = null;
+  const first = new Map();
+  const units = [h.unit('t_wall'), h.unit('t_wall2')];
+  for (let i = 0; i < 30 * 20 && first.size < 2; i++) {
+    h.step();
+    if (tc == null && h.eventsOf('fx').some((ev) => ev[1] === 'column' && ev[4]?.c === units[0].tileC)) tc = h.b.time;
+    for (const u of units) if (!first.has(u) && u.stats.taken > 0) first.set(u, h.b.time);
+  }
+  assert.ok(tc != null, 'their column struck');
+  for (const u of units) {
+    const want = tc + (u.tileR - h.b.rect.r0) / 5 + 1;
+    assert.ok(Math.abs(first.get(u) - want) <= 0.1, `row ${u.tileR}: hit at ${first.get(u)?.toFixed(2)}, its icicle lands at ${want.toFixed(2)}`);
+  }
+});
+
+// [CUSTOM 2026-12-09] (a fork's report, checked against the game: "It's supposed to be 2.25 tiles radius target select")
+// 假想敌：铳's highest-DEF pick weighs every operator its attack reaches — its Attack selector keeps the hit range
+// (_ignoreHitRange 0): centre ≤ rangeRadius 2 + ALLY_COLLIDER_RADIUS 0.25, as every ranged enemy's normal attack.
+test('enemy_9017_achunt_2 铳: the highest-DEF pick reaches 2.25 (2 + the operator\'s collider)', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 3, col: 5 }, { chessId: 't_wall2', row: 3, col: 8 }] });
+  h.step();
+  const far = h.unit('t_wall'), near = h.unit('t_wall2');
+  far.base.def = 900; far.markDirty();
+  const gun = put(h, 'enemy_9017_achunt_2', [3, 7], { tag: 'boss' });
+  gun.x = 7.15;   // 2.15 from the far wall, 0.85 from the near one
+  const shots = [];
+  h.b.on('attack', (c) => { if (c.attacker === gun) shots.push(c.targets[0]); });
+  for (let i = 0; i < 30 * 30 && !shots.length; i++) { gun.x = 7.15; gun.y = 3; h.step(); }
+  assert.ok(shots.length, 'it shot');
+  assert.equal(shots[0], far, 'the higher-DEF operator 2.15 away');
 });

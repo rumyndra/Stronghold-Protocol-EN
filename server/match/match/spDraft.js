@@ -49,7 +49,15 @@ export class MatchSpDraft {
       s.idx++;
     }
     const available = s.cards.filter(c => this.spCardAvailable(c)).map(c => c.idx);
-    if (s.idx >= s.order.length || !available.length) { this.setDeadline(0); this.later(0, () => this.finishSpDraft()); return; }
+    if (s.idx >= s.order.length || !available.length) {
+      this.setDeadline(0);
+      // after a pick the draft holds a moment with that pick on the cards (DELAYS.SP_LAST_PICK), else it ends at once
+      const hold = Object.keys(s.picks).length ? this.scaled(DELAYS.SP_LAST_PICK) : 0;
+      const token = ++this._turnToken;
+      this.markPublic();
+      this.later(hold, () => { if (token === this._turnToken) this.finishSpDraft(); });
+      return;
+    }
     const token = ++this._turnToken;
     if (!s.untimed) {
       const first = s.idx === 0;
@@ -79,8 +87,8 @@ export class MatchSpDraft {
       if (!ps || !ps.botControlled) return;
       const avail = this.sp.cards.filter(c => this.spCardAvailable(c)).map(c => c.idx);
       if (!avail.length) return;
-      const fallback = () => this._applyCard(ps, this.bot.pickCard(this, ps, this.sp.cards, avail));
-      if (this.bot.decide?.(this, ps, { kind: 'card',
+      const fallback = () => this._applyCard(ps, this.botOf(ps).pickCard(this, ps, this.sp.cards, avail));
+      if (this.botOf(ps).decide?.(this, ps, { kind: 'card',
         valid: () => this.phase === PHASE.SP_DRAFT && token === this._turnToken,
         complete: () => this.sp?.picks[ps.playerId] != null, fallback })) return;
       fallback();
@@ -166,7 +174,7 @@ export class MatchSpDraft {
     if (!pending) return undefined;
     const indices = pending.cards.map((c, i) => i);
     const idx = mode === 'bot'
-      ? this.bot.pickCard(this, ps, pending.cards.map((c) => bountyCard(this.gd, c)), indices)
+      ? this.botOf(ps).pickCard(this, ps, pending.cards.map((c) => bountyCard(this.gd, c)), indices)
       : this.rngMeta.pick(indices);
     return this.pickPersonalChoice(ps, idx, pending.id);
   }

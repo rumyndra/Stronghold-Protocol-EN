@@ -24,6 +24,7 @@
 import { createStore, loadPref, savePref } from '../store.js';
 import { data } from '../data.js';
 import { SKIN_LIMITS } from '../../../shared/protocol.js';
+import { getLang, langChain } from '../../../shared/i18n.js';
 
 /** The localStorage preference (`sp.pref.<key>`) of this browser's skin choices: `{ [charId]: skinId }`. */
 export const SKINS_PREF = 'skins';
@@ -141,6 +142,27 @@ export const skinFor = (charId) => (str(charId) ? (skinsStore.get()[SKINS_KEY] |
  * @returns {{ id: string, name: string, group: string, playable: boolean, portrait: string|null, avatar: string|null,
  *   illust: string|null }[]}
  */
+/**
+ * [CUSTOM 2026-11-28] (owner: "update the extractor to include all relevant outfits to our project") an official
+ * outfit's name and series in the viewer's language: the record's `i18n[<lang>]` (the EN / JP / KR clients' own
+ * skin_table names, tools/local-extract/skin_list_build.py) along the language's fallback chain, then English for a
+ * language none of them covers; the record's own `name` / `group` (the CN table's) for Chinese and for a record without
+ * `i18n` (a plugin's outfit).
+ * @returns {{ name: string|null, group: string|null }}
+ */
+export function skinText(skin, lang = getLang()) {
+  const own = { name: str(skin?.name), group: str(skin?.group) };
+  const loc = isObj(skin?.i18n) ? skin.i18n : null;
+  if (!loc) return own;
+  const chain = langChain(lang);
+  if (!chain.length) return own; // the source language
+  for (const code of [lang, ...chain, 'en']) {
+    const hit = isObj(loc[code]) ? loc[code] : null;
+    if (hit && str(hit.name)) return { name: str(hit.name), group: str(hit.group) || own.group };
+  }
+  return own;
+}
+
 export function availableSkins(charId) {
   const id = str(charId);
   if (!id) return [];
@@ -164,10 +186,18 @@ export function availableSkins(charId) {
     const portrait = ownArt || ownPortrait;
     const avatar = str(skin.avatar) || str(skin.avatarE2) || str(skin.illust) || ownAvatar;
     const illust = str(skin.illust) || portrait;
+    const text = skinText(skin);
     rows.push({
       id: skinId,
-      name: str(skin.name) || skinId,
-      group: str(skin.group) || '',
+      name: text.name || skinId,
+      group: text.group || '',
+      // [CUSTOM 2026-11-28] the game's own order of an operator's outfits (displaySkin.sortId), an animated one's mark
+      sort: Number.isFinite(skin.sort) ? skin.sort : null,
+      animated: isObj(skin.dyn) && typeof skin.dyn.skel === 'string',
+      // [CUSTOM 2026-11-28] what the outfit brings to the ear (tools/local-extract/skin_audio.py): its own voice set
+      // (and the dubs it is recorded in on this server), its own sounds
+      voiced: isObj(skin.voice) ? ['jp', 'cn', 'en', 'kr'].filter((d) => isObj(skin.voice[d]) && Object.keys(skin.voice[d]).length > 0) : [],
+      sounds: isObj(skin.sfx) && Object.keys(skin.sfx).some((k) => k !== 'banks' && isObj(skin.sfx[k]) && Object.keys(skin.sfx[k]).length > 0),
       playable,
       pictureOnly: playable && !hasModel,
       portrait,
@@ -176,6 +206,12 @@ export function availableSkins(charId) {
       fallbackArt: !ownArt && !str(skin.avatar) && !str(skin.avatarE2),
       own: false,
     });
+  }
+  // ([CUSTOM 2026-11-28] official outfits in the game's order; records without a `sort` keep the manifest's, after them)
+  if (rows.some((r) => r.sort != null)) {
+    rows.forEach((r, i) => { r._i = i; });
+    rows.sort((x, y) => (x.sort == null) - (y.sort == null) || (x.sort ?? 0) - (y.sort ?? 0) || x._i - y._i);
+    rows.forEach((r) => { delete r._i; });
   }
   // The operator's OWN appearance, always the first row — even for a record the plugins wrote no `skins` under, because
   // the picker shows the section for every operator as soon as one of them has a skin (hasAnySkinChoices).

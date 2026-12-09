@@ -73,7 +73,10 @@ function siege2(bb, chess, def) {
           if (!lion) continue;
           lions.push(lion);
           if (!lion.kit?.fromTokens && lion.profile) lion.profile.dmgType = 'true'; // "攻击造成真实伤害" without a token kit
-          battle.fx('summon', { x: lion.x, y: lion.y, id: lion.id, src: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing generic on the 黄金盟誓 (`nofx`): the game shows the
+          // summoning by the skill's own buff effect on her (bindings skchr_siege2_3 siege2_s_3[summon_token] →
+          // siege2_skill_03_call_01, with siege2_skill_03_buff_01 / _02); the token has no effect document of its own
+          battle.fx('summon', { x: lion.x, y: lion.y, id: lion.id, src: unit.id, nofx: true });
         }
         unit.mem.vlions = lions;
       },

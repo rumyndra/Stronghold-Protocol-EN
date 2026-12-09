@@ -97,6 +97,7 @@ test('蕾缪安: S3 locks 5 (+1 talent) targets every 0.5 s, then the shells lan
   assert.equal(ammo.length, n);
   assert.ok(Math.abs(end - start - (ammo.length - 1) * bb['attack@aim_interval']) < 0.1, 'one lock every 0.5 s');
   assert.equal(lemFx(h, 'lock').length, n, 'one lock mark per bullet');
+  assert.ok(lemFx(h, 'lock').every((f) => f.proj === 'projectile_chr_lemuen_s3_aim'), 'the official lock projectile named');
   assert.equal(h.dmg.filter((d) => d.src === u.id && d.tags.includes('bombard')).length, 0, 'nothing lands all at once at the end');
   const atk = u.s.atk;
   h.run(SHELL_IV * (n + 1));
@@ -219,6 +220,26 @@ test('圣聆初雪: snow damages walking enemies (75 % ATK) and slows them; S3 l
   checkInvariants(h.b);
 });
 
+// [CUSTOM] (owner's report 2026-11-10 "pramanix the prerita's talent effects should go away when she dies")
+test('圣聆初雪: her snow goes when she dies — no layers left, and the client is told (fx snowTiles with no tiles)', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 5 }],
+    enemies: [{ key: 'enemy_walker', time: 30, pos: [9, 9], route: { motion: 'WALK', start: [9, 9], end: [9, 2], checkpoints: [] } }],
+  });
+  const u = h.unit('chess_char_6_02_a');
+  assert.ok(h.runUntil(() => u.mem.snow && u.mem.snow.size > 0, 15), 'snow laid');
+  const from = h.events.length;
+  u.mem.blessUsed = true;
+  h.b.kill(u);
+  h.step();
+  assert.equal(u.mem.snow.size, 0, 'no snow left');
+  const sent = h.events.slice(from).filter((ev) => ev[0] === 'fx' && ev[1] === 'snowTiles');
+  assert.ok(sent.length && sent.at(-1)[4].tiles.length === 0, 'the client clears the drawn snow');
+  h.run(10);
+  assert.equal(u.mem.snow.size, 0, 'and none laid after');
+  checkInvariants(h.b);
+});
+
 test('圣聆初雪: S3 诱导 — enemies in range become unblockable and WALK (own speed) next to her for attract_time, then resume', () => {
   const h = battle({
     units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 4, carryState: { sp: 56 } }],
@@ -314,7 +335,10 @@ test('余: S3 fire wall adds burn to allied arts damage crossing it and clears c
   assert.ok(blocked.length > 0, 'some enemy bullets cleared');
 });
 
-test('浊心斯卡蒂: heals as a bard, S3 = true damage in her + 海嗣 ranges, 鼓舞 +65 % of her ATK, no death from drain', () => {
+// [CUSTOM 2026-12-04] (owner: "Audit skadi alter thoroughly") the S3 drain can knock her out (game install:
+// periodic_damage_by_hp_ratio `_isUndeadable: false`; test/sim/custom-skadi2-audit.test.js): here a mid-skill top-up
+// stands in for a healer; the 海嗣 expiry case plays S2 so no drain ends her first.
+test('浊心斯卡蒂: heals as a bard, S3 = true damage in her + 海嗣 ranges, 鼓舞 +65 % of her ATK, survives the drain when healed', () => {
   const h = battle({
     units: [
       { chessId: 'chess_char_6_04_a', row: 11, col: 4, carryState: { sp: 38 } },
@@ -339,8 +363,10 @@ test('浊心斯卡蒂: heals as a bard, S3 = true damage in her + 海嗣 ranges,
   const e1 = enemyAt(h, 'enemy_dummy'), e2 = enemyAt(h, 'enemy_dummy2');
   assert.ok(tide.some((d) => d.tgt === e1.id) && tide.some((d) => d.tgt === e2.id), 'her range + seaborn range');
   assert.ok(near(tide[0].amount, u.s.atk * u.def.skill.bb.atk_scale, 1e-3));
+  h.run(6);
+  u.hp = u.s.maxHp; // a healer's top-up
   h.runUntil(() => !u.skill.active, 30);
-  assert.ok(u.alive && u.hp >= 1, 'drain is not lethal');
+  assert.ok(u.alive && u.hp >= 1, 'healed, she outlives the drain');
   const hp0 = g.hp;
   h.run(2);
   assert.ok(g.hp > hp0, 'bard heal resumes after the skill');
@@ -349,7 +375,7 @@ test('浊心斯卡蒂: heals as a bard, S3 = true damage in her + 海嗣 ranges,
 
 test('浊心斯卡蒂: 海嗣 expires after its duration (25 s) and comes back after its redeploy time', () => {
   const h = battle({
-    units: [{ chessId: 'chess_char_6_04_a', row: 11, col: 4 }, { kind: 'token', tokenId: 'token_10017_skadi2_dedant', row: 10, col: 8, ownerUid: 1 }],
+    units: [{ chessId: 'chess_char_6_04_a', row: 11, col: 4, skillIndex: 1 }, { kind: 'token', tokenId: 'token_10017_skadi2_dedant', row: 10, col: 8, ownerUid: 1 }],
     flags: { dpInit: 50 },
   });
   const find = () => h.b.allyUnits.filter((x) => x.defId === 'token_10017_skadi2_dedant' && x.alive);
@@ -814,6 +840,11 @@ test('荒芜拉普兰德: S3 drones chase enemies anywhere, fear on catch, 100 %
   const bb = u.def.skill.bb;
   assert.ok(h.runUntil(() => u.skill.active, 10));
   assert.equal(u.mem.drones.length, 1 + bb['attack@cnt']);
+  // [CUSTOM] the client draws them (b.snap `drones`: [owner, index, x, y, hx, hy] — render/drones.js)
+  h.run(0.5);
+  const snapD = h.b.snapshot().drones;
+  assert.equal(snapD.length, u.mem.drones.length);
+  assert.ok(snapD.every((d) => d[0] === u.id && d.slice(2).every(Number.isFinite)), JSON.stringify(snapD));
   const far = enemyAt(h, 'enemy_dummy2');
   assert.ok(h.runUntil(() => h.dmg.some((d) => d.tgt === far.id && d.tags.includes('drone')), 20), 'a drone reaches the far enemy');
   const hit = h.dmg.find((d) => d.tgt === far.id && d.tags.includes('drone'));
@@ -845,10 +876,22 @@ test('锏: S3 = 10 slashes (180 % ×1.6 talent) on ≤5 enemies + a 300 % finish
   assert.equal(slashes.length, 11 * 2, '10 slashes + finisher on 2 enemies');
   assert.ok(near(slashes[0].amount, u.s.atk * bb.d_atk_scale * t0.atk_scale, 1e-3));
   assert.ok(near(slashes.at(-1).amount, u.s.atk * bb.e_atk_scale_end * t0.atk_scale, 1e-3));
-  assert.ok(near(h.b.time - t, 10 * bb.d_hit_interval, 0.05));
+  // ([CUSTOM 2026-12-08] owner: "Is degenbreacher operator supposed to be able to spam his s3 with swift alliance?" — the
+  // skill ends with its closing EndAttack's clip Skill_3_End, 1.567 s after the slashes; its strike at the clip's 0.333 s)
+  assert.ok(near(h.b.time - t, 10 * bb.d_hit_interval + 1.567, 0.05));
+  assert.ok(near(slashes.at(-1).t - t, 10 * bb.d_hit_interval + 0.333, 0.05), 'the finisher at Skill_3_End\'s OnAttack');
   const far = enemyAt(h, 'enemy_dummy2');
   assert.ok(far.x < 7 - 0.4, 'pulled toward her');
   assert.ok(h.hooksOf('statusApplied').some((c) => c.status === 'tremble'), '战栗');
+  // [CUSTOM] (owner's report 2026-11-03: S3 had no sound) its official banks: the cast, every slash, the drags, the finisher
+  const sfx = h.eventsOf('fx').flatMap((x) => [].concat(x[4]?.sfx || []));
+  const count = (k) => sfx.filter((x) => x === k).length;
+  assert.equal(count('battle.ON_ABILITY_START.skchr_blkkgt_3.extra.0'), 1, 'cast');
+  assert.equal(count('battle.ON_ABILITY_START.skchr_blkkgt_3.1'), 1, 'the slashing begins');
+  assert.equal(count('battle.ON_ABILITY_HIT.skchr_blkkgt_3.1.1'), 10, 'every slash');
+  assert.ok(count('battle.ON_PROJECTILE_HIT.projectile_chr_blkkgt_s3') >= 1, 'the drags');
+  assert.equal(count('battle.ON_ABILITY_ON.skchr_blkkgt_3.2'), 1, 'the finisher');
+  assert.equal(count('battle.ON_PROJECTILE_HIT.projectile_chr_blkkgt_s3[end]'), 1, 'its hit');
   checkInvariants(h.b);
 });
 
@@ -1080,8 +1123,10 @@ test('荒芜拉普兰德: 叙拉古的荣幸 +5 initial SP on every deployment; 
   const ts = h.b.time;
   const e = enemyAt(h, 'enemy_dummy');
   // (S3 may be running — its drones do not normal-attack): wait for a normal attack after stage 3
-  assert.ok(h.runUntil(() => h.dmg.some((d) => d.src === u.id && d.attack && d.tgt === e.id && d.t > ts), 60));
-  const last = h.dmg.filter((d) => d.src === u.id && d.attack && d.tgt === e.id).at(-1);
+  // ([CUSTOM] her own hit goes on during S3, without drone additions: a normal attack outside S3)
+  let tOff = null;
+  assert.ok(h.runUntil(() => { if (u.skill.active) { tOff = null; return false; } tOff ??= h.b.time; return h.dmg.some((d) => d.src === u.id && d.attack && d.tgt === e.id && d.t > Math.max(ts, tOff)); }, 120));
+  const last = h.dmg.filter((d) => d.src === u.id && d.attack && d.tgt === e.id && d.t > Math.max(ts, tOff)).at(-1);
   const same = h.dmg.filter((d) => d.src === u.id && d.t === last.t);
   assert.equal(same.filter((d) => d.attack).length, 1, 'one body hit per attack');
   assert.equal(same.filter((d) => d.tags.includes('funnel')).length, 2, 'two drone additions per attack');
@@ -1295,10 +1340,10 @@ test('蕾缪安 (elite): after 15 s ATK +18 %, own ammo +2 and other 拉特兰 a
   checkInvariants(h.b);
 });
 
-test('default skills: attack-interval rule of the AK calculator — a shortening is flat seconds, a lengthening scales', () => {
-  // regression: 溯光星源 S3 / 新约能天使 S2 / 维娜 S3 applied their −0.7 / −0.7 / −0.25 as ×0.3 / ×0.3 / ×0.75
-  // (溯光星源 1.9 s → 0.57 s instead of 1.2 s); 佩佩 S3 +0.2 and 迷迭香 S2 +0.5 scale the base time (×1.2 / ×1.5)
-  const cases = [['chess_char_6_16', 'flat'], ['chess_char_6_13', 'flat'], ['chess_char_6_07', 'flat'], ['chess_char_6_06', 'mul'], ['chess_char_6_12', 'mul']];
+test('default skills: the attack-interval change follows the skill buff\'s BASE_ATTACK_TIME formulaItem (charpack)', () => {
+  // ADDITION (flat seconds): 溯光星源 S3 / 新约能天使 S2 / 维娜 S3 −0.7 / −0.7 / −0.25 (not ×0.3 / ×0.3 / ×0.75), 佩佩 S3 +0.2
+  // (until r284 ×1.2 by the AK-calculator sign rule); MULTIPLIER: 迷迭香 S2 +0.5 (×1.5)
+  const cases = [['chess_char_6_16', 'flat'], ['chess_char_6_13', 'flat'], ['chess_char_6_07', 'flat'], ['chess_char_6_06', 'flat'], ['chess_char_6_12', 'mul']];
   for (const [base, rule] of cases) {
     for (const cid of [`${base}_a`, `${base}_b`]) {
       const h = battle({ units: [{ chessId: cid, row: 10, col: 4 }] });

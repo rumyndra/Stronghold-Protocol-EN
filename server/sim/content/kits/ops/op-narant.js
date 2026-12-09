@@ -82,7 +82,8 @@ function applyLoss(battle, e, per) {
   let a = 0, d = 0;
   for (const v of per.values()) { a = Math.max(a, v.a); d = Math.max(d, v.d); }
   if (!(a > 0) && !(d > 0)) { battle.removeBuff(e, STOLEN_KEY); return; }
-  battle.addBuff(e, { key: STOLEN_KEY, mods: { atkFlat: -a, defFlat: -d }, tags: ['steal'] });
+  // narant_steal_atk / narant_steal_def: _formulaType 2 — FINAL_ADDITION on both sides (until r285 atkFlat / defFlat)
+  battle.addBuff(e, { key: STOLEN_KEY, mods: { atkFinal: -a, defFinal: -d }, tags: ['steal'] });
 }
 
 // ---- T2 命中率: one battle-wide handler over every 娜仁图亚 of the battle -------------------------------------------------
@@ -150,10 +151,16 @@ export default {
           onHit: (c) => {
             x = c.x; y = c.y;
             on = c.target;
-            if (c.target) { hit.add(c.target); ctx.hit(c.target, c.x, c.y); }
+            if (c.target) {
+              hit.add(c.target); ctx.hit(c.target, c.x, c.y);
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) each bounce lands with S1's projectile hit
+              // narant_skill_01_hit_01 (_proj.json projectile_chr_narant_s1) on the enemy it reaches
+              battle.fx('ofx', { x: c.target.x, y: c.target.y, id: unit.id, on: c.target.id, name: 'narant_skill_01_hit_01' });
+            }
             next();
           } });
-        battle.fx('bounce', { x, y, id: unit.id, target: tgt.id });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no generic flash: the hit above is the game's
+        battle.fx('bounce', { x, y, id: unit.id, target: tgt.id, nofx: true });
       };
       next();
     };
@@ -186,7 +193,10 @@ export default {
     const blast = (battle, unit) => {
       if (!up(unit)) return;
       const n = count(b3['attack@aoe.max_target'], 3), scale = num(b3.atk_scale_aoe, 1), slug = num(b3.sluggish);
-      battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'narant:sunswallower' });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the recall blast is the game's narant_s_3[AOE], whose
+      // CreateEffect is narant_skill_03_slash_01 (buff templates; a ground effect on her) — not the generic 'aoe'
+      battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'narant:sunswallower', nofx: true });
+      battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'narant_skill_03_slash_01' });
       for (const e of enemiesInGrid(battle, unit, AROUND, { n, canHitFly: true })) {
         battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'narant:blast'] });
         if (e.alive && slug > 0) battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
@@ -231,7 +241,7 @@ export default {
             }
             per.set(unit.id, loss);
             victims.add(e);
-            battle.addBuff(unit, { key: LOOT_KEY, mods: { atkFlat: me.a, defFlat: me.d }, tags: ['talent'] });
+            battle.addBuff(unit, { key: LOOT_KEY, mods: { atkFinal: me.a, defFinal: me.d }, tags: ['talent'] });
             if (e.alive) applyLoss(battle, e, per);
           }, { owner: unit });
           // 在场时: off the field she keeps nothing (her buff goes with the removal) and the enemies get back what she took

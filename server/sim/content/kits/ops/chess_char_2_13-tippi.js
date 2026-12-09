@@ -16,11 +16,17 @@ const LIFTOFF_FLAGS = Object.freeze({ blockFly: true, liftoff: true });
 /** 蒂比 take-off: the ground enemies she blocked walk on. */
 function tippiTakeOff({ battle, unit }) {
   battle.releaseBlocked(unit);
-  battle.fx('takeoff', { x: unit.x, y: unit.y, id: unit.id });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own take-off, not the generic lift: her battle prefab's
+  // S1_TakeOff / S2_TakeOff mode casts tippi_takeoff_f (its back-facing twin tippi_takeoff_b) — bindings
+  // chars.char_4191_tippi.modes; the skills themselves (skchr_tippi_1 / _2) carry no effect for it
+  battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'tippi_takeoff_f' });
 }
 /** 蒂比 landing when the airborne skill ends: the flyers she held are released. */
 function tippiLand({ battle, unit }) {
   battle.releaseBlocked(unit);
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) its official landing: the S1_Landing / S2_Landing mode casts
+  // tippi_land_f (back: tippi_land_b) — only while she stands (not a knock-out)
+  if (unit.alive && unit.deployed) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'tippi_land_f' });
 }
 
 export default {
@@ -41,7 +47,13 @@ export default {
     const t = talentBb(chess, 0);
     const s2 = onDefaultSkill(chess);
     return {
-      trait: { blockFly: false },
+      // [CUSTOM 2026-11-27] (owner: "audit tippi i think her projectile missing") her attack is a shot, not a melee
+      // strike: every ability of her battle prefab fires a projectile (bindings chars.char_4191_tippi: Default Attack →
+      // projectile_chr_tippi, S1 → _s1, S2 → _s2; _proj.json: a flying trail + its hit), so the hit lands when it arrives
+      // and the 'atk' kind is a projectile one — the 巡空者 branch's data default (attackKind melee, projectile none) sent
+      // kind 'none', which draws no projectile (render/ofx/battle.js _attackBound) and landed the damage at once. 'arrow':
+      // the sim's physical shot kind; [ASSUMED] its speed (PROJECTILE_SPEEDS.arrow 14) stands for the official 10 (mv[0])
+      trait: { blockFly: false, attack: 'ranged', projectile: 'arrow' },
       skill: {
         kind: 'duration', trigger: { rule: 'CUSTOM_RANGE', grid: [] }, // only the target applying-modifier handler triggers it
         mods: { atkPct: num(bb.atk) }, flags: LIFTOFF_FLAGS,
@@ -71,12 +83,17 @@ export default {
           timer = battle.after(Math.ceil(st), () => {
             timer = null;
             if (!up(unit)) return;
-            battle.addBuff(unit, { key: evadeKey, source: unit, injury(c) {
+            // [CUSTOM 2026-11-27] (owner: "audit tippi i think her projectile missing" — full kit audit) the held dodge shows
+            // the game's own effect of tippi_t[evade] (bindings talentFx: tippi_buff_01, looping) while it is held — sent
+            // from here as 陈 (op-chen3.js) does: the client's talent path does not take its 'n0' condition
+            const evadeFx = `tippi:evade:${unit.id}`;
+            const b = battle.addBuff(unit, { key: evadeKey, source: unit, injury(c) {
               if (c.type !== 'phys' && c.type !== 'arts') return;
               if (!c.dodge(p >= 1 ? undefined : p)) return;
               battle.removeBuff(unit, c.buff);
               restart();
-            } });
+            }, onRemove: () => battle.fx('ofx', { id: unit.id, key: evadeFx, stop: true }) });
+            if (b) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'tippi_buff_01', key: evadeFx });
           }, { owner: unit });
         };
         battle.addBuff(unit, { key: 'tippi:timerObserver', persist: true, allowDead: true, observeInjury: restart });

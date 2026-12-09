@@ -43,6 +43,8 @@ export class MatchPlatform {
   /** Shared human / external-AI semantic validation and dispatch. C2S schema: net.js / the adapter. */
   _handleSeatIntent(ps, msg) {
     // a spectator seat only watches (the platform routes nothing else of it)
+    // ([CUSTOM 2026-11-28] and opens the battle analytics: g.metricsSub)
+    if (ps.spectator && msg?.t === 'g.metricsSub') return this._subMetrics(ps, !!msg.on);
     if (ps.spectator && (!msg || msg.t !== 'g.watch')) {
       // g.test shares the host's rate bucket (applyTestCommand audits SPECTATOR after the stamp).
       if (this.test && msg?.t === 'g.test') {
@@ -58,7 +60,7 @@ export class MatchPlatform {
       // A report that crossed the match end (the last b.progress of a field, a delegated rehearsal's answer) is stale:
       // ignored, never an error (DESIGN §14 — an error frame without a rid would surface as a toast in the browser).
       if (msg && msg.t === 'b.rehearsalResult') return OK;
-      return this.clientCombat && msg && (msg.t === 'b.progress' || msg.t === 'b.result') ? OK : fail(ERR.WRONG_PHASE);
+      return this.clientCombat && msg && (msg.t === 'b.progress' || msg.t === 'b.result' || msg.t === 'b.metrics') ? OK : fail(ERR.WRONG_PHASE);
     }
     if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string' || !GAME_TYPES.has(msg.t)) return fail(ERR.BAD_MSG);
     let res;

@@ -35,10 +35,12 @@
 //       `ammo`   [[id, rounds left, rounds in the magazine]]  → sample().ammo   [left, magazine] | null (whole numbers only)
 //       `wolves` [[id, 狼影 left, the talent's maximum]]      → sample().wolves [left, maximum]  | null
 //       `neg`    [[id, fill]] (0.01–1: the negative-HP pool's share of its cap) → sample().neg  number (0: none)
-//       `motes`  [[id, count, wide]] (魔王的「微尘」: 环绕的枚数与 S2 的宽半径) → sample().motes { n, wide } | null
+//       `shield` [[id, hp]] (the 护盾 HP it holds, > 0)                  → sample().shield number (0: none)
+//       `motes`  [[id, count, wide, total, mask, ang]] (魔王的「微尘」: 环绕的枚数、S2 的宽半径、槽位与 0 号槽的角度) → sample().motes { n, wide, total?, mask?, ang? } | null
 //     and two the official effects read (render/vfx/talentfx.js, skillfx.js), the same way:
 //       `layers`  [[id, n]] (the hit-negating 护盾 layers, n ≥ 1)                → sample().layers  number (0: none)
 //       `charges` [[id, stored, maximum]] (a charge skill's stored charges)   → sample().charges [stored, maximum] | null
+//       `sfx`     [[id, effect]] (a hidden unit's official 隐匿 / 迷彩 effect)  → sample().sfx string | null
 //     An entry that is malformed, or names a unit the snapshot does not list, is dropped; a snapshot without the list
 //     clears the readout (render/units.js: the segmented ammo bar, the wolf pips, the red bar of 斩业星熊's 我执).
 //   * `stand` [[id, until]] — the game time an enemy's attack recovery ends (sim atkStandUntil, PR #381): the position
@@ -75,7 +77,7 @@ function movementStart(a, b, id) {
 }
 
 /** Cosmetic event kinds that may be dropped when far behind (never state-changing). */
-export const COSMETIC_EVENTS = new Set(['atk', 'dmg', 'heal', 'fx', 'layer', 'bounty', 'cast']);
+export const COSMETIC_EVENTS = new Set(['swing', 'swingCut', 'chg', 'atk', 'dmg', 'heal', 'fx', 'layer', 'bounty', 'cast']);
 /**
  * Whether an event may be dropped when stale or shed from a full queue. An 'fx' that carries an enemy's model `form`
  * (shared/protocol.js fxForm) is state: dropping it left the view on the old model after a long main-thread stall, on a
@@ -125,7 +127,18 @@ export function normalizeSnapshot(snap) {
     }
   }
   const ammo = countList(snap.ammo, units), wolves = countList(snap.wolves, units), coins = countList(snap.coins, units);
+  const mag = countList(snap.mag, units);   // [CUSTOM] a 猎手's magazine
+  // ([CUSTOM] 2026-11-04: a 4th 1 = it is reloading — [left, held, 1])
+  if (mag && Array.isArray(snap.mag)) for (const e of snap.mag) if (Array.isArray(e) && e[3] === 1 && mag.has(e[0])) mag.get(e[0]).push(1);
   const energy = countList(snap.energy, units), charges = countList(snap.charges, units);
+  // [CUSTOM 2026-11-26] `sfx` [[id, effect]]: the official effect a hidden unit's 隐匿 / 迷彩 wears (sim snapshot.js stealthFxView)
+  let sfx = null;
+  if (Array.isArray(snap.sfx)) {
+    for (const e of snap.sfx) {
+      if (!Array.isArray(e) || !units.has(e[0]) || typeof e[1] !== 'string' || !/^[A-Za-z0-9_]{1,80}$/.test(e[1])) continue;
+      (sfx || (sfx = new Map())).set(e[0], e[1]);
+    }
+  }
   let layers = null;
   if (Array.isArray(snap.layers)) {
     for (const e of snap.layers) {
@@ -140,12 +153,24 @@ export function normalizeSnapshot(snap) {
       (neg || (neg = new Map())).set(e[0], Math.min(1, e[1]));
     }
   }
+  let shield = null;
+  if (Array.isArray(snap.shield)) {
+    for (const e of snap.shield) {
+      if (!Array.isArray(e) || !units.has(e[0]) || !(typeof e[1] === 'number' && e[1] > 0 && Number.isFinite(e[1]))) continue;
+      (shield || (shield = new Map())).set(e[0], e[1]);
+    }
+  }
   let motes = null;
   if (Array.isArray(snap.motes)) {
     for (const e of snap.motes) {
       if (!Array.isArray(e) || !units.has(e[0]) || !Number.isFinite(e[1])) continue;
       const n = Math.max(0, Math.min(MOTE_MAX, Math.floor(e[1])));
-      if (n > 0) (motes || (motes = new Map())).set(e[0], { n, wide: e[2] ? 1 : 0 });
+      if (!(n > 0)) continue;
+      const o = { n, wide: e[2] ? 1 : 0 };
+      // [CUSTOM] (owner's report 2026-11-14) the orbit's slots: total, the mask of those out, slot 0's angle
+      const total = Math.floor(Number(e[3]));
+      if (total > 0 && total <= MOTE_MAX && Number.isFinite(e[4]) && Number.isFinite(e[5])) { o.total = total; o.mask = e[4] | 0; o.ang = Number(e[5]); }
+      (motes || (motes = new Map())).set(e[0], o);
     }
   }
   let down = null;
@@ -171,6 +196,20 @@ export function normalizeSnapshot(snap) {
       (standCut || (standCut = new Map())).set(e[0], e[1]);
     }
   }
+  // [CUSTOM] virtual drones (荒芜拉普兰德 S3's wolf heads): key `${owner}:${index}` → [owner, x, y, hx, hy, kind, phase, target, index]
+  let drones = null;
+  if (Array.isArray(snap.drones)) {
+    for (const d of snap.drones) {
+      if (!Array.isArray(d) || d.length < 6 || !units.has(d[0]) || ![d[2], d[3], d[4], d[5]].every(Number.isFinite)) continue;
+      (drones || (drones = new Map())).set(`${d[0]}:${d[1] | 0}`, [d[0], d[2], d[3], d[4], d[5], typeof d[6] === 'string' ? d[6] : null,
+        d[7] === 'c' || d[7] === 'l' ? d[7] : null, d[8] ?? null, d[1] | 0]);
+    }
+  }
+  // [CUSTOM] a 驭械术师's drone count: Map id → n
+  let funnels = null;
+  if (Array.isArray(snap.funnels)) {
+    for (const f of snap.funnels) if (Array.isArray(f) && units.has(f[0]) && Number.isSafeInteger(f[1]) && f[1] >= 0 && f[1] <= 16) (funnels || (funnels = new Map())).set(f[0], f[1]);
+  }
   let face = null;
   if (Array.isArray(snap.face)) {
     for (const e of snap.face) {
@@ -178,7 +217,7 @@ export function normalizeSnapshot(snap) {
       (face || (face = new Map())).set(e[0], e[1]);
     }
   }
-  return { t, units, down, ammo, wolves, coins, energy, charges, layers, neg, motes, stand, standCut, face, raw: snap };
+  return { t, units, down, ammo, mag, wolves, coins, energy, charges, sfx, layers, neg, shield, motes, stand, standCut, face, drones, funnels, raw: snap };
 }
 
 /**
@@ -286,7 +325,12 @@ export class SnapshotBuffer {
    */
   pushEvents(evs, now, t) {
     if (!Array.isArray(evs) || !evs.length) return 0;
-    let stamp = typeof t === 'number' && Number.isFinite(t) ? t : NaN;
+    // [CUSTOM] (owner's report 2026-11-03: pushed enemies "sometimes teleport") on the snapshots' millisecond grid: a
+    // snapshot's time is rounded to 1 ms (sim events.js snapshot `t`), but the client's own battle (battle/runner.js) and
+    // the bench stamp their events with the unrounded game time — 21.33333 against its snapshot's 21.333. On every tick
+    // that rounds down the batch fell after its snapshot: the look-aheads into the interval (a push's slide, an attack's
+    // wind-up) missed it and the enemy was lerped onto the push's end before the slide was asked for.
+    let stamp = typeof t === 'number' && Number.isFinite(t) ? Math.round(t * 1000) / 1000 : NaN;
     if (!Number.isFinite(stamp)) {
       const n = this.newestT;
       stamp = Number.isFinite(n) ? n - this.interval * 0.5 : (Number.isFinite(this.renderT) ? this.renderT : 0);
@@ -335,10 +379,20 @@ export class SnapshotBuffer {
     const newest = this.newestT;
     const target = newest - this.delay * this.rate;
     if (!Number.isFinite(this.renderT)) this.renderT = target;
+    const prev = this.renderT;
     this.renderT += dt * this.rate;
     const err = target - this.renderT;
-    if (Math.abs(err) > this.snapAfter * this.rate) this.renderT = target;
-    else this.renderT += err * Math.min(1, dt * 3);
+    // (how far the clock is off is measured from where it stood: a long frame — a model loading — advanced it by
+    // dt × rate past the newest snapshot, and snapping it back from there landed before the clock had been)
+    if (Math.abs(target - prev) > this.snapAfter * this.rate) this.renderT = target;
+    else {
+      this.renderT += err * Math.min(1, dt * 3);
+      // [CUSTOM] steering never runs the clock backwards (only a hard snap does): a long frame at a battle's start
+      // (or a stream slower than the assumed rate, before the estimate settles) pulled it back onto the first
+      // snapshot, from before the deployments — the views left the sample, died and were rebuilt, and an
+      // effect following one (a birth effect) was left on the dropped view
+      if (this.renderT < prev) this.renderT = prev;
+    }
     const cap = newest + this.maxExtrapolate * this.rate;
     if (this.renderT > cap) this.renderT = cap;
     if (this.renderT < this.snaps[0].t) this.renderT = this.snaps[0].t;
@@ -390,6 +444,41 @@ export class SnapshotBuffer {
   }
 
   /**
+   * [CUSTOM] The virtual drones at `time` (render/drones.js): `[{ key, owner, x, y, hx, hy, kind }]`, interpolated between the
+   * two bracketing snapshots (a drone in only the older one holds; a jump longer than `teleport` snaps — a drone that
+   * reappeared beside a new target).
+   */
+  /** [CUSTOM] The drone count of each 驭械术师 (b.snap `funnels`) in the snapshot at `time`: Map id → n, or null. */
+  funnelsAt(time = this.renderT) {
+    const s = this.snaps;
+    if (!s.length || !Number.isFinite(time)) return null;
+    const ia = Math.max(0, this._indexAt(time));
+    return s[ia].funnels || null;
+  }
+
+  dronesAt(time = this.renderT) {
+    const s = this.snaps;
+    if (!s.length || !Number.isFinite(time)) return [];
+    let ia = this._indexAt(time);
+    if (ia < 0) ia = 0;
+    const A = s[ia], B = ia + 1 < s.length ? s[ia + 1] : null;
+    if (!A.drones) return [];
+    const span = B ? B.t - A.t : 0;
+    const k = B && span > 0 ? clamp((time - A.t) / span, 0, 1) : 0;
+    const out = [];
+    for (const [key, a] of A.drones) {
+      const b = B && B.drones ? B.drones.get(key) : null;
+      let x = a[1], y = a[2], hx = a[3], hy = a[4];
+      if (b && Math.hypot(b[1] - a[1], b[2] - a[2]) <= 1.5) {
+        x += (b[1] - a[1]) * k; y += (b[2] - a[2]) * k;
+        hx += (b[3] - a[3]) * k; hy += (b[4] - a[4]) * k;
+      }
+      out.push({ key, owner: a[0], x, y, hx, hy, kind: a[5], phase: a[6] ?? null, target: a[7] ?? null, index: a[8] ?? 0 });
+    }
+    return out;
+  }
+
+  /**
    * Interpolated state at `time` (default renderT). Fills and returns `out` (a Map id → sample object reused
    * across calls: `{ id, x, y, hp, maxHp, sp, spMax, flags, anim, vx, vy, seen, el, elFill, elUntil, elDur, ammo, wolves,
    * neg }` — `el` = the shown element gauge (null: none), `ammo` / `wolves` / `neg` the HP-bar readouts (null / null / 0:
@@ -409,7 +498,7 @@ export class SnapshotBuffer {
     const stamp = A.t;
     for (const [id, a] of A.units) {
       let o = out.get(id);
-      if (!o) { o = { id, x: 0, y: 0, hp: 0, maxHp: 0, sp: 0, spMax: 0, flags: 0, anim: 0, vx: 0, vy: 0, seen: 0, el: null, elFill: 0, elUntil: 0, elDur: 0, ammo: null, wolves: null, neg: 0, motes: null, face: null }; out.set(id, o); }
+      if (!o) { o = { id, x: 0, y: 0, hp: 0, maxHp: 0, sp: 0, spMax: 0, flags: 0, anim: 0, vx: 0, vy: 0, seen: 0, el: null, elFill: 0, elUntil: 0, elDur: 0, ammo: null, wolves: null, neg: 0, shield: 0, motes: null, face: null }; out.set(id, o); }
       const b = B ? B.units.get(id) : null;
       if (b) {
         const dx = b[1] - a[1], dy = b[2] - a[2];
@@ -458,11 +547,14 @@ export class SnapshotBuffer {
       // the HP-bar readouts come with the older snapshot, like flags (whole rounds step with the skill flag)
       o.ammo = A.ammo ? A.ammo.get(id) || null : null;
       o.wolves = A.wolves ? A.wolves.get(id) || null : null;
+      o.mag = A.mag ? A.mag.get(id) || null : null;
       o.coins = A.coins?.get(id) ?? null;
       o.energy = A.energy?.get(id) ?? null;
       o.charges = A.charges?.get(id) ?? null;
+      o.sfx = A.sfx?.get(id) ?? null;
       o.layers = A.layers?.get(id) ?? 0;
       o.neg = A.neg ? A.neg.get(id) || 0 : 0;
+      o.shield = A.shield ? A.shield.get(id) || 0 : 0;
       o.motes = A.motes ? A.motes.get(id) || null : null;
       o.face = A.face ? A.face.get(id) ?? null : null;
       o.seen = stamp;

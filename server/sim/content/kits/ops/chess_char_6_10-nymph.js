@@ -30,7 +30,9 @@ function nymph(bb, chess, def) {
         splashScale: 1,
         onHit({ battle, unit, target }) {
           if (target && target.alive && num(bb.fear) > 0) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
-          battle.fx('shockBlast', { x: target ? target.x : unit.x, y: target ? target.y : unit.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing generic (`nofx`): her S2 shot's own projectile
+          // projectile_chr_nymph_s2 plays its reached effects nymph_skill_02_hit_02 / nymph_skill_02_hit where it lands
+          battle.fx('shockBlast', { x: target ? target.x : unit.x, y: target ? target.y : unit.y, id: unit.id, nofx: true });
         },
       },
     },

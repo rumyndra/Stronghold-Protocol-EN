@@ -45,6 +45,8 @@ export class MatchReports {
     if (Number.isFinite(msg.leaks)) p.leaks = Math.max(p.leaks, msg.leaks);
     // 联防: the leakers' enemies still standing (the latest report; clamped where it is read, _uniteLeft)
     if (f.kind === 'unite' && msg.left && typeof msg.left === 'object') p.left = { ...msg.left };
+    // [CUSTOM] 联防: the leakers' enemies through the objective so far (spec.js uniteThrough; the pending loss)
+    if (f.kind === 'unite' && msg.through && typeof msg.through === 'object') p.through = { ...msg.through };
     this.markPublic();
     return OK;
   }

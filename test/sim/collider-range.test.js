@@ -53,7 +53,7 @@ test('the owner\'s screenshots: a blocker on the last tile of a ranged range —
   // 狙击 on (10, 3) facing right: cols 3–5. The guard on (10, 5), the range's last tile, facing left toward the walker.
   const { h, hits } = arena(
     [{ uid: 1, chessId: 'sn', row: 10, col: 3, dir: 'RIGHT' }, { uid: 2, chessId: 'gd', row: 10, col: 5, dir: 'LEFT' }],
-    [{ key: 'walker', route: { motion: 'WALK', start: [10, 9], end: [10, 0], checkpoints: [] } }],
+    [{ key: 'walker', route: { motion: 'WALK', start: [10, 9], end: [10, 3], checkpoints: [] } }],
   );
   h.step();
   const sn = h.unit(1), gd = h.unit(2), e = h.b.enemies[0];

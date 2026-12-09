@@ -159,7 +159,9 @@ export default {
             for (const e of battle.enemiesInKeys(absoluteRangeKeys(X4, unit.tileR, unit.tileC, unit.dir, 0), unit, GROUND)) {
               if (e.alive && scale > 0) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', TAG_BLAST] });
             }
-            battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: TAG_BLAST });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the blast is her S2_End mode's attack: its cast effect
+            // crosly_skill_02_end_hit (bindings chars.char_1502_crosly.modes.S2_End) on her — not the generic 'aoe'
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'crosly_skill_02_end_hit' });
           },
         },
         [S3]: {
@@ -180,7 +182,8 @@ export default {
             if (!t) return;
             if (battle.forceAttack(unit, [t])) {
               unit.mem.croslyNext = battle.time + cd3;
-              battle.fx('strike', { x: t.x, y: t.y, id: unit.id, target: t.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no 'strike' fx: the forced attack is her S3 mode's,
+              // whose official hit effects (crosly_skill_03_hit / _hit_02, modes.S3 hitGroups) play on the target
             }
           },
           onEnd({ unit }) { unit.mem.croslyMarks = null; },

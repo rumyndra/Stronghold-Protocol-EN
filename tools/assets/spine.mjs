@@ -135,6 +135,9 @@ const PRISONER_GREY_3 = Object.freeze({
  */
 const UTAGE_S1 = Object.freeze({ begin: 'Skill_Start', loop: 'Skill_Loop', end: 'Skill_End', index: 0, idle: null });
 const UTAGE_S2 = Object.freeze({ ...clipOf('Attack', 'attack'), index: 1, idle: null });
+const SARIA_S2 = Object.freeze({ ...clipOf('Attack_2'), index: 1, idle: null });
+// (her S1 / S3 keep the Skill set — the Back model has none: those slots stay as resolved there, applyRoleFix)
+const SARIA_SET = (index) => Object.freeze({ begin: 'Skill_Begin', loop: 'Skill_Loop', end: 'Skill_End', index, idle: null });
 /**
  * An enemy's skill slots (`anims.skills`: the slot = the skill's index in data/enemies.json `skills[]`, what a sim
  * ['cast', id, slot] event names) → the clip of that skill's official ability: the prefab's EnemySkill ability
@@ -188,8 +191,21 @@ export const PREFAB_SPINE_ROLES = Object.freeze({
   enemy_1516_jakill: { skills: WARDEN_SKILLS },
   enemy_9019_actrpb: { skills: slotMap([slotClip(0, 'Skill_b', { strike: true })]) },
   enemy_9020_actrpc: { skills: slotMap([slotClip(0, 'Skill_c', { strike: true })]) },
+  // [CUSTOM] (owner's report 2026-11-03: Big Bob only revved his chainsaw) the prefab's Graphic maps anim key Attack to
+  // the clip Attack2 (the lift and the swing down, 1.9 s, OnAttack 0.733 s) — the resolver took the clip named Attack
+  enemy_1001_bigbo: { attack: clipOf('Attack2'), skill: { ...clipOf('Attack2', 'attack'), index: 0, idle: null } },
+  // 碎骨: Move → Move_02 (Move_01 is its Move_Ignite key), enm_pfb Graphic
+  enemy_1500_skulsr: { move: clipOf('Move_02') },
+  // [CUSTOM] (owner's report 2026-11-17: “巨大的丑东西” swung its saw for its ranged shots) its attack is the cannon's
+  // Attack_2 (aimed: Attack_2_Down / Attack_2_Up, OnAttack 0.7 s; no saw keys) — Attack_1 (the saw spinning up and S_light
+  // flashing, OnAttack 0.567 s) is the blocked melee hit (render/app.js ENEMY_MELEE_CLIPS)
+  enemy_1512_mcmstr: { attack: clipOf('Attack_2', 'attackAny'), attackDown: clipOf('Attack_2_Down', 'attackAny') },
   // operators by character id: both the front and the back model
   char_337_utage: { skill: UTAGE_S2, skills: { 0: UTAGE_S1, 1: UTAGE_S2 } },
+  // [CUSTOM] (owner's report 2026-11-02: 塞雷娅's S2 animation did not play) S2 急救 ([uc]skills.ab skchr_demkni_2) plays
+  // anim key Heal, which her SpineAnimator (chararts char_202_demkni.ab _animations) maps to the clip Attack_2 — the
+  // resolver gave her the Skill_Begin / Loop / End set (her S3's)
+  char_202_demkni: { skill: SARIA_S2, skills: { 0: SARIA_SET(0), 1: SARIA_S2, 2: SARIA_SET(2) } },
 });
 
 /**
@@ -210,7 +226,15 @@ export function applyRoleFix(roles, fix, durations) {
     // a clip name, a clip, null (no such role) — or for `skills` a map slot → clip, every slot's clips checked
     const ok = typeof v === 'string' ? has(v) : v == null ? true : role === 'skills' ? Object.values(v).every(clipOk) : clipOk(v);
     if (ok) out[role] = v;
-    else missing.push(role);
+    else {
+      missing.push(role);
+      // [CUSTOM] a `skills` map with some slots whose clips the model lacks (塞雷娅's Back model: no Skill set): the slots it
+      // has are fixed, the others stay as resolved
+      if (role === 'skills' && v && typeof v === 'object') {
+        const merged = Object.fromEntries(Object.entries(v).map(([k, c]) => [k, clipOk(c) ? c : roles?.skills?.[k]]).filter((e) => e[1]));
+        if (Object.entries(v).some(([, c]) => clipOk(c))) out.skills = merged;
+      }
+    }
   }
   return { roles: out, missing };
 }

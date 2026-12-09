@@ -3,7 +3,8 @@
 /**
  * 'die' reason of an operator that enters the battle already knocked out — a 联防 helper's operator down at the end of
  * its own combat, deployed and forced out at once (server/sim/constants.js FORCED_EXIT, user playtest #5 item 2): its
- * view goes straight to the held knocked-down pose (UnitView.die(true)) without the death burst; b.snap `down` keeps it.
+ * view falls with its death clip ([CUSTOM 2026-12-08] as the game's footage; held at once when the event comes late)
+ * without the death burst or a sound; b.snap `down` keeps it.
  */
 export const FORCED_EXIT = 'forcedExit';
 
@@ -40,9 +41,19 @@ export function renderInfo(u) {
     // DESIGN §16 loadout of an ally (UnitInfo.skillIndex / moduleId): the Spine actor plays that skill's clip, and a
     // tap hands them to the detail card (a teammate's unit shows its owner's skill / module)
     skillIndex: Number.isInteger(u.skillIndex) ? u.skillIndex : undefined,
+    // the equipped skill's prefab (UnitInfo.skillPrefab): a common skill's effects (render/ofx _skillRec — 幽灵鲨's 攻击力强化·γ型
+    // skcom_atk_up) — dropping it here left every skcom_* skill without its official effects
+    skillPrefab: typeof u.skillPrefab === 'string' && u.skillPrefab ? u.skillPrefab : undefined,
     // an ally whose skill is an ammo magazine (UnitInfo.ammoSkill): its rounds are the cells under the HP bar, so no sustained
     // skill aura is drawn for it (render/fx/rings.js _aura)
     ammoSkill: u.ammoSkill === true ? true : undefined,
+    // a skill carried by the next attack (UnitInfo.skillOnAttack): its clip plays with that attack, not as it starts
+    skillOnAttack: u.skillOnAttack === true ? true : undefined,
+    // a 过载 skill (UnitInfo.overdrive): its running gauge is two halves, the second red (render/units.js)
+    overdrive: u.overdrive === true ? true : undefined,
+    // [CUSTOM 2026-11-27] (owner: "charged is its own definition") a 蓄力 skill (UnitInfo.chargedSkill): no stored-charges
+    // badge, the SP bar's second layer to 2× instead (render/units.js)
+    chargedSkill: u.chargedSkill === true ? true : undefined,
     moduleId: typeof u.moduleId === 'string' ? u.moduleId : undefined,
     // Scouted hand and temp units have details but no field attack range.
     area: typeof u.area === 'string' ? u.area : undefined,
@@ -62,5 +73,7 @@ export function renderInfo(u) {
     // assets.js for that appearance's Spine / avatar and falls back to the operator's own model when the manifest has no
     // such skin. render/app.js clears it for another player's unit while 设置「显示其他玩家的皮肤」 is off.
     skin: typeof u.skin === 'string' && u.skin ? u.skin : null,
+    // [CUSTOM 2026-11-28] a summon in its summoner's outfit (UnitInfo.skinOf: the operator the outfit is one of)
+    skinOf: typeof u.skinOf === 'string' && u.skinOf ? u.skinOf : undefined,
   };
 }

@@ -4,6 +4,9 @@
 import { SHELL_SPLASH_RADIUS, num, T, elem, hurt, areaAllies, castSlot } from './helpers.js';
 import { splashAttack, noAirTargets, resist, immuneTo, bleed, pollution, dmgZone, kitPolluted } from './archetypes.js';
 
+/** projectile_enemy_actoxi ([uc]projectiles.ab): CircleRange collider radius (scaled by projectile_range) and _speed. */
+const ACTOXI_CLOUD_COLLIDER = 1.5, ACTOXI_SPEED = 5;
+
 // ---------------------------------------------------------------------------------------------------------------
 // constants (numbers that exist nowhere in the data)
 
@@ -38,6 +41,9 @@ function kitDsubrl(ab, e) {
   return [resist(['sluggish']), {
     spawn(b, e2) {
       e2.profile.noAttack = true;
+      // [CUSTOM] (owner's report 2026-11-06: its blue aura was missing) its talent buff by the game's key (battle prefab
+      // talent dsubrl_buff → effect enemy_dsubrl_buff: the dark pool and ripples under it), so the client plays that loop
+      b.addBuff(e2, { key: 'ab:dsubrl', persist: true, official: 'dsubrl_buff' });
       // 每次输出伤害时: every pulse that reaches the unit (not dodged, not cancelled — the old attack's `dealt` rule)
       if (ratio > 0) b.on('damaged', (c) => { if (c.source === e2 && c.dmg && c.dmg.tags.includes(NEST_PULSE_TAG)) elem(b, e2, c.target, 'neural', e2.s.atk * ratio); }, { owner: e2 });
     },
@@ -104,14 +110,20 @@ export const DOT_KITS = Object.freeze({
   enemy_1272_nhtank_2: kitTank,                                      // 尖端萨卡兹枯朽战车 · same
   enemy_9006_actoxi: (ab) => [{                                      // 假想敌：蚀裂 · death: poison cloud on its killer
     sil: true,
+    // enemy_actoxi_deadrattle runs on ON_OWNER_KILLED_BY_MAIN_TARGET: a knock-out by a unit. A device killer (profession
+    // NONE / TRAP) gets the cloud where 蚀裂 fell; any other killer gets projectile_enemy_actoxi (_speed 5) and the cloud where
+    // it lands — CircleRange r 1.5, _scaleble, × projectile_range (0.8) = 1.2. A knock-out with no killer leaves none.
+    // (until r278: speed 8, radius 0.8, a killer-less death clouded its own spot)
     death(c, b, e) {
       if (c.reason !== 'killed') return;
-      const k = c.killer && c.killer.side === 'ally' && c.killer.alive ? c.killer : null;
+      const killer = c.killer && c.killer.side === 'ally' ? c.killer : null;
+      if (!killer) return;
+      const k = killer.kind !== 'device' && killer.alive ? killer : null;
       const atk = e.s.atk;
       // a sourceless zone (`src` null): its ticks skip a 隐匿 / untargetable / sleeping operator (PRTS 假想敌：蚀裂: no 无视
       // 可选性 note — PRTS 作战机制's "无来源的毒雾" that reaches 隐匿 units is the stage hazard), not an airborne 起飞 one
-      const cloud = (x, y) => dmgZone(b, null, x, y, T(ab, '1.projectile_range') ?? 0.8, T(ab, '1.projectile_life_time') ?? 0, T(ab, '1.interval') ?? 1, atk * (T(ab, '1.damage_atk_scale') ?? 0), 'arts', 'poison');
-      if (k) b.addProjectile({ from: e, target: k, speed: 8, visual: 'lob', source: null, hitDead: true, onHit: (h) => cloud(h.x ?? k.x, h.y ?? k.y) });
+      const cloud = (x, y) => dmgZone(b, null, x, y, ACTOXI_CLOUD_COLLIDER * (T(ab, '1.projectile_range') ?? 0.8), T(ab, '1.projectile_life_time') ?? 0, T(ab, '1.interval') ?? 1, atk * (T(ab, '1.damage_atk_scale') ?? 0), 'arts', 'poison');
+      if (k) b.addProjectile({ from: e, target: k, speed: ACTOXI_SPEED, visual: 'lob', source: null, hitDead: true, onHit: (h) => cloud(h.x ?? k.x, h.y ?? k.y) });
       else cloud(e.x, e.y);
     },
   }],

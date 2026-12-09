@@ -75,7 +75,13 @@
 .rstat { display: flex; align-items: baseline; justify-content: space-between; gap: .06rem; padding: .05rem .1rem; background: #0e1210; box-shadow: 0 0 0 1px var(--line); font-size: calc(.13 * var(--t)); color: var(--text-lo); white-space: nowrap; min-width: 0; }
 .rstat b { font-size: calc(.18 * var(--t)); color: #fff; }
 .rstat.is-best b { color: var(--gold); }
-.result__foot { flex: 0 0 auto; margin-top: auto; padding-top: .2rem; display: flex; }
+  .result__foot { flex: 0 0 auto; margin-top: auto; padding-top: .2rem; display: flex; }
+/* [CUSTOM] a short phone screen with a larger text size (设置 → 文字大小) made the column taller than the screen, and the
+   back button fell below its cut-off bottom: the column scrolls, and the button stays pinned to its bottom edge */
+.result__hero { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.result__hero::-webkit-scrollbar { display: none; }
+.result__foot { position: sticky; bottom: 0; z-index: 2; flex-shrink: 0; padding-bottom: .04rem;
+  background: linear-gradient(transparent, rgba(8, 11, 10, .85) 40%); width: 100%; }
 .result__foot .btn { min-width: 3.4rem; }
 
 /* a match with gameplay plugins (DESIGN §32.6): the unofficial mark under the headline */

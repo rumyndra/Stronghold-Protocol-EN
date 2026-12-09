@@ -1,6 +1,7 @@
 // server/sim/content/kits/ops/chess_char_1_13-podego.js — 波登可 (char_258_podego) kit, tier 1.
 // Conventions of the tier-1 kits: ../shared/tier1.js; kit contract and rules: ../README.md.
 
+import { hypot } from '../../../detmath.js';
 import {
   num, talentBb, moduleBb, up, enemiesInGrid, enemyInRange, installAura, spTimeBonus, makeZone, skillBbOf,
 } from '../shared/tier1.js';
@@ -10,6 +11,15 @@ import {
 
 /** Radius (tiles) of 波登可's spore cloud. No blackboard key; PRTS 波登可 备注 "孢子群范围半径为0.9，可对空". */
 const SPORE_RADIUS = 0.9;
+/**
+ * [CUSTOM] (user report 2026-10-24) 孢子扩散 as the game plays it: her Skill clip throws the vial at its OnAttack event
+ * (0.7 s, the clip's event in data/assets.json hits.Skill), and the vial — projectile_chr_podego_s2, _speed 10 tiles/s
+ * (public/assets/ofx/_proj.json mv) — lands where its target stood, the spore field starting there (its
+ * _effectsWhenReached podego_skill_02_range). Until now the cloud started the moment the skill did.
+ */
+const VIAL_THROW = 0.7, VIAL_SPEED = 10;
+/** Her Skill clip's length (data/assets.json animations.Skill): she casts it instead of attacking meanwhile. */
+const SKILL_CLIP = 1.1;
 
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -42,7 +52,20 @@ export default {
           const tgt = enemiesInGrid(battle, unit, null, { n: 1 })[0];
           const x = tgt ? tgt.x : unit.x + unit.fwd[1], y = tgt ? tgt.y : unit.y + unit.fwd[0];
           const atk = unit.s.atk;
-          makeZone(battle, unit, {
+          const seq = unit.deploySeq;
+          // the cast: her Skill clip plays out with no attack cutting in (its official sound with it); then the vial
+          battle.addBuff(unit, { key: 'podego:cast', duration: SKILL_CLIP, flags: { disarm: true } });
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfx: 'battle.ON_ABILITY_START.skchr_podego_2' });
+          battle.after(VIAL_THROW, () => {
+            if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;
+            const flight = hypot(x - unit.x, y - unit.y) / VIAL_SPEED;
+            battle.fx('lob', { x, y, id: unit.id, proj: 'projectile_chr_podego_s2', t: flight });
+            battle.after(flight, () => {
+              battle.fx('ofx', { x, y, id: unit.id, sfx: 'battle.ON_PROJECTILE_REACH.projectile_chr_podego_s2' });
+              cloud();
+            }, { owner: unit });
+          }, { owner: unit });
+          const cloud = () => makeZone(battle, unit, {
             x, y, radius: SPORE_RADIUS, duration: dur, skill: 'spores', onPulse(b) {
               for (const e of b.foesInRadius(x, y, SPORE_RADIUS)) {
                 if (e.s.flags.untargetable) continue;

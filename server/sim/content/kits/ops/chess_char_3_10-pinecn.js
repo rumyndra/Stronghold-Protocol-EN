@@ -23,14 +23,18 @@ export default {
         },
         onEnd({ battle, unit }) { battle.removeBuff(unit, 'skill:pinecn_atk'); },
       },
-      // S1 RMA长钉 (charges): "立即以165%的攻击力进行一次攻击，无视敌人180的防御力" — an extra shot fired at once (all
-      // enemies in range, front-row × of the trait), on top of the normal attack it was cast before
+      // S1 RMA长钉 (charges): "立即以165%的攻击力进行一次攻击，无视敌人180的防御力" — the shot (all enemies in range,
+      // front-row × of the trait) is the skill's own attack: [CUSTOM] (owner's report 2026-11-18: "Pinecone doesn't look and
+      // sound right") the game's ability skchr_pinecn_1 plays Skill_1 (1.3 s, OnAttack at 0.467 — bindings / charpack) and
+      // its spike lands on that strike frame with its own sound (battle.ON_ABILITY_HIT.skchr_pinecn_1, p_atk_staplegun_h):
+      // the cast is the skill's own ability, cast now (skills.js activate: a SKILL-state instant — the attack cooldown runs on and
+      // is given back after) and the pending attack is that clip's swing. It was a
+      // forceAttack at the press — the damage at once, a normal swing started beside it whose Attack clip covered Skill_1
       skills: altSkills(chess, d, bb, {
         skchr_pinecn_1: (s) => ({
           kind: instantKindOf(s),
-          // (the DEF ignore rides on the shots' tag: they land after the instant skill has ended)
+          // (the DEF ignore rides on the shots' tag)
           attack: { atkScale: num(s.bb.atk_scale, 1), tags: ['skill', 'pinecnSpike'] },
-          onStart({ battle, unit }) { battle.forceAttack(unit); },
         }),
       }),
       talents: [{ install(battle, unit) {

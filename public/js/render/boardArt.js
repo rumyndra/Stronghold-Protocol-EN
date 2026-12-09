@@ -42,7 +42,7 @@ export function loadBoardArt(assets) {
     const dir = atlasUrl.replace(/\/[^/]*$/, '');
     let tiles = null;
     try {
-      const res = await fetch(`${dir}/tiles.json`, { cache: 'no-cache' });
+      const res = await fetch(`${dir}/tiles.json`);   // ([CUSTOM 2026-11-30] (owner: "Do 1" — files the phone has are used without waiting on the server) the server's cache policy decides (server/http/files.js SWR_ASSET_CACHE / SWR_LIST_CACHE) — was `cache: 'no-cache'`)
       tiles = res.ok ? await res.json() : null;
     } catch { tiles = null; }
     if (!isObj(tiles) || !isObj(tiles.materials) || !isObj(tiles.source)) return null;

@@ -68,6 +68,8 @@ const SHIELD_TURN = 365;
 const SHIELD_SPEED = 90;
 const SHIELD_RADIUS = 1.0;
 const SHIELD_SLOW = 0.8;
+/** [CUSTOM] (owner's request 2026-11-03: no fallbacks) How often the shield's official effect moves to its new spot (drawing only). */
+const SHIELD_FX_EVERY = 0.1;
 /** An engine cap on S2's run (the shield's turn ends it long before: 365° at 18°/s takes 20.3 s). */
 const S2_CAP = 60;
 /** S3's x-2 when the data carries no grid. */
@@ -109,7 +111,9 @@ export default {
         if (!e.alive) continue;
         const dealt = battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.shield_atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'hsgma2:shield'] });
         if (dealt > 0 && unit.alive) battle.heal(unit, unit, dealt * num(b2.heal_ratio), { self: true, ignoreHealFree: true });
-        battle.fx('strike', { x: p.x, y: p.y, id: unit.id, skill: 'hsgma2:shield' });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the shield's hit: projectile_chr_hsgma2_s2's hit
+        // hsgma2_skill_02_hit_04 on the enemy, instead of the generic 'strike'
+        if (e.alive) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'hsgma2_skill_02_hit_04' });
       }
     };
 
@@ -127,7 +131,9 @@ export default {
               battle.dealDamage({ source: unit, target: src, amount: unit.s.atk * num(b1.atk_scale), type: 'arts',
                 attackType: 'NORMAL', applyWay: 'NONE', calculation: 'precomputed',
                 isSkill: true, ignoreSelect: true, tags: ['skill', 'counter'] });
-              battle.fx('counter', { x: src.x, y: src.y, id: unit.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) S1's counter: hsgma2_skill_01_hit_01
+              // (skchr_hsgma2_1 made) on the enemy, instead of the generic 'counter'
+              if (src.alive) battle.fx('ofx', { x: src.x, y: src.y, id: unit.id, on: src.id, name: 'hsgma2_skill_01_hit_01' });
             } });
           },
           onEnd({ battle, unit }) { battle.removeBuff(unit, 'hsgma2:karma'); },
@@ -140,8 +146,11 @@ export default {
             if (!('hits' in s2Attack)) return;
             plainS2(); // the throw was this attack: the shield flies from now on
             const [fr, fc] = unit.fwd;
-            unit.mem.hsShield = { a0: atan2(fr, fc), turned: 0, acc: 0 };
-            battle.fx('zone', { x: unit.x, y: unit.y, radius: SHIELD_START + SHIELD_RADIUS, dur: SHIELD_TURN / SHIELD_SPEED, id: unit.id, skill: 'hsgma2:shield' });
+            unit.mem.hsShield = { a0: atan2(fr, fc), turned: 0, acc: 0, fxAcc: 0, key: `hsgma2:shield:${unit.id}:${battle.time}` };
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the thrown shield is projectile_chr_hsgma2_s2's
+            // flight hsgma2_skill_02_trail_01 (skchr_hsgma2_2 ThrowShield), held at the shield's spot and moved with it
+            // (onTick), instead of the generic 'zone' around her
+            { const p0 = shieldAt(unit, unit.mem.hsShield); battle.fx('ofx', { x: p0.x, y: p0.y, id: unit.id, at: 'spot', name: 'hsgma2_skill_02_trail_01', key: unit.mem.hsShield.key, dur: S2_CAP }); }
             shieldPulse(battle, unit, shieldAt(unit, unit.mem.hsShield));
           },
           onTick({ battle, unit, skill, dt }) {
@@ -153,9 +162,14 @@ export default {
             if (unit.mem.hsShield !== sh) return;
             const slowed = touching(battle, unit, shieldAt(unit, sh)).length > 0;
             sh.turned += SHIELD_SPEED * (slowed ? 1 - SHIELD_SLOW : 1) * dt;
+            sh.fxAcc += dt;
+            if (sh.fxAcc + 1e-9 >= SHIELD_FX_EVERY) { sh.fxAcc = 0; const p = shieldAt(unit, sh); battle.fx('ofx', { x: p.x, y: p.y, id: unit.id, key: sh.key }); } // [CUSTOM] its official effect follows
             if (sh.turned >= SHIELD_TURN - 1e-9) skill.end('shield');
           },
-          onEnd({ unit }) { unit.mem.hsShield = null; plainS2(); },
+          onEnd({ battle, unit }) {
+            if (unit.mem.hsShield) battle.fx('ofx', { id: unit.id, key: unit.mem.hsShield.key, stop: true }); // [CUSTOM] the shield's effect ends
+            unit.mem.hsShield = null; plainS2();
+          },
         },
         [S3]: {
           kind: 'duration',
@@ -174,11 +188,16 @@ export default {
               skill.active = true;
               skill.timeLeft = dur;
               battle.addBuff(unit, { key: DYING, duration: dur, flags: { noSp: true, silence: true }, visible: true, tags: ['skill'] });
-              battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 临死模式 is her BeforeDead mode: its aura
+              // hsgma2_skill_03_range_02 + hsgma2_skill_03_buff_03 on her for its length (keyed, stopped when it ends); the
+              // 'undying' stays for the client's fatal-blow talent triggers with nothing procedural
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: ['hsgma2_skill_03_range_02', 'hsgma2_skill_03_buff_03'], dur, key: `hsgma2:dying:${unit.id}` });
+              battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
               return;
             }
             if (!dying) return;
             unit.mem.hsDying = null;
+            battle.fx('ofx', { id: unit.id, key: `hsgma2:dying:${unit.id}`, stop: true }); // [CUSTOM] the BeforeDead aura ends
             s3Attack.hits = 2;
             battle.removeBuff(unit, DYING);
             // "11秒后强制退出战场" (视为撤回干员)

@@ -213,7 +213,9 @@ test('waves: every template resolves spawns, routes and enemies', () => {
     for (const r of [...w.routes, ...w.extraRoutes]) {
       if (!r) continue;
       assert.ok(isPair(r.start) && isPair(r.end), `${w.id}: route endpoints`);
-      for (const p of r.checkpoints) assert.ok(isPair(p), `${w.id}: checkpoint`);
+      // [CUSTOM] a FLY checkpoint may sit off its tile centre (the official reachOffset: half-tile flight lines)
+      const okPair = (p) => (r.motion === 'FLY' ? Array.isArray(p) && p.length === 2 && p.every(isFiniteNum) : isPair(p));
+      for (const p of r.checkpoints) assert.ok(okPair(p), `${w.id}: checkpoint`);
     }
     for (const sp of w.spawns) {
       assert.ok(isFiniteNum(sp.time) && sp.time >= 0, `${w.id}: time`);
@@ -465,8 +467,13 @@ test('chess: skills[] = every skill unlocked at the status, at the chess skill l
   // skill of the class and no AUTO one; a MANUAL skill with a 技能范围 of its own (not an attack-range change) is SKILL_RANGE.
   const rules = (id) => chess[id].skills.map((s) => s.trigger.rule);
   const raws = (id) => chess[id].skills.map((s) => s.trigger.rawRule);
-  assert.deepEqual(rules('chess_char_1_02_a'), ['TAKE_DAMAGE', 'TAKE_DAMAGE']);         // 角峰 (重装, both MANUAL)
-  assert.deepEqual(rules('chess_char_1_10_b'), ['DEFAULT', 'TAKE_DAMAGE']);             // 古米 (S1 自动触发)
+  // 重装 MANUAL skills: the class row's TAKE_DAMAGE stays the rawRule, the rule is the basic strategy (the owner's
+  // decision of 2026-10-24: every 重装 casts with an enemy in range instead of waiting for a hit)
+  assert.deepEqual(rules('chess_char_1_02_a'), ['DEFAULT', 'DEFAULT']);                 // 角峰 (重装, both MANUAL)
+  assert.deepEqual(raws('chess_char_1_02_a'), ['TAKE_DAMAGE', 'TAKE_DAMAGE']);
+  assert.deepEqual(rules('chess_char_3_12_a'), ['DEFAULT', 'DEFAULT', 'DEFAULT']);      // 瑕光 (S1 AUTO; S2 / S3)
+  assert.deepEqual(rules('chess_char_4_17_a'), ['DEFAULT', 'DEFAULT', 'DEFAULT']);      // 星熊
+  assert.deepEqual(rules('chess_char_1_10_b'), ['DEFAULT', 'DEFAULT']);                 // 古米 (S1 自动触发)
   assert.deepEqual(rules('chess_char_3_08_a'), ['ACTIVE_RANGE', 'SEARCH']);             // 薄绿 (阵法术师: the default S2 too; S1's x-2: the owner's rule)
   assert.deepEqual(raws('chess_char_3_08_a'), ['SEARCH', 'SEARCH']);
   assert.deepEqual(rules('chess_char_3_19_a'), ['DEFAULT', 'DEFAULT', 'SP_FULL']);      // 伺夜 (战术家: S1/S2 are AUTO)
@@ -477,8 +484,8 @@ test('chess: skills[] = every skill unlocked at the status, at the chess skill l
   assert.deepEqual(rules('chess_char_3_18_a'), ['DEFAULT', 'SKILL_RANGE', 'ACTIVE_RANGE']); // 忍冬: S2 对周围…, S3 攻击距离+1
   // the deliberate deviation from the 重装 row (DESIGN §21.29, the owner's decision; tools/build-data.mjs
   // TRIGGER_DEVIATIONS, per chess): six skills cast with an enemy in range, rawRule keeps the official TAKE_DAMAGE
-  for (const id of ['chess_char_1_04_a', 'chess_char_1_04_b']) {                       // 深巡: S1 keeps the row, S2 deviates
-    assert.deepEqual(rules(id), ['TAKE_DAMAGE', 'ACTIVE_RANGE']);                      // (S2: and the owner's ACTIVE_RANGE on top)
+  for (const id of ['chess_char_1_04_a', 'chess_char_1_04_b']) {                       // 深巡: S1 the 重装 rule, S2 deviates
+    assert.deepEqual(rules(id), ['DEFAULT', 'ACTIVE_RANGE']);                          // (S2: and the owner's ACTIVE_RANGE on top)
     assert.deepEqual(raws(id), ['TAKE_DAMAGE', 'TAKE_DAMAGE']);
   }
   for (const id of ['chess_char_1_20_a', 'chess_char_1_20_b']) {                       // 雷蛇: S1 AUTO, S2 deviates
@@ -493,10 +500,10 @@ test('chess: skills[] = every skill unlocked at the status, at the chess skill l
     assert.deepEqual(rules(id), ['DEFAULT', 'DEFAULT']);
     assert.deepEqual(raws(id), ['TAKE_DAMAGE', 'TAKE_DAMAGE']);
   }
-  // 余 S2 厚礼上宾 (DESIGN §22.10, the owner's decision of 2026-10-04): SKILL_RANGE on its own x-1, S1 keeps the row, S3 its
+  // 余 S2 厚礼上宾 (DESIGN §22.10, the owner's decision of 2026-10-04): SKILL_RANGE on its own x-1, S1 the 重装 rule, S3 its
   // official charId row
   for (const id of ['chess_char_6_03_a', 'chess_char_6_03_b']) {
-    assert.deepEqual(rules(id), ['TAKE_DAMAGE', 'SKILL_RANGE', 'CUSTOM_RANGE']);
+    assert.deepEqual(rules(id), ['DEFAULT', 'SKILL_RANGE', 'CUSTOM_RANGE']);
     assert.deepEqual(raws(id), ['TAKE_DAMAGE', 'TAKE_DAMAGE', 'CUSTOM_RANGE_SEARCH_ENEMY']);
     assert.deepEqual(chess[id].skills[1].trigger.customRangeGrid, chess[id].skills[1].rangeGrid);
   }
@@ -508,13 +515,13 @@ test('chess: skills[] = every skill unlocked at the status, at the chess skill l
   const active = Object.values(chess).flatMap((c) => (c.skills || []).filter((s) => s.trigger.rule === 'ACTIVE_RANGE').map((s) => [c, s]));
   for (const [c, s] of active) {
     assert.equal(s.skillType, 'MANUAL', `${c.chessId} ${s.skillId}`);
-    const dev = c.baseId === 'chess_char_1_04_a' && s.skillId === 'skchr_udflow_2';
+    const dev = c.profession === 'TANK'; // 重装: TAKE_DAMAGE row, the basic strategy by the 重装 rule (深巡 S2, 圣聆初雪 S3)
     assert.equal(s.trigger.rawRule, dev ? 'TAKE_DAMAGE' : s.trigger.rawRule === 'SEARCH' ? 'SEARCH' : 'DEFAULT', `${c.chessId} ${s.skillId}: only the basic strategy / SEARCH`);
     assert.ok(wider(s.trigger.customRangeGrid, c.rangeGrid), `${c.chessId} ${s.skillId}: its running range strictly contains ${c.rangeId}`);
     if (s.rangeGrid) assert.deepEqual(s.trigger.customRangeGrid, s.rangeGrid, `${c.chessId} ${s.skillId}: the skill's own grid`);
   }
-  assert.equal(active.length, 78, '39 skills, normal + elite');
-  assert.equal(new Set(active.map(([c, s]) => `${c.baseId} ${s.skillId}`)).size, 39);
+  assert.equal(active.length, 80, '40 skills, normal + elite');
+  assert.equal(new Set(active.map(([c, s]) => `${c.baseId} ${s.skillId}`)).size, 40);
   // from the SEARCH row (解放者 / 阵法术师 / 安洁莉娜) and 深巡 S2's deviation: the owner's decisions of 2026-10-05
   const fromSearch = active.filter(([, s]) => s.trigger.rawRule === 'SEARCH').map(([c, s]) => `${c.baseId} ${s.skillId}`);
   assert.deepEqual([...new Set(fromSearch)].sort(), ['chess_char_3_08_a skchr_mint_1', 'chess_char_4_05_a skchr_beewax_1', 'chess_char_4_24_a skchr_billro_3', 'chess_char_5_19_a skchr_mlynar_2', 'chess_char_5_20_a skchr_aglina_3']);
@@ -529,8 +536,16 @@ test('chess: skills[] = every skill unlocked at the status, at the chess skill l
   assert.equal(grown('chess_char_3_08_a', 'skchr_mint_1').rawRule, 'SEARCH', '薄绿 S1: its official 阵法术师 row stays the rawRule');
   assert.equal(grown('chess_char_5_15_a', 'skchr_thorn2_3').rule, 'DEFAULT', '引星棘刺 S3: 被动效果：攻击范围扩大 is her own range');
   const deviated = Object.values(chess).flatMap((c) => (c.skills || []).filter((s) => s.trigger.rawRule === 'TAKE_DAMAGE' && s.trigger.rule !== 'TAKE_DAMAGE').map((s) => `${c.baseId} ${s.skillId}`));
-  assert.equal(deviated.length, 14, 'exactly the six skills of §21.29 and 余 S2, normal + elite');
-  assert.deepEqual([...new Set(deviated)].sort(), ['chess_char_1_04_a skchr_udflow_2', 'chess_char_1_20_a skchr_liskam_2', 'chess_char_2_18_a skchr_ashlok_2', 'chess_char_2_18_a skcom_atk_up[3]', 'chess_char_5_08_a skchr_horn_2', 'chess_char_5_08_a skchr_horn_3', 'chess_char_6_03_a skchr_yu_2']);
+  // the owner's decision of 2026-10-24: no chess skill waits for a hit any more — every 重装 TAKE_DAMAGE row casts with an
+  // enemy in range (DEFAULT, ACTIVE_RANGE on top where the running range is larger), 余 S2 on its own x-1
+  assert.equal(Object.values(chess).flatMap((c) => (c.skills || []).filter((s) => s.trigger.rule === 'TAKE_DAMAGE')).length, 0);
+  for (const c of Object.values(chess)) for (const s of c.skills || []) {
+    if (s.trigger.rawRule !== 'TAKE_DAMAGE') continue;
+    assert.equal(c.profession, 'TANK', `${c.chessId} ${s.skillId}`);
+    const want = c.baseId === 'chess_char_6_03_a' && s.skillId === 'skchr_yu_2' ? ['SKILL_RANGE'] : ['DEFAULT', 'ACTIVE_RANGE'];
+    assert.ok(want.includes(s.trigger.rule), `${c.chessId} ${s.skillId}: ${s.trigger.rule}`);
+  }
+  assert.ok(deviated.length > 14);
   for (const c of Object.values(chess)) {
     for (const s of c.skills || []) {
       if (s.skillType !== 'MANUAL') assert.ok(!['TAKE_DAMAGE', 'SEARCH', 'SKILL_RANGE'].includes(s.trigger.rule), `${c.chessId} ${s.skillId}: an AUTO / PASSIVE skill takes no strategy row`);

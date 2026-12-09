@@ -27,9 +27,20 @@ export function inspectRange({ target, detail, pieces, showPrep = false, field, 
     dir = (!showPrep && normDir(live?.dir, null)) || normDir(unit.dir, null) || (unit.facing === -1 ? 'LEFT' : 'RIGHT');
   } else return null;
   if (!Number.isFinite(row) || !Number.isFinite(col)) return null;
-  const record = detail.type === 'token' ? { ...detail.token, ...tokenVariantFor(detail.token, detail.ownerId) }
+  const record = detail.type === 'token' ? { ...detail.token, ...tokenVariantFor(detail.token, detail.ownerId, detail.tokenPick ?? null) }
     : detail.standIn ? standInLoadout(detail.standIn, getChess, backups)?.record || detail.standIn
     : chessLoadout(detail.chess, detail.diy ? null : loadout, getChess)?.record || detail.chess;
   const grid = Array.isArray(live?.range) ? live.range : attackRangeGrid(record);
-  return grid?.length ? { grid, row, col, dir } : null;
+  if (!grid?.length) return null;
+  // [CUSTOM] (owner's request 2026-11-02) the selected skill's own range when it is another one (the underframe's
+  // skill-range toggle switches the field to it)
+  const sg = Array.isArray(record?.skill?.rangeGrid) && record.skill.rangeGrid.length ? record.skill.rangeGrid : null;
+  const skillGrid = sg && !sameGrid(sg, grid) ? sg : null;
+  return skillGrid ? { grid, row, col, dir, skillGrid } : { grid, row, col, dir };
+}
+
+/** Whether two range grids hold the same tiles (order aside). */
+function sameGrid(a, b) {
+  const key = (g) => g.map((t) => `${t[0]},${t[1]}`).sort().join(';');
+  return key(a) === key(b);
 }

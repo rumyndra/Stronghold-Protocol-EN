@@ -237,6 +237,14 @@ export function spineEntry(m, id, opts) {
   }
   const tk = get(get(m, 'tokens'), s);
   if (tk) {
+    // [CUSTOM 2026-11-28] (owner: "update the extractor to include all relevant outfits") a summon wears its summoner's
+    // outfit (skin_table tokenSkinMap): `opts.skin` of the operator `opts.skinOf` → that outfit's model of this token
+    // (chars[<charId>].skins[<skin>].tokens[<tokenId>].spine); an outfit without one draws the token's own model
+    const worn = tokenSkinRecord(m, s, opts);
+    if (worn) {
+      const sp = (opts.back && isObj(worn.spine.back)) ? worn.spine.back : worn.spine.front;
+      if (validSpine(sp)) return sp;
+    }
     const web = validSpine(tk.spine) ? tk.spine : null;
     return (opts && opts.local && localSpineEntry(tk.spineLocal, opts.local, web)) || web;
   }
@@ -252,6 +260,18 @@ export function spineEntry(m, id, opts) {
     return (opts && opts.local && localSpineEntry(en.spineLocal, opts.local, web)) || web;
   }
   return null;
+}
+
+/**
+ * [CUSTOM 2026-11-28] The record of token `tokenId` in the outfit `opts.skin` of the operator `opts.skinOf`
+ * ({ skin, spine: { front, back? }, fx? }), or null.
+ */
+export function tokenSkinRecord(m, tokenId, opts) {
+  const skin = opts && str(opts.skin), owner = opts && str(opts.skinOf);
+  if (!skin || !owner) return null;
+  const rec = get(get(get(get(get(m, 'chars'), owner), 'skins'), skin), 'tokens');
+  const t = get(rec, str(tokenId) || '');
+  return isObj(t) && isObj(t.spine) && isObj(t.spine.front) ? t : null;
 }
 
 const localSpines = new WeakMap(); // spineLocal record → { local, web, entry } (one entry object per manifest pair)
@@ -282,9 +302,13 @@ export function localSpineEntry(sl, local, web) {
  * Whether an operator/token/enemy has a Back model. `skinId` (docs/SKINS.md) asks about one of the operator's
  * appearances — a skin may ship its own Front/Back pair, or none at all (then the operator's own Back decides).
  */
-export function hasBackSpine(m, id, skinId) {
+export function hasBackSpine(m, id, skinId, skinOf) {
   const ch = get(get(m, 'chars'), str(id) || '') || get(get(m, 'chars'), baseCharId(id) || '');
-  if (!ch) return false;
+  if (!ch) {
+    // ([CUSTOM 2026-11-28] a summon in its summoner's outfit: that model's own Back)
+    const worn = skinOf ? tokenSkinRecord(m, id, { skin: skinId, skinOf }) : null;
+    return !!(worn && validSpine(worn.spine.back));
+  }
   const skin = str(skinId) ? get(get(ch, 'skins'), String(skinId)) : null;
   const src = skinHasModel(skin) ? skin.spine : ch.spine;
   return !!(isObj(src) && validSpine(src.back));
@@ -600,7 +624,10 @@ export class RefLru {
       weight += e.weight || 0;
       if (e.refs === 0) idleWeight += e.weight || 0;
     }
-    return { size: this.map.size, ready, loading, failed, refs, holds: this._holds, weight, idleWeight, active: this._active, queued: this._queue.length, unloading: this._unloading.size };
+    // ([CUSTOM 2026-11-29] which models sit unreferenced — the owner's phone: 14 more after dragging each operator once)
+    const idleKeys = [];
+    for (const e of this.map.values()) if (e.refs === 0 && idleKeys.length < 40) idleKeys.push(String(e.key).split('/').slice(-2).join('/').slice(0, 60));
+    return { size: this.map.size, ready, loading, failed, refs, holds: this._holds, weight, idleWeight, active: this._active, queued: this._queue.length, unloading: this._unloading.size, idleKeys };
   }
 
   _schedule(fn) {
@@ -857,7 +884,9 @@ export function createAssets(options) {
 
   /** One fetch of the manifest → the JSON object, or throws (err.status / err.badJson as data.js). */
   async function fetchOnce() {
-    const res = await doFetch(url, { cache: 'no-cache' });
+    // ([CUSTOM 2026-11-30] (owner: "Do 1" — files the phone has are used without waiting on the server) the server's cache policy decides (server/http/files.js SWR_ASSET_CACHE / SWR_LIST_CACHE): the art list in the browser's copy at once — was `cache: 'no-cache'`, no art before the
+    // server answered)
+    const res = await doFetch(url);
     if (!res || !res.ok) throw Object.assign(new Error(`HTTP ${res ? res.status : '???'}`), { status: res ? res.status : null });
     let json;
     try { json = await res.json(); } catch (err) { throw Object.assign(err instanceof Error ? err : new Error(String(err)), { badJson: true }); }
@@ -963,7 +992,7 @@ export function createAssets(options) {
     if (!localPromise) {
       localPromise = (async () => {
         try {
-          const res = await doFetch(localUrl, { cache: 'no-cache' });
+          const res = await doFetch(localUrl);   // ([CUSTOM 2026-11-30] (owner: "Do 1" — files the phone has are used without waiting on the server) the server's cache policy decides (server/http/files.js SWR_ASSET_CACHE / SWR_LIST_CACHE) — was `cache: 'no-cache'`)
           if (!res || !res.ok) return localManifest;
           const json = await res.json();
           if (!localManifest && isObj(json) && isObj(json.groups)) { localManifest = json; notify('local'); }
@@ -1017,7 +1046,11 @@ export function createAssets(options) {
     ui: (name) => uiUrl(m(), name),
     picture: (id, o) => unitPictureUrl(m(), id, o),
     spineEntry: (id, o) => spineEntry(m(), id, localManifest ? { ...o, local: localManifest } : o),
-    hasBack: (id, skinId) => hasBackSpine(m(), id, skinId),
+    hasBack: (id, skinId, skinOf) => hasBackSpine(m(), id, skinId, skinOf),
+    // [CUSTOM 2026-11-28] an outfit's own record (its battle `mounts` / `fx`, render/ofx/battle.js _skin) and a summon's
+    // under its summoner's outfit
+    skinRecord: (charId, skinId) => { const r = get(get(get(get(m(), 'chars'), str(charId) || ''), 'skins'), str(skinId) || ''); return isObj(r) ? r : null; },
+    tokenSkin: (tokenId, skinId, skinOf) => tokenSkinRecord(m(), tokenId, { skin: skinId, skinOf }),
     audio: {
       bgm: (kind) => bgmEntry(m(), kind),
       sfx: (group, key) => sfxUrl(m(), group, key),

@@ -484,9 +484,14 @@ test('炎佑: spawnYanyou — flying ally, bond stats, 3 targets with burn + ele
   assert.equal(y.hp, 18000);
   approx(y.s.dmgTakenMul, 0.1, 1e-9);
   assert.equal(y.s.blockCnt, 0);
-  const x0 = y.x, y0 = y.y;
+  // it appears at the dragon route's start (the wave template's routes[0]: row 9, col 10 of the player's board)
+  const ps = h.b.getPlayer('p1');
+  const [er, ec] = ps && typeof h.b._boardTile === 'function' ? h.b._boardTile(ps, 9, 10) : [h.b.rect.r0, h.b.rect.c1];
+  assert.deepEqual([y.x, y.y], [Math.max(h.b.rect.c0, Math.min(h.b.rect.c1, ec)), Math.max(h.b.rect.r0, Math.min(h.b.rect.r1, er))]);
   h.run(14);
-  assert.ok(Math.hypot(y.x - x0, y.y - y0) > 0.5, 'flies toward the enemies');
+  // custom: it stops at the edge of its range; set it over the cluster so all 3 are in range (it then holds still)
+  for (const u of ys) { u.x = 7.5; u.y = 9.4; }
+  h.run(6);
   const hit = h.enemies().filter((e) => e.hp < 1e7);
   assert.ok(hit.length >= 3, `hits 3 targets (${hit.length})`);
   assert.ok(ys.every((u) => u.stats.attacks > 0 && u.x >= h.b.rect.c0 && u.x <= h.b.rect.c1));
@@ -820,7 +825,8 @@ test('活性源石: one effect per unit — contact restarts its duration, it en
   checkInvariants(h2.b);
 });
 
-test('活性源石: a 重生 clears the lasting effect — a 深池逐火战士 that crossed the tile, knocked out off it, stands up from its ember after 1 + 10 s', REAL, () => {
+// ([CUSTOM 2026-12-06] + its 1 s 重生 back, the Revive clip — owner: "dublinn flamechaser soldier … supposed to be stationary")
+test('活性源石: a 重生 clears the lasting effect — a 深池逐火战士 that crossed the tile, knocked out off it, stands up from its ember after 1 + 10 + 1 s', REAL, () => {
   const key = 'enemy_1288_duskls';
   const delay = ds.getEnemy(key).talent['Revive[Trigger].interval'];
   // it crosses (11,6) going left, then waits on (11,4), off the tile
@@ -836,12 +842,13 @@ test('活性源石: a 重生 clears the lasting effect — a 深池逐火战士 
   h.b.dealDamage(null, e, { amount: e.hp + 1e6, type: 'true', canDodge: false });
   assert.ok(e.alive, 'knocked out into its ember');
   assert.equal(e.findBuff('terrain:infection'), null, 'the 重生 cleared it');
-  h.run(HUSK_REBIRTH + delay - 0.5);
+  const rise = 1;
+  h.run(HUSK_REBIRTH + delay + rise - 0.5);
   assert.ok(e.alive && e.s.maxHp < max, 'still the ember');
   assert.equal(e.hp, e.s.maxHp, 'no tick took one of its hits');
   h.run(1);
   assert.ok(e.alive);
-  assert.equal(e.s.maxHp, max, `stood up ${HUSK_REBIRTH} + ${delay} s after the knock-out`);
+  assert.equal(e.s.maxHp, max, `stood up ${HUSK_REBIRTH} + ${delay} + ${rise} s after the knock-out`);
   assert.equal(e.hp, max);
   assert.equal(e.findBuff('terrain:infection'), null);
   checkInvariants(h.b);

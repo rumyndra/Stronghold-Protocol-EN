@@ -99,7 +99,7 @@ export class BattleCombat {
     const t = targets ?? acquireTargets(this, u, prof);
     if (!t || !t.length) return false;
     const n0 = u.stats.attacks;
-    performAttack(this, u, prof, t, noAmmo ? { noAmmo: true } : null);
+    performAttack(this, u, prof, t, noAmmo ? { noAmmo: true, forced: true } : { forced: true });
     return u.stats.attacks > n0;
   }
 }

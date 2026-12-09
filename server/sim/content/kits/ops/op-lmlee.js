@@ -64,6 +64,7 @@ const markKey = (unit) => `lmlee:mark:${unit.id}`;
 function dropMark(battle, unit, m) {
   m.alive = false;
   if (m.target) battle.removeBuff(m.target, markKey(unit));
+  battle.fx('ofx', { id: unit.id, key: markKey(unit), stop: true }); // [CUSTOM] (owner's request 2026-11-03) its paper effect ends
 }
 
 /** S2's burst of mark `m`: (scale + n × factor) × ATK arts on the selectable enemies within MARK_RADIUS of the target. */
@@ -74,10 +75,17 @@ function burstMark(battle, unit, m, b2, atk = null) {
   battle.removeBuff(t, markKey(unit));
   const x = t.x, y = t.y;
   const amount = (atk ?? unit.s.atk) * (num(b2.default_atk_scale) + m.n * num(b2.factor_atk_scale));
-  battle.fx('explode', { x, y, r: MARK_RADIUS, id: unit.id, dmgType: 'arts', skill: 'lmlee_2', n: m.n });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the paper goes off: its debuff effect ends, and
+  // projectile_chr_lmlee_s2's reached lmlee_skill_02_range (ground) where it was, S2's lmlee_skill_02_debuff_hit
+  // (skchr_lmlee_2 made) on the marked enemy and lmlee_skill_02_hit on each struck — instead of the generic 'explode'
+  battle.fx('ofx', { x, y, id: unit.id, key: markKey(unit), stop: true });
+  battle.fx('ofx', { x, y, id: unit.id, at: 'spot', name: 'lmlee_skill_02_range' });
+  if (t.alive) battle.fx('ofx', { x, y, id: unit.id, on: t.id, name: 'lmlee_skill_02_debuff_hit' });
   if (!(amount > 0)) return;
   for (const e of battle.foesInRadius(x, y, MARK_RADIUS, true)) {
-    if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', BURST_TAG] });
+    if (!e.alive) continue;
+    battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', BURST_TAG] });
+    if (e.alive) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'lmlee_skill_02_hit' });
   }
 }
 
@@ -105,7 +113,10 @@ export default {
             unit.mem.lmleeMark = m;
             const dur = num(b2.paper_duration, 5);
             battle.addBuff(t, { key: markKey(unit), duration: dur + 0.1, mods: tauntLv ? { taunt: tauntLv } : null, source: unit, tags: ['skill'] });
-            battle.fx('mark', { x: t.x, y: t.y, id: t.id, src: unit.id, skill: 'lmlee_2' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the paper on the target: its official debuff
+            // lmlee_skill_02_debuff (skchr_lmlee_2 RunePaper tbuffs lmlee_s_2[paper]) held on it until it goes off, instead
+            // of the generic mark
+            battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, name: 'lmlee_skill_02_debuff', dur: dur + 0.1, key: markKey(unit) });
             battle.after(dur, () => burstMark(battle, unit, m, b2), { owner: unit });
           },
         },
@@ -164,7 +175,9 @@ export default {
             if (!pl || pl.dp + 1e-9 < pay) return;   // "费用充足": DP ≥ the talent's cost
             ctx.cost = pay;
             battle.addBuff(unit, { key: GUARD_KEY, tags: ['talent'] });
-            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, kind: 'lmlee' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 有备无患's guard (talent 2): its buff effect
+            // lmlee_buff_02_start held on him while it lasts (stopped when it is spent), instead of the generic 'shield'
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'lmlee_buff_02_start', key: `lmlee:guard:${unit.id}` });
           }, { owner: unit, priority: 10 });
           battle.on('beforeStatus', (ctx) => {
             if (ctx.target !== unit || ctx.cancel || (ctx.status !== 'stun' && ctx.status !== 'freeze') || !unit.findBuff(GUARD_KEY)) return;
@@ -172,7 +185,10 @@ export default {
             battle.removeBuff(unit, GUARD_KEY);
             const src = ctx.source;
             if (stun > 0 && src && src.side === 'enemy' && src.alive) battle.applyStatus(src, 'stun', { duration: stun, source: unit });
-            battle.fx('counter', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the guard spent: its loop ends and its hit
+            // effect lmlee_buff_02_hit plays on him, instead of the generic 'counter'
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `lmlee:guard:${unit.id}`, stop: true });
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'lmlee_buff_02_hit' });
           }, { owner: unit });
         } },
       ],

@@ -3,7 +3,7 @@
 
 import { fxAtlas } from '../textures.js';
 import { ensureDamageFonts } from './fonts.js';
-import { MAX_PARTICLES } from './limits.js';
+import { PARTICLE_CAP_MAX } from '../../graphics.js';
 import { FxParticles } from './particles.js';
 import { FxProjectiles } from './projectiles.js';
 import { FxBeams } from './beams.js';
@@ -28,9 +28,9 @@ export class FxSystem {
     this.tex = this.atlas.tex;
     ensureDamageFonts();
     const props = { vertices: true, position: true, rotation: true, uvs: true, tint: true };
-    this.addPc = new P.ParticleContainer(MAX_PARTICLES.high, props, 512, true);
+    this.addPc = new P.ParticleContainer(PARTICLE_CAP_MAX, props, 512, true);
     this.addPc.blendMode = P.BLEND_MODES.ADD;
-    this.normPc = new P.ParticleContainer(MAX_PARTICLES.high, props, 512, true);
+    this.normPc = new P.ParticleContainer(PARTICLE_CAP_MAX, props, 512, true);
     // ground shadows of flying shells / boomerangs: normal blend, under the units and the smoke
     this.shadowLayer = new P.Container();
     ctx.layers.fxNormal.addChild(this.shadowLayer, this.normPc);
@@ -159,7 +159,7 @@ export class FxSystem {
 }
 
 const FX_PARTS = [FxParticles, FxProjectiles, FxBeams, FxLocks, FxNumbers, FxRings, FxArrivals, FxSim, FxZones];
-const FX_METHOD_ORDER = ["quality","load","maxParticles","rich","_room","_ts","_groundZ","particle","_o","_freeParticle","_updateParticles","_proj","_onGround","_chest","_bodyPt","burst","attack","_takeProj","_dressProj","_releaseProj","_updateProjs","_shotPoint","_stepShot","_stepBoomerang","_stepMortar","_mote","_puff","_muzzle","_impact","_catch","mortar","_landed","_beam","_updateBeams","_flame","_freeFlame","_updateFlames","_lock","_touchLocks","_nearestLock","_releaseLock","_freeLock","_updateLocks","damage","_slash","heal","officialNumber","number","_growFits","_numSlotPx","_layoutNums","_layoutNumsOnce","_sizeNum","_fadeNum","_takeNum","_releaseNum","_updateNums","ring","_updateRings","skill","_aura","_updateAuras","deploy","promote","death","crateBreak","_viewOf","_where","_point","simFx","explosion","smoke","streak","strike","numberAt","_updateLabels","zone","_freeZone","_updateZones","tileFlash","_updateTileFlashes","flashScreen","snowfall","leak","pop","_updatePops"];
+const FX_METHOD_ORDER = ["quality","maxParticles","rich","_room","_ts","_groundZ","particle","_o","_freeParticle","_updateParticles","_proj","_onGround","_chest","_bodyPt","burst","attack","_takeProj","_dressProj","_releaseProj","_updateProjs","_shotPoint","_stepShot","_stepBoomerang","_stepMortar","_mote","_puff","_muzzle","_impact","_catch","mortar","_landed","_beam","_updateBeams","_flame","_freeFlame","_updateFlames","_lock","_touchLocks","_nearestLock","_releaseLock","_freeLock","_updateLocks","damage","_slash","heal","officialNumber","number","_growFits","_numSlotPx","_layoutNums","_layoutNumsOnce","_sizeNum","_fadeNum","_takeNum","_releaseNum","_updateNums","ring","_updateRings","skill","_aura","_updateAuras","deploy","promote","death","crateBreak","_viewOf","_where","_point","simFx","explosion","smoke","streak","strike","numberAt","_updateLabels","zone","_freeZone","_updateZones","tileFlash","_updateTileFlashes","flashScreen","snowfall","leak","pop","_updatePops"];
 
 for (const key of FX_METHOD_ORDER) {
   let found = null;

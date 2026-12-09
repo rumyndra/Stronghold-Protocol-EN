@@ -795,7 +795,7 @@ test('夕 S2 泼墨淋漓: skill range, ATK/ASPD +, one hit on every enemy in ra
   }
 });
 
-test('夕 S3 写意胜形: BAT +0.4 s, ATK +, splash 1.7; every attack summons / moves one 小自在 (refreshed 25 s)', () => {
+test('夕 S3 写意胜形: BAT ×(1 + 0.4) (dusk_s_3 MULTIPLIER), ATK +, splash 1.7; every attack summons / moves one 小自在 (refreshed 25 s)', () => {
   for (const id of pair('12')) {
     const h = run({
       defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
@@ -808,7 +808,7 @@ test('夕 S3 写意胜形: BAT +0.4 s, ATK +, splash 1.7; every attack summons /
     const atk0 = u.s.atk, iv0 = u.s.interval;
     cast(h, u);
     approx(u.s.atk, atk0 * (1 + bb.atk));
-    approx(u.s.interval, iv0 * (u.base.bat + bb.base_attack_time) / u.base.bat, 'BAT +0.4 s');
+    approx(u.s.interval, iv0 * (1 + bb.base_attack_time), 'BAT ×1.4 (MULTIPLIER)');
     assert.ok(h.runUntil(() => dealt(h, u, (c) => c.dmg.isSkill && c.dmg.isSplash && c.target === e2).length > 0, 8), 'splash 1.7 reaches 1.4 tiles');
     const toks = () => h.b.allyUnits.filter((x) => x.kind === 'token' && x.alive && x.defId === 'token_10015_dusk_drgn');
     assert.equal(toks().length, 1, 'one 小自在');
@@ -1167,6 +1167,8 @@ test('引星棘刺 S3 “我的海疆”: passive skill range; alchemy units on 
     h.run(0.6);
     const b = e2.findBuff('thorn2:sea');
     assert.ok(b, 'around t_b0 / t_b1');
+    approx(b.mods.atkMul, 1 + bb.atk, 'ATK FINAL_SCALER');
+    approx(b.mods.defMul, 1 + bb.def, 'DEF FINAL_SCALER');
     approx(e2.s.atk, 100 * (1 + bb.atk));
     approx(e2.s.def, 100 * (1 + bb.def));
     approx(er.s.res, 50 * (1 + bb.magic_resistance), 'RES −%');
@@ -1208,7 +1210,7 @@ test('山 S1 左勾扫拳: next attack atk_scale × ATK on 2 enemies (×1.6 巨�
   }
 });
 
-test('山 S3 震地碎岩击: BAT +0.7 s, ATK +, double hits on up to 3 enemies, pushes them; 巨力重拳 chance → talent@prob', () => {
+test('山 S3 震地碎岩击: BAT ×(1 + 0.7) (f12yin_s_3 MULTIPLIER), ATK +, double hits on up to 3 enemies, pushes them; 巨力重拳 chance → talent@prob', () => {
   for (const id of pair('17')) {
     const h = run({
       defs: { enemies: { enemy_dummy: dummy('enemy_dummy', { mass: 0 }) } },
@@ -1228,7 +1230,7 @@ test('山 S3 震地碎岩击: BAT +0.7 s, ATK +, double hits on up to 3 enemies,
     const pos0 = h.b.enemies.map((e) => [e.x, e.y]);
     cast(h, u);
     approx(u.s.atk, atk0 * (1 + bb.atk));
-    approx(u.s.interval, iv0 * (u.base.bat + bb.base_attack_time) / u.base.bat);
+    approx(u.s.interval, iv0 * (1 + bb.base_attack_time));
     assert.ok(h.runUntil(() => attacks(h, u, (c) => c.isSkill).length > 0, 5));
     const a = attacks(h, u, (c) => c.isSkill)[0];
     assert.equal(a.targets.length, bb['attack@max_target']);

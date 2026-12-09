@@ -107,6 +107,7 @@ export function isLegal(canPlace, piece, slot) {
 }
 
 const DEFAULTS = { threshold: 6, touchThreshold: 10, longPressMs: 480 };
+const nowMs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
 
 /**
  * Pointer state machine.
@@ -155,6 +156,7 @@ export function createDragController(hooks) {
 
   function startDrag(e) {
     clearTimer();
+    st.dragAt = nowMs();
     st.mode = 'dragging';
     setHoverPiece(null, e);
     emit('pieceDragStart', { uid: st.piece.uid, piece: st.piece, from: st.from });
@@ -171,7 +173,12 @@ export function createDragController(hooks) {
     emit('pieceDragMove', { uid: st.piece.uid, piece: st.piece, x: e.x, y: e.y, clientX: e.clientX, clientY: e.clientY, target: slot, legal });
   }
 
-  function endDrag(e, cancelled) {
+  // [CUSTOM 2026-11-27] (owner: "The bug for dragging an operator, it showing some sort of banner, closes almost immediately,
+  // and cancels my drag action, still persists … Happens more often than not on the first interaction") why a drag ended
+  // without a drop (pieceDragEnd `reason`): 'pointercancel' (the browser / OS took the touch), 'editable' (the board
+  // stopped taking moves), 'reset' (the piece list was replaced or the view torn down), 'release' (let go on no target);
+  // `heldMs`: how long the press rested before the drag (a long press opens the card at longPressMs)
+  function endDrag(e, cancelled, reason = cancelled ? 'reset' : 'release') {
     const s = st;
     st = null;
     if (!s) return;
@@ -184,23 +191,36 @@ export function createDragController(hooks) {
         emit('pieceDrop', { uid: s.piece.uid, piece: s.piece, from: s.from, target: d.target });
       }
     }
-    emit('pieceDragEnd', { uid: s.piece.uid, piece: s.piece, dropped, cancelled: !dropped });
+    emit('pieceDragEnd', { uid: s.piece.uid, piece: s.piece, dropped, cancelled: !dropped, reason: dropped ? null : reason,
+      pointerType: s.pointerType, heldMs: Number.isFinite(s.dragAt) && Number.isFinite(s.downAt) ? Math.round(s.dragAt - s.downAt) : null,
+      dragMs: Number.isFinite(s.dragAt) ? Math.round(nowMs() - s.dragAt) : null });
   }
 
   return {
     get editable() { return editable; },
     get dragging() { return !!st && st.mode === 'dragging'; },
+    /** a press on a piece not yet a drag, nor a long press (whose card is already open) */
+    get pressed() { return !!st && st.mode === 'pressed'; },
     get dragPiece() { return st && st.mode === 'dragging' ? st.piece : null; },
     get hoverUid() { return hoverUid; },
 
     setEditable(v) {
       editable = !!v;
-      if (!editable && st && st.mode === 'dragging') endDrag(null, true);
+      if (!editable && st && st.mode === 'dragging') endDrag(null, true, 'editable');
     },
     setCanPlace(fn) { canPlace = typeof fn === 'function' ? fn : null; },
 
     /** e: { pointerId, pointerType, button, x, y (canvas CSS px), clientX, clientY } */
     pointerDown(e) {
+      // [CUSTOM 2026-12-02] (owner: "sometimes … no taps on board does anything … Can't drag either", "Maybe related to
+      // switching apps?") a press whose up / cancel never came — the app sent to the background mid-press, the phase
+      // turned to battle before the finger lifted (app.js passes no up in battle) — held `st` for good, and every later
+      // press was refused as a second pointer. A primary press (the browser says no other pointer is down) of another
+      // pointer proves the old one is gone: it is dropped (a drag in progress cancelled) and this press is taken.
+      if (st && e.isPrimary === true && e.pointerId !== st.pointerId) {
+        if (st.mode === 'dragging') endDrag(null, true, 'stale');
+        else { clearTimer(); st = null; }
+      }
       if (st) return false; // one pointer at a time
       const piece = pieceAt(e.x, e.y);
       if (!piece) { setHoverTile(tileAt(e.x, e.y)); return false; }
@@ -210,7 +230,7 @@ export function createDragController(hooks) {
         return true;
       }
       if (e.button != null && e.button !== 0) return false;
-      st = { mode: 'pressed', pointerId: e.pointerId, pointerType: e.pointerType || 'mouse', piece, from: pieceSlot(piece), sx: e.x, sy: e.y, cx: e.clientX, cy: e.clientY, timer: null };
+      st = { mode: 'pressed', pointerId: e.pointerId, pointerType: e.pointerType || 'mouse', piece, from: pieceSlot(piece), sx: e.x, sy: e.y, cx: e.clientX, cy: e.clientY, timer: null, downAt: nowMs() };
       if (st.pointerType === 'touch' || st.pointerType === 'pen') {
         const snapshot = st;
         st.timer = setT(() => {
@@ -232,9 +252,13 @@ export function createDragController(hooks) {
         return;
       }
       if (e.pointerId !== st.pointerId) return;
-      if (st.mode === 'pressed') {
+      if (st.mode === 'pressed' || st.mode === 'held') {
         const th = st.pointerType === 'touch' ? h.touchThreshold : h.threshold;
         if (Math.hypot(e.x - st.sx, e.y - st.sy) >= th) {
+          // [CUSTOM 2026-11-27] (owner: "Sometimes when I drag an operator, it does a little stutter and rejects the drag")
+          // a finger that rested on the piece for the long press (480 ms: its card opened — the stutter) and then moved was
+          // 'held' for good and never dragged; it drags now (pieceDragStart closes that card). A piece that cannot be
+          // dragged (not editable, not draggable) stays held as before.
           if (editable && draggable(st.piece)) startDrag(e);
           else { clearTimer(); st.mode = 'held'; }
         }
@@ -252,7 +276,7 @@ export function createDragController(hooks) {
 
     pointerCancel(e) {
       if (!st || (e && e.pointerId !== st.pointerId)) return;
-      if (st.mode === 'dragging') { endDrag(e, true); return; }
+      if (st.mode === 'dragging') { endDrag(e, true, 'pointercancel'); return; }
       clearTimer();
       st = null;
     },

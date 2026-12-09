@@ -3,7 +3,7 @@
 
 import { sortEnemyTargets } from '../../../targeting.js';
 import {
-  HALF_HP, num, on, talent, talentRec, batPct, mods, selectedId, lazySkills, skillRange, moduleRangeUp,
+  HALF_HP, num, on, talent, talentRec, mods, selectedId, lazySkills, skillRange, moduleRangeUp,
 } from '../shared/tier5.js';
 
 /** 夕 S1 "下一次攻击溅射范围扩大" — expanded splash radius (tiles; the splash-caster default is 1.1). PRTS: "溅射半径扩大至1.7". */
@@ -40,7 +40,11 @@ export default {
         if (mine.tileR !== r || mine.tileC !== c) {
           const fromX = mine.x, fromY = mine.y;
           if (!freeGround(battle, r, c) || !battle.relocate(mine, r, c)) return null;
-          battle.fx('teleport', { x: mine.x, y: mine.y, id: mine.id, fromX, fromY });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game re-spawns it there (buff_template_holder
+          // dusk_t_2[eq4][s3_check]: SpawnTokenOnTargetTile): its birth effect token_dusk_birth_01_start (bindings
+          // chars.token_10015_dusk_drgn.birth) on the new tile; 'teleport' stays `nofx`
+          battle.fx('ofx', { x: mine.x, y: mine.y, id: mine.id, name: 'token_dusk_birth_01_start' });
+          battle.fx('teleport', { x: mine.x, y: mine.y, id: mine.id, fromX, fromY, nofx: true });
         }
         mine.mem.duskUntil = battle.time + tokenDur;
         return mine;
@@ -50,7 +54,9 @@ export default {
       if (!tk) return null;
       tk.mem.duskUntil = battle.time + tokenDur;
       battle.after(tokenDur, () => expire(battle, tk), { owner: tk });
-      battle.fx('summon', { x: tk.x, y: tk.y, id: tk.id, token: tokenId });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: its deployment plays its official birth effect
+      // token_dusk_birth_01_start (bindings chars.token_10015_dusk_drgn.birth — render/ofx battle.js deploy)
+      battle.fx('summon', { x: tk.x, y: tk.y, id: tk.id, token: tokenId, nofx: true });
       return tk;
     };
     return {
@@ -61,7 +67,8 @@ export default {
           attack: { splashRadius: 0 },
         }),
         skchr_dusk_3: () => ({
-          kind: 'duration', mods: mods({ atkPct: num(bb.atk), batPct: batPct(bb.base_attack_time, chess) }),
+          // dusk_s_3: BASE_ATTACK_TIME formulaItem MULTIPLIER — interval ×(1 + base_attack_time) (until r280: +base_attack_time s)
+          kind: 'duration', mods: mods({ atkPct: num(bb.atk), batPct: Math.max(-0.9, num(bb.base_attack_time)) }),
           targeting: skillRange(chess, def),
           attack: { splashRadius: DUSK_S3_SPLASH },
         }),
@@ -72,16 +79,23 @@ export default {
           battle.on('kill', (c) => {
             const k = c.killer;
             if (!k || c.victim.side !== 'enemy' || !(k === unit || (k.kind === 'token' && k.ownerUnit === unit)) || !on(unit)) return;
-            battle.addBuff(unit, { key: 'dusk:realm', refresh: 'stack', maxStacks: Math.max(1, num(t0.max_stack_cnt, 15)), mods: { atkPct: num(t0.atk) } });
+            // (official: the game's dusk_t_1[atk] — its sword glow from the first stack, the glow with its trail at the cap)
+            battle.addBuff(unit, { key: 'dusk:realm', refresh: 'stack', maxStacks: Math.max(1, num(t0.max_stack_cnt, 15)), mods: { atkPct: num(t0.atk) }, official: 'dusk_t_1[atk]' });
           }, { owner: unit });
         } },
         { install(battle, unit) { // 点睛
-          battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.duskSummoned = false; }, { owner: unit });
+          // the summon still to come shows on her sword (the game's dusk_t_2[spawn] buff and its effect) until it is spent
+          battle.on('deploy', (c) => {
+            if (c.unit !== unit) return;
+            unit.mem.duskSummoned = false;
+            battle.addBuff(unit, { key: 'dusk:spawnReady', refresh: 'keep', persist: true, official: 'dusk_t_2[spawn]' });
+          }, { owner: unit });
           battle.on('attack', (c) => {
             if (c.attacker !== unit || unit.mem.duskSummoned) return;
             const t = c.targets.find((x) => x.side === 'enemy');
             if (!t) return;
             unit.mem.duskSummoned = true;
+            battle.removeBuff(unit, 'dusk:spawnReady');
             // "在目标位置（可部署地面）召唤": only on the target's own tile when it is free deployable ground — PRTS 备注:
             // otherwise nothing is summoned, and the talent is spent for this deployment either way
             summon(battle, unit, Math.round(t.y), Math.round(t.x));

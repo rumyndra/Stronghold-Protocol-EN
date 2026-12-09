@@ -339,7 +339,17 @@ export function canPlace(ctx, uid, target) {
     if (src.area === 'board') {
       if (piece.kind === 'token') return { ok: true, action: 'move' }; // back onto its stack
       if (occ.piece.kind === 'chess') {
-        if (!tileAllows(ctx, occ.piece, src.row, src.col)) return no('BAD_TILE', t('交换后的单位无法部署在原位置'));
+        // [CUSTOM 2026-11-23] (owner: "just have the swapped unit retreat to bench … when bench has no space for swapped
+        // unit, show the bench full warning") a bench card that may not take the tile moves to another free slot (or one
+        // the withdrawn piece's own summon stack frees) — server PlayerState _moveToHand
+        if (!tileAllows(ctx, occ.piece, src.row, src.col)) {
+          const room = [...Array(GEO.HAND_SIZE).keys()].some((i) => {
+            if (i === idx) return false;
+            const p = ctx.handAt.get(i)?.piece;
+            return !p || (p.kind === 'token' && p.ownerUid === piece.uid);
+          });
+          return room ? { ok: true, action: 'move' } : no('HAND_FULL', t('整备区已满'));
+        }
         return { ok: true, action: 'swap' };
       }
       // Withdrawal removes the operator's own summon stacks, freeing their hand slots too.
@@ -381,7 +391,9 @@ export function canPlace(ctx, uid, target) {
       // board → board: move or swap (the occupant must be legal on the source tile — the mover's own summon excepted:
       // a moved operator's summons go back to the hand anyway)
       const ownSummon = occ && occ.piece.kind === 'token' && occ.piece.ownerUid === piece.uid;
-      if (occ && !ownSummon && !unitAllowed(ctx, occ.piece, src.row, src.col)) return no('BAD_TILE', t('交换后的单位无法部署在原位置'));
+      // [CUSTOM 2026-11-23] (owner's request, as above) an occupant that may not take the source tile withdraws to the bench
+      // (server PlayerState _benchOccupant): HAND_FULL when it has no room there
+      if (occ && !ownSummon && !unitAllowed(ctx, occ.piece, src.row, src.col)) return benchRoom(ctx, occ.piece) ? { ok: true, action: 'move' } : no('HAND_FULL', t('整备区已满'));
       return { ok: true, action: occ ? 'swap' : 'move' };
     }
     if (piece.kind === 'token') {
@@ -394,6 +406,17 @@ export function canPlace(ctx, uid, target) {
     return { ok: true, action: occ ? 'swap' : 'move' };
   }
   return no('BAD_TILE', t('无法放置在该位置'));
+}
+
+/** [CUSTOM 2026-11-23] Whether `occ` (a swapped occupant withdrawn to the bench) has room there: a summon joins its stack
+ *  or a free slot; an operator takes a free slot or one its own summon stack frees (server PlayerState _benchOccupant). */
+function benchRoom(ctx, occ) {
+  const slots = [...Array(GEO.HAND_SIZE).keys()].map((i) => ctx.handAt.get(i)?.piece || null);
+  if (occ.kind === 'token') {
+    const stacks = [...ctx.pieces.values()].filter((e) => e.area === 'hand' || e.area === 'temp').map((e) => e.piece);
+    return stacks.some((p) => p && p.kind === 'token' && p.ownerUid === occ.ownerUid && p.id === occ.id) || slots.some((p) => !p);
+  }
+  return slots.some((p) => !p || (p.kind === 'token' && p.ownerUid === occ.uid));
 }
 
 function equipCheck(ctx, itemPiece, targetPiece) {

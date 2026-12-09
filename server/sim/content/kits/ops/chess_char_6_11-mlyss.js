@@ -96,7 +96,12 @@ function mlyss(bb, chess, def) {
       return;
     }
     copyInto(battle, t, src, num(tokTal(t, 'scale').scale, 1), isRanged(src));
-    battle.fx('copy', { x: t.x, y: t.y, id: t.id, src: src.id });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own: its born / t_1 trigger buffs
+    // (mlyss_wtrman_born_trigger, mlyss_wtrman_t_1[trigger]) switch it to melee / ranged with CreateEffect
+    // token_10030_mlyss_wtrman_c0_to_c2 / c0_to_c3 (token_mlyss.json) on it; 'copy' stays (the client forms the copied
+    // figure from it) with `nofx`.
+    battle.fx('ofx', { x: t.x, y: t.y, id: t.id, name: isRanged(src) ? 'token_10030_mlyss_wtrman_c0_to_c3' : 'token_10030_mlyss_wtrman_c0_to_c2' });
+    battle.fx('copy', { x: t.x, y: t.y, id: t.id, src: src.id, nofx: true });
     if (rhineSp > 0 && isRhine(src) && unit.skill) unit.skill.gainSp(rhineSp, 'talent');
   };
   const mineLive = (battle, unit) => battle.allyUnits.filter((x) => isTok(x, tokId, unit) && live(x));
@@ -192,7 +197,9 @@ function mlyss(bb, chess, def) {
             if (!isTok(t, tokId, unit) || !live(t) || !t.mem.mlyss || t.mem.mlyss.ranged) continue;
             for (const e of battle.unitsInGrid(t, AROUND8, { side: 'enemy' })) pullToward(battle, t, e, num(t.def?.skill?.bb?.force));
             for (const e of t.blocking) if (e.alive) battle.applyStatus(e, 'stun', { duration: pulseIv + 0.1, source: unit });
-            battle.fx('pulse', { x: t.x, y: t.y, id: t.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own: mlyss_s_3[token_melee_trigger] triggers
+            // PullS3 with CreateEffect token_10030_mlyss_wtrman_c2_skill_03_range_01 on the copy (token_mlyss.json)
+            battle.fx('ofx', { x: t.x, y: t.y, id: t.id, name: 'token_10030_mlyss_wtrman_c2_skill_03_range_01' });
           }
         }, { owner: unit, immediate: true });
       },
@@ -285,7 +292,14 @@ function mlyss(bb, chess, def) {
             unit.mem.mlyssCloneOf = t;
             let cl = null;
             try { cl = battle.spawnToken(unit, tokId, tile[0], tile[1], { duration: num(tal.interval, 25), kit: { skill: null } }); } finally { unit.mem.mlyssCloneOf = null; }
-            if (cl) battle.fx('split', { x: cl.x, y: cl.y, id: cl.id, src: t.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own: the copy's mlyss_wtrman_summon[trigger] buff
+            // (overrideEffectKey token_10030_mlyss_wtrman_split_start_01) on it, and its projectile_chr_mlyss_wtrman
+            // (split_trail_01) flying to the clone; 'split' stays for the client with `nofx`.
+            if (cl) {
+              battle.fx('ofx', { x: t.x, y: t.y, id: t.id, name: 'token_10030_mlyss_wtrman_split_start_01' });
+              battle.fx('shot', { x: cl.x, y: cl.y, id: t.id, proj: 'projectile_chr_mlyss_wtrman', to: cl.id });
+              battle.fx('split', { x: cl.x, y: cl.y, id: cl.id, src: t.id, nofx: true });
+            }
           }
         }, { owner: unit });
         battle.on('damaged', (ctx) => { // S3, ranged copies: attacks bind

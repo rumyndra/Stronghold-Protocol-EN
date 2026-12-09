@@ -39,9 +39,14 @@ test('roundsToBoss: the red strip from three rounds before the final assault, no
   assert.equal(P.roundsToBoss(null), null);
 });
 
-test("phasePopupOf: 联防 gets the plate (the official faces) with the banner's words; the others keep the banner", () => {
+test("phasePopupOf: 联防 gets the plate (the official help_battle_dialog; trans_coop without its art) with the banner's words; the others keep the banner", async () => {
   const b = { title: 'T', sub: 'S', micro: 'M' };
-  assert.deepEqual(P.phasePopupOf('UNITE', b), { tone: 'orange', faces: true, chev: true, duration: 2600, title: 'T', sub: 'S' });
+  assert.equal(P.helpArtReady(), false, 'no asset list loaded yet');
+  assert.deepEqual(P.phasePopupOf('UNITE', b), { tone: 'orange', trans: 'coop', duration: 2650, title: 'T', sub: 'S' });
+  const { data } = await import('../../public/js/data.js');
+  await data.load('assets');
+  assert.equal(P.helpArtReady(), true, 'every helpBattleDialog sprite is in data/assets.json');
+  assert.deepEqual(P.phasePopupOf('UNITE', b), { tone: 'orange', trans: 'help', duration: 2720, title: 'T', sub: null }, 'no line under it, as in the game');
   for (const ph of ['ROUND_START', 'SP_DRAFT', 'HIDDEN_CORE', 'PREP', 'COMBAT', 'BATTLE_CHECK', 'FINAL_ASSAULT', 'SETTLE']) assert.equal(P.phasePopupOf(ph, b), null, ph);
   assert.equal(P.phasePopupOf('UNITE', null), null);
 });

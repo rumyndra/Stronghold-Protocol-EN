@@ -165,7 +165,11 @@ function mineKit(owner, def) {
             battle.dealDamage(unit, e, { amount: atk * scale * mul, type: 'phys', isSkill: true, tags: ['summon', MINE_TAG] });
             if (stun > 0 && hasHp(e)) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
           }
-          battle.fx('aoe', { x: unit.x, y: unit.y, radius: MINE_RADIUS, id: unit.id, skill: MINE_TAG, consumed: true });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the box goes off: its official blast cqbw_skill_02_hit_01 (W's
+          // document, a ground effect: debris, smoke, crack) at its tile; the 'aoe' stays (`consumed`: the client's impact
+          // sound, no death sound) with nothing procedural
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, src: owner.id, at: 'spot', name: 'cqbw_skill_02_hit_01' });
+          battle.fx('aoe', { x: unit.x, y: unit.y, radius: MINE_RADIUS, id: unit.id, skill: MINE_TAG, consumed: true, nofx: true });
           battle.retreat(unit, { reason: 'expired', permanent: true });
         }, { owner: unit });
       },
@@ -182,7 +186,9 @@ function throwBomb(battle, unit, target, cached, b3, blocked) {
   const scale = num(b3.atk_scale), stun = num(b3.stun);
   const burst = (x, y) => {
     const mul = up(unit) ? blocked : 1; // a withdrawn W lends her bombs no module
-    battle.fx('aoe', { x, y, radius: BOMB_RADIUS, id: unit.id, skill: D12_TAG });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the bomb's blast: projectile_chr_cqbw_s3's stop effect
+    // cqbw_skill_03_hit (a ground effect) where it goes off, instead of the generic 'aoe'
+    battle.fx('ofx', { x, y, id: unit.id, at: 'spot', name: 'cqbw_skill_03_hit' });
     for (const v of battle.foesInRadius(x, y, BOMB_RADIUS, true)) {
       const m = mul !== 1 && v.blockedBy ? mul : 1;
       battle.dealDamage(unit, v, { amount: cached * scale * m, type: 'phys', sourceless: true, isSkill: true, tags: ['skill', D12_TAG] });
@@ -195,12 +201,14 @@ function throwBomb(battle, unit, target, cached, b3, blocked) {
       const e = c.target;
       if (gone(e)) { burst(c.x, c.y); return; } // its target fell before it landed: it goes off there [ASSUMED]
       const spot = { x: e.x, y: e.y };
+      const lockKey = `cqbw:d12:${unit.id}:${e.id}:${battle.time}`; // (its official stuck effect's fx key)
       let done = false, watch = null, timer = null;
       const fire = () => {
         if (done) return;
         done = true;
         if (watch) battle.off(watch);
         if (timer) timer.cancel();
+        battle.fx('ofx', { id: unit.id, key: lockKey, stop: true });
         burst(spot.x, spot.y);
       };
       watch = battle.on('tick', () => {
@@ -208,7 +216,10 @@ function throwBomb(battle, unit, target, cached, b3, blocked) {
         spot.x = e.x; spot.y = e.y;
       });
       timer = battle.after(BOMB_DELAY, () => { if (!gone(e)) { spot.x = e.x; spot.y = e.y; } fire(); });
-      battle.fx('lock', { x: e.x, y: e.y, id: e.id, skill: D12_TAG, dur: BOMB_DELAY });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the bomb stuck on the enemy: projectile_chr_cqbw_s3 is an attached
+      // projectile whose target-start effects are cqbw_skill_03_buff / _02 / _03 (W's document), held on it until it
+      // goes off (then stopped above) — instead of the generic lock reticle
+      battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: ['cqbw_skill_03_buff', 'cqbw_skill_03_buff_02', 'cqbw_skill_03_buff_03'], dur: BOMB_DELAY, key: lockKey });
     },
   });
 }
@@ -244,7 +255,9 @@ export default {
             const def = battle.tokenDef(MINE, unit);
             const life = num(tokTalent(def, 'duration')?.bb?.duration, MINE_LIFE);
             const m = battle.spawnToken(unit, MINE, tile[0], tile[1], { kit: mineKit(unit, def), untargetable: true, duration: life });
-            if (m) battle.fx('summon', { x: m.x, y: m.y, id: unit.id, token: MINE });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the box's arrival: cqbw_skill_02_birth (W's document) on it,
+            // instead of the generic summon burst
+            if (m) battle.fx('ofx', { x: m.x, y: m.y, id: m.id, src: unit.id, name: 'cqbw_skill_02_birth', token: MINE });
           },
         },
         [S3]: {
@@ -271,8 +284,10 @@ export default {
             if (prob > 0 || taunt) {
               battle.after(iv, () => {
                 if (!up(unit) || unit.deploySeq !== seq) return;
-                battle.addBuff(unit, { key: AMBUSH_KEY, mods: { dodgePhys: prob, dodgeArts: prob, taunt }, tags: ['talent'], visible: true });
-                battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id, kind: 'cqbw:ambush' });
+                // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 设伏 is the game's cqbw_t_1[evade]: `official` makes
+                // the client loop its talent effect cqbw_buff_01_start (bindings talentFx) while it holds — the generic
+                // 'buff' sparkle it sent is gone
+                battle.addBuff(unit, { key: AMBUSH_KEY, mods: { dodgePhys: prob, dodgeArts: prob, taunt }, tags: ['talent'], visible: true, official: 'cqbw_t_1[evade]' });
               }, { owner: unit });
             }
             if (per > 0 && cap > 0) {

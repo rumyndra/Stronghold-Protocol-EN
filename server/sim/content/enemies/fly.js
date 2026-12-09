@@ -3,7 +3,7 @@
 
 import { TICK, PROJECTILE_SPEEDS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import {
-  num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren,
+  num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren, remainingRoute,
   setForm, expose, unbalancedNow, attackSkillOf,
 } from './helpers.js';
 import { enemyAura, allyAura, selfFear, skill, kitSelfFear } from './archetypes.js';
@@ -40,9 +40,15 @@ const SHELL_FLIGHT = 3, SHELL_RADIUS = 1.2, SHELL_REACH = SHELL_RADIUS + ALLY_CO
 /** 假想敌：黑云 抓取: the blackboard radius counts ×2.5 (PRTS "2.5倍可变半径": range_radius 1.5 → 3.75), at most 3 prey,
  *  "短暂延迟后" the 延迟吞噬 lands (delay [ASSUMED] 0.5 s); its SP (= 全弹发射 hits) caps at the data's spData.maxSp. */
 const GRAB_RADIUS_SCALE = 2.5, GRAB_MAX_PREY = 3, GRAB_DELAY = 0.5;
+/** [CUSTOM] (owner's report 2026-11-17: 黑云's salvo had no effect) 全弹发射: the gap between its shots (s) — its Fire ability's
+ *  rounds (bindings enemies.enemy_9009_acfort.skills.FireWeapon: [1, 0.3, 0]) [ASSUMED: 0.3 s apart]; each shot is its
+ *  projectile_enemy_acfort_skill (speed 10 tiles/s, _proj.json mv) and lands on arrival. */
+const SALVO_GAP = 0.3, SALVO_SPEED = 10;
 
-/** 枯朽之种 summoned per BornBugs cast ("数个") [ASSUMED]. */
-const BUGS_PER_CAST = 3;
+/** 枯朽萃聚使徒 BornBugs (enemy_wdarft[skill]): one 枯朽之种 per offset, each 0.7 s after the cast. */
+const BUG_OFFSETS = Object.freeze([1, 0, -1]), BUGS_DELAY = 0.7;
+/** [CUSTOM 2026-12-02] Its BornBugs ability's clip, Skill (data/assets.json enemies.enemy_1321_wdarft animations: 0.833 s). */
+const WDARFT_SKILL_CLIP = 0.833;
 /** 枯朽之种's self-destruct attack projectile speed (PRTS 枯朽之种). */
 const SEED_PROJECTILE_SPEED = 10;
 
@@ -52,7 +58,7 @@ const SEED_PROJECTILE_SPEED = 10;
 /** 远眺: knocked out ⇒ 暴露 on every ally within r — PRTS 天赋 "（可被沉默；无视其可选性）": 隐匿 / untargetable ones too. */
 function kitExposeOnDeath(ab) {
   const dur = T(ab, 'Expose.weak[limit]') ?? 0, scale = T(ab, 'Expose.damage_scale') ?? 1, r = T(ab, 'Expose.range_radius') ?? 1;
-  return [{ sil: true, death(c, b, e) { if (c.reason !== 'killed') return; b.fx('explode', { x: e.x, y: e.y, r, kind: 'expose' }); for (const u of b.alliesInRadius(e.x, e.y, r)) expose(b, u, dur, scale); } }];
+  return [{ sil: true, death(c, b, e) { if (c.reason !== 'killed') return; b.fx('explode', { x: e.x, y: e.y, r, kind: 'expose' }); for (const u of b.alliesInRadius(e.x, e.y, r)) if (u.kind !== 'device') expose(b, u, dur, scale); } }];   // CreateBuffInCircleRange targetCategory DEFAULT: no device (as 重装侦察兵's; until r278 devices too)
 }
 
 /**
@@ -74,8 +80,15 @@ function kitBlackCloud(ab, e) {
     skill(k, (b, e2) => {
       const list = prey(b, e2).sort((p, q) => hypot(p.x - e2.x, p.y - e2.y) - hypot(q.x - e2.x, q.y - e2.y)).slice(0, GRAB_MAX_PREY);
       if (!list.length) return;
-      b.addBuff(e2, { key: 'ab:grabbing', duration: dur, flags: { bind: true, noMove: true } });   // 技能持续4秒，期间持有束缚
-      b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: list[0].id, kind: 'devour' });
+      // 技能持续4秒，期间持有束缚 — [CUSTOM 2026-12-06] (owner: "opfor: blackcloud shouldn't be able to attack or move while using
+      // skill, maybe it has a skill animation") the game casts it in the enemy's attack state (KillOthers: _timeMode
+      // LOAD_FROM_BLACKBOARD, its `duration`): no attack — its attack's cooldown runs on — and no walking for the 4 s, drawn
+      // in its Skill_1_Begin → Skill_1_Loop → Skill_1_End (skillAnim → UF.SKILL); until then it went on attacking
+      b.addBuff(e2, { key: 'ab:grabbing', duration: dur, flags: { bind: true, noMove: true, disarm: true, skillAnim: true } });
+      e2.skillAnimUntil = b.time + dur;
+      // (the client: its enemy_acfort_skill_01 for the skill's time, then enemy_acfort_trapped on each prey — render/ofx
+      // battle.js devour)
+      b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: list[0].id, kind: 'devour', prey: list.map((o) => o.id), dur, delay: GRAB_DELAY });
       b.after(GRAB_DELAY, () => {
         if (!e2.alive) return;
         for (const o of list) {
@@ -85,21 +98,33 @@ function kitBlackCloud(ab, e) {
             if (!o.alive || !e2.alive) return;
             const gain = num(k.bb.sp, 1);
             const step = gain > bbCap('sp') ? bbCap('sp') : gain;
-            e2.mem.ab.ammo = Math.min(maxAmmo, (e2.mem.ab.ammo ?? 0) + step);
+            const had = e2.mem.ab.ammo ?? 0;
+            e2.mem.ab.ammo = Math.min(maxAmmo, had + step);
+            // [CUSTOM] (owner's report 2026-11-17) its ammo held (enemy_acfort_vfx: enemy_acfort_skill_01_end while SP > 0)
+            if (!(had > 0) && e2.mem.ab.ammo > 0) b.fx('acfortAmmo', { x: e2.x, y: e2.y, id: e2.id, on: 1 });
             b.kill(o, null);
           }, { owner: e2 });
         }
       }, { owner: e2 });
-    }, { sil: true, cond: (b, e2) => prey(b, e2).length > 0 }),
+    // (one ability at a time: not while its attack swings — the game's attack state casts the next ability once that one ends)
+    }, { sil: true, cond: (b, e2) => !e2.swing && prey(b, e2).length > 0 }),
     skill(f, (b, e2) => {
       const hits = Math.min(maxAmmo, Math.floor(e2.mem.ab.ammo ?? 0));
       if (!(hits > 0)) return;
       e2.mem.ab.ammo = 0;
+      b.fx('acfortAmmo', { x: e2.x, y: e2.y, id: e2.id, on: 0 });
+      // [CUSTOM] (owner's report 2026-11-17) one shot SALVO_GAP apart (a random ally each, as it fires), landing as it
+      // arrives; the client draws its official start / trail / hit (render/ofx battle.js acfortShot)
       for (let i = 0; i < hits; i++) {
-        const t = b.rng.pick(allTargets(b, e2));
-        if (!t) break;
-        b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'fireWeapon' });
-        hurt(b, e2, t, e2.s.atk * num(f.bb.atk_scale, 1), 'phys');
+        const shoot = () => {
+          if (!e2.alive) return;
+          const t = b.rng.pick(allTargets(b, e2));
+          if (!t) return;
+          const fly = hypot(t.x - e2.x, t.y - e2.y) / SALVO_SPEED;
+          b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'fireWeapon', shot: i, fly });
+          b.after(fly, () => { if (t.alive) hurt(b, e2, t, e2.s.atk * num(f.bb.atk_scale, 1), 'phys'); }, { owner: e2 });
+        };
+        if (i === 0) shoot(); else b.after(i * SALVO_GAP, shoot, { owner: e2 });
       }
     }, { sil: true, cond: (b, e2) => (e2.mem.ab.ammo ?? 0) >= Math.max(1, num(f.sp, 1)) && allTargets(b, e2).length > 0,
       turn: attackSkillOf('enemy_9009_acfort', 'FireWeapon') }),   // the attack's turn (DESIGN §35.52)
@@ -233,9 +258,16 @@ function kitShell() {
       for (const t of c.targets) {
         const x = t.x, y = t.y;
         // (the telegraph and the blast are drawn at the reach: every ally whose centre lies in the circle is hit)
-        b.fx('bombardShell', { x, y, id: e.id, r: SHELL_REACH, t: SHELL_FLIGHT });
+        // (proj: its official projectile — AttachToTarget, placed where the target stands, reaching 3 s later: the renderer
+        // draws its falling shell there and its blast at the landing)
+        // [CUSTOM] (owner's report 2026-11-04: the lock's beeping was missing) the official banks: the beep as the shell is
+        // aimed — its attack ability's ON_ABILITY_END (…<id>.attack: e_atk_aim, 1.8 s, while the reticle shows) — and the
+        // landing (ON_PROJECTILE_HIT.projectile_enemy_emppnt: e_imp_grenade_n). [ASSUMED] the ability ends with the shot
+        // (the beep starts with the reticle; the game's own clip end is not modelled)
+        b.fx('bombardShell', { x, y, id: e.id, r: SHELL_REACH, t: SHELL_FLIGHT, proj: 'projectile_enemy_emppnt',
+          sfx: `battle.ON_ABILITY_END.${e.defId}.attack` });
         b.after(SHELL_FLIGHT, () => {
-          b.fx('bombard', { x, y, r: SHELL_REACH, kind: 'emppnt' });
+          b.fx('bombard', { x, y, r: SHELL_REACH, kind: 'emppnt', id: e.id, sfx: 'battle.ON_PROJECTILE_HIT.projectile_enemy_emppnt' });
           for (const u of areaAllies(b, e, x, y, SHELL_REACH)) hurt(b, null, u, atk, 'phys', { isSkill: false, tags: ['shell'] });
         });
       }
@@ -248,10 +280,14 @@ function kitShell() {
 
 export const FLY_KITS = Object.freeze({
   // --- FLY 飞行 (motion is engine; abilities)
-  enemy_1017_defdrn: (ab) => [enemyAura(T(ab, 'defup.range_radius') ?? 2.5, 'ab:defdrn', { defFlat: T(ab, 'defup.def') ?? 0 })],        // 御4 · DEF aura
+  // ([CUSTOM] 2026-11-13: the aura's official talent buff defdrn_t_defup — its effect defdrn_buff_01_self on each enemy it boosts)
+  enemy_1017_defdrn: (ab) => [enemyAura(T(ab, 'defup.range_radius') ?? 2.5, 'ab:defdrn', { defFlat: T(ab, 'defup.def') ?? 0 }, true, 0.5, 'defdrn_t_defup')],        // 御4 · DEF aura
   enemy_1355_mrfly: (ab, e) => [enemyAura(e.base.rangeRadius || 2.5, 'ab:mrfly', { resFlat: T(ab, 'magdef_add.magic_resistance') ?? 0 })], // 护障 · RES aura
   enemy_1355_mrfly_2: (ab, e) => [enemyAura(e.base.rangeRadius || 2.5, 'ab:mrfly', { resFlat: T(ab, 'magdef_add.magic_resistance') ?? 0 })], // 护障·P · RES aura
-  enemy_1042_frostd: (ab) => [allyAura(T(ab, 'defup.range_radius') ?? 2.5, 'ab:frost', { aspd: (T(ab, 'atkSpeedDown.attack_speed') ?? 0) * 100 })], // 寒霜 · ASPD −50 aura on operators
+  // ([CUSTOM] 2026-11-13: likewise its official talent buff frostd_t_attack_speed_down — firstar_skill_01_buff on each operator)
+  // 寒霜 · aura on operators: prefab buff frostd_t_attack_speed_down = attack_speed MULTIPLIER (formulaItem 1) from the talent's
+  // −0.5 — (base + Σ攻速) × 0.5, not a flat −50 (until r274)
+  enemy_1042_frostd: (ab) => [allyAura(T(ab, 'defup.range_radius') ?? 2.5, 'ab:frost', { aspdPct: T(ab, 'atkSpeedDown.attack_speed') ?? 0 }, true, 0.5, null, 'frostd_t_attack_speed_down')],
   enemy_1040_bombd: kitBombd,                                        // 暴鸰 · no normal attack: ONE bomb (target + 8 tiles), then ×2 speed
   enemy_10083_hlbird: kitSelfFear,                                   // “萨科塔之翼” · below half HP: 5 s self-fear, flutters in its tile ×1.5
   enemy_10084_hlegle: kitSteal,                                      // “萨科塔之眼” · fear below half; steals 1 ammo instead of hitting
@@ -260,22 +296,37 @@ export const FLY_KITS = Object.freeze({
   enemy_9009_acfort: kitBlackCloud,                                  // 假想敌：黑云 · devours ≤ 3 normal flyers for ammo, fires it all at random allies
   enemy_1112_emppnt: kitShell,                                       // 帝国炮火先兆者 · attacks are shells landing 3 s later (r 1.2)
   enemy_1112_emppnt_2: kitShell,                                     // 帝国炮火中枢先兆者 · same
-  enemy_1321_wdarft: (ab) => [skill(ab.sk.BornBugs, (b, e) => spawnChildren(b, e, 'enemy_1269_nhfly', BUGS_PER_CAST))], // 枯朽萃聚使徒 · spawns 枯朽之种
+  // enemy_wdarft[skill]: three SummonEnemiesFollowMyRoute (_summonCount 1, _delayTime 0.7, _useMapPosition, _offset x +1 / 0 / −1)
+  // — the 种 appear 0.7 s into the cast one tile either side of it and on it (until r278: at once, 0.2 apart)
+  // [CUSTOM 2026-12-02] (owner: "Audit withering collector disciple bounty enemy and his summons") its cast as the game draws
+  // it: the BornBugs ability's Skill clip (skillAnimUntil, WDARFT_SKILL_CLIP) and its cast effect enemy_wdarft_skill_start_01
+  // (render/ofx enemyCast); the 种 arrive with no generic 'summon' burst (`quiet`) — the game has none
+  enemy_1321_wdarft: (ab) => [skill(ab.sk.BornBugs, (b, e) => {
+    const route = remainingRoute(e), x = e.x, y = e.y;
+    e.skillAnimUntil = b.time + WDARFT_SKILL_CLIP;
+    b.after(BUGS_DELAY, () => { for (const dx of BUG_OFFSETS) spawnChildren(b, e, 'enemy_1269_nhfly', 1, { pos: [y, x + dx], route, quiet: true }); }, { holdsBattle: true });
+  })], // 枯朽萃聚使徒 · spawns 枯朽之种
   enemy_1269_nhfly: () => [{                                         // 枯朽之种 · becomes a projectile when self-destructing
     spawn(b, e) { e.profile.noAttack = true; },
     tick(b, e, a) {
       if (a.shot || unbalancedNow(b, e)) return;
-      const l = targetsNear(b, e, e.base.rangeRadius || 1).sort((p, q) => hypot(p.x - e.x, p.y - e.y) - hypot(q.x - e.x, q.y - e.y));
+      // its Attack selector: _postFilter HATRED_DES — the usual priority, not the nearest (until r278 the nearest)
+      const l = byPriority(e, targetsNear(b, e, e.base.rangeRadius || 1));
       if (!l.length) return;
       const target = l[0], atk = e.s.atk;
       // PRTS 枯朽之种: attack radius 2 and projectile speed 10. Keep its model as the projectile's visual while
       // removing it from operator target selection. [ASSUMED] A lost target leaves the shot to burst at its last point.
       b.addBuff(e, { key: 'ab:dive', flags: { noMove: true, untargetable: true, invulnerable: true, unblockable: true } });
+      // [CUSTOM 2026-12-02] (owner: "Audit withering collector disciple … and his summons") the official prefab's mode
+      // DieMode from the dive on (Die → Die_2, render/units.js FORMS): its burst is the Die_2 clip, not the plain death
+      setForm(b, e, 'dieMode');
       a.shot = b.addProjectile({ from: e, target, speed: SEED_PROJECTILE_SPEED, source: e, hitDead: true,
         onHit: ({ target: hit, x, y }) => {
           e.x = x; e.y = y;
           if (hit) hurt(b, e, hit, atk, 'phys');
-          b.fx('explode', { x, y, r: 0.5, kind: 'seed' });
+          // ([CUSTOM 2026-12-02] `shot` + its id: its projectile's own hit effect, enemy_nhfly_attack_hit — render/app.js
+          // ofx shotHitOf — is the burst, not the generic explosion as well)
+          b.fx('explode', { x, y, r: 0.5, kind: 'seed', shot: 1, id: e.id });
           b.kill(e, null);
         },
       });

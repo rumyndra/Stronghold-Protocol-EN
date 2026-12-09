@@ -114,6 +114,7 @@ export default {
       m.rayReloading = true;
       if ((unit.trait.ammo ?? 0) <= 0 && extraAdd > 0) m.rayLoadExtra = (m.rayLoadExtra ?? 0) + extraAdd;   // HUN-X
       unit.atkCd = reloadInterval(unit);
+      unit.atkCdFixed = true;   // [CUSTOM 2026-12-06] (PRTS: ASPD never changes it — Unit.markDirty)
     };
     const finishReload = (unit) => {
       const m = unit.mem;

@@ -17,6 +17,7 @@ import { TOKEN_IDS } from '../../server/sim/content/tokens.js';
 
 const REAL = { skip: !hasGeneratedData() };
 const ULP = 'chess_char_5_05_a';
+const ULP_RESPAWN = 1.4;   // [CUSTOM 2026-11-22] S3's redeploy: Skill_3_Begin (1 s) + Skill_3_End (0.333 s) after the cast
 const RATION = 'chess_item_3_05_e_a';   // 迅捷作战粮 "部署时，获得3点技力；每有一个同盟约的其他干员，额外获得3点技力"
 const GRENADE = 'chess_item_3_11_e_a';  // 突袭手雷 "每次部署后的10秒内，攻击时使目标晕眩2秒"
 const close = (a, b, eps, msg = '') => assert.ok(Math.abs(a - b) <= eps, `${msg} expected ${b} ± ${eps}, got ${a}`);
@@ -48,6 +49,8 @@ test('乌尔比安 S3: the 【移动】 and the 【返回】 are free redeploys 
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.active, 2));
   const castT = u.skill.lastStart;
+  h.run(ULP_RESPAWN);   // [CUSTOM 2026-11-22] (the game's timing) the move comes after Skill_3_Begin + Skill_3_End
+  const moveT = u.deployedAt;
   // the 【移动】: a new deployment on the anchor tile, flagged as a move, while the skill keeps running
   assert.deepEqual([u.tileR, u.tileC], [10, 6], 'moved onto the anchor tile');
   const mv = deploysOf(h, u);
@@ -55,7 +58,7 @@ test('乌尔比安 S3: the 【移动】 and the 【返回】 are free redeploys 
   assert.equal(mv[1].move, true, 'deploy { move: true }');
   assert.equal(mv[1].initial, false);
   assert.ok(u.deploySeq > seq0, 'a new deployment');
-  close(u.deployedAt, castT, 1e-9, 'deployedAt = the move');
+  close(moveT, castT + 1.333, 0.05, 'deployedAt = the move, Skill_3_Begin + Skill_3_End after the cast');
   assert.ok(u.skill.active, '技能进度 carries: the skill runs on');
   assert.ok(b.getPlayer('p1').dp >= dp0 - 1e-9, 'free (no DP paid)');
   assert.equal(u.respawnAt, respawn0, 'no redeploy timer');
@@ -77,10 +80,10 @@ test('乌尔比安 S3: the 【移动】 and the 【返回】 are free redeploys 
   close(u.deployedAt, endT, 1e-9);
   close(u.skill.sp, gift, 0.1, 'the SP after the return = the ration only (7 cleared)');
   const late = stuns.filter((s) => Math.abs(s.d - grenade.stun) < 1e-9 && s.t > grenade.duration + 0.05);
-  assert.ok(late.length > 0, `grenade stuns after ${grenade.duration} s (window from the landing at ${castT.toFixed(2)})`);
+  assert.ok(late.length > 0, `grenade stuns after ${grenade.duration} s (window from the landing at ${moveT.toFixed(2)})`);
   // and none past it — but the 【返回】 is a deployment too (deploy effects fire), so its own window counts (round 40:
   // an attack due as its target leaves range now fires, DESIGN §32.14.9)
-  assert.ok(late.every((s) => s.t <= castT + grenade.duration + 1e-6 || (s.t >= endT - 1e-6 && s.t <= endT + grenade.duration + 1e-6)), 'and none past it');
+  assert.ok(late.every((s) => s.t <= moveT + grenade.duration + 1e-6 || (s.t >= endT - 1e-6 && s.t <= endT + grenade.duration + 1e-6)), 'and none past it');
   assert.equal(h.hooksOf('death').filter((c) => c.unit === u).length, 0, 'never an exit');
   assert.equal(h.eventsOf('die').filter((e) => e[1] === u.id).length, 0, 'no die, so no FORCED_EXIT and no knock-out');
   assert.equal(b._perPlayer.p1.deaths, 0, 'the redeploy count (knock-outs) stays 0');
@@ -99,6 +102,7 @@ test('乌尔比安 S3 with 不屈 at 100 %: the moves roll nothing (a 【移动�
   h.step();
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.active, 2));
+  h.run(ULP_RESPAWN);
   assert.equal(deploysOf(h, u).at(-1).move, true);
   assert.ok(h.runUntil(() => !u.skill.active, 30));
   assert.equal(deploysOf(h, u).length, 3, 'start + move + return');
@@ -127,6 +131,7 @@ test('乌尔比安 S3: the 阿戈尔 devour gains stay through the 【移动】 
   assert.equal(mods.atkFinal, 1000);
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.active, 2));
+  h.run(ULP_RESPAWN);
   assert.deepEqual([u.tileR, u.tileC], [10, 7], 'moved');
   assert.equal(deploysOf(h, u).at(-1).move, true);
   assert.deepEqual({ ...gain().mods }, mods, 'kept through the 【移动】');
@@ -203,6 +208,7 @@ test('乌尔比安 S3 out and back: a 替身 stays up, 不屈 and the 阿戈尔 
   const respawn0 = u.respawnAt;
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.active, 2));
+  h.run(ULP_RESPAWN);
   assert.equal(deploysOf(h, u).at(-1).move, true);
   assert.ok(h.runUntil(() => !u.skill.active, 30));
   assert.equal(deploysOf(h, u).length, 3, 'start + move + return');
@@ -264,6 +270,7 @@ test('a 【移动】 fires each deploy effect once: 卡西米尔 +20 % per move,
   close(kz.s.atk, 1000 * 2.2, 1e-6, 'her move counted once');
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.active, 2));
+  h.run(ULP_RESPAWN);
   close(kz.s.atk, 1000 * 2.4, 1e-6, 'his 【移动】 counts once');
   assert.equal(sr.findBuff('bond:siracusa').stacks, 1, 'he is not 叙拉古: his move does not stack her buff');
   assert.ok(h.runUntil(() => !u.skill.active, 30));
@@ -301,4 +308,37 @@ test('Battle.moveRedeploy: refused like relocate (nothing changes); 气流 follo
   h.run(0.2);
   assert.ok(u.findBuff('terrain:airflow') && u.s.atk > 1000, 'the new tile\'s airflow starts');
   clean(h);
+});
+
+// [CUSTOM 2026-11-22] (owner: "ulpianus s3 assets gfx sfx audit") skchr_ulpia_3's RespawnEnd redeploys him in his
+// S3_Respawn_A mode (in place when the anchor takes his own tile): the client's `form` for that mode's official effects,
+// cleared with the skill; the throw and the landing name their official sound banks
+test('乌尔比安 S3: the S3_Respawn_A form after the anchor (moved or in place), cleared with the skill; the throw / landing banks', REAL, () => {
+  for (const [enemyCol, moved] of [[6, true], [3, false]]) {
+    const h = makeBattle({
+      defs: { enemies: { e_dummy: dummy } },
+      units: [{ chessId: ULP, row: 10, col: 3 }],
+      enemies: [{ key: 'e_dummy', pos: [10, enemyCol] }], autoFinish: false, timeLimit: 120,
+    });
+    const b = h.b, u = h.unit(ULP);
+    h.step(); h.run(3);
+    u.skill.gainSp(1000);
+    assert.ok(h.runUntil(() => u.skill.active, 2));
+    assert.equal(u.form ?? null, null, 'no form before the redeploy');
+    h.run(ULP_RESPAWN);
+    assert.equal(u.form, 'S3_Respawn_A', `form (moved: ${moved})`);
+    const fx = h.eventsOf('fx');
+    const formFx = fx.filter((e) => e[4]?.id === u.id && Object.hasOwn(e[4], 'form'));
+    assert.ok(formFx.some((e) => e[1] === 'ofx' && e[4].form === 'S3_Respawn_A' && e[4].name === 'ulpia_skill_03_bith_01'), 'the respawn: bith + form');
+    const shot = fx.find((e) => e[1] === 'shot' && e[4]?.proj === 'projectile_chr_ulpia_s3');
+    assert.equal(fx.find((e) => e[1] === 'anchorThrow')[4].sfx, 'battle.ON_ABILITY_START.skchr_ulpia_3.2', 'as the throw begins');
+    assert.equal(shot[4].sfx, 'battle.ON_ABILITY_ON.skchr_ulpia_3.2', 'as the anchor flies');
+    assert.ok(fx.some((e) => e[1] === 'anchorLeave' && e[4].id === u.id), "RespawnEnd's Skill_3_End");
+    assert.equal(fx.find((e) => e[1] === 'anchor')[4].sfx, 'battle.ON_PROJECTILE_REACH.projectile_chr_ulpia_s3');
+    assert.ok(h.runUntil(() => !u.skill.active, 40), 'the skill ends');
+    h.step();
+    assert.equal(u.form, null, 'form cleared');
+    assert.ok(h.eventsOf('fx').some((e) => e[4]?.id === u.id && Object.hasOwn(e[4], 'form') && e[4].form === null), 'form null fx');
+    clean(h);
+  }
 });

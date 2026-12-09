@@ -99,6 +99,10 @@ import { mitigate } from '../sim/attack.js';
 import { HOVER_KEYS } from '../sim/content/enemies.js';
 import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../shared/loadoutRecord.js';
 import { morphSlotPolicy, ruleOption } from '../../shared/plugins/rules.js';
+// [CUSTOM 2026-12-03] the stacking model (owner: "teaching them how to stack alliances effectively")
+import { layerIncome, incomePoints, gainLayers as gainLayerPairs, gainMult } from './botLayers.js';
+import { UNIT_VALUES, TIER_VALUES, BOND_FX, BOSS_VALUES, BOSS_TIER_VALUES } from './botRatings.js';
+import { frontOf } from '../sim/dir.js';
 
 /**
  * Drive a step generator (planLayoutSteps, createRehearsalSteps, arrangeSteps, botPrepBeginSteps …) to its end in one
@@ -177,6 +181,60 @@ const RECURRING_TRAIT_EVENTS = new Set(['SERVER_PREP_START', 'SERVER_PREP_FIN', 
 const LAYER_TRAIT_RE = /BOND|LAYER/;
 const ECON_TRAIT_RE = /GOLD|REFRESH|COIN/;
 const DEFAULT_MELEE_RANGE = [[0, 0], [0, 1]];
+
+/**
+ * [CUSTOM 2026-12-03] (owner: "I want different bot styles. And they change their strategy accordingly") The numbers a
+ * play style turns (server/match/botStyles.js sets `ps.botDials` at each prep; legacy and every other strategy play
+ * these defaults — the constants above, plus the weights that used to be inline, at their values). `econBond`,
+ * `dpsWeight`, `provenDmg`, `focusFromReach`, `focusOverride` and `maxRefreshes` are new and off by default.
+ */
+export const BOT_DIALS = Object.freeze({
+  planUnitShare: PLAN_UNIT_SHARE, focusMember: FOCUS_MEMBER, coreTopTier: CORE_TOP_TIER, coreKeepOwned: CORE_KEEP_OWNED,
+  coreLock: CORE_LOCK, coreMember: CORE_MEMBER, coreHit: CORE_HIT, healFrom: HEAL_FROM, healFirst: HEAL_FIRST,
+  healSecond: HEAL_SECOND, armorWeight: ARMOR_WEIGHT, buyFullMin: BUY_FULL_MIN, mergeHit: MERGE_HIT, pairHit: PAIR_HIT,
+  maxPairs: MAX_PAIRS, benchBudget: BENCH_BUDGET, levelTarget: LEVEL_TARGET,
+  // tradeOnce (§35.63 layer trade)
+  tradeMin: 3, tradeFrom: 4,
+  // power(c) in unitBase / buyScore; bondValue's share in buyScore / pieceValue; a core bond's weight in bondValue
+  powerMul: 1, bondMul: 1, coreWeight: 1.4,
+  // lineupScore per active bond: tier × (core | add-on) + min(layerCap, layers × layerMul) + focusTierBonus
+  bondTierCore: 14, bondTierAddon: 9, layerMul: 0.1, layerCap: 12, focusTierBonus: 6,
+  // bondPlan: owned members × ownedWeight, + focusPrev for last round's focus (coreLock from 3 owned), − matePenalty
+  ownedWeight: 10, focusPrev: 6, matePenalty: 6, secondAddon: 2,
+  // new, off for legacy: an economy bond's weight (ECON_BONDS) in bondValue and per active tier in lineupScore; a
+  // dealer's damage against the round (effDps, per 100) in unitBase and buyScore; a focus chosen among bonds with no
+  // owned member yet by what the shop can bring; a forced focus; the refreshes per prep (dpsWeight: effDps − DPS_MID per
+  // 100; provenDmg: per share of the team's damage above an even one, ps._botDmg)
+  econBond: 0, dpsWeight: 0, provenDmg: 0, focusFromReach: false, focusOverride: null, maxRefreshes: null,
+  // the learned operator table (botRatings.js, fitted on bot matches by tools/bot-ratings.mjs): `learned` = the share
+  // of an operator's power taken from its learned value (0 = the tier constants alone)
+  learned: 0,
+  // false: the layout is the heuristic plan alone (no variants, no rehearsal battles)
+  rehearse: true,
+  // [CUSTOM 2026-12-04] the 主盟约 star (PlayerState.star, botStar.js): > 0 = bondPlan gives the own star this many points
+  // and may focus it before a member is owned, and the other players' stars count as taken (matePenalty); 0 = legacy
+  starFocus: 0,
+  // layers (botLayers.js + botRatings.js BOND_FX): `learnedLayers` > 0 = an active bond's layers count at their learned
+  // points each (× this) in lineupScore, uncapped, instead of ≤ layerCap at layerMul; `layerValue` then scales what a
+  // layer engine's income is worth (× the rounds left) in a unit's value and buy score — instead of the flat
+  // engineUnit / engineBuy bonus — and a 获得时 trade needs `tradePoints` points per net fund (instead of tradeMin layers)
+  learnedLayers: 0, layerValue: 0, tradePoints: 2,
+  // the Final Assault: `bossLearned` = the share of an operator's power taken from its learned boss points (the damage
+  // it dealt to leaders, botRatings.js BOSS_VALUES) in the boss round's lineup; `bossAhead` = the share of those points
+  // a bench / shop operator is credited with over the three rounds before (kept and bought for the leader)
+  bossLearned: 0, bossAhead: 0,
+  // a bot's taste: ± `taste` points per operator, fixed for the match (unitTaste) — which operators it likes this time
+  taste: 0,
+  // the 调度中心 level the bot never passes (a low-level build: 一本流 and its kin keep the shop's pool small)
+  levelCap: 6,
+  // the layer engines (recurring layer 特质) in unitBase / buyScore, and economy 特质 in buyScore (R1–R7)
+  engineUnit: 4, engineBuy: 3, econTrait: 2,
+});
+/** [CUSTOM 2026-12-03] The economy bonds a scaler builds early: 远见 (funds per 10 layers, cheaper buys), 奇迹 (free refreshes,
+ *  funds per 100 layers), 投资人 (获得时 traits twice) — bench members count for all three (BOARD_AND_DECK). */
+export const ECON_BONDS = Object.freeze(new Set(['visiShip', 'miraShip', 'investShip']));
+/** [CUSTOM 2026-12-03] The dials playing `ps` (its style's, else the defaults). */
+export const dialsOf = (ps) => ps?.botDials || BOT_DIALS;
 
 /**
  * Band pick among the strategies the mode offers (gd.bandIds): weighted by starting LP (sturdier strategies are
@@ -316,8 +374,17 @@ function tacticScore(m, ps, card) {
     const count = Number.isFinite(bb.count) ? bb.count : 1;
     switch (b.key) {
       case 'global_special_choice_bond_addlayer': {
+        const list = String(bs.bond_list || '').split(',').map((x) => x.trim()).filter(Boolean);
+        if (stackOn(dialsOf(ps))) {
+          // every bond the card names gets its layers: their worth to this board (the learned points per layer)
+          const lw = context(m, ps).lw;
+          let v = 0;
+          for (const id of list) v += count * (lw ? lw.w(id) : 0);
+          s = 4 + v * 1.5;
+          break;
+        }
         let r = 0;
-        for (const id of String(bs.bond_list || '').split(',').map((x) => x.trim()).filter(Boolean)) r = Math.max(r, rel(id));
+        for (const id of list) r = Math.max(r, rel(id));
         s = 4 + r * count * 1.2;
         break;
       }
@@ -408,13 +475,18 @@ function mainCoreBond(m, p) {
  * bond (core or add-on) with the most owned members whose next threshold is within reach (≥ 1 owned member).
  * `ps._botFocusId` keeps the focus across rounds. §35.62: an accepted advisor plan's primary core bond (its highest
  * priority) is the focus, owned members or not: the plan's direction leads legacy's procurement instead of competing with
- * it at +6..+30 per member.
+ * it at +6..+30 per member. [CUSTOM 2026-12-04] A level with `starFocus` (botStyles.js) adds that many points to its own
+ * 主盟约 star (botStar.js) — a candidate before a member is owned — and counts the other players' stars as taken.
  */
 export function bondPlan(m, ps, owned = ownedBonds(m, ps)) {
   const livingBands = m.alivePlayers().filter((p) => p !== ps).flatMap((p) => m.gd.bandBondIds(p.bandId)).sort().join();
   const planMain = (advisorPlan(m, ps)?.bonds || []).slice().sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
     .map((b) => b.id).find((id) => m.gd.bond(id)?.isCore && !m.gd.modeInactiveBonds.has(id)) ?? null;
-  const key = `${m.round}|${ps.shop.level}|${[...owned.counts.entries()].map(([k, v]) => k + v).join()}|${livingBands}|${planMain}`;
+  const d = dialsOf(ps);
+  // [CUSTOM 2026-12-04] the 主盟约 stars (botStar.js), for a level that plays toward its own (starFocus)
+  const myStar = d.starFocus > 0 && ps.star && m.gd.bond(ps.star)?.isCore && !m.gd.modeInactiveBonds.has(ps.star) ? ps.star : null;
+  const otherStars = d.starFocus > 0 ? m.alivePlayers().filter((p) => p !== ps && p.star).map((p) => p.star) : [];
+  const key = `${m.round}|${ps.shop.level}|${[...owned.counts.entries()].map(([k, v]) => k + v).join()}|${livingBands}|${planMain}|${ps.botDials?.key ?? ''}${d.starFocus > 0 ? `|${myStar}|${otherStars.join()}` : ''}`;
   if (ps._botFocus && ps._botFocus.key === key) return ps._botFocus;
   const prev = ps._botFocusId ?? null;
   const mates = new Set();
@@ -424,6 +496,7 @@ export function bondPlan(m, ps, owned = ownedBonds(m, ps)) {
     if (b) mates.add(b);
     for (const id of m.gd.bandBondIds(p.bandId)) mates.add(id);
   }
+  for (const id of otherStars) mates.add(id);
   let focus = null;
   let bestS = 0;
   const pool = bondPoolStats(m, ps, owned);
@@ -431,11 +504,13 @@ export function bondPlan(m, ps, owned = ownedBonds(m, ps)) {
     const b = m.gd.bond(id);
     if (!b || !b.isCore || m.gd.modeInactiveBonds.has(id)) continue;
     const k = owned.counts.get(id) || 0;
-    if (!k) continue;
-    const s = k * 10 + Math.min(4, pool.reach.get(id) || 0) + Math.min(6, (ps.layers[id] || 0) / 10)
-      + (id === prev ? (k >= 3 ? CORE_LOCK : 6) : 0) - (mates.has(id) ? 6 : 0) + Math.min(0.9, (pool.supply.get(id) || 0) / 100);
+    // ([CUSTOM 2026-12-03] focusFromReach: a forcer picks its main before it owns a member — by what the shop can bring)
+    if (!k && !d.focusFromReach && id !== myStar) continue;
+    const s = (id === myStar ? d.starFocus : 0) + k * d.ownedWeight + Math.min(4, pool.reach.get(id) || 0) + Math.min(6, (ps.layers[id] || 0) / 10)
+      + (id === prev ? (k >= 3 ? d.coreLock : d.focusPrev) : 0) - (mates.has(id) ? d.matePenalty : 0) + Math.min(0.9, (pool.supply.get(id) || 0) / 100);
     if (s > bestS) { bestS = s; focus = id; }
   }
+  if (d.focusOverride && m.gd.bond(d.focusOverride) && !m.gd.modeInactiveBonds.has(d.focusOverride)) focus = d.focusOverride;
   if (planMain) focus = planMain;
   let second = null;
   let bestK = 0;
@@ -446,7 +521,7 @@ export function bondPlan(m, ps, owned = ownedBonds(m, ps)) {
     const k = owned.counts.get(id) || 0;
     if (!k) continue;
     const next = b.thresholds.find((t) => t > k);
-    const s = k * 10 + (next != null && next - k <= 1 ? 5 : 0) + (b.isCore ? 0 : 2);
+    const s = k * 10 + (next != null && next - k <= 1 ? 5 : 0) + (b.isCore ? 0 : d.secondAddon) + (ECON_BONDS.has(id) ? d.econBond : 0);
     if (s > bestK) { bestK = s; second = id; }
   }
   if (focus) ps._botFocusId = focus;
@@ -462,8 +537,7 @@ export function bondPlan(m, ps, owned = ownedBonds(m, ps)) {
  * RESEARCH §3.3). [ASSUMED] From R4, outside banking bands, and only when layers per net fund (price − the 1 refund) ×
  * the bonds it reaches is at least TRADE_MIN. Measured on 终极 with the other §35.63 rules (seeds 1–100): see history.
  */
-const TRADE_MIN = 3;
-const TRADE_FROM = 4;
+// (TRADE_MIN 3 and TRADE_FROM 4 are BOT_DIALS.tradeMin / tradeFrom — [CUSTOM 2026-12-03] a style's dials)
 function gainLayers(gd, c) {
   let n = 0;
   for (const gid of c.garrisonIds || []) {
@@ -473,10 +547,12 @@ function gainLayers(gd, c) {
   return n;
 }
 function tradeOnce(m, ps, ctxOf) {
-  if (m.round < TRADE_FROM || m.gd.leftoverKeptBands.includes(ps.bandId) || freeSlot(ps.hand) < 0) return false;
+  const d = dialsOf(ps);
+  if (m.round < d.tradeFrom || m.gd.leftoverKeptBands.includes(ps.bandId) || freeSlot(ps.hand) < 0) return false;
   const gd = ps.gd || m.gd;
   // the buy loop's context is built only when the shop shows an affordable layer unit (it runs every loop step)
-  if (!ps.shop.slots.some((sl) => sl && !sl.sold && sl.kind === 'chess' && ps.priceOf(sl) <= ps.funds && gainLayers(gd, gd.chess(sl.id) || {}))) return false;
+  if (!ps.shop.slots.some((sl) => sl && !sl.sold && sl.kind === 'chess' && ps.priceOf(sl) <= ps.funds
+    && (stackOn(d) ? gainLayerPairs(gd, gd.chess(sl.id)).length : gainLayers(gd, gd.chess(sl.id) || {})))) return false;
   const ctx = ctxOf();
   const active = new Set(Object.entries(ps.bonds).filter(([, b]) => b && b.active).map(([id]) => id));
   if (ctx.focus) active.add(ctx.focus);
@@ -488,10 +564,11 @@ function tradeOnce(m, ps, ctxOf) {
     const c = price <= ps.funds ? gd.chess(sl.id) : null;
     const layers = c ? gainLayers(gd, c) : 0;
     const n = layers ? (c.bonds || []).filter((b) => active.has(b)).length : 0;
-    const v = (layers * n) / Math.max(1, price - 1);
-    if (n && v > bestV) { bestV = v; best = i; }
+    // (learned layers: the gain's points per net fund, whatever 获得时 family it is)
+    const v = stackOn(d) ? (c ? gainValue(gd, ps, c, ctx.lw) / Math.max(1, price - 1) : 0) : (layers * n) / Math.max(1, price - 1);
+    if ((stackOn(d) ? v > 0 : n) && v > bestV) { bestV = v; best = i; }
   });
-  if (best < 0 || bestV < TRADE_MIN) return false;
+  if (best < 0 || bestV < (stackOn(d) ? d.tradePoints : d.tradeMin)) return false;
   const before = new Set(ps.allChess().map((p) => p.uid));
   const keep = (ctx.copies.get(gd.baseIdOf(ps.shop.slots[best].id)) || 0) >= 1 || ps.allChess().length < ps.deployCap;
   if (!buyOffer(m, ps, best)) return false;
@@ -553,7 +630,7 @@ function roles(m, ps) {
  * once the focus has 3 owned members a member of another core bond is worth less unless it reaches a threshold (the
  * deploy cap holds about 6 members of one core bond + 2 others).
  */
-function bondValue(m, c, owned, focus, second = null) {
+function bondValue(m, c, owned, focus, second = null, d = BOT_DIALS) {
   let v = 0;
   const committed = focus && (owned.counts.get(focus) || 0) >= 3;
   for (const b of (c && c.bonds) || []) {
@@ -561,13 +638,14 @@ function bondValue(m, c, owned, focus, second = null) {
     if (!bond || m.gd.modeInactiveBonds.has(b)) continue;
     const n = owned.counts.get(b) || 0;
     const th = Array.isArray(bond.thresholds) && bond.thresholds.length ? bond.thresholds : [bond.activeCount || 2];
-    const w = bond.isCore ? 1.4 : 1;
+    const w = bond.isCore ? d.coreWeight : 1;
     v += (2 + n * 2) * w;
+    if (ECON_BONDS.has(b)) v += d.econBond;
     const hits = th.includes(n + 1);
     if (hits) v += 10 * w;
     else if (th.some((t) => t > n + 1 && t - (n + 1) <= 1)) v += 3 * w;
     if (bond.thresholdTemplate === 'count_threshold_downward') v -= n > 0 ? 12 : 0; // 独行 breaks with a second member
-    if (b === focus) v += 10 + (bond.isCore && n >= 2 && n < th[th.length - 1] ? CORE_MEMBER : 0);
+    if (b === focus) v += 10 + (bond.isCore && n >= 2 && n < th[th.length - 1] ? d.coreMember : 0);
     else if (b === second) v += 4;
     else if (committed && bond.isCore && !hits) v -= 4;
   }
@@ -579,10 +657,14 @@ function bondValue(m, c, owned, focus, second = null) {
  * bring better skills and talents, elites (精锐) +25 % stats and skill level 7 — so the tier weight is modest and the
  * elite weight large.
  */
-function power(c) {
+export function power(c, d = BOT_DIALS) {
   if (!c) return 0;
-  const p = TIER_POWER[Math.max(1, Math.min(6, c.tier || 1))];
-  return c.isGolden ? p * 1.9 : p;
+  const t = Math.max(1, Math.min(6, c.tier || 1));
+  const p = TIER_POWER[t] * (c.isGolden ? 1.9 : 1);
+  if (!(d.learned > 0)) return p;
+  // the learned value of this operator (botRatings.js), else of its tier — blended with the tier constant
+  const v = UNIT_VALUES[c.chessId] ?? TIER_VALUES[c.isGolden ? `${t}e` : `${t}`];
+  return v == null ? p : p * (1 - d.learned) + v * d.learned;
 }
 
 /**
@@ -604,23 +686,75 @@ function traitsOf(m, c) {
   return t;
 }
 
+/**
+ * A bot's taste for an operator, −1 … 1, fixed for the match: a hash of the match seed, the seat and the operator
+ * (no RNG stream is consumed). Scaled by the `taste` dial — two bots of one style, or one bot in two matches, do not
+ * build the same board.
+ */
+export function unitTaste(m, ps, baseId) {
+  const key = `${m.seed ?? 0}|${ps?.playerId ?? ''}|${baseId}`;
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
+  return ((h >>> 0) / 4294967295) * 2 - 1;
+}
+
+/** Learned boss points of a record (its own, else its tier's), or null without a table. */
+function bossPoints(c) {
+  const t = Math.max(1, Math.min(6, c.tier || 1));
+  return BOSS_VALUES[c.chessId] ?? BOSS_TIER_VALUES[c.isGolden ? `${t}e` : `${t}`] ?? null;
+}
+/** Boss points credited ahead of the Final Assault (bossAhead × the points, growing over the three rounds before). */
+function bossAheadPoints(m, c, d) {
+  if (!(d.bossAhead > 0) || !c) return 0;
+  const left = m.gd.bossRound - m.round;
+  if (left < 1 || left > 3) return 0;
+  const bv = bossPoints(c);
+  return bv == null ? 0 : d.bossAhead * bv * (4 - left) / 3;
+}
+
 /** Stand-alone value of an owned piece (no bond context): power, items, role fit, layer engines. */
 function unitBase(m, piece, ctx) {
   const c = chessRec(m, piece.id, ctx.ps);
   if (!c) return 0;
-  let v = power(c) + (piece.items ? piece.items.length * 5 : 0) + PLAN_UNIT_SHARE * planUnitWeight(m, ctx.ps, piece.id);
-  if (m.round <= 11) v += traitsOf(m, c).recurring * 4;
+  const d = dialsOf(ctx.ps);
+  let v = power(c, d) * d.powerMul + (piece.items ? piece.items.length * 5 : 0) + d.planUnitShare * planUnitWeight(m, ctx.ps, piece.id);
+  if (d.bossLearned > 0 && m.round === m.gd.bossRound) {
+    const bv = bossPoints(c);
+    if (bv != null) v += d.bossLearned * (bv - power(c, d) * d.powerMul);
+  }
+  // (learned layers: the layers its 特质 add per round, at what a layer is worth on each bond — else the flat engine bonus)
+  if (d.layerValue > 0 && ctx.lw) v += incomePoints(layerIncome(ctx.ps?.gd || m.gd, c), ctx.lw, m.round, d.layerValue);
+  else if (m.round <= 11) v += traitsOf(m, c).recurring * d.engineUnit;
+  if (d.taste) v += d.taste * unitTaste(m, ctx.ps, (ctx.ps?.gd || m.gd).baseIdOf(piece.id));
   if (c.attackKind === 'none' && !isHealer(c)) v -= 6;
   if (ctx.fly > 0 && hitsFly(c)) v += 2;
-  if (ctx.model && !isHealer(c)) v += ARMOR_WEIGHT * (armorFit(ctx.model, c) - 0.6);
+  if (ctx.model && !isHealer(c)) v += d.armorWeight * (armorFit(ctx.model, c) - 0.6);
+  // (dpsWeight centred on the median dealer, DPS_MID — raw DPS barely grows with the tier, so it only separates
+  // dealers of a kind; provenDmg: the piece's share of its team's damage in the battles it fought, the numbers the
+  // damage leaderboard shows, above an even share)
+  if (d.dpsWeight && ctx.model && !isHealer(c)) v += d.dpsWeight * (effDps(ctx.model, c) - DPS_MID) / 100;
+  if (d.provenDmg && ctx.ps?._botDmg) v += d.provenDmg * provenShare(ctx.ps, piece.uid);
   return v;
+}
+
+/** Median raw DPS of a dealer record (dpsOf over data/chess.json: p10 ≈ 190, p50 ≈ 380, p90 ≈ 610). */
+const DPS_MID = 380;
+
+/** A piece's damage share above an even one (ps._botDmg, kept by the bot styles from its battles; 0 when unseen). */
+function provenShare(ps, uid) {
+  const t = ps._botDmg;
+  const s = t && t.share.get(uid);
+  return s == null ? 0 : s - 1 / Math.max(1, t.n);
 }
 
 /** Value of an owned piece for bench / sell decisions (its bonds counted against the other owned chess). */
 function pieceValue(m, ps, piece, ctx) {
   const c = chessRec(m, piece.id, ps);
   if (!c) return 0;
-  return unitBase(m, piece, ctx) + bondValue(m, c, ownedBonds(m, ps, piece.uid), ctx.focus, ctx.second) * 0.8;
+  const d = dialsOf(ps);
+  return unitBase(m, piece, ctx) + bondValue(m, c, ownedBonds(m, ps, piece.uid), ctx.focus, ctx.second, d) * 0.8 * d.bondMul
+    + bossAheadPoints(m, c, d);
 }
 
 /**
@@ -636,6 +770,7 @@ function lineupScore(m, ps, set, ctx, handSlots = countFree(ps.hand)) {
   const withdrawn = [...ps.board.values()].filter((p) => p.kind === 'chess' && !inSet.has(p.uid)).slice(0, handSlots);
   const hand = [...ps.hand.filter((p) => p && !inSet.has(p.uid)), ...withdrawn];
   const bonds = computeBonds(gd, { board, hand, layers: ps.layers, bondCountBonus: ps.bondCountBonus });
+  const d = dialsOf(ps);
   let v = 0;
   for (const p of set) v += unitBase(m, p, ctx);
   for (const [id, b] of Object.entries(bonds)) {
@@ -643,12 +778,26 @@ function lineupScore(m, ps, set, ctx, handSlots = countFree(ps.hand)) {
     if (id === ctx.focus) {
       const bond = gd.bond(id);
       const top = bond && Array.isArray(bond.thresholds) && bond.thresholds.length ? bond.thresholds[bond.thresholds.length - 1] : 3;
-      v += FOCUS_MEMBER * Math.min(b.count || 0, top);
+      v += d.focusMember * Math.min(b.count || 0, top);
     }
     if (!b.tier) continue;
     const bond = gd.bond(id);
-    const w = bond && bond.isCore ? 14 : 9;
-    v += b.tier * w + Math.min(12, (b.layers || 0) * 0.1) + (id === ctx.focus ? 6 : 0) + (bond?.isCore && b.tier >= 2 ? CORE_TOP_TIER : 0);
+    const w = bond && bond.isCore ? d.bondTierCore : d.bondTierAddon;
+    // (learnedLayers: an active bond's layers at their learned points each, uncapped — else ≤ layerCap at layerMul)
+    const layerPts = d.learnedLayers > 0 ? d.learnedLayers * layerPoint(gd, id) * (b.layers || 0) : Math.min(d.layerCap, (b.layers || 0) * d.layerMul);
+    v += b.tier * w + (bond?.isCore && b.tier >= 2 ? d.coreTopTier : 0) + layerPts
+      + (id === ctx.focus ? d.focusTierBonus : 0) + (ECON_BONDS.has(id) ? b.tier * d.econBond : 0);
+  }
+  if (stackOn(d) && ctx.lw) {
+    // 助力's layers per round on every active bond
+    const dep = bonds.deputShip;
+    if (dep && dep.tier > 0) {
+      const dbb = gd.bond('deputShip')?.bb || {};
+      const n = dep.tier >= 2 ? (dbb.more_layer ?? 4) : (dbb.layer ?? 2);
+      let sum = 0;
+      for (const [id, b] of Object.entries(bonds)) if (b.tier > 0) sum += ctx.lw.w(id);
+      v += d.layerValue * n * sum * Math.max(1, Math.min(8, 15 - m.round));
+    }
   }
   let blockers = 0;
   let air = 0;
@@ -657,7 +806,7 @@ function lineupScore(m, ps, set, ctx, handSlots = countFree(ps.hand)) {
   v -= Math.max(0, Math.min(2, ctx.roles.blockers) - blockers) * 15;
   if (ctx.fly > 0 && ctx.roles.antiAir > 0 && air === 0) v -= 12;
   v -= Math.max(0, healers - 2) * 10;
-  if (m.round >= HEAL_FROM) v += Math.min(healers, 1) * HEAL_FIRST + (healers >= 2 && m.round >= 9 ? HEAL_SECOND : 0);
+  if (m.round >= d.healFrom) v += Math.min(healers, 1) * d.healFirst + (healers >= 2 && m.round >= 9 ? d.healSecond : 0);
   return v;
 }
 
@@ -726,6 +875,29 @@ function climbLineup(m, ps, ctx, set0, bench0) {
   return { set, bench, score };
 }
 
+/** Points of the 获得时 layers of acquiring `c` now: layers × 投资人's repeats × what a layer is worth on that bond. */
+function gainValue(gd, ps, c, lw) {
+  if (!lw) return 0;
+  const k = gainMult(ps);
+  let v = 0;
+  for (const [t, n] of gainLayerPairs(gd, c, ps.shop?.level || 1)) v += n * k * lw.w(t);
+  return v;
+}
+
+/**
+ * How much an elite of `base` is worth against the usual one (1 without the learned table): its learned elite value
+ * over its normal one, per 10 points — an elite of a strong operator is hunted harder, of a weak one hardly.
+ */
+function mergeWorth(m, ps, base, d) {
+  if (!(d.learned > 0)) return 1;
+  const gd = ps?.gd || m.gd;
+  const c = gd.chess(base);
+  const g = gd.chess(gd.goldenIdOf(base));
+  if (!c || !g || g === c) return 1;
+  const gain = power(g, d) - power(c, d);
+  return Math.max(0.3, Math.min(2.5, gain / 10));
+}
+
 /** buyScore with a fresh context (tests). */
 export function buyScoreOf(m, ps, id, policy = null) {
   return buyScore(m, ps, id, context(m, ps, policy));
@@ -736,27 +908,36 @@ function buyScore(m, ps, id, ctx) {
   const gd = ps?.gd || m.gd;
   const c = chessRec(m, id, ps);
   if (!c) return 0;
-  let s = power(c) * 0.6 + planUnitWeight(m, ps, id, true);
+  const d = dialsOf(ps);
+  let s = power(c, d) * 0.6 * d.powerMul + planUnitWeight(m, ps, id, true);
   const tr = traitsOf(m, c);
-  if (m.round <= 11) s += tr.recurring * 3 + tr.gain * 2 + tr.econ * (m.round <= 7 ? 2 : 0);
+  if (d.layerValue > 0 && ctx.lw) {
+    s += 0.6 * incomePoints(layerIncome(gd, c), ctx.lw, m.round, d.layerValue)
+      + gainValue(gd, ps, c, ctx.lw)
+      + (m.round <= 7 ? tr.econ * d.econTrait : 0);
+  } else if (m.round <= 11) s += tr.recurring * d.engineBuy + tr.gain * 2 + tr.econ * (m.round <= 7 ? d.econTrait : 0);
   const base = gd.baseIdOf(id);
+  if (d.taste) s += d.taste * 0.6 * unitTaste(m, ps, base);
+  s += 0.6 * bossAheadPoints(m, c, d);
   if (!c.isGolden) {
     const copies = ctx.copies.get(base) || 0;
     if (copies > 0) {
       // merge progress: an elite plus the merge's free next-tier reward (MERGE_HIT) — for any pair; a new pair of a
       // non-keeper only while the bench has room for it (cheap tiers: the third copy is hunted with refreshes)
       const keep = ctx.keep.has(base);
-      if (copies + 1 >= mergeNeed(m, base)) s += keep ? 40 : 30;
-      else s += keep ? 14 : ctx.pairs < MAX_PAIRS && c.tier <= 3 ? 6 : 1;
+      const mk = mergeWorth(m, ps, base, d);
+      if (copies + 1 >= mergeNeed(m, base)) s += (keep ? 40 : 30) * mk;
+      else s += (keep ? 14 : ctx.pairs < d.maxPairs && c.tier <= 3 ? 6 : 1) * mk;
     }
   }
-  if (!ctx.owned.bases.has(base)) s += bondValue(m, c, ctx.owned, ctx.focus, ctx.second);
+  if (!ctx.owned.bases.has(base)) s += bondValue(m, c, ctx.owned, ctx.focus, ctx.second, d) * d.bondMul;
   // role needs
   if (isBlocker(c) && ctx.roles.blockers < 2) s += 10;
   if (hitsFly(c) && ctx.fly > 0 && ctx.roles.antiAir < 2) s += 8;
   if (isHealer(c)) s += ctx.roles.healers === 0 && m.round >= 3 ? 14 : ctx.roles.healers >= 2 ? -14 : ctx.roles.healers === 1 && m.round >= 8 ? 4 : -3;
   if (c.attackKind === 'none' && !isHealer(c)) s -= 4;
-  if (ctx.model && !isHealer(c)) s += ARMOR_WEIGHT * 0.6 * (armorFit(ctx.model, c) - 0.6);
+  if (ctx.model && !isHealer(c)) s += d.armorWeight * 0.6 * (armorFit(ctx.model, c) - 0.6);
+  if (d.dpsWeight && ctx.model && !isHealer(c)) s += d.dpsWeight * 0.6 * (effDps(ctx.model, c) - DPS_MID) / 100;
   // the player's own 自选 piece (a slotted slot: its composed record carries diyFor) — AI 托管 of a human with picks
   if (c.diyFor) s += DIY_PIECE_BONUS;
   // [ASSUMED] A soft 18-point cooperation weight (PR #407), not an official rule or a reserved card.
@@ -1544,8 +1725,45 @@ function context(m, ps, policy = null) {
   for (const [b, k] of copies) if (k + 1 >= mergeNeed(m, b)) pairs++;
   const keep = keeperBases(m, ps, plan);
   if (policy) for (const p of ps.allChess()) if (policy.core(m, ps, p.id)) keep.add(m.gd.baseIdOf(p.id));
-  return { ps, policy, owned, focus: plan.focus, second: plan.second, keep, copies, pairs, roles: roles(m, ps), fly: model.flyTotal, model };
+  const dl = dialsOf(ps);
+  let lw = null;
+  if (dl.learnedLayers > 0) lw = learnedLayerWeights(m, ps, plan, dl.learnedLayers);
+  return { ps, policy, owned, focus: plan.focus, second: plan.second, keep, copies, pairs, roles: roles(m, ps), fly: model.flyTotal, model, lw };
 }
+
+/**
+ * Points one layer of a bond is worth by the learned table (botRatings.js BOND_FX: the regression's slope), 0 …
+ * LAYER_POINT_MAX — 0 for a bond whose effect no layer scales (调和, 协防, 独行, 绝技: no per-layer parameter and no
+ * layer milestone in data/bonds.json; a slope fitted there is noise).
+ */
+const LAYER_POINT_MAX = 0.8;
+function layerPoint(gd, id) {
+  const b = gd.bond(id);
+  if (!b || !((b.perStackParams || []).length || (b.layerMilestones || []).length)) return 0;
+  return Math.max(0, Math.min(LAYER_POINT_MAX, BOND_FX[id]?.[1] ?? 0));
+}
+
+/**
+ * Layer weights from the learned table: an active bond's learned points per layer, a planned (focus / second) bond
+ * that is not active yet at half, any other bond 0. → { w(bondId | 'top'), top, weights, best }
+ */
+function learnedLayerWeights(m, ps, plan, k) {
+  const gd = ps.gd || m.gd;
+  const weights = new Map();
+  let top = null;
+  let tl = -1;
+  for (const id of gd.bondIds) {
+    const b = ps.bonds[id];
+    const act = !!(b && b.active);
+    if (act && (ps.layers[id] || 0) > tl) { tl = ps.layers[id] || 0; top = id; }
+    if (act) weights.set(id, k * layerPoint(gd, id));
+    else if (id === plan.focus || id === plan.second) weights.set(id, k * layerPoint(gd, id) * 0.5);
+  }
+  const w = (id) => (id === 'top' ? (top ? weights.get(top) || 0 : 0) : weights.get(id) || 0);
+  return { w, top, weights, best: Math.max(0, ...weights.values()) };
+}
+/** Whether the bot values layers by the learned points rather than the legacy constants. */
+const stackOn = (d) => d.learnedLayers > 0;
 
 /** Normal copies owned per base (board, hand, temp). */
 function copyCounts(m, ps) {
@@ -1574,8 +1792,9 @@ function refreshValue(m, ps, ctx) {
     const e = m.pool.entries.get(b);
     if (!e || e.left <= 0 || e.tier > L) continue;
     const pShop = 1 - (1 - e.left / total) ** slots;
-    if (k + 1 >= mergeNeed(m, b)) v += pShop * MERGE_HIT;
-    else if (ctx.keep.has(b)) v += pShop * PAIR_HIT;
+    const mk = mergeWorth(m, ps, b, dialsOf(ps));
+    if (k + 1 >= mergeNeed(m, b)) v += pShop * dialsOf(ps).mergeHit * mk;
+    else if (ctx.keep.has(b)) v += pShop * dialsOf(ps).pairHit * mk;
   }
   // §35.63: a refresh may also show a missing member of the focus core bond on its way to the top threshold
   if (coreGap(m, ctx.focus, ctx.owned)) {
@@ -1585,7 +1804,7 @@ function refreshValue(m, ps, ctx) {
       const c = m.gd.chess(id);
       if (c && (c.bonds || []).includes(ctx.focus)) miss *= (1 - e.left / total) ** slots;
     }
-    v += (1 - miss) * CORE_HIT;
+    v += (1 - miss) * dialsOf(ps).coreHit;
   }
   return v;
 }
@@ -1666,20 +1885,20 @@ export function sellJunk(m, ps, policy = null) {
     const copies = c.isGolden ? 0 : ctx.copies.get(base) || 0;
     // a pair whose third copy can still come (the merge's reward is worth it for any pair)
     const pairLive = copies + 1 >= mergeNeed(m, base) && (m.pool.left(base) > 0 || !m.pool.has(base));
-    const coreReady = (c.bonds || []).some((b) => m.gd.bond(b)?.isCore && (ctx.owned.counts.get(b) || 0) >= CORE_KEEP_OWNED);
+    const coreReady = (c.bonds || []).some((b) => m.gd.bond(b)?.isCore && (ctx.owned.counts.get(b) || 0) >= dialsOf(ps).coreKeepOwned);
     const useful = c.isGolden || pairLive || ctx.keep.has(base) || coreReady || (copies >= 2 && m.round <= 6);
     (useful ? keep : junk).push({ p, v: pieceValue(m, ps, p, ctx) + (pairLive ? 150 : useful ? 100 : 0) });
   }
   // bench budget: at most BENCH_BUDGET spare units beyond the lineup (pairs first)
   const all = keep.concat(junk).sort((a, b) => b.v - a.v);
   if (banks) {
-    const sales = [...new Set([...all.slice(BENCH_BUDGET), ...(m.round >= 5 ? junk.slice(0, 4) : [])].map(x => x.p))]
+    const sales = [...new Set([...all.slice(dialsOf(ps).benchBudget), ...(m.round >= 5 ? junk.slice(0, 4) : [])].map(x => x.p))]
       .sort((a, b) => advisorSaleRank(m, ps, a) - advisorSaleRank(m, ps, b)
         || pieceValue(m, ps, a, ctx) - pieceValue(m, ps, b, ctx) || a.uid - b.uid);
     for (const p of sales) if (ps.find(p.uid) && !advisorProtected(m, ps, p)) tryDo(() => ps.sell(p.uid));
     return;
   }
-  for (const { p } of all.slice(BENCH_BUDGET)) tryDo(() => ps.sell(p.uid));
+  for (const { p } of all.slice(dialsOf(ps).benchBudget)) tryDo(() => ps.sell(p.uid));
   for (const { p } of junk.slice(0, 4)) if (m.round >= 5 && ps.find(p.uid)) tryDo(() => ps.sell(p.uid));
 }
 
@@ -1843,7 +2062,7 @@ export function levelUp(m, ps, { spare = false, policy = null } = {}) {
     return tryDo(() => ps.levelUp());
   }
   for (let guard = 0; guard < 6; guard++) {
-    if (ps.shop.level >= gd.maxShopLevel) return;
+    if (ps.shop.level >= Math.min(gd.maxShopLevel, dialsOf(ps).levelCap)) return;
     const price = Math.max(0, ps.shop.upgradePrice);
     if (ps.funds < price) return;
     const advisorEconomy = advisorPlan(m, ps)?.economy;
@@ -1855,8 +2074,9 @@ export function levelUp(m, ps, { spare = false, policy = null } = {}) {
       }
     }
     const r = m.round;
-    const target = LEVEL_TARGET[Math.min(LEVEL_TARGET.length - 1, r)];
-    const nextTarget = LEVEL_TARGET[Math.min(LEVEL_TARGET.length - 1, r + 1)];
+    const LT = dialsOf(ps).levelTarget;
+    const target = LT[Math.min(LT.length - 1, r)];
+    const nextTarget = LT[Math.min(LT.length - 1, r + 1)];
     // early levels only once the board is full (units first); later a 6-unit core is enough
     const boardReady = ps.allChess().length >= (r <= 4 ? ps.deployCap : Math.min(ps.deployCap, 6));
     let want = price === 0;
@@ -1919,6 +2139,7 @@ export function* buyLoopSteps(m, ps, { fillOnly = false, maxRefreshes = 0, polic
   const advisor = economyPlan(m, ps);
   if (advisor) advisorPrepState(m, ps);
   if (advisorEconomy?.maxRefreshes != null) maxRefreshes = Math.min(maxRefreshes, advisorEconomy.maxRefreshes);
+  if (dialsOf(ps).maxRefreshes != null && !fillOnly) maxRefreshes = dialsOf(ps).maxRefreshes;   // [CUSTOM 2026-12-03] a style's
   let refreshes = 0;
   const minPrice = 2;
   const reserve = fundsReserve(m, ps);
@@ -2009,7 +2230,7 @@ export function* buyLoopSteps(m, ps, { fillOnly = false, maxRefreshes = 0, polic
             const gain = lineupGain(m, ps, s.id, ctx, cur);
             if (gain <= 2 && !core) return;
             sc += Math.min(15, gain * 0.5);
-          } else if (gd.isGolden(s.id) || (!ctx.keep.has(base) && !(ctx.pairs < MAX_PAIRS && (chessRec(m, s.id, ps)?.tier ?? 6) <= 3 && countFree(ps.hand) >= 3))) {
+          } else if (gd.isGolden(s.id) || (!ctx.keep.has(base) && !(ctx.pairs < dialsOf(ps).maxPairs && (chessRec(m, s.id, ps)?.tier ?? 6) <= 3 && countFree(ps.hand) >= 3))) {
             // a second copy of a non-keeper with no bench room for another pair is clutter, sold later at a loss
             return;
           }
@@ -2039,7 +2260,7 @@ export function* buyLoopSteps(m, ps, { fillOnly = false, maxRefreshes = 0, polic
     // reserve — a free refresh is always taken)
     // a full board buys only what improves it (merge progress, a lineup upgrade), and only when it is worth more than
     // the refreshes its price would pay for (each may show the third copy of a held pair, refreshValue)
-    let buy = best >= 0 && bestS >= (boardFull ? BUY_FULL_MIN : 3);
+    let buy = best >= 0 && bestS >= (boardFull ? dialsOf(ps).buyFullMin : 3);
     if (buy && boardFull && canRefresh && !bestMerges) {
       const price = Math.max(1, ps.priceOf(ps.shop.slots[best]));
       if (bestS < refreshValue(m, ps, ctx) * price / Math.max(1, refreshCost)) buy = false;
@@ -2162,13 +2383,19 @@ export function* arrangeSteps(m, ps, { final = false, defer = false, delegate = 
   yield;
   let plans = [];
   // A boss round has no `m.wave`. The already-planned boss group is rehearsed the same way, on its own seed.
-  if (final && (m.wave || bossWaveOf(m, ps)) && m.botRehearsal > 0) {
+  // ([CUSTOM 2026-12-04] rehearse false: a Recruit places by the heuristic plan alone — no variants, no rehearsal)
+  if (final && (m.wave || bossWaveOf(m, ps)) && m.botRehearsal > 0 && dialsOf(ps).rehearse) {
     for (const v of REHEARSAL_VARIANTS) plans.push(yield* planLayoutSteps(m, ps, chosen, { ...LAYOUT_PARAMS, ...v }));
   } else {
     plans.push(yield* planLayoutSteps(m, ps, chosen));
   }
   if (candidatePlans && final && m.wave && m.botRehearsal > 1) {
     plans = yield* candidatePlans(m, ps, chosen, plans);
+  }
+  // [CUSTOM 2026-12-04] a 特质 that stacks "自身及身前 / 身后一格干员" gets the operator worth the most layers there
+  if (final && stackOn(dialsOf(ps))) {
+    const lw = context(m, ps).lw;
+    plans = plans.map((plan) => engineAdjust(m, ps, chosen, plan, lw));
   }
   if ((defer || adaptive) && plans.length > 1) {
     const limits = adaptive ? { stage: 3, tickBudget: 6 * (!m.wave && bossWaveOf(m, ps) ? faRehearsalTicks(m) : rehearsalCap(m.wave?.timeLimit)) } : null;
@@ -2180,6 +2407,56 @@ export function* arrangeSteps(m, ps, { final = false, defer = false, delegate = 
   }
   yield* applyPlanSteps(m, ps, chosen, plans.length > 1 ? rehearse(m, ps, chosen, plans) : plans[0]);
   return null;
+}
+
+/**
+ * [CUSTOM 2026-12-04] (owner: "teaching them how to stack alliances effectively") Layer engines that act on a
+ * neighbour — 断崖 / 见行者 「自身及身后一格干员的已激活盟约分别各层数+N」, 空弦 / 引星棘刺 「身前一格」, 华法琳 / 寒芒克洛丝 /
+ * 魔王 「身前一格干员」 (botLayers.js 'front' / 'behind' targets) — get, in the tile they act on, the chosen operator
+ * whose active bonds are worth the most layers (the learned points per layer): it swaps tiles with whoever the plan put
+ * there, or moves into the tile when it is empty. Only tiles both operators may stand on; an operator moved for one
+ * engine is not moved again. The rehearsal still picks among the adjusted plans by their leaks.
+ */
+function engineAdjust(m, ps, chosen, plan, lw) {
+  if (!lw || !(plan instanceof Map)) return plan;
+  const gd = ps.gd || m.gd;
+  const map = ps.deployMap();
+  const byUid = new Map(chosen.map((p) => [p.uid, p]));
+  const out = new LayoutPlan(plan);
+  if (plan.dirs instanceof Map) for (const [u, dir] of plan.dirs) out.dirs.set(u, dir);
+  const worth = (p) => (chessRec(m, p.id, ps)?.bonds || []).reduce((s, b) => s + (ps.bonds[b]?.active ? lw.w(b) : 0), 0);
+  const fits = (p, key) => { const [r, c] = parseKey(key); return canPlace(map, placeClass(ps, chessRec(m, p.id, ps)), r, c); };
+  const locked = new Set();
+  let changed = false;
+  for (const e of chosen) {
+    if (e.kind !== 'chess' || !out.has(e.uid)) continue;
+    const eng = layerIncome(gd, chessRec(m, e.id, ps)).find(([t]) => t === 'front' || t === 'behind');
+    if (!eng) continue;
+    const [r, c] = parseKey(out.get(e.uid));
+    const [tr, tc] = frontOf(r, c, planDir(out, e.uid), eng[0] === 'front' ? 1 : -1);
+    const tk = tileKey(tr, tc);
+    if (!map.get(tk)) continue;
+    let occ = null;
+    for (const [uid, k] of out) if (k === tk) occ = byUid.get(uid) || null;
+    if (occ && (occ.kind !== 'chess' || locked.has(occ.uid))) continue;
+    let best = null;
+    let bestW = (occ ? worth(occ) : 0) + 0.05;
+    for (const p of chosen) {
+      if (p.kind !== 'chess' || p.uid === e.uid || p === occ || locked.has(p.uid) || !out.has(p.uid)) continue;
+      const w = worth(p);
+      if (w <= bestW || !fits(p, tk) || (occ && !fits(occ, out.get(p.uid)))) continue;
+      best = p;
+      bestW = w;
+    }
+    locked.add(e.uid);
+    if (!best) { if (occ) locked.add(occ.uid); continue; }
+    const from = out.get(best.uid);
+    out.set(best.uid, tk);
+    if (occ) out.set(occ.uid, from);
+    locked.add(best.uid);
+    changed = true;
+  }
+  return changed ? out : plan;
 }
 
 /**

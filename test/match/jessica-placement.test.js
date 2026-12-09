@@ -80,16 +80,20 @@ test('Jessica: a deployed shield cannot move or be swapped to a distant tile; ad
   }
   const other = ps.acquireChess('chess_char_1_02_a', { source: 'grant' });
   assert.deepEqual(move(h, other.uid, board(9, 7)), { ok: true });
-  for (const [uid, target] of [[shield.uid, board(9, 7)], [other.uid, board(10, 5)]]) {
-    assert.equal(canPlace(ctx(h, ps), uid, target).code, 'BAD_TILE');
-    assert.equal(move(h, uid, target).error, 'BAD_TILE');
-  }
+  assert.equal(canPlace(ctx(h, ps), shield.uid, board(9, 7)).code, 'BAD_TILE');
+  assert.equal(move(h, shield.uid, board(9, 7)).error, 'BAD_TILE');
+  // [CUSTOM 2026-11-23] (owner: "just have the swapped unit retreat to bench") an operator dropped on the shield: the
+  // shield may not take 9,7, so it goes back onto its stack (checked at the end) instead of a refusal
+  assert.deepEqual(canPlace(ctx(h, ps), other.uid, board(10, 5)), { ok: true, action: 'move' });
   assert.equal(canPlace(ctx(h, ps), shield.uid, board(11, 4)).ok, true);
   assert.deepEqual(move(h, shield.uid, board(11, 4)), { ok: true });
   assert.equal(canPlace(ctx(h, ps), shield.uid, board(10, 4)).ok, true);
   assert.deepEqual(move(h, shield.uid, board(10, 4)), { ok: true });
   assert.equal(ps.board.get('11,4'), owner);
   assert.equal(ps.board.get('10,4'), shield);
+  assert.deepEqual(move(h, other.uid, board(10, 4)), { ok: true });
+  assert.equal(ps.board.get('10,4'), other);
+  assert.ok(![...ps.board.values()].includes(shield) && !ps.board.has('9,7'), 'the shield went back to the bench');
   h.invariants();
 });
 

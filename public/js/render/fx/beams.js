@@ -127,9 +127,12 @@ export class FxBeams {
           this.particle('smoke', cx + (Math.random() - 0.5) * rx, cy - s * 0.2, po);
         }
       }
-      // the jet: from the dragon's chest onto the target (its chest; the disc centre without a target view)
+      // the jet: from the dragon's mouth — its skeleton's muzzle bone (C_Muzzle; _bindings.json enemies
+      // enemy_9012_acloon mounts.front.muzzle; owner's report 2026-10-31: the flames came from its chest) — onto the
+      // target (its chest; the disc centre without a target view). The chest stands in while the model is not in.
       if (sv) {
-        this._chest(sv, m);
+        const mz = sv.muzzlePoint ? sv.muzzlePoint(this._mzW || (this._mzW = { x: 0, y: 0, z: 0 })) : null;
+        if (mz) this._proj(mz.x, mz.y, mz.z, m); else this._chest(sv, m);
         const mx = m.x, my = m.y;
         if (tv && tv.alive !== false) this._chest(tv, q); else { q.x = cx; q.y = cy - s * 0.15; }
         const tx = q.x, ty = q.y;

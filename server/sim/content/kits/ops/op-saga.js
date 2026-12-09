@@ -34,7 +34,7 @@
 //   blackboard 0.07 agree; at potential 0 the text read 6 % while the blackboard was 0.065: the game applies the blackboard).
 // - S1 冲锋号令·γ型 (AUTO, no target): +cost DP at once; an AUTO skill acting on nobody fires as soon as its SP is full
 //   (`trigger: 'SP_FULL'`, as 推进之王's / 德克萨斯's kits cast the same skill — the owner's AUTO rule).
-// - S2 除恶 (MANUAL, 2 charges, data SKILL_RANGE on its x-6 cross: any enemy there, 无视其不可选中): +cost DP; the up to
+// - S2 除恶 (MANUAL, 2 charges, data SKILL_RANGE on its x-6 cross: any enemy there, 无视其不可选中 — [CUSTOM 2026-11-23] but an unseen 隐匿 one): +cost DP; the up to
 //   S2_MAX (6, the text's — no blackboard key) selectable ground enemies of the cross ("地面敌人"; a 重伤 one included:
 //   "可选择重伤单位"), best targets first (her priority) [ASSUMED order], take atk_scale × ATK physical (a skill damage;
 //   劝善 applies); S2_CHECK s later each of them still 重伤 is killed (killer 嵯峨: she gets its SP, stats and bounty; a
@@ -85,7 +85,11 @@ function applyDying(battle, saga, e, { sp, life, ms }) {
       d.hidden = !!x.hidden;
     },
   });
-  battle.fx('dying', { x: e.x, y: e.y, id: e.id, from: saga.id });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 重伤 is the game's cripple (saga_t_1 → buff cripple,
+  // overrideEffectKey saga_buff_01_start; bindings talentFx): that loop on the enemy until it goes (it follows its view) —
+  // not the generic mark
+  battle.fx('dying', { x: e.x, y: e.y, id: e.id, from: saga.id, nofx: true });
+  battle.fx('ofx', { x: e.x, y: e.y, id: saga.id, on: e.id, name: 'saga_buff_01_start' });
 }
 
 export default {

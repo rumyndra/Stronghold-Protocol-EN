@@ -277,7 +277,7 @@ class Client {
     assert.ok(name && name.length > 0, 'bond popup has a name');
     await sleep(250);
     await this.shot(`bond-${this.label}`);
-    await this.click('.bpop__close');
+    await this.page.keyboard.press('Escape');   // (no ✕ since 2026-11-26)
     this.note(`bond popup ${name}`);
     return true;
   }

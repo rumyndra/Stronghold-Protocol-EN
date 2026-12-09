@@ -219,10 +219,21 @@ function resolveBurst(battle, source, target, el, credit) {
   }
 }
 
-/** Add `n` 麻痹 stacks (at most PALSY_MAX). */
+/** Add `n` 麻痹 stacks (at most PALSY_MAX). [CUSTOM 2026-12-05] `official` palsy[stack] (the game's buff key,
+ *  ep_break_sanity_enemy): its 'tfx' events carry the stack count — the client's 1 / 2 / 3 lightning marks
+ *  (render/ofx battle.js palsy). */
 export function palsyBuff(n) {
   const stacks = Math.max(1, Math.min(PALSY_MAX, Math.floor(Number.isFinite(n) ? n : 1)));
-  return { key: 'palsy', refresh: 'stack', stacks, maxStacks: PALSY_MAX, visible: true, status: 'palsy' };
+  return { key: 'palsy', refresh: 'stack', stacks, maxStacks: PALSY_MAX, visible: true, status: 'palsy', official: PALSY_OFFICIAL };
+}
+
+/** The game's 麻痹 buff key (buff template ep_break_sanity_enemy CreateBuff palsy[stack]). */
+export const PALSY_OFFICIAL = 'palsy[stack]';
+
+/** [CUSTOM 2026-12-05] A 麻痹 buff's stacks changed outside addBuff (spent on an attack, 抵抗's decay, 真言): report the new
+ *  count ('tfx'; its removal reports 0 itself). */
+export function palsyChanged(battle, unit, buff) {
+  if (buff && buff.stacks > 0 && unit.buffs.includes(buff)) battle._ev(['tfx', unit.id, buff.official || PALSY_OFFICIAL, buff.stacks, buff.maxStacks]);
 }
 
 /**

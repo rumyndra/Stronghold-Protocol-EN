@@ -115,13 +115,13 @@ describe('轮到你选 disc (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=
     });
     await page.waitForSelector('[data-testid="turn-popup"]', { timeout: 3000 });
     assert.equal(await page.$eval('[data-testid="turn-popup"] .sptp__text', (e) => e.textContent), '轮到你选');
-    assert.ok((await page.evaluate(() => globalThis.__sfx)).includes('yourTurn'), 'the 轮到你 sound in solo too');
+    assert.ok((await page.evaluate(() => globalThis.__sfx)).includes('yourTurnCircle'), 'the 轮到你 sound in solo too');
     await page.waitForFunction(() => !document.querySelector('[data-testid="turn-popup"]'), { timeout: 3000 });
     // a pick ends it: the next draft's disc comes with the next draft only
     await page.evaluate(() => { globalThis.__sfx.length = 0; globalThis.__MOCK__.mutate((s) => { s.pub.sp.picks = { p1: 0 }; }); globalThis.__MOCK__.pushPublic(); });
     await sleep(500);
     assert.equal(await page.$('[data-testid="turn-popup"]'), null);
-    assert.deepEqual(await page.evaluate(() => globalThis.__sfx.filter((n) => n === 'yourTurn')), []);
+    assert.deepEqual(await page.evaluate(() => globalThis.__sfx.filter((n) => n === 'yourTurnCircle')), []);
     assert.deepEqual(problems, []);
     await context.close();
   });
@@ -177,12 +177,12 @@ describe('轮到你选 disc (headless Chrome)', { skip: !ENABLED && 'set SP_E2E=
       assert.ok(ev.some(([t, n]) => n === 'banner:机变阶段' && t < 300), `the 机变阶段 banner opens the draft ${JSON.stringify(ev)}`);
       const gone = when('banner-');
       const disc = when('disc+');
-      const sound = when('sfx:yourTurn');
+      const sound = when('sfx:yourTurnCircle');
       assert.equal(both, false, `the disc never under the banner ${JSON.stringify(ev)}`);
       assert.ok(gone != null && disc != null && disc >= gone, `the disc after the banner ${JSON.stringify(ev)}`);
       assert.ok(disc <= TURN_CUE_WAIT_MS + 400, `the disc in ≤ ${TURN_CUE_WAIT_MS} ms (+ slack): ${disc} ms`);
       assert.ok(sound != null && sound >= gone - 50 && Math.abs(sound - disc) < 200, `the 轮到你 sound with the disc ${JSON.stringify(ev)}`);
-      assert.ok(ev.filter(([, n]) => n === 'sfx:yourTurn').length >= 1);
+      assert.ok(ev.filter(([, n]) => n === 'sfx:yourTurnCircle').length >= 1);
       const left = when('disc-', disc);
       assert.ok(left != null && left - disc <= TURN_POPUP_MS + 400, `the disc leaves after ~${TURN_POPUP_MS} ms ${JSON.stringify(ev)}`);
       if (!solo) {

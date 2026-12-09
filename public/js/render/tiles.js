@@ -157,26 +157,30 @@ export function parseStage(stage, band = [0, ROWS - 1], field = [0, 13]) {
 
 const hash2 = (r, c) => ((r * 73856093) ^ (c * 19349663)) >>> 0;
 
-/** Stripe spacing (tiles, along x) of striped range highlights. */
-const STRIPE_STEP = 0.2;
+/** Stripe spacing (tiles, along x) of striped range highlights ([CUSTOM] owner's report 2026-11-08: the game's
+ * sprite_attack_range — three bands a tile, half its width lit — which the 3D board draws itself, board3d/scene.js). */
+const STRIPE_STEP = 1 / 3;
 /**
  * Diagonal stripes (world x − y = const, like the official striped range tiles) clipped to tile (r, c)'s top at
  * height z, drawn as light orange lines into `g`.
  */
-export function stripeSegments(r, c, inset = 0.05, step = STRIPE_STEP) {
+// [CUSTOM 2026-11-27] (owner: "where operator's range overlaps with boss's for the sliding bar animation, have both colors
+// visible so its more of a blend") `phase` (in stripe steps): a second stripe colour is drawn half a step along, in the
+// first colour's gaps (as board3d/scene.js rangeBandShift), so a tile both light shows alternate orange and red stripes.
+export function stripeSegments(r, c, inset = 0.05, step = STRIPE_STEP, phase = 0) {
   const a = 0.5 - inset;
   const x0 = c - a, x1 = c + a, y0 = r - a, y1 = r + a;
   const out = [];
-  for (let d = (x0 - y1) + step / 2; d < x1 - y0; d += step) {
+  for (let d = (x0 - y1) + step / 2 + (Number(phase) || 0) * step; d < x1 - y0; d += step) {
     // points of x − y = d inside the square: x from max(x0, y0 + d) to min(x1, y1 + d)
     const xa = Math.max(x0, y0 + d), xb = Math.min(x1, y1 + d);
     if (xb - xa > 1e-4) out.push([xa, xa - d, xb, xb - d]);
   }
   return out;
 }
-function drawStripes(g, cam, r, c, z, inset, lw, p) {
-  g.lineStyle(lw, 0xffc27a, 0.55, 0.5);
-  for (const [xa, ya, xb, yb] of stripeSegments(r, c, inset)) {
+function drawStripes(g, cam, r, c, z, inset, lw, p, color = 0xff9a2e, phase = 0) {
+  g.lineStyle(lw, color, 0.749, 0.5);
+  for (const [xa, ya, xb, yb] of stripeSegments(r, c, inset, STRIPE_STEP, phase)) {
     cam.project(xa, ya, z, p);
     g.moveTo(p.x, p.y);
     cam.project(xb, yb, z, p);
@@ -232,7 +236,7 @@ export class TileField {
     const P = globalThis.PIXI;
     this.P = P;
     this.layers = layers;
-    this.atlas = tileAtlas();
+    this._atlas = null;            // the material atlas, built on first use (get atlas)
     this.art = null;
     this.stage = null;
     this.grid = parseStage(null);
@@ -260,7 +264,6 @@ export class TileField {
     this.cam = null;
     this.camVersion = -1;
     this.time = 0;
-    this.flashes = [];             // objective leak flashes { r, c, t }
     this._p = { x: 0, y: 0, s: 0, depth: 0 };
     this.levels = [0];
     this.band = [0, ROWS - 1];
@@ -317,16 +320,42 @@ export class TileField {
     const next = art && art.images ? art : null;
     if ((next?.key || '') === (this.art?.key || '') && this.shader) return;
     this.art = next;
-    this.atlas = tileAtlas(next);
+    this._atlas = null;
     if (this.shader) this.shader.uniforms.uSampler = this.atlas.texture;
     if (this.planeShader) this.planeShader.uniforms.uSampler = groundTexture(next?.images?.BG || null, next?.tiles?.backdrop?.crop);
     for (const b of this.boxMeshes) b.retexture();
     if (this.stage) this._rebuild();
   }
 
+  /**
+   * The tile material atlas (textures.js tileAtlas) for the current art, built when the 2D board first needs it.
+   * [CUSTOM] (owner's report 2026-11-24: a half-second freeze in 协议启动！'s zoom; profiled: the procedural atlas and the
+   * art atlas — canvas compositing of every material — in the field's first frames) with the 3D board on, nothing draws
+   * the 2D tiles, so neither atlas is built.
+   */
+  get atlas() { return this._atlas || (this._atlas = tileAtlas(this.art)); }
+  /** Whether the board shows the real board art (stats): the built atlas's word, else whether art is set. */
+  get artInUse() { return this._atlas ? !!this._atlas.art : !!this.art; }
+
   /** Tile info (always an object; off-grid → forbidden). */
   tile(r, c) { return this.grid[r]?.[c] || { r, c, glyph: '#', mat: 'forbid', h: 0, playable: false, drawn: false }; }
   heightAt(r, c) { const t = this.grid[r]?.[c]; return t && t.drawn ? t.h + (t.devH || 0) : 0; }
+  /**
+   * [CUSTOM] (owner's request 2026-11-18: range tiles hovered at a block's height over a cactus tile) the height a highlight
+   * is drawn at: on the official 3D scene the tile's real top (`highlightTops`, public/assets/scene-tops.json from
+   * tools/local-extract/scene_tops.py — a prop on part of the tile does not lift it; a device's top still adds), else the
+   * standing height (heightAt). Units keep standing on heightAt.
+   */
+  highlightAt(r, c) {
+    const z = this.highlightTops?.[r]?.[c];
+    if (typeof z !== 'number' || !Number.isFinite(z)) return this.heightAt(r, c);
+    const t = this.grid[r]?.[c];
+    return Math.max(0, z) + (t && t.drawn ? (t.devH || 0) : 0);
+  }
+  /** [CUSTOM] The official scene's tile tops for the highlights (null: none — the stage's own heights). */
+  setHighlightTops(grid) { this.highlightTops = Array.isArray(grid) ? grid : null; this._drawHighlights(); }
+  /** A 深水区 tile (legend `d`, tile_deepsea) not covered by a 特制水上平台: ground units wade in it (units.js SUBMERGE). */
+  deepWaterAt(r, c) { const t = this.grid[r]?.[c]; return !!(t && t.drawn && t.glyph === 'd' && !t.devH); }
 
   setStage(stage) {
     this.stage = stage || null;
@@ -491,7 +520,10 @@ export class TileField {
     for (const [row, m] of this.rowMeshes) m.mesh.zIndex = rowDepthKey(cam, row) + ROW_KEY.blocks;
     for (const [row, s] of this.rowSurfaces) s.zIndex = rowDepthKey(cam, row) + ROW_KEY.surface;
     for (const b of this.boxMeshes) b.dirty = true;
-    this._drawHighlights();
+    // [CUSTOM] (owner's report 2026-11-13: "This wasn't an issue before the tilt was implemented so something about that
+    // tilt is being inefficient") the 3D board's highlights lie in its scene in board space: a camera move needs nothing
+    // from them. They were handed over again on every camera frame of a tilt, and each hand-over rebuilt them.
+    if (!(this.external && typeof this.externalHighlights === 'function')) this._drawHighlights();
     this._placeDevices();
     this._placeAnim();
   }
@@ -538,13 +570,26 @@ export class TileField {
   _drawHighlights() {
     this.hlGfx.clear();
     for (const s of this.rowSurfaces.values()) if (s._hl) s._hl.clear();
+    // [CUSTOM] (owner's report 2026-11-07: "the grids look completely off when there is a ranged tile or a border wall
+    // tile") with the 3D board the highlights are drawn in its scene (board3d/scene.js setHighlights), on each tile's top
+    // and hidden behind the blocks and crates in front of it, as the board itself is; the Pixi overlay sat above every
+    // block, so a tile behind a wall or a crate showed through it
+    if (this.external && typeof this.externalHighlights === 'function') {
+      const groups = [];
+      for (const { tiles, style } of this.highlights.values()) groups.push({ style, tiles: tiles.map(([r, c]) => [r, c, this.highlightAt(r, c)]) });
+      this.externalHighlights(groups);
+      return;
+    }
     const cam = this.cam;
     if (!cam || !this.highlights.size) return;
     const p = this._p;
     const inset = 0.05;
+    // ([CUSTOM 2026-11-27] each distinct stripe colour, the range orange first: the second is drawn half a step along)
+    const stripeColors = [0xff9a2e];
+    for (const { style } of this.highlights.values()) if (style.stripes && !stripeColors.includes(style.stripeColor ?? 0xff9a2e)) stripeColors.push(style.stripeColor ?? 0xff9a2e);
     for (const { tiles, style } of this.highlights.values()) {
       for (const [r, c] of tiles) {
-        const h = this.heightAt(r, c);
+        const h = this.highlightAt(r, c);
         let g = this.hlGfx;
         if (h > 1e-3) {
           // on a raised top: drawn with that block row (after the blocks, under the units standing there)
@@ -567,7 +612,7 @@ export class TileField {
         g.beginFill(style.color, style.fill);
         g.drawPolygon(pts);
         g.endFill();
-        if (style.stripes) drawStripes(g, cam, r, c, z, inset, Math.max(1.5, sc * 0.05), p);
+        if (style.stripes) drawStripes(g, cam, r, c, z, inset, Math.max(2, sc * STRIPE_STEP / Math.SQRT2 / 2), p, style.stripeColor ?? 0xff9a2e, (stripeColors.indexOf(style.stripeColor ?? 0xff9a2e) % 2) / 2);
       }
     }
   }
@@ -676,11 +721,6 @@ export class TileField {
     }
   }
 
-  /** Leak flash on an objective tile (b.ev 'leak'). */
-  flashObjective(r, c) {
-    this.flashes.push({ r, c, t: 0 });
-    if (this.flashes.length > 8) this.flashes.shift();
-  }
 
   /** Per-frame animation (dt seconds). */
   update(dt) {
@@ -710,7 +750,6 @@ export class TileField {
         default: break;
       }
     }
-    for (let i = this.flashes.length - 1; i >= 0; i--) { this.flashes[i].t += dt; if (this.flashes[i].t > 1.2) this.flashes.splice(i, 1); }
     this._drawBoxes();
     this._drawFlow();
   }
@@ -743,38 +782,52 @@ export class TileField {
       g.clear();
       // just in front of its row's blocks, behind the units standing in the gate
       g.zIndex = boxDepthKey(cam, r);
-      let flash = 0;
-      if (!gate) for (const f of this.flashes) if (f.r === r && f.c === c) flash = Math.max(flash, 1 - f.t / 1.2);
+      // ([CUSTOM 2026-12-06] (owner: "remove it if game doesn't") no leak flash: the official end box only glows)
       const pulse = gate ? 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(t * 3.4 + c)) : 0.75 + 0.25 * (0.5 + 0.5 * Math.sin(t * 2.1));
-      const color = gate ? COLORS.gateRed : flash > 0 ? mixColor(COLORS.objBlue, COLORS.gateRed, flash) : COLORS.objBlue;
-      drawWireBox(g, cam, c, r, 0.02, 0.96, 0.92, color, Math.min(1.25, pulse + flash * 0.6), gate);
+      drawWireBox(g, cam, c, r, 0.02, 0.96, 0.92, gate ? COLORS.gateRed : COLORS.objBlue, pulse, gate);
     }
   }
 
-  /** Airflow streaks along the blowers' rangeTiles (the machines themselves are textured boxes). */
+  /**
+   * Airflow streaks along the blowers' rangeTiles (the machines themselves are textured boxes).
+   * [CUSTOM 2026-11-26] (owner: "on battlefield #05, the tile that has wind coming out of it, the wind effect is missing") the
+   * streaks were a few hairlines at a third of their brightness — invisible over the official scene. Now each lane carries
+   * 4 gusts per tile, each a soft wide band under a bright core, longer and brighter, fading in at the machine's mouth and
+   * out at the lane's end. [ASSUMED] the look: the client draws no airflow of its own for this device that we could find
+   * (trap_013_blower's prefab has no renderer, its map skins are other themes', the level scene and battle/prefabs/effects
+   * hold no blower effect) — this is ours.
+   */
   _drawFlow() {
     const g = this.flowGfx;
     g.clear();
     const cam = this.cam;
-    if (!cam || !this.blowers.length) return;
+    // [CUSTOM 2026-11-26] the game's own airflow plays (render/ofx/battle.js blowerWind): no stand-in streaks
+    if (!cam || !this.blowers.length || this.officialWind) return;
     const p = this._p, q = { x: 0, y: 0, s: 0, depth: 0 };
+    const LANES = 4, LEN = 0.5;
     for (const d of this.blowers) {
-      const tiles = Array.isArray(d.dev.rangeTiles) ? d.dev.rangeTiles : [];
+      const tiles = Array.isArray(d.dev.rangeTiles) ? d.dev.rangeTiles.filter(([r, c]) => !(r === d.row && c === d.col)) : [];
       const dx = d.dir === 'LEFT' ? -1 : d.dir === 'RIGHT' ? 1 : 0, dy = d.dir === 'UP' ? 1 : d.dir === 'DOWN' ? -1 : 0;
-      for (const [r, c] of tiles) {
-        if (r === d.row && c === d.col) continue;
-        if (!this.tile(r, c).drawn) continue;
+      tiles.forEach(([r, c], i) => {
+        if (!this.tile(r, c).drawn) return;
         const z = this.heightAt(r, c) + 0.05;
-        for (let k = 0; k < 3; k++) {
-          const ph = (this.time * 0.9 + k / 3 + ((r * 7 + c * 3) % 10) / 10) % 1;
-          const ox = (k - 1) * 0.28 * (dy !== 0 ? 1 : 0), oy = (k - 1) * 0.28 * (dx !== 0 ? 1 : 0);
-          const x0 = c + ox + dx * (ph - 0.5), y0 = r + oy + dy * (ph - 0.5);
+        for (let k = 0; k < LANES; k++) {
+          const ph = (this.time * 1.1 + k * 0.37 + ((r * 7 + c * 3) % 10) / 10) % 1;
+          const side = (k - (LANES - 1) / 2) * 0.22;
+          const ox = side * (dy !== 0 ? 1 : 0), oy = side * (dx !== 0 ? 1 : 0);
+          const x0 = c + ox + dx * (ph - 0.5 - LEN / 2), y0 = r + oy + dy * (ph - 0.5 - LEN / 2);
+          // along the lane: in at the mouth (the first tile), out at the end (the last)
+          const at = (i + ph) / tiles.length;
+          const a = Math.sin(ph * Math.PI) * Math.min(1, at * 3) * Math.min(1, (1 - at) * 3 + 0.25);
+          if (a <= 0.02) continue;
           cam.project(x0, y0, z, p);
-          cam.project(x0 + dx * 0.28, y0 + dy * 0.28, z, q);
-          g.lineStyle(Math.max(1, p.s * 0.022), 0xd8f6ff, 0.32 * Math.sin(ph * Math.PI));
+          cam.project(x0 + dx * LEN, y0 + dy * LEN, z, q);
+          g.lineStyle(Math.max(2, p.s * 0.07), 0x9fe6ff, 0.22 * a);
+          g.moveTo(p.x, p.y); g.lineTo(q.x, q.y);
+          g.lineStyle(Math.max(1, p.s * 0.025), 0xf0fcff, 0.75 * a);
           g.moveTo(p.x, p.y); g.lineTo(q.x, q.y);
         }
-      }
+      });
     }
   }
 

@@ -36,7 +36,7 @@ export default {
         onTick({ battle, unit, dt }) {
           unit.mem.iceCd = attackCountdown(unit.mem.iceCd, dt);   // (the engine's attack countdown, PR #402)
           if (unit.mem.iceCd > 0 || !unit.canAct || unit.s.flags.disarm) return;
-          if (!battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: true }).length) return;
+          // [CUSTOM] (owner's request 2026-11-14) the icicles keep falling on her range with no enemy in it
           unit.mem.iceCd = unit.s.interval;
           // PRTS 备注: icicles fall on a random tile of ① the row on her left, ② the row on her right, ③ her own row, …
           let k = null;
@@ -52,8 +52,12 @@ export default {
           const r = Math.floor(k / COLS), c = k % COLS;
           unit.lastAttackAt = battle.time;
           unit.stats.attacks++; // "攻击变为…召唤冰凌": every icicle is one of her attacks
-          battle.fx('iceSpike', { x: c, y: r, id: unit.id, r: ICICLE_RADIUS });
+          // (the client plays her projectile's reached effect sntlla_skill_02_start_01 there — render/ofx battle.js
+          // reachedAt) [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: never the generic blast in its place
+          battle.fx('iceSpike', { x: c, y: r, id: unit.id, r: ICICLE_RADIUS, nofx: true });
           battle.after(ICICLE_DELAY, () => {
+            // [CUSTOM] (owner's report 2026-11-02) the icicle's landing sound: its projectile's ON_PROJECTILE_REACH bank
+            battle.fx('ofx', { x: c, y: r, id: unit.id, sfx: 'battle.ON_PROJECTILE_REACH.projectile_chr_sntlla_s2' });
             const hit = [];
             for (const e of battle.foesInRadius(c, r, ICICLE_RADIUS)) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, isSplash: true, tags: ['skill', 'iceSpike'] });

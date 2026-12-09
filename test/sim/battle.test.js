@@ -382,7 +382,7 @@ test('snapshot / event wire format (DESIGN §8.2)', () => {
   const atk = allEv.find((e) => e[0] === 'atk');
   assert.equal(atk.length, 4);
   const dmg = allEv.find((e) => e[0] === 'dmg');
-  assert.equal(dmg.length, 4);
+  assert.ok(dmg.length === 4 || (dmg.length >= 5 && dmg.length <= 8), 'dmg tuple: [dmg, target, amount, type(, red, hitter, flag, drone)]'); // [CUSTOM] 6th–8th
   assert.ok(['phys', 'arts', 'true', 'burn', 'neural', 'necrosis', 'apoptosis'].includes(dmg[3]));
   const flyInSnap = h.b.units.find((u) => u.defId === 'enemy_fly');
   if (flyInSnap.alive) assert.ok(snap.units.find((u) => u[0] === flyInSnap.id)[7] & UF.FLYING);

@@ -11,6 +11,8 @@
 //              official 「卫戍协议：盟约」 上半期活动, 第二期 act2autochess, its 下半期活动; each period's 上半 / 下半 are its
 //              sub-versions V1_1 / V1_2 and V2_1 / V2_2. Not the official activity names [ASSUMED translations]
 //   roomModes  the room modes the version offers
+//   retired    [CUSTOM: the owner's request of 2026-11-20] no longer offered: a server enables it only when SP_VERSIONS or
+//              the `versions` option names it (the Part 1 sub-versions; global never ran 第二期上半)
 //   dir        where the built data lives under data/: '' for the default (data/*.json, unchanged), otherwise
 //              versions/<slug>/ — lowercase and safe on every OS (no '@'); a path or a file name uses versionSlug()
 //
@@ -27,15 +29,15 @@ import { N_ } from './i18n.js';
 export const DEFAULT_VERSION = 'act2autochess';
 
 /**
- * @typedef {{ id: string, season: string, family: 'covenant', label: string, roomModes: readonly string[], dir: string }} OfficialVersion
+ * @typedef {{ id: string, season: string, family: 'covenant', label: string, roomModes: readonly string[], dir: string, retired?: boolean }} OfficialVersion
  */
 
 /** @type {readonly OfficialVersion[]} */
 export const VERSIONS = Object.freeze([
   { id: 'act2autochess', season: 'act2autochess', family: 'covenant', label: N_('第二期下半'), roomModes: ['solo', 'coop'], dir: '' },
-  { id: 'act2autochess@V2_1', season: 'act2autochess', family: 'covenant', label: N_('第二期上半'), roomModes: ['solo', 'coop'], dir: 'versions/act2autochess-v2_1/' },
+  { id: 'act2autochess@V2_1', season: 'act2autochess', family: 'covenant', label: N_('第二期上半'), roomModes: ['solo', 'coop'], dir: 'versions/act2autochess-v2_1/', retired: true },
   { id: 'act1autochess', season: 'act1autochess', family: 'covenant', label: N_('第一期下半'), roomModes: ['solo', 'coop'], dir: 'versions/act1autochess/' },
-  { id: 'act1autochess@V1_1', season: 'act1autochess', family: 'covenant', label: N_('第一期上半'), roomModes: ['solo', 'coop'], dir: 'versions/act1autochess-v1_1/' },
+  { id: 'act1autochess@V1_1', season: 'act1autochess', family: 'covenant', label: N_('第一期上半'), roomModes: ['solo', 'coop'], dir: 'versions/act1autochess-v1_1/', retired: true },
 ].map((v) => /** @type {OfficialVersion} */ (Object.freeze({ ...v, roomModes: Object.freeze(v.roomModes) }))));
 
 /**

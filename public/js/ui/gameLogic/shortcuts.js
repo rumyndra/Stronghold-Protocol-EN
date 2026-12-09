@@ -198,8 +198,29 @@ export function facingEnter(e, chosen) {
  */
 // a card opened BY a field press (a piece, a unit, a special terrain tile: issue #184, a stage device: #228) closes on the
 // next press of the field; the ones opened from the shop / hand / HUD stay until their own close button (or the flow that
-// opened them)
-export const closesOnFieldPress = (detail) => detail?.kind === 'piece' || detail?.kind === 'unit' || detail?.kind === 'terrain' || detail?.kind === 'device';
+// opened them) — [CUSTOM] (owner's report 2026-11-09 "when clicking on operator in a shop, you cannot exit the banner when
+// clicking outside it") except a shop card's (from: 'shop'): it shows as the side banner over the field, so a field press closes it
+// [CUSTOM 2026-11-21] (owner: "clicking anywhere outside of a banner closes it") every card does — the ones opened from the
+// bond popup, a reward or the enemy list too (a press on a piece re-opens its own card at release)
+export const closesOnFieldPress = (detail) => !!detail;
+
+/**
+ * [CUSTOM 2026-11-26] (owner: "when I view enemies upcoming, sometimes the banner not opening? See video") close the card
+ * a field press closes (closesOnFieldPress) once the press's own handlers ran — the field host's capture listener calls
+ * this; the canvas's pointerdown (render/app.js) comes after it in the same dispatch. Closing at once let Preact unmount
+ * the card in the microtask after the capture listener, and the canvas's pieceClick mounted it again: each tap on an
+ * enemy (or from one operator to another in battle) replayed the card's fade-in, so it flickered. Deferred, the card only
+ * closes when the press opened nothing else — a tap on another unit swaps the card's content in place, a tap on empty
+ * ground closes it.
+ * @param {{ current: { detail?: any } }} live the screen's live ref (its `detail` is the card open as the press began)
+ * @param {(fn: (d: any) => any) => void} setDetail
+ * @param {(fn: () => void, ms: number) => any} [defer]
+ */
+export function closeAfterFieldPress(live, setDetail, defer = setTimeout) {
+  const open = live?.current?.detail;
+  if (!closesOnFieldPress(open)) return;
+  defer(() => setDetail((d) => (d === open ? null : d)), 0);
+}
 
 /**
  * Whether an open overlay swallows a game shortcut: a modal / the guide own the keyboard (Esc included — they close

@@ -58,7 +58,8 @@ export const HOOKS = Object.freeze([
   'onDestroy', 'onLayers', 'onActiveBonds',
 ]);
 /** Non-hook members a handler object may carry. */
-const HANDLER_EXTRAS = new Set(['run', 'garrisonHooks']);
+// ([CUSTOM] `counter`: the effects column's badge of a strategy — server/match/player/views.js effectsView reads it, no hook)
+const HANDLER_EXTRAS = new Set(['run', 'garrisonHooks', 'counter']);
 
 /** Garrison eventType → dispatcher hook. */
 export const GARRISON_HOOK = Object.freeze({
@@ -596,7 +597,11 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
     setPrice: (v) => { if (hook === 'onPrice' && ev && Number.isFinite(v)) ev.price = Math.max(0, v); return ev ? ev.price : null; },
 
     // ---- layers
-    addLayers: (bondId, n, opts = {}) => ps.addLayers(bondId, n, { requireActive: !!opts.requireActive, reason: opts.reason || source.key || '' }),
+    // ([CUSTOM 2026-11-22] a garrison's gain names its piece: the client's effect at its tile — economy.js addLayers)
+    // ([CUSTOM 2026-11-25] an effect may name the piece itself (opts.uid: the operator an item is used on) — the game's
+    // BOND_EFFECT broadcast carries the operator's tile, its sound and ball come from there)
+    addLayers: (bondId, n, opts = {}) => ps.addLayers(bondId, n, { requireActive: !!opts.requireActive, reason: opts.reason || source.key || '',
+      uid: Number.isInteger(opts.uid) && opts.uid > 0 ? opts.uid : source.kind === 'garrison' && Number.isInteger(source.piece?.uid) ? source.piece.uid : null }),
 
     // ---- pieces
     grantChess: (chessId, opts = {}) => {

@@ -7,7 +7,8 @@
 // impostor of a frame is drawn into slots of a few shared atlas pages in ONE render call per page, before the
 // main pass starts:
 //   page  = RenderTexture (2048² physical px) + a batch container [erasers…, slot boxes…]
-//   slot  = shelf-packed rect (16 px grid) owned by one unit; erased (ERASE blend quad over exactly the slot) then
+//   slot  = shelf-packed cell (16 px grid) owned by one unit, its frame GUTTER px inside it ([CUSTOM 2026-11-27] the
+//           line beside enemies); the cell erased (ERASE blend quad over the whole cell, gutter included) then
 //           redrawn when due. The skeleton is drawn inside the slot's own box — a container masked by the slot
 //           rectangle, which PIXI turns into a scissor rect (an axis-aligned rectangle mask: no stencil, no render-pass
 //           break) — so nothing a unit draws can land outside its slot: a pose wider than the unit's box (render/units.js
@@ -32,16 +33,35 @@
 //   imp.flush()                             // once per frame, after every unit update, before the main render
 //   imp.free(slot) ; imp.destroy()
 
-const MAX_PAGES = { main: 3, clip: 2 };
-const PAGE_PX = { main: 2048, clip: 1024 };
+// [CUSTOM 2026-11-28] (owner's round-12 stats: impostorAtlas { pages: 2, slots: 2, full: 111790 }) at a 2× field a 1024-px
+// clip page is 512 CSS px: a large clipped operator (an S3 pose) took a whole page, a third one never got a slot and was
+// drawn through a private render target every frame. Clip pages are as large as the main ones now, and one more of them.
+const MAX_PAGES = { main: 3, clip: 3 };
+const PAGE_PX = { main: 2048, clip: 2048 };
 const GRID = 16;
+// [CUSTOM 2026-11-27] (owner: "I saw the faint line that is visible sometimes and moves with an enemy unit … The line was
+// thicker [on a lower spec laptop], but I suspect that's due to the resolution being lower") a slot's picture (its frame)
+// sits GUTTER CSS px inside its cell on every side; the eraser clears the whole cell, the scissor (the box's mask) is the
+// frame. Before, the frame was the cell, and the atlas around a cell is not always clean: an emptied shelf (or page) is
+// packed again at other widths and heights, so the old units' pixels stay past the new cells' edges — in the space after
+// a shelf's last cell, below the last shelf — where no eraser clears them (the page is cleared once), and a neighbour cell
+// is the next unit's picture. Wherever the sprite
+// is not copied texel for texel — a scale a hair off the snapshot's (`k` ≠ 1 between two refreshes), a fractional atlas
+// resolution (DPR × 设置「渲染分辨率」, e.g. 2.625 × 0.75), a field drawn at another resolution than the atlas (a 1× laptop at
+// 50%: the atlas never goes below 1) — bilinear sampling at the frame's edge reaches up to a texel past it and showed a
+// column / row of those stale pixels: a thin dark line at a fixed place beside the unit, as tall as its box, moving with it
+// and gone with it, thicker at a lower resolution. The gutter is always cleared and nothing is drawn into it, so a sample a
+// texel or two past the frame reads transparent. 2 CSS px ≥ 2 texels (the atlas resolution is ≥ 1): the half-texel reach
+// of bilinear sampling plus the scissor's rounding (PIXI rounds its x and width separately — a pixel of overrun).
+export const GUTTER = 2;
 
 export class ImpostorAtlas {
   /** @param {any} renderer PIXI renderer */
   constructor(renderer) {
     this.P = globalThis.PIXI;
     this.R = renderer;
-    this.res = Math.max(1, Math.min(2, renderer.resolution || 1));
+    // (at the field's own resolution, up to 3 drawn px per CSS px — 设置「渲染分辨率」, public/js/graphics.js RESOLUTIONS)
+    this.res = Math.max(1, Math.min(3, renderer.resolution || 1));
     this.pages = [];
     this.parked = new this.P.Container(); // skeletons of impostor units (never rendered directly)
     this.parked.visible = false;
@@ -67,10 +87,14 @@ export class ImpostorAtlas {
     return page;
   }
 
-  /** Allocate a slot of at least w×h CSS px (rounded up to the grid); null when every page is full. */
+  /**
+   * Allocate a slot of at least w×h CSS px; null when every page is full. Its cell (the frame plus GUTTER on every side) is
+   * rounded up to the grid; the slot's x / y / w / h are the frame's (what its texture shows), cx / cy / cw / ch the cell's.
+   */
   alloc(w, h, { clip = false } = {}) {
     const kind = clip ? 'clip' : 'main';
-    const W = Math.max(GRID, Math.ceil(w / GRID) * GRID), H = Math.max(GRID, Math.ceil(h / GRID) * GRID);
+    const g2 = 2 * GUTTER;   // [CUSTOM 2026-11-27] the cell holds the frame and its gutter (GUTTER)
+    const W = Math.max(GRID, Math.ceil((w + g2) / GRID) * GRID), H = Math.max(GRID, Math.ceil((h + g2) / GRID) * GRID);
     if (W > this.sizeOf(kind) || H > this.sizeOf(kind)) return null;
     const pages = this.pages.filter((p) => p.kind === kind);
     for (let i = 0; i <= pages.length; i++) {
@@ -91,20 +115,49 @@ export class ImpostorAtlas {
       if (k >= 0) { const f = sh.free.splice(k, 1)[0]; return this._slot(page, sh, f.x, f.w); }
       if (sh.x + W <= page.size) { const x = sh.x; sh.x += W; return this._slot(page, sh, x, W); }
     }
-    if (page.nextY + H > page.size) return null;
-    const sh = { y: page.nextY, h: H, x: W, free: [], live: 0 };
-    page.nextY += H;
-    page.shelves.push(sh);
-    return this._slot(page, sh, 0, W);
+    // [CUSTOM 2026-11-28] (owner: the bus load stayed at 100 % in every prep after a battle — view stats impostorAtlas
+    // { pages: 5, slots: 4, full: 115301 }) shelves emptied BELOW a live one stayed on the page at their old heights, and a
+    // slot of another height never used them: after a few battles of crowds of different sizes the pages were full of
+    // empty shelves around a handful of live slots, every alloc failed, and the units it was for (the enemy preview, every
+    // clipped skeleton) fell back to a private render target or direct drawing, every frame. Now a run of adjacent empty
+    // shelves is taken as one (cut to the height asked; the rest stays an empty shelf) …
+    const L = page.shelves;
+    for (let i = 0; i < L.length; i++) {
+      if (L[i].live > 0) continue;
+      let j = i, sum = L[i].h;
+      while (sum < H && j + 1 < L.length && L[j + 1].live === 0 && L[j + 1].y === L[j].y + L[j].h) { j++; sum += L[j].h; }
+      if (sum < H) { i = j; continue; }
+      const sh = { y: L[i].y, h: H, x: W, free: [], live: 0 };
+      const rest = sum > H ? [{ y: L[i].y + H, h: sum - H, x: 0, free: [], live: 0 }] : [];
+      L.splice(i, j - i + 1, sh, ...rest);
+      return this._slot(page, sh, 0, W);
+    }
+    if (page.nextY + H <= page.size) {
+      const sh = { y: page.nextY, h: H, x: W, free: [], live: 0 };
+      page.nextY += H;
+      page.shelves.push(sh);
+      return this._slot(page, sh, 0, W);
+    }
+    // … and, before the page counts as full, any shelf tall enough with room left (more texels than needed, still far
+    // cheaper than a unit without a slot)
+    for (const sh of L) {
+      if (sh.h < H) continue;
+      const k = sh.free.findIndex((f) => f.w >= W);
+      if (k >= 0) { const f = sh.free.splice(k, 1)[0]; return this._slot(page, sh, f.x, f.w); }
+      if (sh.x + W <= page.size) { const x = sh.x; sh.x += W; return this._slot(page, sh, x, W); }
+    }
+    return null;
   }
 
-  _slot(page, sh, x, w) {
+  _slot(page, sh, cx, cw) {
     const P = this.P;
-    const y = sh.y, h = sh.h;
+    const cy = sh.y, ch = sh.h;
+    // [CUSTOM 2026-11-27] the frame: the cell less its gutter (GUTTER) — the eraser clears the cell, the mask is the frame
+    const x = cx + GUTTER, y = cy + GUTTER, w = cw - 2 * GUTTER, h = ch - 2 * GUTTER;
     const eraser = new P.Sprite(P.Texture.WHITE);
     eraser.blendMode = P.BLEND_MODES.ERASE;
-    eraser.position.set(x, y);
-    eraser.width = w; eraser.height = h;
+    eraser.position.set(cx, cy);
+    eraser.width = cw; eraser.height = ch;
     eraser.visible = false;
     page.erasers.addChild(eraser);
     // the slot's own pass: its skeleton is drawn in `box`, clipped to the slot rectangle (a scissor rect)
@@ -119,7 +172,12 @@ export class ImpostorAtlas {
     page.boxes.addChild(box);
     const tex = new P.Texture(page.rt.baseTexture, new P.Rectangle(x, y, w, h));
     sh.live = (sh.live || 0) + 1;
-    return { page, shelf: sh, clip: page.kind === 'clip', x, y, w, h, eraser, box, mask, tex, freed: false };
+    // [CUSTOM 2026-11-27] how far (CSS px) the frame's origin lies past the texel edge before it: at a fractional resolution
+    // the frame starts inside a texel (render/units.js _snapImpostor puts the texels, not the frame's edge, on device pixels)
+    const bt = page.rt.baseTexture;
+    const kx = bt.realWidth > 0 && bt.width > 0 ? bt.realWidth / bt.width : this.res, ky = bt.realHeight > 0 && bt.height > 0 ? bt.realHeight / bt.height : this.res;
+    const phx = x - Math.floor(x * kx + 1e-6) / kx, phy = y - Math.floor(y * ky + 1e-6) / ky;
+    return { page, shelf: sh, clip: page.kind === 'clip', x, y, w, h, cx, cy, cw, ch, phx, phy, eraser, box, mask, tex, freed: false };
   }
 
   /** Back to the parking lot: every skeleton queued in a slot's box (never destroyed here — the actors own them). */
@@ -140,10 +198,11 @@ export class ImpostorAtlas {
     } catch { /* ignore */ }
     try { slot.tex.destroy(false); } catch { /* ignore */ }
     const page = slot.page;
-    const sh = slot.shelf && page.shelves.includes(slot.shelf) ? slot.shelf : page.shelves.find((s) => s.y === slot.y);
+    // ([CUSTOM 2026-11-27] the cell, gutter included, goes back to the shelf)
+    const sh = slot.shelf && page.shelves.includes(slot.shelf) ? slot.shelf : page.shelves.find((s) => s.y === slot.cy);
     if (!sh) return;
     sh.live = Math.max(0, (sh.live || 0) - 1);
-    if (sh.live > 0) { sh.free.push({ x: slot.x, w: slot.w }); return; }
+    if (sh.live > 0) { sh.free.push({ x: slot.cx, w: slot.cw }); return; }
     // the shelf's last slot: empty it; empty shelves at the top of the page are given back
     sh.x = 0;
     sh.free.length = 0;

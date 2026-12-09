@@ -1,24 +1,25 @@
 // public/js/render/fx/particles.js — FxSystem particle pool, bursts, motes and puffs.
 // Installed on FxSystem.prototype by ./system.js (a method container: never instantiated; `this` is the effect system).
 
-import { MAX_PARTICLES, NO_OPTS, clamp } from './limits.js';
-
-/** Particle cap multiplier per adaptive load level (render/app.js loadLevel). */
-const LOAD_PARTICLES = Object.freeze([1, 0.75, 0.55, 0.4]);
+import { NO_OPTS, clamp } from './limits.js';
+import { PARTICLE_CAP_MAX } from '../../graphics.js';
 
 /** Cosmetic particles stop at this share of the particle cap: the headroom stays for hits and bursts. */
 const SOFT_CAP = 0.75;
 
 export class FxParticles {
-  get quality() { return this.ctx.settings?.quality || 'high'; }
+  /**
+   * The effects' detail: always 'high' (the full set). [CUSTOM 2026-12-06] (owner: "remove the official effects toggle, and all fallback effect and particle settings from the game")
+   * was the 后备特效细节 row ('low': fewer particles per burst, no flourishes). The effect modules still branch on
+   * `quality === 'low'`.
+   */
+  get quality() { return 'high'; }
 
-  /** The view's adaptive load level (0–3, render/app.js): a struggling device gets fewer particles / numbers. */
-  get load() { return this.ctx.loadLevel ? this.ctx.loadLevel() | 0 : 0; }
+  /** The most live particles: PARTICLE_CAP_MAX (public/js/graphics.js) — was the 后备特效粒子上限 row. */
+  get maxParticles() { return PARTICLE_CAP_MAX; }
 
-  get maxParticles() { return Math.round((MAX_PARTICLES[this.quality] || MAX_PARTICLES.high) * LOAD_PARTICLES[Math.min(3, this.load)]); }
-
-  /** Cosmetic extras on (trails, muzzle flashes, afterimages, debris, scorch, motes): not at 'low', not under heavy load. */
-  get rich() { return this.quality !== 'low' && this.load < 2; }
+  /** Cosmetic extras on (trails, muzzle flashes, afterimages, debris, scorch, motes): the full 特效细节 only. */
+  get rich() { return this.quality !== 'low'; }
 
   /** Room for one more cosmetic particle (SOFT_CAP keeps the rest of the cap for hits and bursts). */
   _room() { return this.parts.length < this.maxParticles * SOFT_CAP; }

@@ -63,7 +63,9 @@ test('screens/game.js: the plates once their art is in, else the banners; the en
   const g = read('public/js/screens/game.js');
   assert.match(g, /if \(phase === PHASE\.FINAL_ASSAULT && bossPlateArtReady\(\)\) \{ setBanner\(null\); setBossPlate\(\{ kind: 'final', \.\.\.finalPlateRows\(pub\), key: phaseKey \}\); \}/);
   assert.match(g, /else if \(phase === PHASE\.HIDDEN_CORE && bossPlateArtReady\(\)\) \{ setBanner\(null\); setBossPlate\(\{ kind: 'core', key: phaseKey \}\); \}\n\s+else if [\s\S]*?else if \(b\) setBanner/);
-  assert.match(g, /const endKind = bossPlateArtReady\(\) \? endPlateOf\(phase, pub\) : null;/);
+  // ([CUSTOM 2026-12-08] the client's own run-end dialog takes the place when the server's ending and its art are in:
+  // ui/officialPlates.js EndingPlate, test/ui/custom-official-plates.test.js)
+  assert.match(g, /const endKind = officialEnd \? null : bossPlateArtReady\(\) \? endPlateOf\(phase, pub\) : null;/);
   assert.match(g, /setResultBox\(null\);\n\s+setBossPlate\(\{ kind: 'end', end: endKind, key: `end:\$\{phaseKey\}` \}\);/);
   assert.doesNotMatch(g, /END_PLATE_MS/, 'the settlement is not held back for the plate');
 });

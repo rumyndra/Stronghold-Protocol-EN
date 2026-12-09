@@ -20,7 +20,9 @@ export default withDefaults({
     const dur = num(def.skill?.duration, S1 ? 11 : S2 ? 8 : 6);
     const castS1 = (battle, unit) => {
       if (!unit.alive || !unit.deployed) return;
-      battle.fx('swordRain', { x: unit.x, y: unit.y, id: unit.id });
+      // [CUSTOM] (owner's report 2026-11-10) `nofx`: the game's own S1 effects (skill prefab skchr_texas2_1) draw it — the
+      // generic blast drew a ring at her feet before her view existed (this fx comes before her spawn)
+      battle.fx('swordRain', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
     };
     const castS2 = (battle, unit) => {
       if (!unit.alive || !unit.deployed) return;
@@ -30,7 +32,7 @@ export default withDefaults({
         // 同名效果取最高: one RES cut per enemy (the strongest), never one per 缄默德克萨斯
         if (e.alive && mr) battle.applyStrongest(e, 'texas2:resDown', { duration: num(bb.debuff_duration, 8), value: mr, mods: resCut, source: unit });
       }
-      battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id });
+      battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id, nofx: true });   // (the game's own S2 effects draw it)
     };
     const castS3 = (battle, unit) => {
       if (!unit.alive || !unit.deployed) return;
@@ -38,16 +40,25 @@ export default withDefaults({
         for (let i = 0; i < 2 && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['appear.atk_scale'], 1.15), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
         if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb['appear.stun'], 1.5), source: unit });
       }
-      battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id });
+      // [CUSTOM] (owner's report 2026-11-10: she was silent) the S3 activation's own sound: the skill's only start bank,
+      // battle.ON_ABILITY_START.skchr_texas2_3.2 (p_skill_reticentsword_s, its 0.4 s delay) — S1 / S2 have an
+      // ON_SKILL_START bank (the manifest's skill sounds), S3 has none. [ASSUMED] that this ability is the deploy burst
+      // (the data names no other S3 ability with a start sound; the rain's swords have their projectile's hit sound)
+      battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id, nofx: true, sfx: 'battle.ON_ABILITY_START.skchr_texas2_3.2' });
       unit.mem.rainTimer?.cancel();
       unit.mem.rainTimer = battle.every(Math.max(0.1, num(bb['texas2_s_3[sword].interval'], 1)), (b, sched) => {
         if (!unit.alive || !unit.deployed || !unit.skill?.active) { sched.cancel(); return; }
         const list = targetsInGrid(b, unit, g);
         sortEnemyTargets(b, unit, list, null);
         for (const e of list.slice(0, Math.max(1, Math.floor(num(bb.max_target, 2))))) {
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) each sword is the game's own: S3 ability EmitSword's
+          // projectile projectile_chr_texas2_s3_sword_rain plays texas2_skill_03_hit_02 on its target as it is fired
+          // (_effectsToTargetWhenStart, _proj.json tstart)
+          // [CUSTOM] (owner's report 2026-11-10: she was silent) and its sound as the sword lands: the projectile's own
+          // battle.ON_PROJECTILE_HIT.projectile_chr_texas2_s3_sword_rain (p_imp_reticentsword_s)
+          b.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'texas2_skill_03_hit_02', sfx: 'battle.ON_PROJECTILE_HIT.projectile_chr_texas2_s3_sword_rain' });
           b.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'swordRain'] });
           if (e.alive) b.applyStatus(e, 'stun', { duration: num(bb.stun, 0.2), source: unit });
-          b.fx('swordRain', { x: e.x, y: e.y, id: e.id });
         }
       }, { owner: unit });
       // Duration advances by dt in the ally phase; align the rain with that clock so the final wave lands before end.

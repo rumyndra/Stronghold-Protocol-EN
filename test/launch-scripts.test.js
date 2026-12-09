@@ -49,6 +49,9 @@ test('bare --test-mode enables local mode without swallowing another launcher op
   const o = parseArgs(['--test-mode', '--host', '127.0.0.1', '--no-open', '--no-setup']);
   assert.equal(o.testMode, '1'); assert.equal(o.host, '127.0.0.1');
   assert.equal(o.open, false); assert.equal(o.setup, false); assert.deepEqual(o.setupArgs, []);
+  // [CUSTOM 2026-11-22] the browser stays closed unless asked for
+  assert.equal(parseArgs([]).open, false);
+  assert.equal(parseArgs(['--open']).open, true);
   assert.equal(serverEnv(o, {}).SP_TEST_MODE, '1');
   assert.equal(parseArgs(['--test-mode=']).testMode, '');
   assert.equal(TEST_MODE_FLAGS.includes(parseArgs(['--test-mode', 'invalid']).testMode), false);

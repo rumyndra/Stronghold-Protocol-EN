@@ -238,7 +238,7 @@ describe('皮肤: the lobby seat and the match', () => {
       assert.equal(spineEntry(art, body, { skin: u.skin }).skel, model.skel);
     }
     const sim = new Battle({ fieldId: 'test', data: DATA, players: [ps.battleInput()], spawns: [] });
-    sim.start();
+    sim.start(); while (sim.initialDeploying) sim.step();   // ([CUSTOM] 0.2 s / unit)
     const info = sim.fieldMeta().units.find((u) => u.uid === p.uid);
     assert.equal(info.spine, body);
     assert.equal(info.skin, selected);
@@ -271,7 +271,7 @@ describe('皮肤: the lobby seat and the match', () => {
       players: [{ playerId: 'p_0', units: [{ kind: 'chess', chessId: 'chess_char_1_01_a', row: 9, col: 0, skin: SKIN }] }],
       spawns: [],
     });
-    b.start();
+    b.start(); while (b.initialDeploying) b.step();   // ([CUSTOM] 0.2 s / unit)
     const units = b.fieldMeta().units;
     const mine = units.find((u) => u.defId === 'chess_char_1_01_a');
     assert.equal(mine.skin, SKIN);
@@ -281,7 +281,7 @@ describe('皮肤: the lobby seat and the match', () => {
       players: [{ playerId: 'p_0', units: [{ kind: 'chess', chessId: 'chess_char_1_01_a', row: 9, col: 0 }] }],
       spawns: [],
     });
-    plain.start();
+    plain.start(); while (plain.initialDeploying) plain.step();   // ([CUSTOM] 0.2 s / unit)
     const other = plain.fieldMeta().units.find((u) => u.defId === 'chess_char_1_01_a');
     assert.equal(other.skin, undefined);
     assert.ok(!JSON.stringify(other).includes('"skin"'), 'no key on the wire at all');

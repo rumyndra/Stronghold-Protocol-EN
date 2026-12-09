@@ -8,7 +8,8 @@ import { hash16 } from '../../server/http/assetIndex.js';
 import { CHROME, hasChrome } from '../e2e/client.mjs';
 
 test('homepage download, visible failure/retry, pause, cache reuse, and the two asset buttons\' responsive placement', {
-  skip: process.env.SP_E2E !== '1' || !hasChrome(), timeout: 90000,
+  // [CUSTOM 2026-11-20] the title screen no longer shows the asset buttons
+  skip: 'the title screen no longer shows 下载完整素材 / 导入素材包 (owner, 2026-11-20)', timeout: 90000,
 }, async (t) => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
   const image = `/assets/~${hash16(png)}/download-test.png`;

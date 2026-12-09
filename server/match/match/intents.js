@@ -9,6 +9,7 @@ import { PHASE, ERR, EMOTES, EMOTE_COOLDOWN_MS, GEO } from '../../../shared/cons
 import { deriveSeed } from '../../sim/rng.js';
 import { OK, fail } from './common.js';
 import { onHumanEmote } from '../botEmotes.js';
+import { starable, restarBots } from '../botStar.js';
 
 export class MatchIntents {
   _handle(ps, msg) {
@@ -19,6 +20,8 @@ export class MatchIntents {
         if ((msg.setupRevision ?? 0) !== this.setupRevision) return fail(ERR.BAD_TARGET, 'setup changed; confirm the current revision');
         if (!ps.infoReady) { ps.infoReady = true; this.markPublic(); this.maybeEndInfo(); }
         return OK;
+      // [CUSTOM 2026-12-04] the 主盟约 star (botStar.js): a core bond or null, in INFO_CHECK; the AI seats move off it
+      case 'g.star': return this.setStar(ps, msg.bondId ?? null);
       case 'g.rerollVote': return this.voteSetupReroll(ps, msg.voteId, msg.agree);
       case 'g.band': return this.pickBand(ps, msg.bandId);
       case 'g.bandSkip': return this.skipBand(ps);
@@ -55,11 +58,31 @@ export class MatchIntents {
       case 'g.test': return this.applyTestCommand(ps, msg);
       case 'b.progress': return this._onProgress(ps, msg);
       case 'b.result': return this._onResult(ps, msg);
+      // [CUSTOM 2026-11-28] battle analytics: an authority's record of its battle, a seat opening / closing the panel
+      // (match/combatLog.js)
+      case 'b.metrics': return this._onMetrics(ps, msg);
+      case 'g.metricsSub': return this._subMetrics(ps, !!msg.on);
       // the host's answer to a delegated bot layout rehearsal (DESIGN §14): a report, never an error — an unknown,
       // expired or foreign task is ignored (MatchRehearsal._onRehearsalResult)
       case 'b.rehearsalResult': this._onRehearsalResult(ps, msg); return OK;
       default: return fail(ERR.BAD_MSG);
     }
+  }
+
+  /**
+   * [CUSTOM 2026-12-04] (owner: "each player can star the main alliance they plan to go for") g.star { bondId? }: the
+   * player's 主盟约 star (null / absent clears it) while the briefing is up; every AI seat then re-stars off the humans'
+   * stars (botStar.js restarBots). Humans may share a bond.
+   */
+  setStar(ps, bondId) {
+    if (this.phase !== PHASE.INFO_CHECK) return fail(ERR.WRONG_PHASE);
+    if (ps.isBot) return fail(ERR.BAD_TARGET);
+    if (bondId !== null && !starable(this, bondId)) return fail(ERR.BAD_TARGET, 'not a core bond of this match');
+    if (ps.star === bondId) return OK;
+    ps.star = bondId;
+    restarBots(this);
+    this.markPublic();
+    return OK;
   }
 
   emote(ps, id) {
@@ -96,7 +119,7 @@ export class MatchIntents {
    * the player's board will fight with at the start of its next battle — equipment, bonds and their layers, 特质, the
    * band and 机变 effects — computed exactly by the shared sim. The player's battle input after the onBattleStart meta
    * handlers (`ev.preview: true`, no enemies — those handlers must not change the match for a preview) builds a Battle
-   * of the battle's options that is started (initial deployment + battleStart hooks), read and dropped: it is never
+   * of the battle's options that is started (initial deployment all at once — `deployInterval: 0` — + battleStart hooks), read and dropped: it is never
    * stepped: deployment skills contribute their initial stats but their timers do not advance. No SP / skill timer is
    * sent, and the real battle gets fresh units. Pushed to the player as `m.unitStats { seq, round, units }`
    * (units: shared/protocol.js unitStatsEntry, board operators and summons by uid); cached per input (a build costs
@@ -129,7 +152,7 @@ export class MatchIntents {
     const b = this.newBattle({
       seed: deriveSeed(this.seed, `preview:${this.round}:${ps.seat}`), kind: 'normal', modeId: this.modeId, round: this.round,
       stageId: this.stageId, rect: { ...GEO.NORMAL_RECT }, timeLimit: 60, players, spawns: [], routes: this.wave ? this.wave.routes : [],
-      sharedBoss: null, flags: { layerGainsEnabled: !bossRound, ...this.gd.dp }, fieldId: `n:${ps.playerId}`, recordEvents: false,
+      sharedBoss: null, flags: { layerGainsEnabled: !bossRound, ...this.gd.dp, deployInterval: 0 }, fieldId: `n:${ps.playerId}`, recordEvents: false,
     });
     try {
       if (typeof b.start === 'function') b.start();

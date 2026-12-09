@@ -1315,6 +1315,25 @@ const ITEM_RULES = Object.freeze({
 });
 
 /**
+ * An item's trap character as its banner shows it: phase 0 level 1 stats, its range, its first skill (name, text, trigger,
+ * SP type, duration) — or null without the record.
+ */
+function trapCard(ctx, trap) {
+  if (!trap) return null;
+  const ph = trap.phases?.[0];
+  const a = ph?.attributesKeyFrames?.[0]?.data || {};
+  const skId = trap.skills?.[0]?.skillId || null;
+  const lv = skId ? ctx.skillTable[skId]?.levels?.[0] : null;
+  const dp = lv ? textPair(lv.description) : null;
+  return {
+    stats: { hp: a.maxHp ?? 0, atk: a.atk ?? 0, def: a.def ?? 0, res: a.magicResistance ?? 0, block: a.blockCnt ?? 0, cost: a.cost ?? 0 },
+    rangeGrid: rangeGrid(ctx, ph?.rangeId) || null,
+    skill: lv ? { skillId: skId, name: lv.name, desc: dp.desc, descRaw: dp.descRaw, skillType: lv.skillType, spType: lv.spData?.spType ?? null,
+      duration: lv.duration ?? 0 } : null,
+  };
+}
+
+/**
  * Build data/items.json: every item chess (EQUIP normal + golden, MAGIC Arts), keyed by chessId.
  */
 function buildItems(ctx, effects) {
@@ -1363,6 +1382,9 @@ function buildItems(ctx, effects) {
       note: rule?.note || null,
       rangeGrid: Array.isArray(ri?.rangeGrids) ? ri.rangeGrids.map((g) => [g.row, g.col]) : null,
       flavor: ri?.flavor || null,
+      // [CUSTOM] (owner's report 2026-11-20, the official item banner) the game shows an item as its trap character
+      // (UICharacterInfoPanel: the TRAP class box, its stats, range and HP, one 技能 tab with the trap's first skill)
+      trap: trapCard(ctx, trap),
     };
     if (!ri) warn(`item ${chessId}: no research 04 entry (category/kind unknown)`);
   }
@@ -1837,16 +1859,31 @@ function buildEnemies(ctx) {
 
 const pos = (p) => (p ? [p.row, p.col] : null);
 
+/**
+ * [CUSTOM] A FLY checkpoint's target is its tile plus the official `reachOffset` (x = columns, y = rows): the flyer
+ * routes are drawn on half-tile lines (联防 escaped_single: [9,6]+(0.48,0) → [12,7]+(−0.5,−0.48) is straight up the
+ * 6.5 line, not a diagonal) — dropping it bent them into diagonals (user report 2026-10-14). Ground routes keep the tile
+ * (their legs walk the grid's flow field to a tile).
+ */
+const flyPos = (c) => {
+  const p = pos(c.position);
+  const o = c.reachOffset;
+  if (!p || !o) return p;
+  const rnd = (v) => Math.round(v * 100) / 100;
+  return [rnd(p[0] + (Number(o.y) || 0)), rnd(p[1] + (Number(o.x) || 0))];
+};
+
 /** Resolve an official route into { motion, start, end, checkpoints, steps? }. */
 function resolveRoute(r) {
   if (!r) return null;
   const checkpoints = [];
   const steps = [];
   let special = false;
+  const mpos = (c) => (r.motionMode === 'FLY' ? flyPos(c) : pos(c.position));
   for (const c of r.checkpoints || []) {
     switch (c.type) {
-      case 'MOVE': checkpoints.push(pos(c.position)); steps.push({ t: 'move', p: pos(c.position) }); break;
-      case 'PATROL_MOVE': special = true; checkpoints.push(pos(c.position)); steps.push({ t: 'patrol', p: pos(c.position) }); break;
+      case 'MOVE': checkpoints.push(mpos(c)); steps.push({ t: 'move', p: mpos(c) }); break;
+      case 'PATROL_MOVE': special = true; checkpoints.push(mpos(c)); steps.push({ t: 'patrol', p: mpos(c) }); break;
       case 'WAIT_FOR_SECONDS': special = true; steps.push({ t: 'wait', s: c.time }); break;
       case 'DISAPPEAR': special = true; steps.push({ t: 'disappear' }); break;
       case 'APPEAR_AT_POS': special = true; steps.push({ t: 'appear', p: pos(c.position) }); break;
@@ -3254,7 +3291,9 @@ function validateAll(f) {
   for (const c of Object.values(chess)) {
     for (const s of c.skills || []) {
       if (s.trigger?.rule !== 'ACTIVE_RANGE') continue;
-      const over = (s.trigger.rawRule === 'TAKE_DAMAGE' && TRIGGER_DEVIATIONS[c.charId]?.[s.skillId]) || s.trigger.rawRule;
+      // (the 重装 exception: every TANK-class TAKE_DAMAGE skill with no table entry is on the basic strategy — the owner's
+        // decision of 2026-10-24, officialUnitBuilder.js resolveTrigger)
+        const over = (s.trigger.rawRule === 'TAKE_DAMAGE' && (TRIGGER_DEVIATIONS[c.charId]?.[s.skillId] || (c.profession === 'TANK' ? 'DEFAULT' : null))) || s.trigger.rawRule;
       if (s.skillType !== 'MANUAL' || !ACTIVE_RANGE_OVER.has(over) || !c.rangeGrid?.length || !strictlyContains(s.trigger.customRangeGrid || [], c.rangeGrid)) {
         err(`chess ${c.chessId} ${s.skillId}: ACTIVE_RANGE needs a MANUAL basic-strategy or SEARCH skill whose customRangeGrid strictly contains the record's range`);
       }

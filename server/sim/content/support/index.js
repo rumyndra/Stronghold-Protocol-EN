@@ -297,6 +297,16 @@ export function bondMembers(battle, pid, bondId, { fieldOnly = false, tokens = f
   return out;
 }
 
+/**
+ * The units an alliance's global buff reaches besides operators (owner's request 2026-11-24, the client's
+ * battle/prefabs/[uc]globalbuffs.ab: every act1/act2 `*_bond_eff_*` GlobalBuff targets the ally side with
+ * professionMask 639 — the eight classes WARRIOR…PIONEER, not TOKEN 128 / TRAP 256): a token of an operator class —
+ * 外勤医疗's 预备干员-医疗 / Touch (MEDIC) — yes, the summons (TOKEN) no. Each buff template then filters on its own (the
+ * member-only parts by bond: such a token has none), so it gets the "所有干员" / "所有远程干员" parts only.
+ */
+const OP_CLASSES = new Set(['WARRIOR', 'SNIPER', 'TANK', 'MEDIC', 'SUPPORT', 'CASTER', 'SPECIAL', 'PIONEER']);
+export const isClassToken = (u) => !!u && u.kind === 'token' && OP_CLASSES.has(String(u.def?.profession ?? '').toUpperCase());
+
 /** Operators of a player (every one created from the board, dead or alive unless fieldOnly). */
 export function playerOps(battle, pid, { fieldOnly = false } = {}) {
   const out = [];
@@ -404,9 +414,10 @@ export function battleStore(battle, ns, init = () => ({})) {
  *   source         unit that caused the gain (garrison owner; 魔王's +1 keys on it through the `layerGain` hook)
  *   reason         'garrison' for 特质 gains (魔王 only boosts those), else 'bond' / 'item' / 'band' / 'choice'
  *   cap, capKey    per-battle cap per (capKey, bond) — "每场战斗至多N层"; hook extras (魔王) don't count toward it
+ *   tile           [row, col] the client's ball flies from, when not the source's tile (阿戈尔's devour: the devoured)
  * Returns the layers actually added (sum over bonds).
  */
-export function gainLayers(battle, { playerId, bonds, n, requireActive = true, source = null, reason = 'content', cap = Infinity, capKey = null } = {}) {
+export function gainLayers(battle, { playerId, bonds, n, requireActive = true, source = null, reason = 'content', cap = Infinity, capKey = null, tile = null } = {}) {
   if (!battle || !battle.flags || !battle.flags.layerGainsEnabled || playerId == null) return 0;
   const k0 = Math.floor(num(n, 0));
   if (!(k0 > 0)) return 0;
@@ -424,7 +435,8 @@ export function gainLayers(battle, { playerId, bonds, n, requireActive = true, s
       k = Math.min(k, Math.max(0, Math.floor(cap) - used));
       if (!(k > 0)) continue;
     }
-    const added = battle.addLayers(playerId, b, k, reason, { source });
+    // ([CUSTOM 2026-12-08] `tile`: where the client's ball starts when it is not the source's own — 阿戈尔's devour)
+    const added = battle.addLayers(playerId, b, k, reason, Array.isArray(tile) ? { source, tile } : { source });
     if (added > 0) {
       total += added;
       if (ck) caps.set(ck, (caps.get(ck) ?? 0) + k);

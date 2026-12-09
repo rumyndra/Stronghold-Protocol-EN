@@ -45,8 +45,10 @@ export default {
         if (!e.alive || e.hidden || e.isFlying || !bodyInKeys(e, tiles)) continue;
         battle.addBuff(e, { key: `blaze2:ground:${unit.id}`, duration: AURA_DUR, mods: { moveMul: Math.max(0, 1 + num(bb.move_speed)) } });
         if (!dmgTick) continue;
-        const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeGround'] });
-        if (d > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'burn', amount: d * num(bb.element_damage_scale), tags: ['skill', 'blazeGround'] });
+        // ([CUSTOM 2026-12-06] 'noHitFx': the tile's damage — buff blaze2_s_2[on_tile], buff_template_data — has no hit
+        // effect of its own; it drew her S2 shot's hit on every tick)
+        const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeGround', 'noHitFx'] });
+        if (d > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'burn', amount: d * num(bb.element_damage_scale), tags: ['skill', 'blazeGround', 'noHitFx'] });
       }
     };
     return {
@@ -61,12 +63,18 @@ export default {
               key: `blaze2:aid:${unit.id}`, duration: num(bb.max_duration, 20), interval: Math.max(0.1, num(bb.interval, 1)), visible: true, data: { src: unit },
               onTick: ({ unit: x }) => {
                 for (const e of battle.foesInRadius(x.x, x.y, r)) {
-                  const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeAid'] });
-                  if (d > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'burn', amount: d * num(bb.element_multiplier), tags: ['skill', 'blazeAid'] });
+                  // ([CUSTOM 2026-12-06] 'noHitFx': blaze2_s_1[aura]'s damage has no hit effect of its own — its zone shows)
+                  const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeAid', 'noHitFx'] });
+                  if (d > 0 && e.alive) battle.dealDamage(unit, e, { type: 'element', element: 'burn', amount: d * num(bb.element_multiplier), tags: ['skill', 'blazeAid', 'noHitFx'] });
                 }
               },
             });
-            battle.fx('aoe', { x: t.x, y: t.y, id: unit.id, r, skill: 'blaze2Aid' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the aid buff is the game's blaze2_s_1 ([uc]skills.ab
+            // skchr_blaze2_1: overrideEffectKey blaze2_skill_01_hit_range, durationKey max_duration): its effect on the
+            // operator for the buff's life (one per caster: a recast restarts it) instead of the generic blast
+            if (unit.mem.aidFxKey) battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, key: unit.mem.aidFxKey, stop: true });
+            const aidKey = unit.mem.aidFxKey = `blaze2:aid:${unit.id}:${unit.mem.aidFxSeq = (unit.mem.aidFxSeq ?? 0) + 1}`;
+            battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, name: 'blaze2_skill_01_hit_range', dur: num(bb.max_duration, 20), key: aidKey });
           },
         }),
         skchr_blaze2_2: () => ({
@@ -109,10 +117,16 @@ export default {
         { install(battle, unit) { // 熔点引爆
           battle.on('elementBurst', (c) => {
             if (c.element !== 'burn' || !on(unit) || c.target.side !== 'enemy') return;
-            elementHit(battle, unit, c.target, unit.s.atk * num(t0.ep_damage_scale), 'blazeMelt', 'burn');
+            // [CUSTOM 2026-12-06] (owner: "blaze alter has a fireball drop whenever the elemental burst fire procs … is that
+            // the same in game?") no: blaze2_t_1 (buff_template_data) deals it with no effect — 'noHitFx', where the client
+            // drew her running attack's hit on it (in S3 the falling flare); its own sound is the template's PlayAudio
+            // fire_ep_break (battle.ON_CUSTOM_TRIGGER.fire_ep_break — p_imp_hcnsrfrbm), on the enemy, which was silent
+            battle.fx('ofx', { x: c.target.x, y: c.target.y, id: unit.id, sfx: 'battle.ON_CUSTOM_TRIGGER.fire_ep_break' });
+            elementHit(battle, unit, c.target, unit.s.atk * num(t0.ep_damage_scale), 'blazeMelt', 'burn', { tags: ['element', 'blazeMelt', 'noHitFx'] });
             // 绝处重燃: "倒地期间…无法被治疗" — the meltdown heal does not reach her while downed
             if (!unit.mem.downed) battle.heal(unit, unit, unit.s.maxHp * num(t0.hp_ratio), { self: true });
-            battle.fx('meltdown', { x: c.target.x, y: c.target.y, id: c.target.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no fx: the game's 熔点引爆 (buff_template_holder
+            // blaze2_t_1) has no effect of its own — the burn burst's state shows on the enemy; the generic blast is gone
           }, { owner: unit });
         } },
         { install(battle, unit) { // 绝处重燃
@@ -124,19 +138,37 @@ export default {
             if (unit.skill?.active) unit.skill.end('downed');
             battle.releaseBlocked(unit);
             const dep = unit.deploySeq;
+            // (fx only: the keys of this down's official effects, one pair per down)
+            const fxDown = `blaze2:down:${unit.id}:${unit.mem.downFxSeq = (unit.mem.downFxSeq ?? 0) + 1}`, fxShield = `${fxDown}:shield`;
+            let shieldFx = true;
             battle.addBuff(unit, {
               key: 'blaze2:downed', visible: true, shield: num(t1.dynamic), interval: 0.2,
               flags: { disarm: true, noHeal: true },
               mods: mods({ hpRegenRatio: num(t1.hp_recovery_per_sec_by_max_hp_ratio), blockCnt: -99 }),
               onTick: ({ unit: u, buff }) => {
+                // [CUSTOM] (fx only) the game ends the shield's effect (blaze2_t_2[reborn_state][vfx1]) once the shield is spent
+                if (shieldFx && !(buff.shield > 0)) { shieldFx = false; battle.fx('ofx', { x: u.x, y: u.y, id: u.id, key: fxShield, stop: true }); }
                 if (u.deploySeq !== dep || u.hp < u.s.maxHp - 1e-6) return;
                 battle.removeBuff(u, buff);
                 u.mem.downed = false;
                 for (const e of battle.foesInRadius(u.x, u.y, NEARBY_RADIUS)) if (e.alive) battle.applyStatus(e, 'stun', { duration: num(t1.stun), source: u });
-                battle.fx('revive', { x: u.x, y: u.y, id: u.id, r: NEARBY_RADIUS });
+                // [CUSTOM] `form: null`: the client plays her Revive_End and stands again (render/units.js FORMS)
+                // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx` (the fx stays for the form): the down effects
+                // end, and her CauseStun ability plays its effect blaze2_revive_end_start (charpack char_1040_blaze2
+                // CauseStun._effects) — the stuns show the game's buff_stun
+                battle.fx('ofx', { x: u.x, y: u.y, id: u.id, key: fxDown, stop: true });
+                if (shieldFx) battle.fx('ofx', { x: u.x, y: u.y, id: u.id, key: fxShield, stop: true });
+                battle.fx('ofx', { x: u.x, y: u.y, id: u.id, name: 'blaze2_revive_end_start' });
+                battle.fx('revive', { x: u.x, y: u.y, id: u.id, r: NEARBY_RADIUS, form: null, nofx: true });
               },
             });
-            battle.fx('downed', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] `form: 'revive'`: the client plays her Revive_Begin, then Revive_Idle while she is down
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx` (the fx stays for the form): the game's down
+            // state shows blaze2_revive_buff (buff_template_holder blaze2_t_2 → blaze2_t_2[reborn_state]) and, while its
+            // shield holds, blaze2_revive_buff_03 ([reborn_state][vfx1], finished as the shield runs out)
+            battle.fx('downed', { x: unit.x, y: unit.y, id: unit.id, form: 'revive', nofx: true });
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'blaze2_revive_buff', key: fxDown });
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'blaze2_revive_buff_03', key: fxShield });
           }, { owner: unit, priority: -50 });
         } },
       ],
@@ -145,13 +177,15 @@ export default {
         burstSpUp(battle, unit, 'blaze2:module', num(tm.sp_recovery_per_sec));
         if (sid === 'skchr_blaze2_2') whileOn(battle, unit, AURA_IV, () => burnTiles(battle, unit));
         if (sid && sid !== 'skchr_blaze2_3') return;
-        // S3: each hit of her skill attack (main and splash) on an enemy in a burn burst deals the bonus first (PRTS 备注).
+        // S3: each hit of her skill attack (main and splash) on an enemy in a burn burst deals the bonus first (PRTS 备注);
+        // a splash victim's bonus stays splash damage (the client draws the attack's falling flare on the main target only).
         // Gated on the attack's own isSkill (captured when the bolt was fired), not on the live skill: her bolts land after
         // the last bullet's end('ammo') / an early end (downed), and those still carry it. Only S3 runs here (sid gate).
         battle.on('hit', (c) => {
           const d = c.dmg, t = c.target;
           if (c.source !== unit || !d.isAttack || !d.isSkill || d.cancel) return;
-          if (t.side === 'enemy' && t.alive && t.findBuff('burnBurst')) elementHit(battle, unit, t, unit.s.atk * num(bb['attack@atk_scale']), 'blazeBurn', 'burn');
+          // ([CUSTOM 2026-12-06] 'noHitFx': blaze2_s_3[additional_damage] has no hit effect — her flare's own hit is the attack's)
+          if (t.side === 'enemy' && t.alive && t.findBuff('burnBurst')) elementHit(battle, unit, t, unit.s.atk * num(bb['attack@atk_scale']), 'blazeBurn', 'burn', { tags: ['element', 'blazeBurn', 'noHitFx'], ...(d.isSplash ? { isSplash: true } : {}) });
         }, { owner: unit });
         const maxAmmo = num(bb['attack@trigger_time'], 18);
         battle.on('elementBurst', (c) => { // S3: burn bursts refill ammo, up to the skill's ammo

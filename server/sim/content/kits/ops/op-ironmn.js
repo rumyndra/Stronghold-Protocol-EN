@@ -77,6 +77,7 @@ import { num, talentBb, talentGrid, traitBb, skillRec, up, giveSp } from '../sha
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 import { frontOf } from '../../../dir.js';
+import { hypot } from '../../../detmath.js';
 
 const S1 = 'skchr_ironmn_1';
 const S2 = 'skchr_ironmn_2';
@@ -176,7 +177,10 @@ export function deviceReturn(battle, dev, owner, { onLeave = null, costOf = null
         if (ps && ps.dp + 1e-9 >= cost && battle.redeploy(dev, { free: true })) {
           ps.dp = Math.max(0, ps.dp - cost);
           st.stock--;
-          battle.fx('summon', { x: dev.x, y: dev.y, id: dev.id, src: owner.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: a device's own birth effect plays (bindings
+          // chars.token_10027_ironmn_pile1 / _pile2 .birth token_ironmn_pile1_birth_01 / token_ironmn_pile2_birth_01); the
+          // 铁钳号 (pile3) has none in the game's bindings
+          battle.fx('summon', { x: dev.x, y: dev.y, id: dev.id, src: owner.id, nofx: true });
           if (onBack) onBack(dev);
           return;
         }
@@ -217,6 +221,22 @@ export default {
       const keys = () => absoluteRangeKeys(grid, dev.tileR, dev.tileC, dev.dir, 0);
       const s1On = () => up(owner) && !!owner.skill?.active && owner.skill.id === S1;
       const s2On = () => up(owner) && !!owner.skill?.active && owner.skill.id === S2;
+      // [CUSTOM 2026-12-04] (owner: "If you found a rule that didn't read before, apply to all" — the 浊心斯卡蒂 audit's
+      // mode looks) a platform's look follows its skill mode as the game switches it (skchr_ironmn_1 / 2: the devices to
+      // their skill mode while the skill runs): mode S1 / S2 of its battle prefab (token_ironmn_pile1_skill_01_buff_02 /
+      // pile2 …_02_buff_02) instead of its Default one (…_buff_01) — sent as the unit's `form` (render/units.js FORMS,
+      // ofx battle.js _formMode); until then both looks were always on
+      const modeLook = (battle, form, on) => {
+        let cur = null;
+        battle.on('tick', () => {
+          const want = dev.alive && dev.deployed && on() ? form : null;
+          if (want === cur) return;
+          cur = want;
+          dev.form = want;
+          battle.fx('teleport', { x: dev.x, y: dev.y, id: dev.id, form: want, nofx: true });
+        }, { owner: dev });
+        battle.on('deploy', (ctx) => { if (ctx.unit === dev) cur = null; }, { owner: dev });
+      };
       const common = (battle) => {
         battle.addBuff(dev, { key: 'ironmn:device', flags: { untargetable: true, noHeal: true, ...(dev.defId === CRAB ? { isolated: true, noDisplace: true } : { invulnerable: true }) }, persist: true, allowDead: true });
         if (aspd) {
@@ -236,6 +256,7 @@ export default {
           talents: [],
           install(battle) {
             common(battle);
+            modeLook(battle, 'S1', s1On);
             // 支援火力: ATK +atk on the operators of its 1-1 (×talent_scale while 白铁's S1 runs)
             deviceAura(battle, dev, { key: `ironmn:pile1:${dev.id}`, select: () => opsOn(battle, dev, keys()),
               sig: () => (s1On() ? 1 : 0), mods: () => ({ atkPct: atk * (s1On() ? scale : 1) }) });
@@ -253,6 +274,7 @@ export default {
           talents: [],
           install(battle) {
             common(battle);
+            modeLook(battle, 'S2', s2On);
             const m = { mode: null, next: new Map(), bleedAt: Infinity };
             battle.on('deploy', (ctx) => { if (ctx.unit === dev) { m.mode = null; m.next.clear(); } }, { owner: dev });
             battle.on('tick', () => {
@@ -296,6 +318,14 @@ export default {
             const target = list[0] ?? null;
             if (loss > 0) battle.loseHp(unit, unit.s.maxHp * loss, { source: unit, tags: ['device'] });
             if (!target || !(atk > 0)) return;
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the 铁钳号's shot is the game's own: its
+            // token_ironmn_pile3_skill_03_start (_up / _down by its facing; doc token_ironmn) and the projectile
+            // projectile_chr_ironmn_pile3 (_proj.json: trail token_ironmn_pile3_skill_03_trail; its endTplFx
+            // token_ironmn_pile3_skill_03_hit, played where it lands below) — the sim's own flight is not drawn
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id,
+              name: { UP: 'token_ironmn_pile3_skill_03_start_up', DOWN: 'token_ironmn_pile3_skill_03_start_down' }[unit.dir] ?? 'token_ironmn_pile3_skill_03_start' });
+            battle.fx('shot', { x: target.x, y: target.y, id: unit.id, proj: 'projectile_chr_ironmn_pile3', to: target.id,
+              t: hypot(target.x - unit.x, target.y - unit.y) / CRAB_SPEED });
             battle.addProjectile({ from: unit, target, speed: CRAB_SPEED, visual: 'bomb', source: unit, hitDead: true,
               onHit: ({ target: t, x, y }) => {
                 if (t && t.alive) battle.dealDamage(unit, t, { amount: atk * atkScale, type: 'phys', isSkill: true, tags: ['summon', 'skill'] });
@@ -306,7 +336,10 @@ export default {
                     battle.dealDamage(unit, e, { amount: atk * atkScale2, type: 'phys', isSkill: true, tags: ['summon', 'skill'] });
                   }
                 }
-                battle.fx('aoe', { x: cx, y: cy, radius: CRAB_SPLASH, id: unit.id, skill: 'ironmn:crab' });
+                // [CUSTOM] (owner's request 2026-11-03: no fallbacks) its endTplFx token_ironmn_pile3_skill_03_hit (a hit-point
+                // effect) on the enemy struck, else where it lands — not the generic blast
+                if (t && t.alive) battle.fx('ofx', { x: cx, y: cy, id: unit.id, on: t.id, name: 'token_ironmn_pile3_skill_03_hit', mount: 'hit' });
+                else battle.fx('ofx', { x: cx, y: cy, id: unit.id, at: 'spot', name: 'token_ironmn_pile3_skill_03_hit' });
               } });
           },
         },

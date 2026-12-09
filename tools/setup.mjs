@@ -34,6 +34,7 @@
 //   --offline        same read-only checks as --check; --no-network is an alias
 //   --no-assets      skip art/audio and optional plugin official-table downloads
 //   --refresh-index  re-download needed official tables (otherwise existing tables are reused)
+//   --retry-assets   [CUSTOM] retry the art files the last download found in no source (skipped on later starts)
 //   --asset-source=M direct (default) or mirror (opt-in; no public-IP lookup)
 //                    SP_ASSET_SOURCE sets the default; SP_GITHUB_PROXY sets the HTTPS prefix (https://gh-proxy.com/)
 //                    An empty SP_GITHUB_PROXY disables the proxy, including in mirror mode.
@@ -231,7 +232,44 @@ export function checkAssets() {
     try { st = fs.statSync(path.join(pub, ...u.split('/').filter(Boolean).map(decodeURIComponent))); } catch { /* missing */ }
     if (!st || !st.isFile() || !st.size) missing.push(u);
   }
-  return { ok: present && missing.length === 0 && urls.length > 0, present, manifest: true, total: urls.length, missing: missing.length, sample: missing.slice(0, 5), bytes: Number(m.stats?.bytes) || 0 };
+  return { ok: present && missing.length === 0 && urls.length > 0, present, manifest: true, total: urls.length, missing: missing.length, sample: missing.slice(0, 5), bytes: Number(m.stats?.bytes) || 0,
+    list: missing, hash: typeof m.hash === 'string' ? m.hash : null };
+}
+
+/**
+ * [CUSTOM] (user report 2026-10-30: every start re-ran the art download for minutes, printing the same 395 misses)
+ * The files of this manifest the last download could not get from any source — the official-client-only models
+ * (spineLocal), voice lines the mirror lacks … Recorded per manifest hash in .cache/assets-unavailable.json after a
+ * run; a start whose missing files are all among them skips the download (a warning row, not a retry), until the
+ * manifest changes, UNAVAILABLE_RETRY_DAYS pass, or `--retry-assets` is given.
+ */
+export const UNAVAILABLE_FILE = path.join(ROOT, '.cache', 'assets-unavailable.json');
+export const UNAVAILABLE_RETRY_DAYS = 7;
+export function knownUnavailable(assets, now = Date.now(), file = UNAVAILABLE_FILE) {
+  if (!assets || assets.ok || !assets.present || !Array.isArray(assets.list) || !assets.list.length) return false;
+  let rec = readJson(file);
+  if (!rec && file === UNAVAILABLE_FILE) {
+    // no record yet (the first start of this build): the last download's report stands in when it ran on this very
+    // manifest and got nothing new — then its leftovers are these files, recorded for the next starts
+    const rep = path.join(ROOT, '.cache', 'assets-report.json'), man = path.join(ROOT, 'data', 'assets.json');
+    const r = readJson(rep);
+    let newer = false;
+    try { newer = fs.statSync(rep).mtimeMs > fs.statSync(man).mtimeMs; } catch { newer = false; }
+    if (r && newer && Number(r.downloadedBytes) === 0 && Number(r.totals?.ok) === 0 && Number(r.totals?.miss) > 0) {
+      recordUnavailable(assets, now, file);
+      rec = readJson(file);
+    }
+  }
+  if (!rec || rec.hash !== assets.hash || !Array.isArray(rec.missing)) return false;
+  if (!(now - Number(rec.at) < UNAVAILABLE_RETRY_DAYS * 86400000)) return false;
+  const known = new Set(rec.missing);
+  return assets.list.every((u) => known.has(u));
+}
+export function recordUnavailable(assets, now = Date.now(), file = UNAVAILABLE_FILE) {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ hash: assets?.hash ?? null, at: now, missing: assets?.list || [] }));
+  } catch { /* a cache only */ }
 }
 
 /**
@@ -868,6 +906,7 @@ function parseArgs(argv) {
     if (a === '--check') o.check = true;
     else if (a === '--offline' || a === '--no-network') { o.offline = true; o.check = true; }
     else if (a === '--refresh-index') o.refresh = true;
+    else if (a === '--retry-assets') o.retryAssets = true;   // [CUSTOM] retry files the last download found nowhere
     else if (a === '--no-assets') o.assets = false;
     else if (a === '--asset-source') o.source = argv[++i];
     else if (a.startsWith('--asset-source=')) o.source = a.slice('--asset-source='.length);
@@ -951,12 +990,16 @@ async function main() {
   // 5. assets
   let assets = checkAssets();
   if (!opts.assets) add(assets.ok ? 'ok' : 'skip', '美术/音频 public/assets', assets.ok ? `${assets.total} 个文件` : '已跳过（--no-assets）');
-  else if (!assets.ok && deps.ok && !opts.check) {
+  else if (!assets.ok && deps.ok && !opts.check && !opts.retryAssets && knownUnavailable(assets)) {
+    // [CUSTOM] the same files the last download found nowhere: no retry on every start (row below says how many)
+    log(c.dim(`  ${assets.missing} 个素材文件上次下载时在所有来源都不存在，本次跳过下载（node tools/setup.mjs --retry-assets 可强制重试）`));
+  } else if (!assets.ok && deps.ok && !opts.check) {
     const what = !assets.present ? `首次下载约 ${assets.bytes ? mb(assets.bytes) : ART_DOWNLOAD_FALLBACK}，可随时中断，重新运行会续传`
       : `补全缺失的 ${assets.missing} 个文件`;
     log(`\n${c.cyan('▶')} 下载美术与音频素材（${what}）…`);
     const r = run(process.execPath, [path.join(ROOT, 'tools', 'fetch-assets.mjs'), `--asset-source=${opts.source}`]);
     assets = checkAssets();
+    if (!assets.ok && assets.present) recordUnavailable(assets);   // [CUSTOM] what no source had: not retried next start
     if (!r.ok && !assets.ok) log(c.warn('  素材下载未完成（网络问题？）。游戏仍可运行（使用占位图），稍后重新运行 setup 即可续传。'));
   }
   if (opts.assets) {

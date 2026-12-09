@@ -93,7 +93,7 @@ describe('the key map: sanitising (the settings store, localStorage sp.pref.sett
     // an invalid entry whose default another action now holds is a conflict too
     assert.deepEqual(sanitizeHotkeys({ refresh: 'KeyF', freeze: 'nonsense' }), { ...DEFAULT_HOTKEYS });
     assert.deepEqual(sanitizeSettings({ quality: 'low', keys: { ready: 'KeyR' } }).keys, { ...DEFAULT_HOTKEYS });
-    assert.equal(sanitizeSettings({ quality: 'low', keys: { ready: 'KeyR' } }).quality, 'low', 'the other settings are kept');
+    assert.equal(sanitizeSettings({ quality: 'low', keys: { ready: 'KeyR' } }).powerSaver, true, 'the other settings are kept');
   });
 });
 
@@ -357,32 +357,36 @@ describe('every handler and key hint reads the map', () => {
     }
   });
 
-  test('the HUD hints follow the settings: hotkeyLabelOf and the ready button after a rebind', async () => {
+  // [CUSTOM 2026-11-26] (owner: "remove all hotkey indicators on screen not needed") the ready button draws no key plate
+  // any more; the key it answers to still follows the settings (aria-keyshortcuts, hotkeyLabelOf for the titles)
+  test('the HUD key labels follow the settings: hotkeyLabelOf and the ready button after a rebind', async () => {
     const { settingsStore, updateSettings, hotkeyLabelOf } = await import('../../public/js/ui/settings.js');
     const { ReadyToggle } = await import('../../public/js/ui/hud.js');
     after(() => updateSettings({ keys: DEFAULT_HOTKEYS }));
-    const kbdOf = (v) => {
+    const find = (v, pred) => {
       const stack = [v];
       while (stack.length) {
         const n = stack.pop();
         if (Array.isArray(n)) { stack.push(...n); continue; }
         if (!n || typeof n !== 'object') continue;
-        if (n.type === 'kbd') return [n.props.children].flat().join('');
+        if (pred(n)) return n;
         stack.push(n.props?.children);
       }
       return null;
     };
+    const keyOf = (v) => find(v, (n) => n.type === 'button')?.props['aria-keyshortcuts'];
     const priv = { ready: false, alive: true, temp: [], funds: 0 };
     assert.deepEqual(HOTKEY_ACTIONS.map(hotkeyLabelOf), ['W', 'R', 'F', 'D', 'Q', 'X', 'Space']);
-    assert.equal(kbdOf(ReadyToggle({ priv, onToggle() {} })), 'Space');
+    assert.equal(find(ReadyToggle({ priv, onToggle() {} }), (n) => n.type === 'kbd'), null, 'no key plate on screen');
+    assert.equal(keyOf(ReadyToggle({ priv, onToggle() {} })), 'Space');
     updateSettings({ keys: rebindHotkey(settingsStore.get().keys, 'ready', 'KeyE').keys });
     updateSettings({ keys: rebindHotkey(settingsStore.get().keys, 'retreat', 'KeyW').keys });
     assert.deepEqual(settingsStore.get().keys, { ...DEFAULT_HOTKEYS, ready: 'KeyE', retreat: 'KeyW', buy: 'KeyQ' });
     assert.equal(hotkeyLabelOf('retreat'), 'W');
-    assert.equal(kbdOf(ReadyToggle({ priv, onToggle() {} })), 'E');
+    assert.equal(keyOf(ReadyToggle({ priv, onToggle() {} })), 'E');
     updateSettings({ keys: { retreat: 'Escape' } });
     assert.equal(hotkeyLabelOf('retreat'), 'Q', 'a bad patch falls back to the defaults');
     updateSettings({ keys: DEFAULT_HOTKEYS });
-    assert.equal(kbdOf(ReadyToggle({ priv, onToggle() {} })), 'Space');
+    assert.equal(keyOf(ReadyToggle({ priv, onToggle() {} })), 'Space');
   });
 });

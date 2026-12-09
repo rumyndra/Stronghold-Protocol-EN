@@ -28,7 +28,7 @@ import { loadData, getData, setData, resetData } from '../server/data.js';
 import { DataSource } from '../server/sim/simdata.js';
 import { KITS, officialKitKey } from '../server/sim/content/index.js';
 import {
-  KIT_CHAR_IDS, KIT_FILES, TIER_KITS, TIER_KIT_KEYS_BY_CHAR, PENDING_KIT_CHARS, PENDING_DIY_KIT_CHARS, GENERIC_KIT_CHARS, KITTED_CHARS,
+  KIT_CHAR_IDS, KIT_FILES, TIER_KITS, TIER_KIT_KEYS_BY_CHAR, PENDING_KIT_CHARS, PENDING_DIY_KIT_CHARS, GENERIC_KIT_CHARS, KITTED_CHARS, UNPICKABLE_CHARS,
 } from '../server/sim/content/kits/index.js';
 import { diyPool, diySlot, diySlotIds, isPrototypePick } from '../shared/diy.js';
 import { checkDiyPicks } from '../shared/protocol.js';
@@ -109,7 +109,8 @@ const SHANG = Object.freeze({
 });
 const EXPECT = Object.freeze({
   data: {
-    kits: { own: 129, tier: 0, op: 0, pending: 0 }, diy: { kitted: 81, generic: 6, pending: 0 }, standIns: { kitted: 82, generic: 28 },
+    // (diy kitted 81 → 76: the owner's UNPICKABLE_CHARS of 2026-11-03; → 73: three more CN-only, owner's report 2026-11-16)
+    kits: { own: 129, tier: 0, op: 0, pending: 0 }, diy: { kitted: 73, generic: 6, pending: 0 }, standIns: { kitted: 82, generic: 28 },
     items: 54, handlers: 27, battleEffect: 82,
     hammers: ['chess_item_4_09_e', 'chess_item_3_09_e', 'chess_item_3_10_e', 'chess_item_2_03_e'], meta: DEFAULT_META,
     cells: ['chess_item_5_08_e_a'],
@@ -261,6 +262,11 @@ for (const dir of DIRS) {
         assert.ok(def, `${slotId} ${charId}: a legal pick`);
         const key = officialKitKey(def);
         const kept = Object.keys(checkDiyPicks({ [slotId]: pick }, { data, kitted: KITTED_CHARS }).picks).length === 1;
+        if (UNPICKABLE_CHARS.has(charId)) {
+          // the owner's decision of 2026-11-03: taken out of the pool (not in the game client we have)
+          assert.ok(!kitted.has(charId) && !kept, `${slotId} ${charId}: unpickable, dropped by the gate`);
+          continue;
+        }
         if (key) {
           assert.equal(KIT_CHAR_IDS[key] ?? key, charId, `${slotId} ${charId} → ${key}`);
           assert.ok(kitted.has(charId) && kept, `${slotId} ${charId}: kitted, kept by the gate`);

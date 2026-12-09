@@ -108,8 +108,10 @@ test('bond popup: 本局禁用 instead of 未激活, a note, and no misleading m
   assert.ok(![...walk(pop)].some((v) => hasClass(v, 'bpop__sec--now')), 'no current-effect section');
   assert.match(text, /盟约效果/);
   const plain = textOf(BondPopup({ bondId: 'arcaneShip', entry: null, priv: { board: [], hand: [] }, onClose() {} }));
-  assert.match(plain, /未激活/);
-  assert.match(plain, /在场/);
+  // ([CUSTOM] 2026-11-20) the owner had the 已激活 / 未激活 · N 阶 words removed from the popup
+  assert.doesNotMatch(plain, /未激活|已激活/);
+  // ([CUSTOM 2026-11-21] the 在场 count is the game's pill — the figure icon and N/M — at the top right)
+  assert.ok([...walk(BondPopup({ bondId: 'arcaneShip', entry: null, priv: { board: [], hand: [] }, onClose() {} }))].some((v) => hasClass(v, 'bpop__cnt')));
   assert.match(plain, /当前效果/, 'an enabled bond keeps its current-effect block');
 });
 

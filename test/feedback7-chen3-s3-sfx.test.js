@@ -82,7 +82,8 @@ test('every manifest hits entry is a mode impact: a skill-mode file, or the mode
       // The slot is not the filename letter. A plain `_n` impact is the mode's own sound only when the unit's normal
       // impact is a different file (宴's S2 `p_imp_darksword_n` beside her normal `p_imp_sword_n`); a mode that
       // merely replays the normal impact carries no entry at all.
-      const own = skillModeLetter(url) !== null || (typeof u?.hit === 'string' && u.hit !== url);
+      // ([CUSTOM] owner's report 2026-11-17) or the skill's own ability bank (battle.ON_ABILITY_HIT.skchr_*: 流星 S2)
+      const own = skillModeLetter(url) !== null || (typeof u?.hit === 'string' && u.hit !== url) || /\.ON_ABILITY_[A-Z]+\.sk/.test(String(u?.hitPools?.[i]));
       assert.ok(own, `${id}: hits[${i}] is the unit's normal impact, not a mode sound (${url})`);
     }
   }

@@ -5,6 +5,7 @@
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
 import { buildDeployMap } from '../board.js';
+import { getBotStrategy } from '../botStrategies.js';
 
 export class MatchInfra {
   /** Run a callback with error isolation, then flush the views. */
@@ -89,6 +90,22 @@ export class MatchInfra {
   nextUid() { return ++this.uidSeq; }
 
   alivePlayers() { return this.order.filter((p) => p.alive); }
+
+  /**
+   * [CUSTOM 2026-12-03] (owner: "I want different bot styles") The strategy that plays `ps`: its seat's own
+   * (ps.botStrategyId: an AI seat's lobby choice), else the match's (this.bot). An unknown id plays the match's.
+   */
+  botOf(ps) {
+    const id = ps?.botStrategyId;
+    if (!id) return this.bot;
+    const memo = this._botById || (this._botById = new Map());
+    if (!memo.has(id)) {
+      let s = this.bot;
+      try { s = getBotStrategy(id); } catch (e) { this.reportError?.(`bot strategy ${id}`, e); }
+      memo.set(id, s);
+    }
+    return memo.get(id);
+  }
 
   /** Whether any chess of a bond is in this match's pool (a 驰援 card of a fully banned bond is never offered). */
   bondInPool(bondId) {

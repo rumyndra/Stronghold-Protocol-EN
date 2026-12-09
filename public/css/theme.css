@@ -71,6 +71,7 @@
   --tier-4: #34b8d8;
   --tier-5: #f8bf00;
   --tier-6: #f88000;
+  --elite-item: #ff4fd8;   /* [CUSTOM 2026-12-01] an elite (进阶) item's border (render/style.js ELITE_ITEM_COLOR) */
 
   /* shop level tag colours (shopLevelDisplayDataDict) */
   --lv-1: #434343;
@@ -143,6 +144,8 @@ html {
    outgrew boxes that shrank, so those steps keep 100 %. 小 has no floor and follows the layout, which keeps
    every label in its box (body text ≈ 5.4 CSS px at 75 % on a phone; DESIGN §35.43, [ASSUMED]). */
 :root { --t: 1rem; }
+/* ([CUSTOM 2026-12-06] the dialog offers 小 / 中 / 大 = sm / lg / xl: the former 中, "md", is no longer set — ui/gameLogic/settings.js TEXT_SIZES;
+   the names 中 / 大 / 特大 in the notes around here are the old ones, md / lg / xl) */
 :root[data-text="md"] { --t: max(1rem, 64px); }
 :root[data-text="lg"] { --t: max(calc(1rem * 1.15), 76px); }
 :root[data-text="xl"] { --t: max(calc(1rem * 1.3), 88px); }
@@ -382,7 +385,6 @@ h1, h2, h3, h4, p { margin: 0; }
   border-radius: 2px;
 }
 .rotate-hint__title { font-size: 20px; font-weight: 700; color: var(--text-hi); }
-.rotate-hint__micro { font-family: var(--font-display); font-size: 11px; letter-spacing: .3em; color: var(--mint-700); }
 @keyframes rotate-phone {
   0%, 20% { transform: rotate(0deg); }
   50%, 75% { transform: rotate(-90deg); }

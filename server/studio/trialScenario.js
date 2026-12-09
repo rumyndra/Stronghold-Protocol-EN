@@ -56,5 +56,5 @@ export async function trialScenario(request, data, operator, opponent) {
   }
   return { spec: buildBattleSpec({ fieldId: 'studio-trial', seed: request.seed || 1, kind: 'normal', modeId: 'mode_single_normal', round: 1,
     stageId, timeLimit: seconds, players: [{ playerId: 'studio', seat: 0, side: 'L', colOffset: 0, units, bonds: {} }],
-    routes, spawns, enemyOverrides: overrides, flags: { dpInit: 99, dpMax: 99 } }), stage, cap: seconds, duel: scenario === 'duel' };
+    routes, spawns, enemyOverrides: overrides, flags: { dpInit: 99, dpMax: 99, deployInterval: 0 } }), stage, cap: seconds, duel: scenario === 'duel' };
 }

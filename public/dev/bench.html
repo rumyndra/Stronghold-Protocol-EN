@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Test bench</title>
+  <link rel="stylesheet" href="/fonts/fonts.css" />
+  <link rel="stylesheet" href="/css/theme.css" />
+  <script type="importmap">
+    { "imports": { "preact": "/vendor/preact.module.js", "preact/hooks": "/vendor/hooks.module.js", "htm": "/vendor/htm.module.js" } }
+  </script>
+  <script src="/vendor/pixi.min.js"></script>
+  <script src="/vendor/pixi-spine.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0a0e0d; color: #dfe7e4; font: 13px/1.35 system-ui, sans-serif; overflow: hidden; }
+    #field { position: fixed; inset: 0; transition: left 0.2s; }
+    @media (min-width: 900px) { body:not(.full) #field { left: 320px; } }
+    #panel { position: fixed; top: 0; left: 0; bottom: 0; width: min(320px, 86vw); background: rgba(12, 16, 15, 0.93);
+      border-right: 1px solid #263330; overflow-y: auto; padding: 8px 10px 40px; box-sizing: border-box; z-index: 10;
+      transition: transform 0.2s; }
+    #panel.hidden { transform: translateX(-100%); }
+    #toggle { position: fixed; top: 6px; left: min(326px, calc(86vw + 6px)); z-index: 11; transition: left 0.2s; }
+    #panel.hidden + #toggle { left: 6px; }
+    h2 { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #4ed8af; margin: 12px 0 6px; }
+    label { display: block; margin: 4px 0 2px; color: #9fb3ad; font-size: 12px; }
+    input, select, button { font: inherit; color: inherit; background: #17201e; border: 1px solid #2c3b37; border-radius: 6px;
+      padding: 6px 8px; box-sizing: border-box; }
+    input, select { width: 100%; }
+    button { cursor: pointer; background: #1f2d29; min-height: 34px; }
+    button:hover { background: #26392f; }
+    button.primary { background: #1d5a47; border-color: #2d7e64; }
+    .row { display: flex; gap: 6px; align-items: end; }
+    .row > * { flex: 1; min-width: 0; }
+    .list { margin: 6px 0; display: flex; flex-direction: column; gap: 4px; }
+    .item { display: flex; gap: 6px; align-items: center; background: #141c1a; border: 1px solid #22302c; border-radius: 6px; padding: 4px 6px; }
+    .item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item button { min-height: 26px; padding: 2px 8px; flex: none; }
+    .item select.skinpick { flex: 0 1 9em; min-width: 0; max-width: 45%; min-height: 26px; }   /* [CUSTOM 2026-12-01] the operator's outfit */
+    .checks label { display: flex; gap: 8px; align-items: center; color: #dfe7e4; font-size: 13px; margin: 6px 0; }
+    .checks input { width: auto; }
+    .combo { position: relative; }
+    .drop { position: absolute; left: 0; right: 0; top: calc(100% + 2px); max-height: 46vh; overflow-y: auto; z-index: 20;
+      background: #121917; border: 1px solid #2c3b37; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+    .drop div { padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #1c2623; }
+    .drop div:last-child { border-bottom: 0; }
+    .drop div:hover, .drop div.act { background: #1d5a47; }
+    .drop small { color: #8aa29b; margin-left: 6px; }
+    .drop .none { color: #8aa29b; cursor: default; }
+    .drop .none:hover { background: none; }
+    #status { color: #9fb3ad; font-size: 12px; margin-top: 8px; white-space: pre-wrap; }
+    #inspectCard { position: fixed; top: 8px; right: 8px; z-index: 11; max-width: min(380px, calc(100vw - 16px)); white-space: pre-wrap;
+      background: rgba(12, 16, 15, 0.92); border: 1px solid #2c3b37; border-radius: 6px; padding: 8px 10px; font-size: 12px; cursor: pointer; }
+    #bar { position: fixed; right: 8px; bottom: 8px; z-index: 11; display: flex; gap: 6px; flex-wrap: wrap; justify-content: end; }
+    #bar button { min-width: 44px; }
+    #bar button.on { background: #1d5a47; border-color: #2d7e64; }
+  </style>
+</head>
+<body>
+  <div id="field"></div>
+  <div id="panel">
+    <h2>Operators</h2>
+    <label>Operator</label>
+    <div class="combo"><input id="op" placeholder="Search operators…" autocomplete="off" /><div id="ops" class="drop" hidden></div></div>
+    <div class="row">
+      <div><label>Skill</label><select id="skill"></select></div>
+      <div><label>Elite</label><select id="elite"><option value="0">No</option><option value="1">Yes</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>Row</label><select id="row"></select></div>
+      <div><label>Col</label><select id="col"></select></div>
+      <div><label>Facing</label><select id="dir"><option>RIGHT</option><option>LEFT</option><option>UP</option><option>DOWN</option></select></div>
+    </div>
+    <div class="row" style="margin-top:6px"><button id="addOp" class="primary">Add operator</button></div>
+    <label>Summon (placed on the tile above)</label>
+    <div class="row"><div><select id="summon"></select></div><div style="flex:none"><button id="addSummon">Place summon</button></div></div>
+    <div id="opList" class="list"></div>
+
+    <h2>Enemies</h2>
+    <label>Enemy</label>
+    <div class="combo"><input id="en" placeholder="Search enemies…" autocomplete="off" /><div id="ens" class="drop" hidden></div></div>
+    <div class="row">
+      <div><label>Count</label><input id="count" type="number" min="1" max="999" value="20" /></div>
+      <div><label>Every (s)</label><input id="interval" type="number" min="0.5" max="60" step="0.5" value="4" /></div>
+    </div>
+    <div class="row" style="margin-top:6px"><button id="addEn" class="primary">Add enemy</button></div>
+    <div id="enList" class="list"></div>
+
+    <h2>Alliances</h2>
+    <div class="checks"><label><input type="checkbox" id="autoBonds" checked /> Alliances the operators reach</label></div>
+    <label>Add an Alliance</label>
+    <div class="combo"><input id="bond" placeholder="Search Alliances…" autocomplete="off" /><div id="bondDrop" class="drop" hidden></div></div>
+    <div class="row">
+      <div><label>Tier</label><select id="bondTier"></select></div>
+      <div><label>Layers</label><input id="bondLayers" type="number" min="0" max="999" value="0" /></div>
+    </div>
+    <div class="row" style="margin-top:6px"><button id="addBond" class="primary">Add Alliance</button></div>
+    <div id="bondList" class="list"></div>
+
+    <h2>Options</h2>
+    <div class="checks">
+      <label><input type="checkbox" id="noAtk" checked /> Enemies deal no damage</label>
+      <label><input type="checkbox" id="tanky" /> Enemies are unkillable</label>
+      <label><input type="checkbox" id="ofx" checked /> Official effects</label>
+      <label><input type="checkbox" id="sound" checked /> Sound</label>
+      <label><input type="checkbox" id="inspect" checked /> Click an operator to inspect (range + stats)</label>
+    </div>
+    <div class="row" style="margin-top:6px"><button id="start" class="primary">Start / restart</button></div>
+    <div id="status">Loading…</div>
+  </div>
+  <button id="toggle">☰</button>
+  <div id="inspectCard" hidden title="Click to close"></div>
+  <div id="bar">
+    <button id="pause">Pause</button>
+    <button data-speed="0.25">¼×</button>
+    <button data-speed="0.5">½×</button>
+    <button data-speed="1">1×</button>
+    <button data-speed="2" class="on">2×</button>
+    <button id="sp">Fill SP</button>
+  </div>
+  <script type="module" src="./bench.js"></script>
+</body>
+</html>

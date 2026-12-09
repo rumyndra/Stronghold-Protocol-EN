@@ -10,6 +10,7 @@ import {
 import { powi } from '../../../detmath.js';
 import { champagneHold, CHAMPAGNE_TRIGGER } from '../../tokens.js';
 import { canTargetEnemy } from '../../../targeting.js';
+import { ALLY_ATTACK_CLIPS } from '../../../../../shared/allyAttackClips.js';
 
 /**
  * 琳琅诗怀雅 S2 “见面礼”'s placement range: range_table "x-6" — her tile and the two tiles beyond it in each of the four
@@ -95,16 +96,24 @@ export default {
      * attack, so with no enemy around she never healed (community report #5 「琳琅诗怀雅1技能不会主动奶身边受伤的干员」). Owner's
      * decision 2026-10-04 (a deliberate deviation, like §21.29's 重装 casts): she heals an injured ally beside her whether
      * she attacks or not. Same target (the lowest HP ratio below 70 % of the 3×3 around her, no 禁疗 / 孤立 unit, no
-     * device), coin and heal_scale × ATK. Cadence [ASSUMED]: at most one heal per attack cycle (her attack interval, ASPD
-     * included) — while she attacks, on the attack as before; when her last attack attempt found no target, on her own
-     * timer (the 'tick' hook runs after the attacks, so an attack due in the same tick takes it).
+     * device), coin and heal_scale × ATK.
+     * [CUSTOM 2026-12-05] (owner: "what about s1 timings") cadence, from the client charpack (char_1033_swire2, mode S1): her
+     * attack is a priority composite like S2's — first HealAlly (animation Skill_1, FROM_ATTACK_SPEED) whose two triggers
+     * must BOTH hold (an injured ally of x-4 and her coin buff), else her Attack. So a heal is one of her attacks, in
+     * place of a shot (not on top of one): it starts when her attack is ready, takes her attack's whole cooldown, and its
+     * clip Skill_1 (1 s, OnAttack 0.2 s, prefab limits [0.1, -1]: fitted to the interval) heals 0.2 × interval after the
+     * start (fx 'coinHeal' plays the clip, 'coin' the heal). The composite needs no enemy, which is also why she heals with
+     * none around (the owner's decision above). The target is chosen at the start; gone or healed past 70 % meanwhile,
+     * the heal picks again at the strike, or (none left) keeps the coin. Until now the heal rode on an attack — the
+     * shot and the heal together, at once — or ran on its own timer.
      * 「周围八格」 includes herself: the client charpack (char_1033_swire2, mode S1, ability HealAlly) selects with range
      * x-4 — the 3×3 with her own tile — ally side, `_excludeOwner` 0, max HP ratio 0.7, one target. Until 0.2.0 she was
      * left out and never healed herself (community report of 2026-10-06 「琳琅诗怀雅不会治疗自己」).
      */
+    const healClip = ALLY_ATTACK_CLIPS.char_1033_swire2?.s?.['0'];
+    const healAt = healClip && healClip[0] > 0 ? healClip[1] / healClip[0] : 0.2;
     const installS1 = (battle, unit) => {
       const hs = num(bb['attack@heal_scale'], num(bb.heal_scale, 0));
-      let nextAt = -Infinity;
       const healTarget = () => {
         let best = null;
         for (const a of battle.allyUnits) {
@@ -116,17 +125,35 @@ export default {
         }
         return best;
       };
-      const tryHeal = () => {
-        if (!alive(unit) || (unit.mem.coins ?? 0) < coinCost || !(hs > 0) || battle.time < nextAt - 1e-9) return;
-        const best = healTarget();
+      // (the injured ally she would heal now, or null — also canAttack's test: a heal due takes her attack's turn)
+      const s1Target = () => (alive(unit) && (unit.mem.coins ?? 0) >= coinCost && hs > 0 ? healTarget() : null);
+      unit.mem.swireHealDue = s1Target;
+      battle.on('tick', () => {
+        const h = unit.mem.swireHeal;
+        if (h) {
+          // a stun / disarm / leaving the field drops the heal: the coin stays
+          if (!alive(unit) || !unit.canAct || unit.s.flags.disarm) { unit.mem.swireHeal = null; return; }
+          if (battle.time < h.at - 1e-9) return;
+          unit.mem.swireHeal = null;
+          if ((unit.mem.coins ?? 0) < coinCost) return;
+          const keep = h.target && alive(h.target) && h.target.hpRatio < healRatio && !h.target.hidden
+            && Math.max(Math.abs(h.target.tileR - unit.tileR), Math.abs(h.target.tileC - unit.tileC)) <= 1;
+          const best = keep ? h.target : healTarget();
+          if (!best) return;
+          unit.mem.coins -= coinCost;
+          // (the coin fx first: the client draws the heal ability's own hit with it, then the heal's number alone)
+          fx(battle, 'coin', unit, { n: unit.mem.coins, heal: best.id, skill: 'swire2_1' });
+          battle.heal(unit, best, unit.s.atk * hs);
+          return;
+        }
+        if (!unit.deployed || !unit.canAct || unit.atkCd > 1e-9 || unit.s.flags.disarm) return;
+        const best = s1Target();
         if (!best) return;
-        unit.mem.coins -= coinCost;
-        nextAt = battle.time + unit.s.interval;
-        battle.heal(unit, best, unit.s.atk * hs);
-        fx(battle, 'coin', unit, { n: unit.mem.coins, heal: best.id, skill: 'swire2_1' });
-      };
-      battle.on('attack', (ctx) => { if (ctx.attacker === unit) tryHeal(); }, { owner: unit, priority: -10 });
-      battle.on('tick', () => { if (unit.deployed && unit.canAct && !unit.trait?.hadTarget) tryHeal(); }, { owner: unit });
+        const iv = unit.s.interval;
+        unit.atkCd = Math.max(unit.atkCd, iv);   // the heal is her attack's turn: its whole cooldown
+        unit.mem.swireHeal = { target: best, at: battle.time + healAt * iv };
+        fx(battle, 'coinHeal', unit, { target: best.id, interval: iv, wind: healAt * iv });
+      }, { owner: unit });
     };
     /**
      * “见面礼” — 「消耗一枚金币在范围内一个可放置且可通行的地面放置香槟炸弹」. The client charpack (char_1033_swire2, mode S2)
@@ -139,10 +166,15 @@ export default {
      * standing on a free tile of x-6, in her attack's target order (blocked first, …, nearest the goal) — the first one's
      * tile; with none, a random free tile of x-6. A free tile: inside the field, nobody on it, no knocked-out operator's
      * tile (freeTile; an enemy on it does not count), walkable ground a melee unit may stand on (groundTile).
-     * [ASSUMED] timing: the throw is instant and costs her attack one tick (PRTS 备注 「每次放置香槟时若正在攻击敌人，会短暂
-     * 延长攻击抬手间隔」 — the composite clears its cooldown when the throw ends; the length of the Skill_2 animation is in
-     * no table): `canAttack` holds her attack back while a throw is due and the 'tick' hook (after the attacks) throws
-     * when her attack is ready. Until 0.2.0 every attack also dropped a bomb on her 1-1 range, at random.
+     * [CUSTOM 2026-12-05] (owner: "swire the elegant wit shouldn't be able to rapid fire s2, find timing and animation")
+     * timing: a throw is one of her attacks (the composite is her attack ability): it starts when her attack is ready,
+     * takes her attack's whole cooldown (`atkCd` = her attack interval), and its clip Skill_2 (1 s, the SpawnToken at its
+     * OnAttack 0.333 s; prefab limits [0.1, -1], so fitted to the interval like her Attack — shared/allyAttackClips.js
+     * s['1']) puts the bomb down 0.333 × interval after the start (fx 'bombThrow' plays the clip, 'summon' the bomb). Until
+     * then a throw took no cooldown at all: with coins and free tiles she threw one every tick. The tile is chosen at the
+     * start; taken meanwhile, the throw picks again at the strike, or (none left) puts nothing down and keeps the coin.
+     * `canAttack` holds her normal attack back while a throw is due. Until 0.2.0 every attack also dropped a bomb on her
+     * 1-1 range, at random.
      */
     const bombTiles = (battle, unit) => {
       const out = [];
@@ -155,24 +187,44 @@ export default {
     // (`bombHold`: a refused spawn — a tile freeTile let through — never holds her attack back for longer than one cycle)
     const hasCoin = (battle, unit) => (unit.mem.coins ?? 0) >= coinCost && !(battle.time < (unit.mem.bombHold ?? -1));
     const throwDue = (battle, unit) => hasCoin(battle, unit) && bombTiles(battle, unit).length > 0;
+    // Skill_2's OnAttack as a share of the clip (fitted to her interval): the bomb lands that far into the throw
+    const clip = ALLY_ATTACK_CLIPS.char_1033_swire2?.s?.['1'];
+    const strikeAt = clip && clip[0] > 0 ? clip[1] / clip[0] : 0.333;
     const installS2 = (battle, unit) => {
       const switchT = num(battle.tokenDef(tokenId, unit)?.skill?.bb?.duration_switch, 3);
       const ground = { ...unit.profile, canHitFly: false };
+      const pickTile = (keys) => {
+        const free = new Set(keys);
+        for (const e of enemiesOn(battle, unit, keys, 0, ground)) {
+          const k = Math.round(e.y) * COLS + Math.round(e.x);
+          if (!e.isFlying && free.has(k)) return k;
+        }
+        return battle.rng.pick(keys);
+      };
       battle.on('tick', () => {
+        const th = unit.mem.swireThrow;
+        if (th) {
+          // a stun / silence of her attack (no action, disarmed) or leaving the field drops the throw: the coin stays
+          if (!alive(unit) || !unit.canAct || unit.s.flags.disarm) { unit.mem.swireThrow = null; return; }
+          if (battle.time < th.at - 1e-9) return;
+          unit.mem.swireThrow = null;
+          if ((unit.mem.coins ?? 0) < coinCost) return;
+          const keys = bombTiles(battle, unit);
+          if (!keys.length) return;
+          const key = keys.includes(th.key) ? th.key : pickTile(keys);
+          const bomb = battle.spawnToken(unit, tokenId, (key / COLS) | 0, key % COLS, { untargetable: true, kit: bombKit(unit, switchT) });
+          if (!bomb) { unit.mem.bombHold = battle.time + unit.s.interval; return; }
+          unit.mem.coins -= coinCost;
+          fx(battle, 'summon', bomb, { src: unit.id, token: tokenId, coins: unit.mem.coins });
+          return;
+        }
         if (!alive(unit) || !unit.canAct || unit.atkCd > 1e-9 || unit.s.flags.disarm || !hasCoin(battle, unit)) return;
         const keys = bombTiles(battle, unit);
         if (!keys.length) return;
-        const free = new Set(keys);
-        let key = null;
-        for (const e of enemiesOn(battle, unit, keys, 0, ground)) {
-          const k = Math.round(e.y) * COLS + Math.round(e.x);
-          if (!e.isFlying && free.has(k)) { key = k; break; }
-        }
-        if (key == null) key = battle.rng.pick(keys);
-        const bomb = battle.spawnToken(unit, tokenId, (key / COLS) | 0, key % COLS, { untargetable: true, kit: bombKit(unit, switchT) });
-        if (!bomb) { unit.mem.bombHold = battle.time + unit.s.interval; return; }
-        unit.mem.coins -= coinCost;
-        fx(battle, 'summon', bomb, { src: unit.id, token: tokenId, coins: unit.mem.coins });
+        const iv = unit.s.interval;
+        unit.atkCd = Math.max(unit.atkCd, iv);   // the throw is her attack's turn: its whole cooldown
+        unit.mem.swireThrow = { key: pickTile(keys), at: battle.time + strikeAt * iv };
+        fx(battle, 'bombThrow', unit, { token: tokenId, interval: iv, wind: strikeAt * iv });
       }, { owner: unit });
     };
     const installS3 = (battle, unit) => { // 千金一掷: "击倒敌人时获得一枚金币"
@@ -189,7 +241,9 @@ export default {
       }),
       trait: {
         // S2: a throw due takes her attack's turn (installS2)
-        ...(sel === S2 || sel == null ? { canAttack: (battle, unit) => !throwDue(battle, unit) } : {}),
+        ...(sel === S2 || sel == null ? { canAttack: (battle, unit) => !unit.mem.swireThrow && !throwDue(battle, unit) } : {}),
+        // S1: a heal due takes her attack's turn too (installS1)
+        ...(sel === S1 ? { canAttack: (battle, unit) => !unit.mem.swireHeal && !unit.mem.swireHealDue?.() } : {}),
         install: merchantInstall((battle, unit) => {
           // MER-Y "每次特性消耗费用时攻击力+4%，最多可以叠加5次" (any time, not only during the skill)
           if (modTal && num(modTal.atk) > 0) {
@@ -201,6 +255,7 @@ export default {
         }),
       },
       install(battle, unit) {
+        unit.mem.coinMax = coinMax;   // [CUSTOM] the HUD shows her coins as the ammo bar (snapshot.js ammoView)
         if (sel === S1) { installS1(battle, unit); return; }
         if (sel === S3) { installS3(battle, unit); return; }
         if (sel !== S2 && sel != null) return;

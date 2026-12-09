@@ -89,8 +89,11 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 const isRoguelikeModule = (chess) => moduleOn(chess) && /^ISW/i.test(String(chess?.module?.type ?? ''));
 
 /** Every targetable enemy within `r` of (x, y) (中点判定) takes scale × her ATK physical. */
-function blast(battle, unit, x, y, r, scale, skill) {
-  battle.fx('aoe', { x, y, radius: r, id: unit.id, skill });
+function blast(battle, unit, x, y, r, scale, skill, prefab) {
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the blast is the game's own effect `prefab` there (callers) —
+  // not the generic 'aoe'
+  battle.fx('aoe', { x, y, radius: r, id: unit.id, skill, nofx: true });
+  battle.fx('ofx', { x, y, id: unit.id, at: 'spot', name: prefab });
   for (const e of battle.foesInRadius(x, y, r, true)) {
     battle.dealDamage(unit, e, { amount: unit.s.atk * scale * unit.s.atkScaleMul, type: 'phys', isSkill: true, tags: ['skill', skill] });
   }
@@ -104,13 +107,18 @@ function fireShell(battle, unit, b2) {
   const end = at(SHELL_REACH);
   const scale = num(b2.atk_scale, 1), scale2 = num(b2.atk_scale_2, scale), step = num(b2.dist);
   battle.addProjectile({ from: unit, to: end, speed: SHELL_SPEED, visual: 'bomb', source: unit,
-    onHit: () => blast(battle, unit, end.x, end.y, SHELL_RADIUS, scale, 'phenxi:s2') });
+    // (projectile_chr_phenxi_s2's reached effect phenxi_skill_02_hit where the shell lands — _proj.json)
+    onHit: () => blast(battle, unit, end.x, end.y, SHELL_RADIUS, scale, 'phenxi:s2', 'phenxi_skill_02_hit') });
   if (!(step > 0)) return;
   for (let k = 1; k * step < SHELL_REACH - 1e-9; k++) {
     const p = at(k * step);
     battle.after((k * step) / SHELL_SPEED, () => {
-      battle.fx('zone', { x: p.x, y: p.y, radius: MARK_RADIUS, dur: MARK_DELAY, id: unit.id, skill: 'phenxi:mark' });
-      battle.after(MARK_DELAY, () => blast(battle, unit, p.x, p.y, MARK_RADIUS, scale2, 'phenxi:mark'));
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the 灼痕 is projectile_chr_phenxi_s2_2 (_proj.json): its reached
+      // effect phenxi_skill_02_hit_buff (a looping ground effect) until it goes off, then its stop effect
+      // phenxi_skill_02_hit_02 — not the generic zone / 'aoe'
+      battle.fx('zone', { x: p.x, y: p.y, radius: MARK_RADIUS, dur: MARK_DELAY, id: unit.id, skill: 'phenxi:mark', nofx: true });
+      battle.fx('ofx', { x: p.x, y: p.y, id: unit.id, at: 'spot', name: 'phenxi_skill_02_hit_buff', dur: MARK_DELAY });
+      battle.after(MARK_DELAY, () => blast(battle, unit, p.x, p.y, MARK_RADIUS, scale2, 'phenxi:mark', 'phenxi_skill_02_hit_02'));
     });
   }
 }
@@ -135,7 +143,10 @@ function s3Shot(battle, unit, b3) {
   unit.stats.attacks++;
   unit.lastAttackAt = battle.time;
   battle.addProjectile({ from: unit, to: { x, y }, speed: S3_SPEED, visual: 'bomb', source: unit, onHit: () => {
-    battle.fx('aoe', { x, y, radius: S3_RADIUS, id: unit.id, skill: 'phenxi:s3' });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) projectile_chr_phenxi_s3's reached effect phenxi_skill_03_hit
+    // (_proj.json) where it lands — not the generic 'aoe'
+    battle.fx('aoe', { x, y, radius: S3_RADIUS, id: unit.id, skill: 'phenxi:s3', nofx: true });
+    battle.fx('ofx', { x, y, id: unit.id, at: 'spot', name: 'phenxi_skill_03_hit' });
     for (const e of battle.foesInRadius(x, y, S3_RADIUS, true)) {
       const sc = hypot(e.x - x, e.y - y) <= core + 1e-9 ? hi : lo;
       battle.dealDamage(unit, e, { amount: unit.s.atk * sc * unit.s.atkScaleMul, type: 'phys', isAttack: true, isSkill: true, isSplash: true, tags: ['skill', 'phenxi:s3'] });

@@ -15,14 +15,22 @@ export function bodyZ(cam, v, frac) {
   const z0 = (v.z || 0) + (v.hover || 0);
   const h = (v._headTiles || 1.2) * frac;
   if (!cam || typeof cam.liftFor !== 'function') return z0 + h;
-  const dz = cam.liftFor(v.x, v.y, z0, h * cam.scaleAt(v.x, v.y, z0));
+  const hx = v.x + (v.hoverX || 0), hy = v.y + (v.hoverY || 0);
+  const dz = cam.liftFor(hx, hy, z0, h * cam.scaleAt(hx, hy, z0));
   return Number.isFinite(dz) ? z0 + dz : z0 + h;
 }
+
+/**
+ * [CUSTOM] (owner's report 2026-11-17) The world x / y of a unit's lifted body: a flyer's lift runs along the camera's up
+ * (render/units.js liftVector: hoverX / hoverY with the height `hover`), so a point on its body is (x + hoverX, y + hoverY).
+ */
+export const liftX = (v) => v.x + (v.hoverX || 0);
+export const liftY = (v) => v.y + (v.hoverY || 0);
 
 /** World height just above a unit's feet (where shells land). */
 const feetZ = (v) => (v.z || 0) + (v.hover || 0) + 0.2;
 
 /** Cheap fingerprint of a camera's framing (the damage-number layout cache is reused only while it is unchanged). */
-const camKey = (c) => (c ? c.tx + c.ty * 1e3 + c.tz * 1e6 + c.tilt * 7.13 + c.dist * 1e4 + c.scale * 3.7e-2 + c.cx * 1.1e-5 + c.cy * 1.3e-8 : 0);
+const camKey = (c) => (c ? c.tx + c.ty * 1e3 + c.tz * 1e6 + c.tilt * 7.13 + c.dist * 1e4 + c.scale * 3.7e-2 + c.cx * 1.1e-5 + c.cy * 1.3e-8 + (c.sb || 0) * 91.7 * (c.sbDir || 1) : 0);
 
 export { feetZ, camKey };

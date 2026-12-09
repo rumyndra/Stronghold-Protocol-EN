@@ -9,6 +9,8 @@ import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
 const BASELINE = JSON.parse(fs.readFileSync(new URL('../fixtures/attack-differential.json', import.meta.url), 'utf8'));
 /** The recorded form: what JSON keeps (undefined fields drop out, as in the fixture). */
 const recorded = (v) => JSON.parse(JSON.stringify(v));
+/** [CUSTOM] a 'dmg' tuple as upstream's wire has it: our hitter / splash / drone fields (6th–8th) and a null 5th dropped. */
+const wire = (e) => (e[0] === 'dmg' ? (e[4] === 'r' ? e.slice(0, 5) : e.slice(0, 4)) : e);
 
 function fixture() {
   const h = makeBattle({
@@ -33,7 +35,7 @@ function runDamage({ type, attribution, shield, amount }) {
   const dmg = { type, amount, sourceless: attribution === 'sourceless' };
   const result = b.dealDamage(source, e, dmg);
   return { result, hp: e.hp, alive: e.alive, dealt: u.stats.dmg, taken: e.stats.taken,
-    shield: e.findBuff('target')?.shield ?? 0, trace, events: b.drainEvents() };
+    shield: e.findBuff('target')?.shield ?? 0, trace, events: b.drainEvents().map(wire) };
 }
 
 test('legacy-compatible damage keeps the v0.3.1 HP, barriers, event order, attribution and wire payloads across 72 cases (the red mark follows PRTS 最终伤害)', () => {
@@ -48,7 +50,7 @@ test('legacy-compatible damage keeps the v0.3.1 HP, barriers, event order, attri
           // 屏障吸收, the shown 最终伤害 does not — DESIGN §35.32); v0.3.1 tested it on the amount before the barrier.
           const expected = type === 'phys' ? Math.max(amount - 200, amount * 0.05) : type === 'arts' ? amount * 0.7 : amount;
           const final = current.trace.find(c => c.name === 'damaged')?.amount ?? 0;
-          for (const event of current.events) if (event[0] === 'dmg') assert.equal(event[4], final + 1e-9 >= expected * 1.5 ? 'r' : undefined);
+          for (const event of current.events) if (event[0] === 'dmg') assert.equal(event[4] ?? undefined, final + 1e-9 >= expected * 1.5 ? 'r' : undefined);
           const payload = { ...current, events: current.events.map(event => event[0] === 'dmg' ? event.slice(0, 4) : event) };
           assert.deepEqual(recorded(payload), BASELINE.damage[`${type}/${attribution}/${shield}/${amount}`], JSON.stringify(spec));
           cases++;
@@ -70,7 +72,7 @@ function runElement() {
     results.push(b.dealDamage(u, e, { amount: 400, type: 'element', element }));
     results.push(b.dealDamage(u, e, { amount: 600, type: 'element', element }));
   }
-  return { results, hp: e.hp, elem: e.elem, dealt: u.stats.dmg, taken: e.stats.taken, trace, events: b.drainEvents() };
+  return { results, hp: e.hp, elem: e.elem, dealt: u.stats.dmg, taken: e.stats.taken, trace, events: b.drainEvents().map(wire) };
 }
 
 test('sourced gauge fill, burst, source-less burst damage and cross-element cooldown keep the v0.3.1 outcome', () => {
@@ -84,7 +86,7 @@ function runHeal(regen) {
   const trace = [];
   b.on('heal', c => { trace.push(c.amount); c.amount *= 2; });
   const result = b.heal(u, u, 75, { regen, overheal: true });
-  return { result, hp: u.hp, heal: u.stats.heal, shield: u.findBuff('overheal')?.shield ?? 0, trace, events: b.drainEvents() };
+  return { result, hp: u.hp, heal: u.stats.heal, shield: u.findBuff('overheal')?.shield ?? 0, trace, events: b.drainEvents().map(wire) };
 }
 
 test('ordinary healing, overheal, regeneration and heal hook edits keep the v0.3.1 outcome', () => {

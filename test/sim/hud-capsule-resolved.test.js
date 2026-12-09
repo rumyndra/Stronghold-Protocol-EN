@@ -63,6 +63,7 @@ test('官方例子: 开局 0/3 → 漏一个 1/3 → 打死一个 2/3 → 打死
   assert.equal(h.b.leakedInTotal, 1);
   assert.equal(h.b.resolved, 3, '3/3');
   assert.equal(h.b.total, 3, '分裂出来的子体没有抬高分母');
+  h.run(0.75);                                               // DeadSpawn: each child up to 0.7 s late (_useRandomDelay)
   const kids = h.b.enemies.filter((e) => e.alive && e.defId === MOLANG_CHILD);
   assert.equal(kids.length, 2, '磨砻 split into 2 木制瑞印');
   for (const k of kids) assert.ok(!k.inTotal && k.counted, 'a split child counts for LP, not for the capsule');
@@ -80,6 +81,7 @@ test('磨砻 4 个全被击倒 → 胶囊 4/4；它们 8 个子体全漏 → lea
   assert.equal(h.b.killedInTotal, 4);
   assert.equal(h.b.resolved, 4, '胶囊 4/4 — 击倒的是本关自己的敌人');
   assert.equal(h.b.total, 4, '子体不进分母');
+  h.run(0.75);                                               // DeadSpawn: each child up to 0.7 s late (_useRandomDelay)
   const kids = h.b.enemies.filter((e) => e.alive && e.defId === MOLANG_CHILD);
   assert.equal(kids.length, 8, '四个磨砻各分裂出 2 个木制瑞印');
   assert.equal(h.b.leakedInTotal, 0);
@@ -105,6 +107,7 @@ test('分裂子体被击倒: 胶囊数字不动，`killed` 仍按 counted 口径
   h.step();
   const molang = h.b.enemies.find((e) => e.defId === MOLANG);
   h.b.kill(molang, null);
+  h.run(0.75);                                               // DeadSpawn: each child up to 0.7 s late (_useRandomDelay)
   const kids = h.b.enemies.filter((e) => e.alive && e.defId === MOLANG_CHILD);
   assert.equal(kids.length, 2);
   const before = capsule(h.b);
@@ -250,33 +253,30 @@ function splitMolang(kind) {
   assert.ok(parent, '磨砻 is on the field');
   assert.ok(parent.counted && parent.inTotal, 'the enemy the wave sent in is billable');
   h.b.kill(parent, null);
-  h.step(3);
+  h.run(0.75);                                               // DeadSpawn: each child up to 0.7 s late (_useRandomDelay)
   const kids = h.b.enemies.filter((e) => e.alive && e.defId === MOLANG_CHILD);
   assert.equal(kids.length, 2, '磨砻 split into 2 木制瑞印');
   return { h, kids };
 }
 
-test('联防场: 大的在联防里被队友打死,爆出的子体不进 ×N、不扣血', () => {
+// [CUSTOM] (owner's request 2026-11-02, reversing the player report of 2026-10-16)
+test('联防场: 大的在联防里被队友打死,爆出的子体算漏怪玩家的 ×N, 过蓝门扣血', () => {
   const { h, kids } = splitMolang('unite');
   for (const k of kids) {
-    assert.equal(k.uniteRuntime, true, 'a runtime spawn of a 联防 field carries the billing flag');
-    assert.ok(k.counted, '… yet still counts like any enemy (kills, the 完美作战 reading): the flag is about billing only');
-    assert.equal(k.sourcePlayerId, 'p1', '… and still carries the parent source (the wave it came from)');
+    assert.ok(!k.uniteRuntime, 'a child of a sent enemy is billable');
+    assert.ok(k.counted);
+    assert.equal(k.sourcePlayerId, 'p1', 'it carries the parent source (the wave it came from)');
     assert.ok(!k.inTotal, 'nor is it one of the field\'s own scheduled enemies');
   }
-  assert.deepEqual(uniteLeft(h.b), {}, 'the split raises nothing — the ×N only ever falls');
+  assert.deepEqual(uniteLeft(h.b), { p1: 2 }, 'the split raises the ×N by its children');
   for (const k of kids) h.b.leak(k);
-  assert.deepEqual(uniteLeft(h.b), {}, 'and nothing is left for the leaker to be charged');
-  assert.equal(h.b.leakedCount, 2, 'a counted leak: that counter is master\'s and never reads the billing flag');
-  assert.equal(h.hooksOf('enemyLeak').length, 2, 'the door still rings for them (PLAYING §5)');
+  assert.deepEqual(uniteLeft(h.b), { p1: 2 }, 'both through: both billed to the leaker');
+  assert.equal(h.b.leakedCount, 2);
   assert.deepEqual(capsule(h.b), { total: 1, killedInTotal: 1, leakedInTotal: 0, resolved: 1 }, 'the capsule is the wave the field scheduled');
   const r = h.result();
-  assert.deepEqual(r.perPlayer.p1.leaked.map((l) => [l.enemyKey, l.counted, l.uniteRuntime, l.sourcePlayerId]),
-    [[MOLANG_CHILD, true, true, 'p1'], [MOLANG_CHILD, true, true, 'p1']], 'the field records both, billing flag and all');
-  assert.equal(r.perPlayer.p1.leaked.filter((l) => l.counted !== false && !l.uniteRuntime).length, 0, 'nothing settle() can charge — unite.js uniteSurvivors filters exactly this flag');
-  assert.equal(r.perPlayer.p1.leaked.filter((l) => l.counted !== false).length, 2, 'while the counted reading goes on counting them, as master did');
+  assert.equal(r.perPlayer.p1.leaked.filter((l) => l.counted !== false && !l.uniteRuntime).length, 2, 'settle() charges both');
   assert.equal(r.perPlayer.p1.killed, 1, 'the parent\'s knock-down still counts');
-  assert.equal(r.perPlayer.p1.total, 1, 'the children never entered the denominator either');
+  assert.equal(r.perPlayer.p1.total, 1, 'the children never entered the denominator');
 });
 
 test('自家战场对照: 磨砻 被打成小怪、小怪自己漏出兵线 ⇒ 每一只照常计费 (规则的另一半 = master 口径)', () => {

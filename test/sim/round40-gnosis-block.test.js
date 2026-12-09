@@ -29,7 +29,7 @@ function layout(gnCol, from = 'right') {
       { uid: 2, chessId: GNOSIS, row: 10, col: gnCol, dir: 'RIGHT' },
     ],
     defs: { enemies: { heavy: enemyRec({ key: 'heavy', hp: 1e7, atk: 0, speed: 1.2, def: 0, mass: 3 }) } },
-    enemies: [{ key: 'heavy', route: from === 'right' ? { motion: 'WALK', start: [9, 8], end: [9, 1], checkpoints: [] } : { motion: 'WALK', start: [9, 0], end: [9, 8], checkpoints: [] } }],
+    enemies: [{ key: 'heavy', route: from === 'right' ? { motion: 'WALK', start: [9, 8], end: [9, 2], checkpoints: [] } : { motion: 'WALK', start: [9, 2], end: [9, 8], checkpoints: [] } }],
   });
   h.step();
   const king = h.unit(1), gn = h.unit(2), e = h.b.enemies[0];

@@ -187,6 +187,27 @@ describe('drag controller', () => {
     assert.equal(h.events[0][1].detail, true);
   });
 
+  // [CUSTOM 2026-11-27] (owner: "Sometimes when I drag an operator, it does a little stutter and rejects the drag") a finger
+  // that rested for the long press and then moved drags (it was 'held' for good); one that cannot drag stays held
+  test('touch: a long press that then moves becomes the drag; not editable, it stays held', () => {
+    const h = harness();
+    h.c.setEditable(true);
+    h.ev('pointerDown', 450, 250, { pointerType: 'touch' });
+    h.fire();
+    assert.equal(h.c.pressed, false, 'the long press is no plain press any more');
+    h.ev('pointerMove', 470, 250, { pointerType: 'touch' });
+    assert.equal(h.c.dragging, true);
+    h.ev('pointerUp', 550, 350, { pointerType: 'touch' });
+    assert.deepEqual(h.names().slice(0, 3), ['pieceClick', 'pieceDetail', 'pieceDragStart']);
+    assert.ok(h.names().includes('pieceDrop'));
+    const r = harness();
+    r.c.setEditable(false);
+    r.ev('pointerDown', 450, 250, { pointerType: 'touch' });
+    r.fire();
+    r.ev('pointerMove', 470, 250, { pointerType: 'touch' });
+    assert.equal(r.c.dragging, false);
+  });
+
   test('touch drag cancels the long-press timer and uses a larger threshold', () => {
     const h = harness();
     h.c.setEditable(true);
@@ -376,5 +397,58 @@ describe('the tile a dragged unit stands on (dragStandTile)', () => {
       h.ev('pointerUp', 470, 230, { pointerType });
       assert.deepEqual(h.events.find((e) => e[0] === 'pieceDrop')[1].target, { area: 'board', row: 10, col: 4 });
     }
+  });
+});
+
+// [CUSTOM 2026-11-27] (owner: a drag cancelled at once "more often than not on the first interaction") pieceDragEnd says why
+describe('drag controller: why a drag ended without a drop', () => {
+  const endOf = (h) => h.events.filter((e) => e[0] === 'pieceDragEnd').map((e) => e[1]).at(-1);
+  test('the browser took the touch: pointercancel, with the press and drag timings', () => {
+    const h = harness();
+    h.c.setEditable(true);
+    h.ev('pointerDown', 50, 550);
+    h.ev('pointerMove', 90, 500);
+    h.ev('pointerCancel', 90, 500);
+    const e = endOf(h);
+    assert.equal(e.cancelled, true);
+    assert.equal(e.reason, 'pointercancel');
+    assert.equal(e.pointerType, 'mouse');
+    assert.ok(Number.isFinite(e.heldMs) && Number.isFinite(e.dragMs));
+  });
+  test('the board stopped taking moves: editable; the piece list replaced: reset; let go on nothing: release', () => {
+    for (const [end, why] of [[(h) => h.c.setEditable(false), 'editable'], [(h) => h.c.reset(), 'reset'], [(h) => h.ev('pointerUp', 90, 950), 'release']]) {
+      const h = harness();
+      h.c.setEditable(true);
+      h.ev('pointerDown', 50, 550);
+      h.ev('pointerMove', 90, 500);
+      end(h);
+      assert.equal(endOf(h).reason, why, why);
+    }
+  });
+});
+
+// [CUSTOM 2026-12-02] (owner: "sometimes … no taps on board does anything … Can't drag either", "Maybe related to switching
+// apps?") a press whose up never came no longer holds the controller for good
+describe('a press that never ended', () => {
+  test('a new primary press of another pointer drops it and is taken', () => {
+    const h = harness();
+    h.c.setEditable(true);
+    h.ev('pointerDown', 50, 550, { pointerId: 7, pointerType: 'touch', isPrimary: true });   // its up never comes
+    assert.equal(h.c.pressed, true);
+    assert.equal(h.ev('pointerDown', 50, 550, { pointerId: 8, pointerType: 'touch', isPrimary: false }), false, 'a second finger is still refused');
+    assert.equal(h.ev('pointerDown', 50, 550, { pointerId: 9, pointerType: 'touch', isPrimary: true }), true, 'a lone new press is taken');
+    h.ev('pointerUp', 50, 550, { pointerId: 9, pointerType: 'touch' });
+    assert.ok(h.names().includes('pieceClick'), 'and taps as usual');
+  });
+
+  test('a drag left hanging is cancelled by the next lone press', () => {
+    const h = harness();
+    h.c.setEditable(true);
+    h.ev('pointerDown', 50, 550, { pointerId: 7, isPrimary: true });
+    h.ev('pointerMove', 450, 350, { pointerId: 7 });
+    assert.equal(h.c.dragging, true);
+    h.ev('pointerDown', 50, 550, { pointerId: 9, isPrimary: true });
+    assert.equal(h.c.dragging, false);
+    assert.ok(h.names().includes('pieceDragEnd') || h.names().includes('pieceDragCancel'), h.names().join(','));
   });
 });

@@ -33,7 +33,13 @@ export default {
             const mine = unit.hpRatio, theirs = t.hpRatio;
             unit.hp = Math.max(1, Math.min(unit.s.maxHp, unit.s.maxHp * theirs));
             t.hp = Math.max(1, Math.min(t.s.maxHp, t.s.maxHp * mine));
-            battle.fx('hpShare', { x: t.x, y: t.y, id: unit.id, to: t.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the skill's ExchangeHp ability ([uc]skills skchr_ghost2_1:
+            // ExchangeHpRatio, CreateEffect ghost2_skill_01_start on her and ghost2_skill_01_hit on the ally — render/vfx
+            // skills.js FX_BINDINGS notes the same); both are flagged loops, held for one run of their longest part (2 s,
+            // ghost2.json) [ASSUMED]; 'hpShare' stays `nofx`
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'ghost2_skill_01_start', dur: 2 });
+            battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, name: 'ghost2_skill_01_hit', dur: 2 });
+            battle.fx('hpShare', { x: t.x, y: t.y, id: unit.id, to: t.id, nofx: true });
           },
         }),
         skchr_ghost2_3: () => ({

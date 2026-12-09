@@ -57,11 +57,15 @@ test('official mode hides ordinary hits and heals, and draws a marked red number
   assert.equal(fx.nums.at(-1).text.text, '0');
   assert.equal(fx.nums.at(-1).style, 'crit');
 
+  // [CUSTOM] (owner's request 2026-11-19) official numbers do not depend on 显示伤害数字
   settings.damageNumbers = false;
   const held = fx.nums.length;
   fx.damage(v, 90, 'phys', null, 'r');
   fx.simFx('dodge', v.x, v.y, { id: v.id, num: 'm' });
-  assert.equal(fx.nums.length, held, 'turning damage numbers off hides official digits too');
+  assert.equal(fx.nums.length, held + 2, 'official digits (and MISS) still show with damage numbers off');
+  settings.officialDamageNumbers = false;
+  fx.damage(v, 90, 'phys', null, 'r');
+  assert.equal(fx.nums.length, held + 2, 'both off: no digits');
 });
 
 test('a dodge marked num:m shows MISS only while official numbers are on', () => {

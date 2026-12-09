@@ -409,6 +409,12 @@ test('ADD_BOND 寒芒克洛丝 73 (front → 精准 +1 / +2, cap 10 / 20) and �
     assert.deepEqual(gains(h), { kjeragShip: per }, `${gid}: the granted trait fires (enemy in the front operator's range)`);
     const other = battle({ units: [{ id: 'svash', g: [gid], row: 10, col: 4 }, { id: 'o', row: 10, col: 5, bonds: ['yanShip'] }], bonds: { kjeragShip: B(0) } });
     assert.equal(other.eventsOf('fx').filter((e) => e[1] === 'garrisonGrant').length, 0, 'not a 【谢拉格】 operator');
+    // the client's _GrantGarrisonToInst reads the target's own bond list: a 调和 operator is no 【谢拉格】 one for it
+    const mani = battle({
+      units: [{ id: 'svash', g: [gid], row: 10, col: 4 }, { id: 'm', row: 10, col: 5, bonds: ['maniShip'] }, { id: 'kj2', row: 6, col: 2, bonds: ['kjeragShip'] }],
+      bonds: { kjeragShip: B(0), maniShip: B(0) },
+    });
+    assert.equal(mani.eventsOf('fx').filter((e) => e[1] === 'garrisonGrant').length, 0, '调和 in front: no grant');
     cover(gid); cover(give);
   }
 });

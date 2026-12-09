@@ -64,6 +64,8 @@ test('the operator a seat shows: own pick at once, a teammate\'s seats[].card, e
   assert.ok(picks.size > 1, 'different players get different defaults');
   // no portrait for a bot, an empty seat, or before the data loads
   assert.equal(seatOperator({ playerId: 'ai_1', isBot: true }, ctx), null);
+  // [CUSTOM 2026-11-20] a bot shows the operator it is named after (its seat's card), never a default
+  assert.equal(seatOperator({ playerId: 'ai_2', isBot: true, card: 'char_498_inside' }, ctx).chess.charId, 'char_498_inside');
   assert.equal(seatOperator(null, ctx), null);
   assert.equal(seatOperator({ playerId: 'p_x' }, cardContext([])), null);
   assert.equal(CARD_PREF, 'room.card');
@@ -112,9 +114,15 @@ test('a picture that fails to load: the outfit gives way to the default portrait
   assert.equal(seatArtSrc(undefined), null);
   // screens/room.js: the card gets both pictures and walks them on each failed load
   const room = readFileSync(path.join(ROOT, 'public/js/screens/room.js'), 'utf8');
-  assert.match(room, /const art = seat\.isBot \? null : seatArtSrc\(\[portrait, portraitDefault\], badArt\);/);
+  // [CUSTOM 2026-11-20] an AI teammate's card has art too (its name's operator)
+  assert.match(room, /const art = seatArtSrc\(\[fullArt, artWeb, portrait, portraitDefault\], badArt\);/);
+  // [CUSTOM 2026-11-22] the full illustration (chararts) first; the half-body portraits stay its fallbacks
   assert.match(room, /onError=\$\{\(\) => setBadArt\(\(b\) => \(b\.includes\(art\) \? b : \[\.\.\.b, art\]\)\)\}/);
-  assert.match(room, /portraitDefault=\$\{op && skin \? chessPortraitUrl\(data\.get\('assets'\), op\.chess\) : null\}/);
+  // ([CUSTOM 2026-11-30] owner: "for the team picking part, always use elite art … like warfarin liskarm, idk why they didn't
+  // have elite art when the bots rolled into them … of course don't override outfits, only the default outfit") the default
+  // outfit's pictures are the elite ones; a worn outfit's stay its own
+  assert.match(room, /portraitDefault=\$\{op && skin \? chessPortraitUrl\(data\.get\('assets'\), \{ \.\.\.op\.chess, isGolden: true \}\) : null\}/);
+  assert.match(room, /art=\$\{op \? chessArtUrl\(data\.get\('assets'\), op\.chess, \{ golden: !skin, skin, local: data\.get\('local'\) \}\) : null\}/);
 });
 
 test('the pick\'s store: a string pref, \'\' for 默认; setCard persists and tells the store', () => {
@@ -196,10 +204,13 @@ test('room.css: the seat cards and the picker follow 文字大小, no !important
   assert.match(plain, /@media \(max-height: 520px\) and \(min-height: 370px\) \{\n  \.rseat__plate/);
   assert.match(short, /\.rseat__who \.seat__name \{ white-space: normal;[^}]*-webkit-line-clamp: 2;/);
   assert.match(short, /\.rseat__plate \{ min-height: max\(32px, calc\(36px \* var\(--sp-ui, 1\)\), calc\(2\.2 \* min\(calc\(\.28 \* var\(--t\)\), calc\(18px \+ var\(--t-step\) \/ 2\)\) \+ 8px\)\); \}/);
-  // the corner mark is what screen readers hear as 你 (the tag, hidden on a phone, is aria-hidden everywhere)
+  // [CUSTOM 2026-11-20] the corner mark is gone: screen readers hear 你 from a hidden line (the tag, hidden on a phone, is
+  // aria-hidden everywhere)
   const roomJs = readFileSync(path.join(ROOT, 'public/js/screens/room.js'), 'utf8');
-  assert.match(roomJs, /<span class="rseat__me" role="img" aria-label=\$\{t\('你'\)\}/);
-  assert.match(roomJs, /<span class="rseat__who"><b class="seat__name">[^\n]*<span class="seat__you" aria-hidden="true">/);
+  assert.doesNotMatch(roomJs, /class="rseat__me"/);
+  assert.match(roomJs, /<span class="sr-only">\$\{t\('你'\)\}<\/span>/);
+  // [CUSTOM 2026-11-22] (owner: "remove the word You beside name, the portrait already has an icon") no 你 tag on the plate
+  assert.doesNotMatch(roomJs, /<span class="rseat__who"><b class="seat__name">[^\n]*<span class="seat__you"/);
   // review of 6f34f380: on a phone an AI teammate's plate without its 「AI·」 prefix (「AI·华…」 at 特大; the badge and
   // the AI 队友 tag say it), the prefix in its own span (botNameParts); desktops keep it
   assert.match(short, /\.seat__name-pre \{ display: none; \}/);

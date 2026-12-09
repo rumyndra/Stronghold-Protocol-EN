@@ -9,6 +9,22 @@ import { canTargetEnemy } from '../../../targeting.js';
 // [ASSUMED] The shared 30 Hz scheduler discretizes this authored interval; native intra-frame phase is unavailable.
 const BLAST_DELAY = 0.0334;
 
+/**
+ * [CUSTOM] (owner's report 2026-11-07: "philae's s2 effects and sfx missing") S2's own effects and sounds, from the game's
+ * philae_s_2 / philae_s_2[ep] (buff_template_holder) and audio_data:
+ * the blast — philae_skill_02_start_01 on her, bank battle.ON_BUFF_START.philae_aoe (p_atk_hrnshld_h);
+ * each enemy it hits — philae_skill_02_hit_01, or _hit_02 once she is 激怒 (philae_s_2[atk]), bank
+ * battle.ON_BUFF_START.philae_aoe_hit (p_imp_hrnshld_h); turning 激怒 (an element hit) — philae_skill_02_start_02 once,
+ * then philae_s_2[atk]'s own effect philae_skill_02_buff_02 for as long as it holds (the skill).
+ * [ASSUMED] the hit's IfElse tests her 激怒 buff (CheckContainsBuff on the buff source); the hit bank rings once per blast
+ * (the game starts it per target — several at one instant).
+ */
+export const PHILAE_S2_FX = Object.freeze({
+  blast: 'philae_skill_02_start_01', blastSfx: 'battle.ON_BUFF_START.philae_aoe',
+  hit: 'philae_skill_02_hit_01', hitRaged: 'philae_skill_02_hit_02', hitSfx: 'battle.ON_BUFF_START.philae_aoe_hit',
+  rage: 'philae_skill_02_start_02', rageLoop: 'philae_skill_02_buff_02',
+});
+
 export default {
   // ---- 3_06 菲莱 · 本源铁卫 — S2 冥河诅咒: stops attacking, HP +; "受到攻击时" — any damage instance she takes (official
   //      philae_s_2: ON_TAKE_DAMAGE with no source or attack filter) — blasts the ground enemies of the 3×3 around her
@@ -65,22 +81,30 @@ export default {
             if (!isS2 || !sk || !sk.active || !d || isHpLoss(d)) return;
             if (battle.time < (unit.mem.philaeCd ?? -Infinity)) return;
             unit.mem.philaeCd = battle.time + cd;
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: PHILAE_S2_FX.blast, sfx: PHILAE_S2_FX.blastSfx });
+            let rang = false;
             // "周围的地面敌人" = range x-4, the 3×3 tiles around her (PRTS 备注)
             for (const e of battle.unitsInGrid(unit, NINE, { side: 'enemy' })) {
               if (!canTargetEnemy(unit, e, { groundOnly: true })) continue;
               // Native creates a non-derived buff on each selected target; leaving range or ending S2 does not revoke it.
               battle.after(BLAST_DELAY, () => {
                 if (!e.alive) return;
+                const raged = !!unit.findBuff('skill:philae_rage');
+                battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: raged ? PHILAE_S2_FX.hitRaged : PHILAE_S2_FX.hit,
+                  ...(rang ? {} : { sfx: PHILAE_S2_FX.hitSfx }) });
+                rang = true;
                 battle.dealDamage({ source: unit, target: e, amount: unit.s.atk * scale, type: 'arts',
                   attackType: 'NORMAL', applyWay: 'NONE', calculation: 'precomputed',
                   isSkill: true, tags: ['skill', 'counter'] });
                 if (ep > 0 && e.alive) battle.dealElementDamage({ source: unit, target: e, element: 'apoptosis', amount: unit.s.atk * ep, tags: ['skill'] });
               }, { owner: e });
             }
-            fx(battle, 'aoe', unit, { radius: 1.5, tiles: 'box', dmgType: 'arts', skill: 'philae_2' }); // box: the 3×3 tiles
           } });
         },
-        onEnd({ battle, unit }) { battle.removeBuff(unit, 'skill:philae_rage'); battle.removeBuff(unit, 'philae:counter'); },
+        onEnd({ battle, unit }) {
+          if (unit.findBuff('skill:philae_rage')) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `philae:${unit.id}:rage`, stop: true });
+          battle.removeBuff(unit, 'skill:philae_rage'); battle.removeBuff(unit, 'philae:counter');
+        },
       },
       skills: altSkills(chess, d, bb, {
         [S1]: (s) => ({
@@ -114,6 +138,8 @@ export default {
         battle.on('elementHit', ctx => {
           if (ctx.target === unit && unit.alive && isS2 && unit.skill?.active && !unit.findBuff('skill:philae_rage')) {
             battle.addBuff(unit, { key: 'skill:philae_rage', mods: { atkPct: num(bb.atk) }, visible: true });
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: PHILAE_S2_FX.rage });
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: PHILAE_S2_FX.rageLoop, key: `philae:${unit.id}:rage` });
           }
         }, { owner: unit });
       },

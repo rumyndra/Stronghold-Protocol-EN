@@ -14,7 +14,9 @@ export default withDefaults({
       skill: {
         kind: 'duration', heal: true,
         mods: { atkPct: num(bb.atk) },
-        onStart({ battle, unit }) { battle.fx('knack', { x: unit.x, y: unit.y, id: unit.id }); },
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S2 effect stands for the generic buff glow: her
+        // skill buff reckpr_s_2[controller] → reckpr_skill2_buff (bindings skchr_reckpr_2, played by ofx skill())
+        onStart({ battle, unit }) { battle.fx('knack', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
         onHit({ battle, unit, target }) {
           if (target && target.alive && target.side === 'ally' && target.kind === 'op') battle.addBuff(target, { key: `reckpr:guard:${unit.id}`, duration: num(bb['attack@buff_duration'], 10), visible: true, source: unit });
         },

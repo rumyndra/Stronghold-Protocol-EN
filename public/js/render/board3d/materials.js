@@ -161,7 +161,7 @@ export function unlitMaterial(THREE, map, color = 0xffffff, opts = {}) {
  * [ASSUMED] a mesh without vertex colours reads them as white (1, 1, 1, 1).
  */
 export function gateMaterial(THREE, map, { additive = true, tint = [1, 1, 1] } = {}) {
-  const uniforms = { map: { value: map }, uTint: { value: new THREE.Vector3(tint[0], tint[1], tint[2]) }, uAlpha: { value: 1 }, uFlash: { value: new THREE.Color(0, 0, 0) } };
+  const uniforms = { map: { value: map }, uTint: { value: new THREE.Vector3(tint[0], tint[1], tint[2]) }, uAlpha: { value: 1 } };   // ([CUSTOM 2026-12-06] (owner: "remove it if game doesn't") no uFlash: the leak flash is gone)
   const m = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: [
@@ -179,19 +179,26 @@ export function gateMaterial(THREE, map, { additive = true, tint = [1, 1, 1] } =
       'uniform sampler2D map;',
       'uniform vec3 uTint;',
       'uniform float uAlpha;',
-      'uniform vec3 uFlash;',
       'varying vec2 vUv;',
       '#include <common>',
       '#include <fog_pars_fragment>',
       'void main() {',
       '  vec4 t = texture2D(map, vUv);',
+      // (the legacy particle formula, 2 · _TintColor · texture: the tint is each part's own colour script — GATE_TINT —
+      // whose low alpha makes the box see-through and its overlapping faces' lines strong, as recorded)
       '  vec3 c = 2.0 * uTint * t.rgb;',
       '  float a = clamp(2.0 * uAlpha * t.a, 0.0, 1.0);',
-      '  c = mix(c, uFlash * max(max(t.r, t.g), t.b) * 1.6, clamp(length(uFlash), 0.0, 1.0));',
       additive ? '  gl_FragColor = vec4(c * a, 1.0);' : '  gl_FragColor = vec4(c, a);',
       '}',
     ].join('\n'),
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    // [CUSTOM 2026-12-06] (owner: "if an object is clearly blocking the red box, why aren't you making them block it?" /
+    // "if the tiles in front of it obviously block it!!!" / "just decomp the game install") the game's own depth state:
+    // every gate material of arts/effects/[pack]map.ab ([opt]start_end_add, [opt]start_end_ab, end_02 …) carries
+    // _ZTest 4 — the shaders' `[Enum(Off, 0, On, 4)] _ZTest`, On = LEqual — and the shaders write no depth: a plain
+    // depth test against the map, nothing pulled nearer. Whatever is in front of a box — a raised tile, a crate, a
+    // pedestal, a rock — hides the part of it that lies behind. (Before: tested 0.6 tile nearer along the view ray,
+    // GATE_DEPTH_BIAS — the box showed through everything lower than that on the tiles in front of it.)
+    transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     fog: false,
   });
@@ -227,12 +234,13 @@ const FOCUS_GLSL = [
 
 /** Mire: slow brown-green sludge (cloud noise), sticky bubbles. */
 export function mireMaterial(THREE, tex, focus) {
-  const uniforms = { uTime: { value: 0 }, uNoise: { value: tex.noise || null }, ...focus };
+  // ([CUSTOM 2026-11-26] uPeak 1: 设置「棋盘动画」 静止 — the bubbles held at their most visible, scene.js setAnimMode)
+  const uniforms = { uTime: { value: 0 }, uPeak: { value: 0 }, uNoise: { value: tex.noise || null }, ...focus };
   return new THREE.ShaderMaterial({
     uniforms,
     vertexShader: TERRAIN_VERT,
     fragmentShader: [
-      'uniform float uTime; uniform sampler2D uNoise;',
+      'uniform float uTime; uniform float uPeak; uniform sampler2D uNoise;',
       FOCUS_GLSL,
       'varying vec2 vUv; varying vec3 vWorld;',
       'void main() {',
@@ -241,7 +249,7 @@ export function mireMaterial(THREE, tex, focus) {
       '  float b = texture2D(uNoise, p * 2.3 - vec2(uTime * 0.01, -uTime * 0.014)).r;',
       '  float m = smoothstep(0.25, 0.75, a * 0.65 + b * 0.5);',
       '  vec3 c = mix(vec3(0.16, 0.19, 0.08), vec3(0.37, 0.4, 0.17), m);',
-      '  float bub = smoothstep(0.82, 0.9, b) * (0.5 + 0.5 * sin(uTime * 3.0 + a * 20.0));',
+      '  float bub = smoothstep(0.82, 0.9, b) * mix(0.5 + 0.5 * sin(uTime * 3.0 + a * 20.0), 1.0, uPeak);',
       '  c += bub * vec3(0.35, 0.4, 0.2);',
       '  vec2 e = min(vUv, 1.0 - vUv);',
       '  float edge = smoothstep(0.0, 0.12, min(e.x, e.y));',
@@ -266,12 +274,14 @@ export function mireMaterial(THREE, tex, focus) {
 const V3 = (c) => `vec3(${c.map((v) => Number(v).toFixed(3)).join(', ')})`;
 
 export function infectionMaterial(THREE, tex, focus) {
-  const uniforms = { uTime: { value: 0 }, uNoise: { value: tex.noise || null }, ...focus };
+  // ([CUSTOM 2026-11-26] uPeak 1: 设置「棋盘动画」 静止 — owner: "have it be at the peak visibility always, no animation": the
+  // veins' pulse held at 1, its brightest)
+  const uniforms = { uTime: { value: 0 }, uPeak: { value: 0 }, uNoise: { value: tex.noise || null }, ...focus };
   return new THREE.ShaderMaterial({
     uniforms,
     vertexShader: TERRAIN_VERT,
     fragmentShader: [
-      'uniform float uTime; uniform sampler2D uNoise;',
+      'uniform float uTime; uniform float uPeak; uniform sampler2D uNoise;',
       FOCUS_GLSL,
       'varying vec2 vUv; varying vec3 vWorld;',
       'void main() {',
@@ -281,7 +291,7 @@ export function infectionMaterial(THREE, tex, focus) {
       '  float crust = smoothstep(0.38, 0.62, n * 0.7 + n2 * 0.45);',
       '  float vein = smoothstep(0.86, 0.98, 1.0 - abs(n2 * 2.0 - 1.0)) * (0.35 + 0.65 * crust);',
       '  float grain = smoothstep(0.93, 1.0, n3) * crust;',
-      '  float pulse = 0.6 + 0.4 * sin(uTime * 2.2 + n * 9.0);',
+      '  float pulse = mix(0.6 + 0.4 * sin(uTime * 2.2 + n * 9.0), 1.0, uPeak);',
       `  vec3 base = mix(${V3(ORIGINIUM.base)}, ${V3(ORIGINIUM.crust)}, n2);`,
       `  vec3 glow = ${V3(ORIGINIUM.vein)} * (1.2 + 0.8 * pulse);`,
       '  vec3 c = mix(base, glow, vein);',
@@ -355,6 +365,12 @@ export function smogMaterial(THREE, tex, focus) {
  *     sum unclamped (no bloom pass here). _EmissionBloomFilter is not read.
  */
 export const SCENE_LIGHT = Object.freeze({ range: 3.0, ambient: 0.5, direct: 1, indirect: 1 });
+/** [CUSTOM] (user request 2026-10-14) overall brightness of an official scene's map (1 = the client's own lighting). 2.8 made up
+ *  for the old shader; since the 0.3.3 shader follows the client's program, 1 (user report 2026-10-30: too bright at 2.8). */
+export const SCENE_BRIGHTNESS = 1;
+/** [CUSTOM] maps kept at their original brightness (stage ids, e.g. 'act2autochess_m01'); none at the moment. */
+export const SCENE_BRIGHTNESS_EXCLUDE = Object.freeze(new Set([]));
+export const sceneBrightness = (stageId) => (SCENE_BRIGHTNESS_EXCLUDE.has(stageId) ? 1 : SCENE_BRIGHTNESS);
 
 /**
  * Cube texture of a scene's decoded reflection atlas (scenes.py env_atlas: mip m in the row at y = Σ sizes of the
@@ -428,6 +444,14 @@ export function sceneMaterial(THREE, o, focus) {
   // The client's program samples _EmissionMap only in the _EMISSION variant. Unity's unset colour is black.
   const emis = hasKeyword(info, '_EMISSION') && !!o.emissionMap;
   const emisCol = emis ? colorOf(info, '_EmissionColor', [0, 0, 0, 1]) : [0, 0, 0, 1];
+  // [CUSTOM] (user report 2026-10-31: the sand maps' patterned tiles showed clean, the client's are partly under sand)
+  // the material's vertex-colour sand blend (_HG_VERTEX_COLOR_BLEND_ON, the in-season Android program of
+  // Torappu/Scene/StandardRealtimeShadow, version 26-04-13-12-31-42_e9b560): t = smoothstep(_BlendRangeCtrl.x,
+  // _BlendRangeCtrl.y, vertex colour.r) × _BlendStrength (only when _BlendStrength > 0.01), then albedo =
+  // mix(texture, _BlendColor, t) × _Color, the bumped normal bent back to the mesh normal by t, smoothness
+  // = gloss × mix(_GlossMapScale, _GlossMapScale2, t) (with _MetallicGlossSplit 0 the map's metallic / gloss stay)
+  const vblend = hasKeyword(info, '_HG_VERTEX_COLOR_BLEND_ON') && floatOf(info, '_BlendStrength', 0) > 0.01;
+  const blendCol = colorOf(info, '_BlendColor'), blendRange = colorOf(info, '_BlendRangeCtrl', [0, 1, 0, 0]);
   const uniforms = {
     uMap: { value: o.map || null }, uLm: { value: o.lightMap || null },
     uColor: { value: new THREE.Vector4(col[0], col[1], col[2], col[3]) },   // display values, like the texture's stored ones
@@ -436,10 +460,13 @@ export function sceneMaterial(THREE, o, focus) {
     uAmbient: { value: o.lightMap ? 0 : SCENE_LIGHT.ambient },
     uLightDir: { value: new THREE.Vector3(...L.dir).normalize() },
     uLightColor: { value: new THREE.Vector3(L.color[0] * k, L.color[1] * k, L.color[2] * k) },
+    uBright: { value: Number.isFinite(o.bright) ? o.bright : SCENE_BRIGHTNESS },   // [CUSTOM]
     uEnv: { value: o.env || null }, uEnvScale: { value: pbs ? (o.envRange > 0 ? o.envRange : 1) : 0 },
     uNormal: { value: pbs ? o.normalMap || null : null }, uGlossMap: { value: pbs ? o.glossMap || null : null },
     uEmissionMap: { value: emis ? o.emissionMap : null },
     uEmissionColor: { value: new THREE.Vector3(emisCol[0], emisCol[1], emisCol[2]) },
+    uBlendColor: { value: new THREE.Vector3(blendCol[0], blendCol[1], blendCol[2]) },
+    uBlend: { value: new THREE.Vector4(blendRange[0], blendRange[1], floatOf(info, '_BlendStrength', 0), floatOf(info, '_GlossMapScale2', 0)) },
     // _BumpScale, metallic, smoothness (the gloss map's scale with a map, else the material's own two values)
     uSurface: { value: new THREE.Vector3(floatOf(info, '_BumpScale', 1), floatOf(info, '_Metallic', 0), floatOf(info, o.glossMap ? '_GlossMapScale' : '_Glossiness', o.glossMap ? 1 : 0)) },
     ...focus,
@@ -449,13 +476,13 @@ export function sceneMaterial(THREE, o, focus) {
     defines: {
       ...(o.map ? { SCENE_MAP: 1 } : {}), ...(o.lightMap ? { SCENE_LM: 1 } : {}), ...(o.lightMap && !gamma ? { SCENE_LM_V1: 1 } : {}),
       ...(pbs ? { SCENE_PBS: 1 } : {}), ...(pbs && o.normalMap ? { SCENE_NORMAL: 1 } : {}), ...(pbs && o.glossMap ? { SCENE_GLOSS: 1 } : {}),
-      ...(emis ? { SCENE_EMIS: 1 } : {}),
+      ...(emis ? { SCENE_EMIS: 1 } : {}), ...(vblend ? { SCENE_VBLEND: 1 } : {}), ...(blend === 'cutout' ? { SCENE_CUTOUT: 1 } : {}),
     },
     vertexShader: [
-      'attribute vec2 aLm;',
-      'varying vec2 vUv; varying vec2 vLm; varying vec3 vN; varying vec3 vWorld;',
+      'attribute vec2 aLm; attribute vec4 aColor;',
+      'varying vec2 vUv; varying vec2 vLm; varying vec3 vN; varying vec3 vWorld; varying float vBlendR;',
       'void main() {',
-      '  vUv = uv; vLm = aLm;',
+      '  vUv = uv; vLm = aLm; vBlendR = aColor.r;',
       '  vN = normalize(mat3(modelMatrix) * normal);',
       '  vec4 w = modelMatrix * vec4(position, 1.0);',
       '  vWorld = w.xyz;',
@@ -464,21 +491,36 @@ export function sceneMaterial(THREE, o, focus) {
     ].join('\n'),
     fragmentShader: [
       'uniform sampler2D uMap; uniform sampler2D uLm; uniform vec4 uColor; uniform float uCutoff;',
-      'uniform float uLmScale; uniform float uAmbient; uniform vec3 uLightDir; uniform vec3 uLightColor;',
+      'uniform float uBright; uniform float uLmScale; uniform float uAmbient; uniform vec3 uLightDir; uniform vec3 uLightColor;',
       'uniform samplerCube uEnv; uniform float uEnvScale; uniform sampler2D uNormal; uniform sampler2D uGlossMap; uniform vec3 uSurface;',
       'uniform sampler2D uEmissionMap; uniform vec3 uEmissionColor;',
+      'uniform vec3 uBlendColor; uniform vec4 uBlend;',
       FOCUS_GLSL,
-      'varying vec2 vUv; varying vec2 vLm; varying vec3 vN; varying vec3 vWorld;',
+      'varying vec2 vUv; varying vec2 vLm; varying vec3 vN; varying vec3 vWorld; varying float vBlendR;',
       // linear light ↔ display values (sRGB): the inverses of the texture decode and of <colorspace_fragment>
       'vec3 toDisplay(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }',
       'vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }',
       'void main() {',
       '  vec4 a = uColor;',
+      '  float vb = 0.0;',
+      '  #ifdef SCENE_VBLEND',
+      '    vb = clamp((vBlendR - uBlend.x) / max(uBlend.y - uBlend.x, 1e-4), 0.0, 1.0);',
+      '    vb = vb * vb * (3.0 - 2.0 * vb) * uBlend.z;',
+      '  #endif',
       '  #ifdef SCENE_MAP',
       '    vec4 t = texture2D(uMap, vUv);',
-      '    a *= vec4(toDisplay(t.rgb), t.a);',
+      '    a *= vec4(mix(toDisplay(t.rgb), uBlendColor, vb), t.a);',
+      '  #else',
+      '    a.rgb *= mix(vec3(1.0), uBlendColor, vb);',
       '  #endif',
-      '  if (a.a < uCutoff) discard;',
+      // [CUSTOM] (owner's report 2026-11-13: the tilt is choppy on a phone; "it's got something to do with an inefficient way
+      // of drawing") the alpha test is compiled only into the cutout materials. A `discard` anywhere in a shader turns off
+      // the GPU's early depth test (phone GPUs: Adreno LRZ, Mali FPK, PowerVR HSR) for that mesh, so every opaque floor and
+      // wall triangle was fully lit even where a nearer one covers it. With uCutoff 0 (opaque / blend) it never fired:
+      // the picture is the same.
+      '  #ifdef SCENE_CUTOUT',
+      '    if (a.a < uCutoff) discard;',
+      '  #endif',
       '  vec3 light = vec3(uAmbient); float shade = 1.0;',
       '  #ifdef SCENE_LM',
       '    vec4 lm = texture2D(uLm, vLm);',
@@ -494,7 +536,7 @@ export function sceneMaterial(THREE, o, focus) {
       '    float metallic = uSurface.y, smoothness = uSurface.z;',
       '    #ifdef SCENE_GLOSS',
       '      vec4 mg = texture2D(uGlossMap, vUv);',
-      '      metallic = mg.r; smoothness = mg.a * uSurface.z;',
+      '      metallic = mg.r; smoothness = mg.a * mix(uSurface.z, uBlend.w, vb);',
       '    #endif',
       '    #ifdef SCENE_NORMAL',
       // [ASSUMED] tangent frame from the screen-space derivatives (scene.bin has no tangents): t along +u, b along +v
@@ -505,7 +547,8 @@ export function sceneMaterial(THREE, o, focus) {
       '      if (dot(tu, tu) > 0.0 && dot(bv, bv) > 0.0) {',
       '        vec3 nt = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;',
       '        nt.xy *= uSurface.x;',
-      '        n = normalize(normalize(tu) * nt.x + normalize(bv) * nt.y + n * nt.z);',
+      '        vec3 nb = normalize(normalize(tu) * nt.x + normalize(bv) * nt.y + n * nt.z);',
+      '        n = normalize(mix(nb, n, vb));',
       '      }',
       '    #endif',
       '    float omr = 0.779083729 * (1.0 - metallic);',
@@ -530,7 +573,9 @@ export function sceneMaterial(THREE, o, focus) {
       '  #ifdef SCENE_EMIS',
       '    lit += toDisplay(texture2D(uEmissionMap, vUv).rgb) * uEmissionColor;',
       '  #endif',
-      '  vec3 c = toLinear(clamp(lit, 0.0, 1.0));',
+      // [CUSTOM] × the map brightness (SCENE_BRIGHTNESS) on the linear light, as the setting meant before the shader followed
+      // the client's program (0.2.5 port: linear light × uBright)
+      '  vec3 c = min(toLinear(clamp(lit, 0.0, 1.0)) * uBright, vec3(1.0));',
       '  gl_FragColor = vec4(c * focusMask(vWorld.xy), a.a);',
       '  #include <colorspace_fragment>',
       '}',
@@ -747,6 +792,224 @@ export function applyWaterMaterial(material, info, reflection = {}) {
 
 /** Compatibility entry point; surface water always uses the board's shader. */
 export const sceneWaterMaterial = waterMaterial;
+
+/**
+ * The 活性源石 tile's effect map_promote_01 (battle/prefabs/effects/map.ab, the tile_infection component's `_effect`):
+ * material map_promote_04, Torappu/Particles/Dissolve/Dissolve(CustomData) without _HGCUSTOMVERTEXSTREAM_ON, ported
+ * from the in-season Android GLSL ([uc]shaders.ab, 26-04-13-12-31-42_e9b560). Its values, from the material:
+ * _MainTex flow_26 at scale (0.27, 1) offset (−1.226, 0) scrolling _MainUSpeed 0.5 / s, _DissolveTex mask_123,
+ * _DissolveIntensity 0.044, _BorderWidth 0.409, _UseDissolveTex 1, _MainColor (0.963, 0.12, 0.064, 1), _Opacity 1;
+ * blend SrcAlpha / [_DstBlend] 10 (OneMinusSrcAlpha), ZWrite off, [_ZTest] 4 (LEqual), [_CullMode] 0 (off).
+ * Colours are display values (Gamma project): toLinear at the end, like the scene materials (#571).
+ * @param {any} THREE
+ * @param {{ promoteFlow?: any, promoteMask?: any }} tex
+ * @param {object} focus
+ */
+export const PROMOTE = Object.freeze({
+  mainST: [0.27, 1, -1.2259368896484375, 0], mainSpeed: [0.5, 0], color: [0.9632353186607361, 0.11957405507564545, 0.06374351680278778, 1],
+  dissolveIntensity: 0.04399999976158142, borderWidth: 0.4090000092983246, useDissolveTex: 1, opacity: 1,
+});
+
+export function promoteMaterial(THREE, tex, focus) {
+  const P = PROMOTE;
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 }, ...focus, uMain: { value: tex.promoteFlow || null }, uMask: { value: tex.promoteMask || null },
+      uMainST: { value: new THREE.Vector4(...P.mainST) }, uMainSpeed: { value: new THREE.Vector2(...P.mainSpeed) },
+      uColor: { value: new THREE.Vector4(...P.color) },
+    },
+    vertexShader: [
+      'uniform float uTime; uniform vec4 uMainST; uniform vec2 uMainSpeed;',
+      'varying vec4 vUv; varying vec3 vWorld;',
+      '#include <common>',
+      'void main() {',
+      '  vec4 w = modelMatrix * vec4(position, 1.0);',
+      '  vWorld = w.xyz;',
+      '  vUv = vec4(uv * uMainST.xy + uMainST.zw + uTime * uMainSpeed, uv);',
+      '  gl_Position = projectionMatrix * viewMatrix * w;',
+      '}',
+    ].join('\n'),
+    fragmentShader: [
+      'uniform sampler2D uMain; uniform sampler2D uMask; uniform vec4 uColor;',
+      FOCUS_GLSL,
+      'varying vec4 vUv; varying vec3 vWorld;',
+      'vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }',
+      'void main() {',
+      `  float k = 1.0 - floor(${P.dissolveIntensity.toFixed(6)} + 0.5 + 0.5);`,   // 1 − roundEven(intensity + 0.5)
+      `  float dis = clamp((${P.borderWidth.toFixed(6)} * k + texture2D(uMask, vUv.zw).x - ${P.dissolveIntensity.toFixed(6)}) / ${P.borderWidth.toFixed(6)}, 0.0, 1.0);`,
+      '  vec4 m = texture2D(uMain, vUv.xy) * 2.0;',
+      `  float a = m.a * uColor.a * ${P.opacity.toFixed(1)};`,
+      `  a = clamp(${P.useDissolveTex.toFixed(1)} * (dis * a - a) + a, 0.0, 1.0);`,
+      '  vec3 c = clamp(m.rgb * uColor.rgb, 0.0, 1.0);',
+      '  gl_FragColor = vec4(toLinear(c) * focusMask(vWorld.xy), a);',
+      '  #include <colorspace_fragment>',
+      '}',
+    ].join('\n'),
+    transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
+  });
+}
+
+/**
+ * Torappu/Scene/StylizedWater, variant HG_WATER_DEPTH _SUNMODE_CUSTOM, ported line by line from the in-season Android
+ * GLSL ([uc]shaders… shaders/stylizedwater.ab, 26-04-13-12-31-42_e9b560). The battlefields run the water profile
+ * WE_Static_WEProfiles (arts/maps/watereffectprofile.ab: depthFullRes 1, distortEnable 1, reflectionEnable 0), so the
+ * depth variant is the one drawn: colour shallow → deep by the depth of water under each pixel, the shore foam band,
+ * caustics on the floor, the _Skybox reflection by a fresnel power.
+ *
+ * Units: the shader works in Unity battle space (z down); ours is z up, so Unity z = −our z everywhere below.
+ * [ASSUMED] three stand-ins:
+ *  - depth: the official reads the camera depth texture (the scene point SEEN through the pixel); we read a top-down
+ *    height map of the scene under the water (scene.js _bakeWaterFloor), i.e. the floor straight below the pixel.
+ *    Under the board camera's ~60° pitch the two differ only near the walls.
+ *  - HG_WATER_DISTORT composites over _HGUnderWaterTex, the underwater scene copied and offset by the ripples
+ *    (_DistortStrength 0.03); we composite over the framebuffer (premultiplied blend, same weights) without the offset.
+ *  - _Skybox (TX_Water_Cubemap1, a Cubemap the extractor does not export) → the scene's decoded reflection cube.
+ * Colours are display (Gamma) values like every scene material (#571): toLinear at the end.
+ *
+ * @param {any} THREE
+ * @param {{ bump?: any, noise?: any, caustics?: any }} tex  TX_SmoothWaves, TX_WaterNoise, TX_Caustics256
+ * @param {object} focus
+ * @param {object} info scene.json materials[name] (a StylizedWater record)
+ * @param {{ env?: any, envRange?: number }} [reflection]
+ */
+export function stylizedWaterMaterial(THREE, tex, focus, info, reflection = {}) {
+  const st = info?.textures?._BumpMap?.scale || [1, 1];
+  const v4 = (k, d) => new THREE.Vector4(...colorOf(info, k, d));
+  const f = (k, d) => ({ value: floatOf(info, k, d) });
+  const uniforms = {
+    uTime: { value: 0 }, ...focus,
+    uBump: { value: tex.bump || null }, uNoise: { value: tex.noise || null }, uCaustics: { value: tex.caustics || null },
+    uEnv: { value: reflection.env || null }, uEnvScale: { value: reflection.env ? (reflection.envRange > 0 ? reflection.envRange : 1) : 0 },
+    uFloor: { value: null }, uFloorRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uHasFloor: { value: 0 },
+    uBumpST: { value: new THREE.Vector2(Number(st[0]) || 1, Number(st[1]) || 1) },
+    uWaterSpeed: { value: new THREE.Vector2(...colorOf(info, '_WaterSpeed', [0, 0, 0, 0]).slice(0, 2)) },
+    uSRDS: f('_SunReflectionDistortionSpeed', 0), uCausticsSpeed: f('_CausticsSpeed', 0),
+    uFoamNoiseST: { value: v4('_FoamNoiseST', [1, 1, 0, 0]) }, uFoamWidth: f('_FoamWidth', 1), uFoamLayer: f('_FoamLayer', 0),
+    uBumpScale: f('_BumpScale', 1), uSkyStrength: f('_SkyStrength', 0), uSkyCurvatureMask: f('_SkyCurvatureMask', 1),
+    uShoreDistortWidth: f('_ShoreDistortWidth', 0), uShoreDistortPow: f('_ShoreDistortPow', 1), uShoreDistortNoiseST: { value: v4('_ShoreDistortNoiseST', [1, 1, 0, 0]) },
+    uFoamFallOff: f('_FoamFallOff', 1), uFoamSineOffset: f('_FoamSineOffset', 0), uFoamNoiseStrength: f('_FoamNoiseStrength', 0),
+    uFoamIntersectClip: { value: v4('_FoamIntersectClip', [0, 1, 0, 0]) }, uFoamColor: { value: v4('_FoamColor', [0, 0, 0, 0]) },
+    uFogMaxDistance: f('_FogMaxDistance', 1), uFogIntensityPow: f('_FogIntensityPow', 1),
+    uDeep: { value: v4('_DeepWaterColor', SCENE_WATER_DEFAULTS.deep) }, uShallow: { value: v4('_ShallowWaterColor', SCENE_WATER_DEFAULTS.shallow) },
+    uDistortStrength: f('_DistortStrength', 0), uCausticCtrl: { value: v4('_CausticCtrl', [1, 1, 1, 1]) },
+    uCausticsTiling: f('_CausticsTiling', 1), uCausticsBrightness: f('_CausticsBrightness', 0), uWaterColorIntensity: f('_WaterColorIntensity', 1),
+  };
+  const m = new THREE.ShaderMaterial({
+    uniforms,
+    defines: { ...(tex.noise ? { SW_NOISE: 1 } : {}), ...(tex.caustics ? { SW_CAUSTICS: 1 } : {}), ...(tex.bump ? { SW_BUMP: 1 } : {}), ...(reflection.env ? { SW_ENV: 1 } : {}) },
+    vertexShader: [
+      'uniform float uTime; uniform vec2 uBumpST; uniform vec2 uWaterSpeed; uniform float uSRDS; uniform float uCausticsSpeed;',
+      'uniform vec4 uFoamNoiseST; uniform float uFoamWidth; uniform float uFoamLayer;',
+      'varying vec3 vWorld; varying vec4 vT2; varying vec4 vT3; varying vec4 vT4;',
+      '#include <common>',
+      'void main() {',
+      '  vec4 w = modelMatrix * vec4(position, 1.0);',
+      '  vWorld = w.xyz;',
+      '  vec2 u = w.xy;',   // Unity x, y = ours
+      '  float t = uTime, tx = uTime / 20.0;',   // _Time.y, _Time.x
+      '  vec4 u3 = vec4(-t * uWaterSpeed, (t * uWaterSpeed) * 0.5 + 0.5) * uSRDS;',
+      '  vT2 = u.xyxy * vec4(uBumpST, uBumpST * 0.5) + u3;',
+      '  vT3.xy = u * uFoamNoiseST.xy - t * uFoamNoiseST.zw;',
+      '  vT3.w = uFoamLayer >= 1.5 ? 64.0 : 16.0;',
+      '  vT3.z = 10.0 / uFoamWidth;',
+      '  vec4 c3 = vec4(tx, t, tx, t) * 0.2 * uCausticsSpeed;',
+      '  vT4 = c3 * vec4(1.0, 1.0, -1.0, -1.0) - (t * uWaterSpeed * 0.1).xyxy;',
+      '  gl_Position = projectionMatrix * viewMatrix * w;',
+      '}',
+    ].join('\n'),
+    fragmentShader: [
+      'uniform float uTime; uniform sampler2D uBump; uniform sampler2D uNoise; uniform sampler2D uCaustics; uniform samplerCube uEnv; uniform float uEnvScale;',
+      'uniform sampler2D uFloor; uniform vec4 uFloorRect; uniform float uHasFloor;',
+      'uniform float uBumpScale; uniform float uSkyStrength; uniform float uSkyCurvatureMask;',
+      'uniform float uShoreDistortWidth; uniform float uShoreDistortPow; uniform vec4 uShoreDistortNoiseST;',
+      'uniform float uFoamFallOff; uniform float uFoamSineOffset; uniform float uFoamNoiseStrength; uniform vec4 uFoamIntersectClip; uniform vec4 uFoamColor;',
+      'uniform float uFogMaxDistance; uniform float uFogIntensityPow; uniform vec4 uDeep; uniform vec4 uShallow;',
+      'uniform float uDistortStrength; uniform vec4 uCausticCtrl; uniform float uCausticsTiling; uniform float uCausticsBrightness; uniform float uWaterColorIntensity;',
+      FOCUS_GLSL,
+      'varying vec3 vWorld; varying vec4 vT2; varying vec4 vT3; varying vec4 vT4;',
+      'vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }',
+      'void main() {',
+      // the scene point under the water (Unity space), its depth below the surface
+      '  float floorZ = uHasFloor > 0.5 ? texture2D(uFloor, (vWorld.xy - uFloorRect.xy) / uFloorRect.zw).r : vWorld.z - 1e3;',
+      '  vec3 P = vec3(vWorld.xy, -floorZ);',
+      '  float d = abs(-P.z + (-vWorld.z));',
+      '  float sd = 0.0;',
+      '  #ifdef SW_NOISE',
+      '  if (uShoreDistortWidth > 0.0) {',
+      '    vec2 q = vWorld.xy * 0.1 * uShoreDistortNoiseST.xy + (uTime / 20.0) * uShoreDistortNoiseST.zw;',
+      '    float x = texture2D(uNoise, q).x * 2.0 - 1.0;',
+      '    float p = exp2(log2(abs(x)) * uShoreDistortPow) * (x / max(abs(x), 0.01));',
+      '    sd = uShoreDistortWidth * (p * 0.5 + 0.5) - uShoreDistortWidth;',
+      '  }',
+      '  #endif',
+      '  d = d + sd;',
+      '  if (d < 0.0) { gl_FragColor = vec4(0.0); return; }',
+      // the normal, in the shader's swizzled space S = (x, zUnity, y): index 1 is down
+      '  vec3 nS = vec3(0.0, -1.0, 0.0);',
+      '  #ifdef SW_BUMP',
+      '    vec3 a = texture2D(uBump, vT2.xy).xyz * 2.0 - 1.0;',
+      '    vec3 b = texture2D(uBump, vT2.zw).xyz * 2.0 - 1.0;',
+      '    vec3 c = normalize(vec3(a.x * b.z + a.z * b.x, a.z * b.z, a.y * b.z + a.z * b.y));',
+      '    c = c * vec3(1.0, -1.0, 1.0) + vec3(0.0, 1.0, 0.0);',
+      '    nS = normalize(uBumpScale * c + vec3(0.0, -1.0, 0.0));',
+      '  #endif',
+      '  vec3 vS = normalize(vec3(vWorld.x - cameraPosition.x, -(vWorld.z - cameraPosition.z), vWorld.y - cameraPosition.y));',
+      // shore foam
+      '  float f0 = 1.0 - min(exp(d * vT3.z) * 0.5, 1.0);',
+      '  float ff = clamp(f0 / uFoamFallOff, 0.0, 1.0);',
+      '  float foam = 0.0;',
+      '  if (ff > 0.0) {',
+      '    float s = sin(f0 * vT3.w + uFoamSineOffset);',
+      '    float nz = 0.0;',
+      '    #ifdef SW_NOISE',
+      '      nz = texture2D(uNoise, vT3.xy).y;',
+      '    #endif',
+      '    s = clamp((s * (1.0 - uFoamNoiseStrength) + nz) * ff + ff, 0.0, 1.0);',
+      '    s = clamp((s - uFoamIntersectClip.x) / (uFoamIntersectClip.y - uFoamIntersectClip.x), 0.0, 1.0);',
+      '    foam = s * s * (3.0 - 2.0 * s);',
+      '  }',
+      // depth colour
+      '  float fog = exp2(log2(clamp(d / uFogMaxDistance, 0.0, 1.0)) * uFogIntensityPow);',
+      '  vec4 w = mix(uShallow, uDeep, fog);',
+      // caustics on the floor
+      '  vec3 caus = vec3(0.0);',
+      '  #ifdef SW_CAUSTICS',
+      '    float dis = clamp(d - 0.02, 0.0, 1.0) * uDistortStrength;',
+      '    float cf = clamp(clamp(d / uCausticCtrl.x, 0.0, 1.0) * (uCausticCtrl.y - uCausticCtrl.z) + uCausticCtrl.z, 0.0, 1.0);',
+      '    vec3 cP = P * uCausticsTiling;',
+      '    vec4 cuv = cP.xyxy * vec4(1.0, 1.0, 0.8, 0.8) + nS.xyxy * dis + vT4 + vec4(0.0, cP.z * 0.2, 0.0, -cP.z * 0.2);',
+      '    caus = min(texture2D(uCaustics, cuv.xy).rgb, texture2D(uCaustics, cuv.zw).rgb) * uCausticsBrightness * cf;',
+      '  #endif',
+      // HG_WATER_DISTORT: under·(1 − a) + w·a²·intensity, then caustics and foam on top, unscaled. The `under` part is
+      // the framebuffer: premultiplied output with blend One / OneMinusSrcAlpha.
+      '  vec3 col = w.rgb * w.a * uWaterColorIntensity * w.a + caus + uFoamColor.rgb * foam;',
+      // the sky by fresnel
+      '  float fr = clamp(dot(nS, -vS), 0.0, 1.0);',
+      '  float sk = clamp(exp2(log2(1.0 - fr) * uSkyCurvatureMask) * uSkyStrength, 0.0, 1.0);',
+      '  vec3 sky = vec3(0.0);',
+      '  #ifdef SW_ENV',
+      '    vec3 rS = nS * (-2.0 * dot(vS, nS)) + vS;',
+      '    vec3 rd = vec3(rS.x, rS.z, -rS.y);',   // back to our z-up space
+      '    sky = textureLod(uEnv, vec3(rd.x, rd.y, -rd.z), 0.0).rgb * uEnvScale;',
+      '  #else',
+      '    sk = 0.0;',
+      '  #endif',
+      // the sky replaces sk of the whole result (water and what is under it): premultiplied, exactly
+      '  float wa = clamp(w.a, 0.0, 1.0);',
+      '  vec3 o = clamp((1.0 - sk) * col + sk * sky, 0.0, 1.0);',
+      '  float oa = 1.0 - (1.0 - wa) * (1.0 - sk);',
+      '  gl_FragColor = vec4(toLinear(o) * focusMask(vWorld.xy), oa);',
+      '  #include <colorspace_fragment>',
+      '}',
+    ].join('\n'),
+    transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+  });
+  m.userData.water = true;
+  m.userData.stylized = true;
+  return m;
+}
 
 /**
  * Legacy kind:water non-surface records (DynamicWaterTile). Keep their existing rendering outside this water port;

@@ -139,7 +139,8 @@ test('authoritative battle: 2× pacing, ≤ max(8, 4·speed) ticks per frame, b.
   assert.deepEqual(r.runner.combatMetrics(), finalMetrics, 'resending a finished battle does not count it twice');
   r.store.patch('match', { public: { phase: PHASE.PREP, round: 3 } });
   assert.deepEqual(r.runner.combatMetrics(), finalMetrics, 'match totals survive next-round prep');
-  assert.equal(r.runner.combatMetrics({ scope: 'battle' }).rows.length, 0, 'current battle clears at prep');
+  // [CUSTOM 2026-11-26] (owner: "during prep phase of next round the stats stays for previous round, resets when battle starts")
+  assert.deepEqual(r.runner.combatMetrics({ scope: 'battle' }), finalMetrics, 'the current battle\'s numbers stay through the next prep');
   r.store.patch('match', { public: null });
   assert.equal(r.runner.combatMetrics().rows.length, 0, 'leaving the match clears totals');
   r.runner.dispose();
@@ -599,7 +600,8 @@ test('live unit stats (user playtest #4 item 7): unitStats(id) reads the battle 
 });
 
 test('the combat meter stays off unless the setting asks, and turning it off detaches it', async () => {
-  const start = realStart(7312);
+  // ([CUSTOM 2026-11-28] a watched battle: an authoritative one is always metered — the next test)
+  const start = { ...realStart(7312), authoritative: false };
   const off = rig({ pinMetrics: false });
   const on = rig();
   off.net.emit('b.start', start);
@@ -691,12 +693,12 @@ test('a Worker host never attaches the combat meter, even when the setting is on
   r.runner.dispose();
 });
 
-test('settings expose 作战统计 off by default and the match hides the button unless it is on', () => {
+test('作战统计 is always on (owner\'s settings overhaul 2026-11-19: no switch) and the match hides the button only in a mod room or to a spectator', () => {
   const settings = readFileSync(new URL('../../public/js/ui/settings.js', import.meta.url), 'utf8');
   const game = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
   const logic = readFileSync(new URL('../../public/js/ui/gameLogic/settings.js', import.meta.url), 'utf8');
-  assert.match(logic, /combatMetrics: false/);
-  assert.match(settings, /label=\$\{t\('作战统计'\)\} micro="COMBAT STATS" value=\$\{s\.combatMetrics\}/);
+  assert.match(logic, /combatMetrics: true,/);
+  assert.doesNotMatch(settings, /t\('作战统计'\)/, 'no switch in the settings');
   assert.match(game, /setCombatMetrics\(s\?\.combatMetrics === true\)/);
   assert.match(game, /const showMetrics = metricsSetting && !modRoom && !spectator/);
   assert.match(game, /data-ui-slot="hud\.right"/);
@@ -704,4 +706,44 @@ test('settings expose 作战统计 off by default and the match hides the button
   const line = (s) => buildDiagnostics({ state, env: {}, settings: s }).split('\n').find((l) => l.startsWith('settings:'));
   assert.equal(line({ quality: 'high', damageNumbers: true, combatMetrics: true }), 'settings: quality high | damage numbers | combat metrics');
   assert.equal(line({ quality: 'high', damageNumbers: true, combatMetrics: false }), 'settings: quality high | damage numbers');
+});
+
+test('(owner\'s report 2026-11-02) switching back to a watched field shows it at its clock: no fast-forward frames on screen', async () => {
+  const start = realStart(7303);
+  const r = rig();
+  const A = { ...start, authoritative: false, watch: true, elapsed: 5 };
+  const B = { ...start, battleId: start.battleId + '_b', authoritative: false, watch: true, elapsed: 5 };
+  r.net.emit('b.start', A);
+  await r.settle();
+  r.net.emit('b.start', B);
+  await r.settle();
+  const eA = r.runner._entries.get(A.battleId);
+  const tA = eA.battle.time;
+  r.advance(10000);   // A is off screen: not stepped
+  assert.ok(eA.battle.time - tA < 0.5, 'off screen: not stepped');
+  const n = r.feed.snaps.length;
+  r.net.emit('b.start', A);
+  await r.settle();
+  const shownA = r.feed.snaps.slice(n).filter((s) => s.fieldId === A.fieldId);
+  assert.ok(shownA.length >= 1);
+  assert.ok(shownA[0].gt >= tA + 9, `the first frame shown is at the field's clock (${shownA[0].gt} vs ${tA})`);
+  r.runner.dispose();
+});
+
+// [CUSTOM 2026-11-28] (owner: "battle analytics should be server based, not local") the battle this client runs for the server
+// is metered whatever the setting says, its record reported (b.metrics) about once a second and as it ends
+test('an authoritative battle is metered with the setting off and reports b.metrics', async () => {
+  const start = realStart(7313);
+  assert.equal(start.authoritative, true);
+  const r = rig({ pinMetrics: false });
+  r.net.emit('b.start', start);
+  await r.settle();
+  const e = r.runner._entries.get(start.battleId);
+  assert.equal(typeof e.combatMetrics, 'function', 'metered although the setting is off');
+  r.runner.setCombatMetrics(false);
+  assert.equal(typeof e.combatMetrics, 'function', 'the switch going off keeps it');
+  for (let i = 0; i < 12; i++) r.advance(500, 50);
+  const sent = r.net.sent.filter((m) => (m.t ?? m[0]) === 'b.metrics' || m?.type === 'b.metrics');
+  assert.ok(sent.length >= 2, `b.metrics reports (${sent.length})`);
+  r.runner.dispose();
 });

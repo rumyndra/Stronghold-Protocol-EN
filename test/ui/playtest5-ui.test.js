@@ -121,12 +121,12 @@ describe('9: the prep camera keeps the bench clear of the shop bar on phones in 
     const game = read('public/css/screens/game.css');
     const shop = read('public/css/screens/game-shop.css');
     // #678: clip padding is offset by margins; the 44 px arrows can still raise the band on phones.
-    assert.match(game, /\.gm__bonds \{ position: absolute; left: 1\.56rem; top: 1\.36rem;/);
+    assert.match(game, /\.gm__bonds \{ position: absolute; left: 1\.56rem; top: \.68rem;/);
     assert.match(game, /\.bslot \.bond \{ --disc: \.52rem; \}/);
-    assert.match(game, /\.gm__bonds \.bstrip-scroll \.bstrip \{[^}]*padding: \.08rem 0; margin: -\.08rem 0;/);
-    assert.match(game, /\.gm__bonds \.bstrip-scroll__arrow \{[^}]*height: 44px;/);
-    assert.equal(HUD_REM.bondStripTop, 1.36);
-    assert.equal(HUD_REM.bondStripBottom, 2.16);
+    assert.match(game, /\.gm__bonds \.bstrip-scroll \.bstrip \{[^}]*padding: \.14rem 0; margin: -\.14rem 0;/);
+    assert.match(game, /\.gm__bonds \.bonds-toggle \{[^}]*min-height: 44px;/, 'the 44 px toggle (no scroll arrows since 2026-10-30)');
+    assert.equal(HUD_REM.bondStripTop, 0.68);
+    assert.equal(HUD_REM.bondStripBottom, 1.48);
     assert.equal(HUD_REM.bondArrowPx, 44);
     // shop bar: bottom .2rem + row padding .1rem × 2 + 2.24rem cards (level / operator / item) + 2 px + 1 px borders
     assert.match(shop, /\.shopbar \{\n {2}position: absolute; right: \.26rem; bottom: \.2rem;/);
@@ -158,11 +158,11 @@ describe('9: the prep camera keeps the bench clear of the shop bar on phones in 
     withDom(40, 12, () => assert.ok(Math.abs(hudBands('prep', size).top - 110.4) < 1e-9), 90);
   });
 
-  test('wiring: the game hands hudBands to the view, the view to the prep cameras', () => {
-    assert.match(read('public/js/ui/fieldHost.js'), /padding: hudPadding, hud: hudBands \}/);
+  test('wiring: [CUSTOM 2026-11-20] the game hands the view no HUD bands (the official framing); the view still accepts them', () => {
+    assert.match(read('public/js/ui/fieldHost.js'), /padding: hudPadding, hud: null \}/);
     const app = read('public/js/render/app.js');
     // (the folded shop's band since public issue #5: test/ui/issue5-fold-camera.test.js)
-    assert.match(app, /hud: hudBands\(vk, sz, \{ shop: o\.shop !== false \}\),/);
+    assert.match(app, /hud: hudBands\(vk, sz, \{ shop: o\.shop !== false, deploy: !!o\.deploy \}\),/);
     assert.match(app, /presetCamera\('prep', \{ width: s0\.width, height: s0\.height, padding: defaultPadding\('prep', s0\) \}, \{ hud: hudBands\('prep', s0\) \}\)/);
   });
 

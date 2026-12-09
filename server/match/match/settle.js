@@ -35,11 +35,16 @@ export class MatchSettle {
       losses: {},
     } : null;
     const alive = this.alivePlayers();
+    // [CUSTOM 2026-12-08] (owner: "get the remaining banners … from game's") every alive player's charge, for the official
+    // round result dialog: AutoChessBattleUIViewModel.GetBattleResultStatus reads the round's result of every player —
+    // the viewer's own loss, and whether nobody lost any (isAllPrefect: the 全员 panel) (m.public.roundResult, views.js)
+    this.roundLosses = {};
     for (const ps of alive) {
       const r = this.lastResults.get(ps.playerId) || { leaked: [], perfect: true, coins: 0, layerGains: {}, killed: 0, damageDealt: 0 };
       const counted = (r.leaked || []).filter((l) => l && l.counted !== false).length;
       const loss = uniteRan && plan.leakers.includes(ps) ? Math.min(cap, survivors.get(ps.playerId) || 0) : Math.min(cap, counted);
       if (this.uniteResultView) this.uniteResultView.losses[ps.playerId] = loss;
+      this.roundLosses[ps.playerId] = loss;
       ps.lp -= loss;
       ps.stats.lpLost += loss;
       ps.stats.leaks += counted;
@@ -76,6 +81,8 @@ export class MatchSettle {
       ps.recompute();
     }
     this.eliminateBroken();
+    // [CUSTOM 2026-12-08] the whole team out: the run ends on 模拟中断 (EndingStatus GAME_OVER) in the pause before RESULT
+    if (!this.alivePlayers().length) this.ending = 4;
     this.fields = [];
     this.watchers.clear();
     this.markPublic();

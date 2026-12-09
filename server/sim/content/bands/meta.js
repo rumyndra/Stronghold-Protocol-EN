@@ -63,6 +63,23 @@ function roundCounter(ctx, key) {
 }
 const bumpRound = (ctx, key, n = 1) => { roundCounter(ctx, key); return ctx.incCounter(key, n); };
 
+// [CUSTOM] (user request 2026-10-14) the effects column's badge of a strategy that counts down to something
+// (server/match/player/views.js effectsView): rounds until its next round-start event, funds still to spend …; null once
+// spent. `state` = the player state (round = state.m.round: its round-start hooks have run when the column is read).
+const roundOf = (state) => int(state?.m?.round, 0);
+/** Rounds until the first of `rounds` after the current one (null when none is left). */
+function roundsUntil(state, rounds) {
+  const cur = roundOf(state);
+  let best = null;
+  for (const r of rounds) if (r > cur && (best == null || r < best)) best = r;
+  return best == null ? null : best - cur;
+}
+/** Rounds until the next multiple of `n` (an every-n-rounds event; on such a round it has just happened: n). */
+const roundsToMultiple = (state, n) => (n > 0 ? n - (roundOf(state) % n) : null);
+const counterOf = (state, key) => num(state?.counters?.[key], 0);
+/** This round's value of a roundCounter key (0 when it was last set in another round). */
+const roundCounterOf = (state, key) => (counterOf(state, `${key}:r`) === roundOf(state) ? counterOf(state, key) : 0);
+
 /** Grant a chess or an item by id. */
 function grant(ctx, id, opts = {}) {
   if (ctx.gd.item(id)) return ctx.grantItem(id, opts);
@@ -117,31 +134,40 @@ K.prep_finish_char_bond_add_layer = (ps) => ({
     }
     for (const t of [...byTier.keys()].sort((a, b) => a - b)) {
       const p = ctx.rng.pick(byTier.get(t));
-      for (const b of metaBonds(ctx, p)) ctx.addLayers(b, n, { requireActive: false, reason: 'band' });
+      // ([CUSTOM 2026-11-25] the operator picked names the gain: its tile's stack sound and ball, client main.js m.layer)
+      for (const b of metaBonds(ctx, p)) ctx.addLayers(b, n, { requireActive: false, reason: 'band', uid: p.uid });
     }
   },
 });
+
+/** 杜遥夜 【广交豪杰】 "每回合前2次主动刷新为特殊刷新". */
+const DUYAOYE_REFRESHES = 2;
 
 K.band_first_self_refresh_present_char = (ps) => ({
   onRefresh(ctx) {
     const p = ps[0];
-    if ((ctx.roundStats().refreshes || 0) > 2) return;
+    if ((ctx.roundStats().refreshes || 0) > DUYAOYE_REFRESHES) return;
     const need = timesOf(p.count, 1);
     const idx = chessSlots(ctx);
     const slots = ctx.shopSlots();
-    let have = idx.filter((i) => hasBond(ctx, slots[i].id, p.bond)).length;
-    const others = ctx.rng.shuffle(idx.filter((i) => !hasBond(ctx, slots[i].id, p.bond)));
-    for (const i of others) {
-      if (have >= need) break;
+    // [CUSTOM] (user request 2026-10-13) the right-most chess slot (the right-most `count` of them) always shows a 炎
+    // operator, whatever the other slots rolled — a 炎 operator rolled elsewhere does not count
+    for (const i of idx.slice(-need)) {
+      if (hasBond(ctx, slots[i].id, p.bond)) continue;
       const id = rollBond(ctx, p.bond);
       if (!id) break;
       ctx.setShopSlot(i, { kind: 'chess', id });
-      have++;
     }
   },
+  // [CUSTOM] the effects column's badge (server/match/player/views.js effectsView): special refreshes left this round
+  counter(state) { const left = DUYAOYE_REFRESHES - (state.round?.refreshes || 0); return left > 0 ? left : null; },
+  // [CUSTOM] (owner's report 2026-11-07) the next manual refresh is a special one: the shop's refresh button lights up
+  specialRefresh(state) { return (state.round?.refreshes || 0) < DUYAOYE_REFRESHES; },
 });
 
 K.band_shop_refresh_copy_max_lv_char = () => ({
+  // [CUSTOM] (owner's report 2026-11-07) 梓兰 「每次主动刷新均变为特殊刷新」: the refresh button is always lit
+  specialRefresh() { return true; },
   onRefresh(ctx) {
     const slots = ctx.shopSlots();
     const idx = chessSlots(ctx);
@@ -162,6 +188,8 @@ K.preparation_start_gain_chess_from_round = (ps) => ({
       for (let k = 0; k < timesOf(p.count, 1); k++) grant(ctx, id, { requirePool: false, source: 'band' });
     }
   },
+  // [CUSTOM] badge: rounds until the gift
+  counter(state) { return roundsUntil(state, ps.filter((p) => p.chess ?? p.chess_id).map((p) => int(p.round, -1))); },
 });
 
 K.preparation_start_gain_chess_every_n_round = (ps) => ({
@@ -173,12 +201,15 @@ K.preparation_start_gain_chess_every_n_round = (ps) => ({
       for (let k = 0; k < timesOf(p.count, 1); k++) grant(ctx, id, { source: 'band' });
     }
   },
+  counter(state) { return roundsToMultiple(state, int(ps[0].round, 0)); },   // [CUSTOM] badge: rounds to the next gift
 });
 
 K.give_coin_in_round = (ps) => ({
   onIncome(ctx, ev) {
     for (const p of ps) if (ctx.round === int(p.round, -1)) ev.income = Math.max(0, int(p.coin, 0));
   },
+  // [CUSTOM] badge: rounds until the round of a paid-out income (老鲤's R3 15)
+  counter(state) { return roundsUntil(state, ps.filter((p) => int(p.coin, 0) > 0).map((p) => int(p.round, -1))); },
 });
 
 K.prep_start_gain_chess_from_pool_in_round = (ps) => ({
@@ -191,6 +222,7 @@ K.prep_start_gain_chess_from_pool_in_round = (ps) => ({
       }
     }
   },
+  counter(state) { return roundsUntil(state, ps.map((p) => int(p.round, -1))); },   // [CUSTOM] badge: rounds until the gift
 });
 
 K.band_coin_cost_gain_random_char_by_shop_level = (ps) => ({
@@ -209,6 +241,8 @@ K.band_coin_cost_gain_random_char_by_shop_level = (ps) => ({
       }
     }
   },
+  // [CUSTOM] badge: funds still to spend until the next operators
+  counter(state) { const step = int(ps[0].coin_cnt, 0); return step > 0 ? step - (counterOf(state, 'band:kirara:acc') % step) : null; },
 });
 
 // 佩佩 博学多通 "升级调度中心至2、4和6级后，获得1次特殊刷新：此次刷新出现的干员优先为<萨尔贡>干员": the special refresh is the
@@ -233,6 +267,11 @@ K.up_shop_next_refresh_must_present_bond_char = (ps) => ({
       ctx.setShopSlot(i, { kind: 'chess', id });
     }
   },
+  // [CUSTOM] the effects column's badge: special refreshes waiting
+  counter(state) { const n = state.counters?.['band:pepe:special'] || 0; return n > 0 ? n : null; },
+  // [CUSTOM] (owner's report 2026-11-07: "playing pepe strategy right now it doesn't do that") a special refresh waits:
+  // the refresh button lights up
+  specialRefresh(state) { return (state.counters?.['band:pepe:special'] || 0) > 0; },
 });
 
 K.gain_bond_char_per_round = (ps) => ({
@@ -244,6 +283,12 @@ K.gain_bond_char_per_round = (ps) => ({
       const id = rollBond(ctx, p.bond, { anyTier: true });
       if (id) ctx.grantChess(id, { source: 'band' });
     }
+  },
+  // [CUSTOM] badge: rounds until the next operator (rounds r0, r0 + every, …)
+  counter(state) {
+    const p = ps[0], r0 = int(p.round, 1), every = Math.max(1, int(p.preround, 1)), cur = roundOf(state);
+    const next = cur < r0 ? r0 : r0 + (Math.floor((cur - r0) / every) + 1) * every;
+    return next - cur;
   },
 });
 
@@ -257,6 +302,8 @@ K.first_buy_in_round_char_price_change = (ps) => ({
   onBuy(ctx, ev) {
     if (ev.kind === 'chess' && hasBond(ctx, ev.slot.id, ps[0].bond)) ctx.setCounter('band:sciurus:r', ctx.round);
   },
+  // [CUSTOM] (user request 2026-10-14) badge: 1 while this round's cheap purchase is unused
+  counter(state) { return counterOf(state, 'band:sciurus:r') === roundOf(state) ? null : 1; },
 });
 
 K.band_cost_coin_reach_cnt_gain_chess_from_pool = (ps) => ({
@@ -267,6 +314,12 @@ K.band_cost_coin_reach_cnt_gain_chess_from_pool = (ps) => ({
     if (spent < int(p.coin_cnt, 0)) return;
     const r = ctx.rollPool(p.pool);
     if (r && grant(ctx, r.id, { source: 'band' })) ctx.setCounter('band:paganini:done', 1);
+  },
+  // [CUSTOM] badge: funds still to spend until the reward (gone once it is given)
+  counter(state) {
+    if (counterOf(state, 'band:paganini:done') > 0) return null;
+    const left = int(ps[0].coin_cnt, 0) - counterOf(state, 'band:paganini:spent');
+    return left > 0 ? left : null;
   },
 });
 
@@ -288,6 +341,7 @@ K.round_start_bond_check_gain_layer = (ps) => ({
       ctx.addLayers(b, n, { requireActive: true, reason: 'band' });
     }
   },
+  counter(state) { return roundsUntil(state, [int(ps[0].round, -1)]); },   // [CUSTOM] badge: rounds until the layers
 });
 
 // Official activity_table aceffect_band_26: count 3, choice 1, pool_equip_kathe; no cell limit is exposed.
@@ -345,6 +399,8 @@ K.first_sell_char_chess_exchange_char_chess_in_shop = (ps) => ({
     ev.gain = 0;
     bumpRound(ctx, 'band:vodfox');
   },
+  // [CUSTOM] badge: swaps left this round
+  counter(state) { const left = Math.max(1, int(ps[0].count, 1)) - roundCounterOf(state, 'band:vodfox'); return left > 0 ? left : null; },
 });
 
 K.round_start_gain_char_chess_in_shop_every_n_round = (ps) => ({
@@ -359,6 +415,7 @@ K.round_start_gain_char_chess_in_shop_every_n_round = (ps) => ({
       if (ctx.grantChess(ctx.shopSlots()[i].id, { source: 'band' })) ctx.setShopSlot(i, null);
     }
   },
+  counter(state) { return roundsToMultiple(state, int(ps[0].round, 0)); },   // [CUSTOM] badge: rounds to the next free pick
 });
 
 K.round_start_gain_coin_by_bond_char_chess_buy = (ps) => ({
@@ -372,6 +429,13 @@ K.round_start_gain_coin_by_bond_char_chess_buy = (ps) => ({
     ctx.addPendingFunds(add);
     bumpRound(ctx, 'band:mlynar', add);
   },
+  // [CUSTOM] badge: funds still to earn this round
+  counter(state) {
+    const max = int(ps[0].max_count, 0);
+    if (!(max > 0) || !Number.isFinite(max)) return null;
+    const left = max - roundCounterOf(state, 'band:mlynar');
+    return left > 0 ? left : null;
+  },
 });
 
 K.refresh_shop_count_gain_coin_bond_char_chess = (ps) => ({
@@ -384,6 +448,12 @@ K.refresh_shop_count_gain_coin_bond_char_chess = (ps) => ({
     const id = rollBond(ctx, p.bond);
     if (id && ctx.grantChess(id, { source: 'band' })) bumpRound(ctx, 'band:chiave');
   },
+  // [CUSTOM] the effects column's badge: manual refreshes left until the next operator (6 … 1, then 6 again)
+  counter(state) {
+    const every = int(ps[0].refresh_count, 0);
+    if (every <= 0) return null;
+    return every - ((state.counters?.['band:chiave:refreshes'] || 0) % every);
+  },
 });
 
 K.preparation_start_add_special_goods_every_n_round = (ps) => ({
@@ -395,6 +465,7 @@ K.preparation_start_add_special_goods_every_n_round = (ps) => ({
     const choices = Math.min(bbCap('choice_cnt'), Math.max(1, int(p.choice_cnt, 1)));
     for (let k = 0; k < choices && ids.length; k++) ctx.offerItems(ids, { source: 'band' });
   },
+  counter(state) { return roundsToMultiple(state, int(ps[0].round, 0)); },   // [CUSTOM] badge: rounds to the next pick
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -565,6 +636,14 @@ function merge(parts) {
     for (const [name, fn] of Object.entries(h)) {
       if (typeof fn !== 'function') continue;
       const prev = out[name];
+      // [CUSTOM] two counting buffs of one strategy (老鲤's R3 income and R3 pick): the badge shows the nearer one
+      if (name === 'counter' && prev) {
+        out[name] = function counter(state) {
+          const vals = [prev(state), fn(state)].filter((v) => Number.isFinite(v) && v > 0);
+          return vals.length ? Math.min(...vals) : null;
+        };
+        continue;
+      }
       out[name] = prev ? function merged(ctx, ev) { prev(ctx, ev); fn(ctx, ev); } : fn;
     }
   }

@@ -13,6 +13,17 @@
 .rt-mint { color: var(--mint-400); }
 .rt-hl { color: var(--gold-2); }
 .rt-term { color: #9fd4ff; border-bottom: 1px dotted rgba(159, 212, 255, .6); }
+/* [CUSTOM 2026-11-22] (owner: the blue keyword did nothing when tapped) a term opens its glossary card (ui/termTip.js) */
+.rt-term[data-term] { cursor: pointer; }
+.rt-term[data-term]:focus-visible { outline: 1px solid rgba(159, 212, 255, .8); outline-offset: 1px; }
+.termtip {
+  /* (on <body>, outside the screen: sized in the app's rem like the banner text — .ob-ability__text) */
+  position: fixed; z-index: 9000; max-width: min(4.4rem, calc(100vw - 16px)); padding: .07rem .1rem .08rem;
+  background: rgba(18, 20, 24, .97); border: 1px solid rgba(159, 212, 255, .45); border-radius: 2px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .55); color: #e6e6e6; font-size: .2rem; line-height: 1.45; pointer-events: auto;
+}
+.termtip__name { color: #9fd4ff; font-weight: 600; margin-bottom: .03rem; }
+.termtip__desc .rt-term { border-bottom: 0; }
 
 /* ---- unit thumbnail ---- */
 .uthumb {
@@ -36,6 +47,13 @@
 .uthumb--xs .uthumb__tier, .uthumb--sm .uthumb__tier { transform: scale(.66); }
 .uthumb.is-golden .uthumb__art { border-color: var(--gold); box-shadow: inset 0 0 calc(var(--ut) * .18) rgba(255, 198, 0, .45); }
 .uthumb.is-golden::after { content: ''; position: absolute; inset: -2px; border: 1px solid rgba(255, 198, 0, .7); pointer-events: none; clip-path: inherit; }
+/* [CUSTOM 2026-11-26] (owner: "Give a discernable look to elite equipment") an elite item: the EliteMark corner tab, a
+   pale-gold ring (the Pixi plate's — render/textures.js itemTexture) and a warm sheen from that corner */
+.uthumb--item.is-golden::after { content: none; }
+/* ([CUSTOM 2026-12-01] owner: "I want only the magenta, no gold corner or anything") the frame's own border in magenta,
+   the item's usual background — no gold ring, sheen or glow */
+.uthumb--item.is-golden .uthumb__art { border-color: var(--elite-item); box-shadow: none; }
+.uthumb--item .elitemark, .dhead__icon .elitemark, .ff-piece__art .elitemark { display: none; }
 .uthumb.is-dim .uthumb__art img { filter: grayscale(.85) brightness(.55); }
 .uthumb__tag { position: absolute; right: 0; bottom: 0; font-size: calc(var(--ut) * .17); line-height: 1.2; padding: 0 .03rem; background: #a9c3d8; color: #0b1520; font-weight: 700; }
 /* 0.2.0 补位: the small 「替补」 mark of a stand-in's thumbnail (the result lineup, bond popup members — screens/result.js,
@@ -69,6 +87,167 @@
 .dpanel__close:hover { color: #fff; border-color: var(--line-3); }
 .dpanel__close .icon { width: .2rem; height: .2rem; }
 .dpanel__scroll { flex: 1; min-height: 0; overflow: auto; padding: .18rem .2rem .2rem; display: flex; flex-direction: column; gap: .14rem; }
+/* [CUSTOM] (owner's requests 2026-11-08 / 2026-11-09) the operator card as the game's side banner (ui/operatorBanner.js,
+   UICharacterInfoPanel + act2autochess character_info_subpanel_status / _tabgroup): a full-height layer on the left with
+   the operator's art; the boxes are placed in the prefab's canvas units (--ob-u: 1 unit of the 1920 × 1080 canvas) from
+   inline styles, the sprites are the client's (local groups ui/battlecommon, ui/battle). Text colours are the prefab's:
+   stat values #b3b3b3 (block / cost #fff), labels #b3b3b3, alliance names #d1d1d1, tab text #fff / #ababab. */
+/* [CUSTOM] (decompiled UICharacterInfoPanel.set_isOpen + battle/[pack]common.ab m_tweenTime 0.15, 2026-11-19) the card's
+   canvas groups fade in and out over 0.15 s (DOTween's default OutQuad), nothing slides; ui/detailPanel.js keeps a
+   closed card mounted for the fade out (is-leaving) */
+.obanner { --ob-u: .01rem; position: absolute; left: 0; top: 0; bottom: 0; width: 8.1rem; z-index: 9; pointer-events: none; color: #fff;
+  animation: obanner-in .15s cubic-bezier(.25, .46, .45, .94); }
+@keyframes obanner-in { from { opacity: 0; } }
+.obanner.is-leaving { animation: obanner-out .15s cubic-bezier(.25, .46, .45, .94) forwards; }
+@keyframes obanner-out { to { opacity: 0; } }
+/* (decompiled AutoChessDragState.OnEnter → ReqShowCharacterMenu(foldIllust: true); BattleIllustration._FoldInternal with
+   _foldAlpha 0.4, _foldOffset (−100, 0), _foldTime 0.3) while the piece is dragged its art folds: 40 % and 100 canvas
+   units to the left, both ways over 0.3 s */
+/* [CUSTOM 2026-11-23] (owner: "the banner art position is different when you click on operator and when you drag operator.
+   The only difference should be the transparency") the fold keeps the art in place: 40 % only, no 100-unit shift */
+.obanner .dbanner__art { transition: opacity .3s cubic-bezier(.25, .46, .45, .94); }
+.obanner.is-passive .dbanner__art { opacity: .4; }
+.obanner.is-leaving .dbanner__art { opacity: 1; transform: none; transition: none; }   /* (a closing card fades whole) */
+.obanner.is-passive, .obanner.is-passive * { pointer-events: none !important; }
+/* (owner's report 2026-11-10) a passive stand-in card lets a drag through as well */
+.dpanel.is-passive, .dpanel.is-passive * { pointer-events: none !important; }
+.ob-prof--item { box-sizing: border-box; padding: calc(var(--ob-u) * 10); background: rgba(0, 0, 0, .42); border-radius: calc(var(--ob-u) * 6); }
+.ob-prof--item .elitemark { border-radius: inherit; }   /* [CUSTOM 2026-12-01] the magenta border follows the box's corners */
+.obanner--item .ob-item { display: flex; flex-direction: column; gap: .14rem; }
+.dbanner__art--token { display: grid; place-items: center; background: linear-gradient(90deg, rgba(0, 0, 0, .4), rgba(0, 0, 0, .22) 60%, transparent); }
+.dbanner__art--token .dbanner__img { position: static; transform: none; width: 3.2rem; height: 3.2rem; object-fit: contain; opacity: .5; margin-top: -2.4rem; }
+.obanner button, .obanner .ob-panel { pointer-events: auto; }
+.dbanner__art { position: absolute; z-index: 0; inset: 0 auto 0 0; width: 8.1rem; overflow: hidden; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .4), rgba(0, 0, 0, .22) 60%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 55%, rgba(0, 0, 0, .5) 80%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 55%, rgba(0, 0, 0, .5) 80%, transparent 100%); }
+.dbanner__img { position: absolute; left: 0; top: 50%; width: 8.1rem; height: 8.1rem; transform: translateY(-62%); object-fit: cover; opacity: .5; }
+/* [CUSTOM 2026-11-25] (owner: "find the placement setting from the game for the art") the game's own placement
+   (detailPanel.js bannerArtStyle: the illust's ILLUST_OFFSET / ILLUST_SIZE in panel_illust), clipped to the panel's 785
+   units as mask_illust does */
+.dbanner__art.is-placed { width: calc(var(--ob-u) * 785); }
+.dbanner__img.is-placed { transform: none; object-fit: fill; max-width: none; }
+/* [CUSTOM 2026-11-28] the picture's animated illustration (detailPanel.js BannerArt): the picture's own box; the still
+   picture (an <img>, its cropped <canvas> or the box waiting for it) is hidden while it plays */
+.dbanner__art[data-dyn-live] > .dbanner__img:not(.dynart) { visibility: hidden; }
+.ob-status { position: absolute; left: 0; width: 7.35rem; height: 0; z-index: 1; }
+.ob-status > * { position: absolute; }
+.ob-prof img, .ob-elite img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* (the prefab's text_name_cn: fs 33, FontStyle Normal — not bold; owner's request 2026-11-25) */
+.ob-name { display: flex; align-items: center; gap: .08rem; white-space: nowrap; line-height: 1; font-weight: 400; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.ob-name .dtag-standin { font-size: .14rem; }
+.ob-tier { display: grid; place-items: center; }
+.ob-tier .tier { width: 100%; height: 100%; }
+.ob-tier .tier img { width: 100%; height: 100%; object-fit: contain; }
+.ob-split { background: #616161; }
+.ob-lv, .ob-level { line-height: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.ob-level { font-weight: 400; }
+.ob-stats { margin: 0; }
+.ob-stat { position: absolute; left: 0; display: flex; align-items: center; white-space: nowrap; line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.ob-stat dt { color: #b3b3b3; text-align: right; padding-right: calc(var(--ob-u) * 8); box-sizing: border-box; }
+.ob-stat dd { margin: 0; color: #fff; }
+.ob-stat.is-dim dd { color: #b3b3b3; }
+.ob-stat.is-up dd { color: #7ce35a; }
+.ob-stat.is-down dd { color: #ff6a5c; }
+.ob-range, .ob-camps { box-sizing: border-box; background: rgba(0, 0, 0, .7); }
+/* [CUSTOM] (owner's report 2026-11-10 "the attack range, and alliance icons on the operator banners should be a translucent
+   black, not opaque") */
+/* [CUSTOM] (owner's request 2026-11-20 "change the values to the game's") the prefab's image_round_corner_bkg: black at
+   179 / 255, 6-unit corners (was .42 after the owner's 2026-11-10 report) */
+.ob-range, .ob-camps { background: rgba(0, 0, 0, .702); border-radius: calc(var(--ob-u) * 6); }
+.ob-range { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--ob-u) * 4) 0 calc(var(--ob-u) * 6); }
+.ob-range__grid { flex: 1; display: grid; place-items: center; }
+.ob-range__grid .rgrid { --rg: calc(var(--ob-u) * 16); gap: calc(var(--ob-u) * 2); }
+.ob-range__grid .rgrid i { border: 0; }
+.ob-range__grid .rgrid i.on { background: #e97b23; box-shadow: inset 0 0 0 calc(var(--ob-u) * 2) #b6561a; }
+.ob-range__grid .rgrid i.self { background: #fff; box-shadow: none; }
+.ob-range__k { line-height: 1; white-space: nowrap; }
+.ob-camps { display: flex; }
+.ob-camp { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 100%; padding: calc(var(--ob-u) * 4) 0 calc(var(--ob-u) * 8);
+  background: none; border: 0; color: #d1d1d1; cursor: pointer; }
+.ob-camp__icon { display: grid; place-items: center; opacity: .82; }
+.ob-camp__icon > * { width: 100%; height: 100%; }
+.ob-camp__k { line-height: 1; white-space: nowrap; }
+.ob-camp.is-off { opacity: .45; }
+.ob-camp:hover .ob-camp__icon { opacity: 1; }
+.ob-hp { background-size: 100% 100%; background-color: rgba(0, 0, 0, .55); }
+.ob-hp__fill { position: absolute; left: 0; top: 0; bottom: 0; background-size: calc(var(--ob-u) * 555) 100%; background-repeat: no-repeat; background-color: #08a0f9; }
+/* [CUSTOM] (owner's report 2026-11-09 "the hp bar's blue part looks bigger than the bar") the sprites' clear rows stay clear:
+   no stand-in colour behind slider_hp_back / slider_hp_fill */
+.ob-hp[style*="url("], .ob-hp__fill[style*="url("] { background-color: transparent; }
+.ob-hp__thumb { position: absolute; box-sizing: border-box; background-size: 100% 100%; white-space: nowrap; }
+.ob-hp__num { position: absolute; display: grid; place-items: center; line-height: 1; color: #fff; }
+.ob-hp__k { position: absolute; display: grid; place-items: center; line-height: 1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.ob-tabs { position: absolute; left: 0; z-index: 1; display: flex; }
+.ob-tab { position: relative; height: 100%; border: 0; padding: 0; background: none; color: #ababab; cursor: pointer; }
+/* [CUSTOM] (owner's report 2026-11-09 "the game's banner is somewhat translucent while ours is entirely opaque") the tab
+   backs (black_back) and the panel (text_back_alpha_80) let the scene through */
+.ob-tab__bg { position: absolute; inset: 0; background-size: 100% 100%; background-color: rgba(27, 27, 27, .8); opacity: .62; }
+.ob-tab__bg[style*="url("] { background-color: transparent; }
+.ob-tab.is-on { color: #fff; }
+.ob-tab__hl { position: absolute; inset: 0; background-size: 100% 100%; background-color: rgba(94, 94, 94, .5); opacity: .7; }
+/* (the tab's Text: the back's height, its centre 1.4 units under the back's — rect 32 off the 65-tall button's top) */
+.ob-tab .dtab__k { position: relative; top: calc(var(--ob-u) * 1.4); line-height: 1; }
+/* [CUSTOM 2026-11-26] (owner: "center the words in the tabs vertically") the label's line trimmed to its letters (cap height to
+   baseline) in the middle of the tab's back */
+.ob-tab { display: flex; align-items: center; justify-content: center; }
+@supports (text-box: trim-both cap alphabetic) { .ob-tab .dtab__k { top: 0; display: block; text-box: trim-both cap alphabetic; } }
+.ob-panel { position: absolute; left: 0; bottom: 0; z-index: 1; box-sizing: border-box; overflow: auto; padding: calc(var(--ob-u) * 22) calc(var(--ob-u) * 40) calc(var(--ob-u) * 24) calc(var(--ob-u) * 18);
+  background: linear-gradient(90deg, rgba(0, 0, 0, .5) 55%, rgba(0, 0, 0, .3) 80%, transparent); display: flex; flex-direction: column; gap: .14rem; }
+.ob-pane { display: flex; flex-direction: column; gap: .14rem; max-width: 7.2rem; font-size: calc(.22 * var(--t)); }
+.ob-pane[hidden] { display: none; }
+/* [CUSTOM] (owner's report 2026-11-11 "our operator banner is too transluscent") the game's banner (owner's screenshot of a
+   shop card's banner, Leizi): the art at full strength, the panel under the tabs solid black (0, 0, 0) to about 70 % of its
+   width and fading out by about 87 %, the unselected tab backs nearly opaque (≈ 7 / 255 over the scene). The see-through
+   look stays while a drag passes the banner (is-passive — the owner's 2026-11-09 screenshot, taken mid-drag: "Drag to
+   central area", the art and panel dim) */
+.obanner .dbanner__img { opacity: 1; }
+/* [CUSTOM] (owner's request 2026-11-20) the prefab's detailedPanels: text_back_alpha_80 (black, its right 233 units fading
+   out — the sprite's alpha sampled) tinted #1c1c1c at .8, over the panel's 803.4 units */
+/* [CUSTOM 2026-11-26] (owner: "the black fade to the right where the green 'combat' is … make the fade start earlier to the left
+   and ends where the green ends. ours looks much darker black than the games muted greyish across the entire card") the
+   sprite's #1c1c1c tint kept (it was drawn pure black), fading from 45 % to nothing at the plate's end (650 of the panel's
+   803.4 units) */
+.obanner .ob-panel { background: linear-gradient(90deg, rgba(28, 28, 28, .8) 45%, rgba(28, 28, 28, .62) 55%, rgba(28, 28, 28, .4) 65%,
+  rgba(28, 28, 28, .18) 74%, transparent 80.9%); }
+/* (owner's request 2026-11-20) the tab sprites as they are: black_back / light_black_over_black_back at full strength */
+.obanner .ob-tab__bg { opacity: 1; }
+.obanner .ob-tab__hl { opacity: 1; }
+/* (the drag dims the art by its fold — .dbanner__art below — not a second time here) */
+.obanner.is-passive .ob-panel { background: linear-gradient(90deg, rgba(0, 0, 0, .5) 55%, rgba(0, 0, 0, .3) 80%, transparent); }
+.obanner.is-passive .ob-tab__bg { opacity: 1; }
+.ob-ability { position: relative; display: block; min-height: calc(var(--ob-u) * 200); box-sizing: border-box; padding: calc(var(--ob-u) * 55) calc(var(--ob-u) * 30) calc(var(--ob-u) * 24) calc(var(--ob-u) * 23);
+  background-size: 100% 100%; background-repeat: no-repeat; background-color: transparent; border: 0;
+  /* [CUSTOM] (owner's report 2026-11-09 "the green part should cover more of the black areas") the plate spans the panel */
+  margin: calc(var(--ob-u) * -22) calc(var(--ob-u) * -40) 0 calc(var(--ob-u) * -18); min-height: calc(var(--ob-u) * 260); }
+/* [CUSTOM 2026-11-25] (owner: "the width is clearly way way wayyyyyyy too wide from the one in the video") the plate as
+   wide as the tab row above it (650 units — the official card's plate ends where its tabs do, measured on the recording),
+   not the whole 803.4-unit panel; a 可晋升 line above it (a merge-completing card) keeps it in the black, the plate under it */
+.obanner .ob-ability { width: calc(var(--ob-u) * 650); margin-right: 0; align-self: flex-start; }
+.obanner .ob-pane { max-width: calc(var(--ob-u) * 632); }
+.obanner .ob-pane > .dhint--merge { margin: 0; }
+.obanner .ob-pane > .dhint--merge + .ob-ability { margin-top: 0; }
+.ob-ability__chip { position: absolute; left: calc(var(--ob-u) * 12); top: calc(var(--ob-u) * 6); display: inline-flex; align-items: center; gap: calc(var(--ob-u) * 6);
+  box-sizing: border-box; padding: 0 calc(var(--ob-u) * 4); color: #171717; font-weight: 400; background: #14a88a; }
+.ob-ability__chip[style*="border-image"] { background: none; }
+/* (2026-11-25, owner: the icon beside 'Can stack' looked squished) the type icons are not square (s_icon_bond 31 × 21): their
+   own proportions inside the 32-unit box */
+.ob-ability__icon { width: calc(var(--ob-u) * 32); height: calc(var(--ob-u) * 32); object-fit: contain; filter: brightness(0); opacity: .9; }
+/* (owner's request 2026-11-25) the game's line spacing 1.0 — Unity's line ≈ 1.16 × the size (25.5 units at 22, measured) */
+.ob-ability__text { margin: 0; font-size: calc(.22 * var(--t)); line-height: 1.16; color: #fff; }
+.ob-trait__head { display: flex; align-items: center; gap: .14rem; }
+.ob-trait__icon { box-sizing: border-box; display: grid; place-items: center; background: #171717; }
+.ob-trait__icon img { width: 80%; height: 80%; opacity: .55; }
+.ob-trait__name { color: #c7c7c7; font-weight: 600; }
+.ob-trait__text { margin: 0; font-size: calc(.24 * var(--t)); line-height: 1.45; }
+.ob-pane .dsec { background: none; border: 0; padding: 0; }
+.ob-pane .dsec__title { color: #fff; border-bottom-color: rgba(255, 255, 255, .14); font-size: calc(.22 * var(--t)); }
+.ob-pane .dtext { font-size: calc(.22 * var(--t)); color: #fff; }
+/* the banner covers the left HUD as the game's card does (the team list hides meanwhile) */
+/* ([CUSTOM 2026-11-27] owner: "Player list no longer needs to hide during board interaction" — it is on the right edge now,
+   clear of the left-docked operator card: was `.gm.has-banner .team { opacity: 0; visibility: hidden }`) */
+.obanner__timers { position: absolute; left: 7.4rem; top: .8rem; z-index: 2; pointer-events: auto; }
+.obanner .dactions { margin-top: auto; }
 .dhead { display: flex; gap: .16rem; }
 .dhead__art { position: relative; width: 1.3rem; height: 1.9rem; flex: none; overflow: hidden; background: linear-gradient(180deg, #1c2421, #0e1210); border: 1px solid var(--line-2); }
 .dhead__art img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
@@ -77,7 +256,7 @@
 .dhead__icon { width: 1.1rem; height: 1.1rem; flex: none; display: grid; place-items: center; background: radial-gradient(circle, #26302c, #111513); border: 1px solid var(--line-2); }
 .dhead__icon img { width: 88%; height: 88%; object-fit: contain; }
 .dhead__icon .icon { width: .5rem; height: .5rem; color: var(--mint-500); }
-.dhead__icon.is-golden { border-color: var(--gold); }
+.dhead__icon.is-golden { border-color: var(--elite-item); position: relative; }   /* ([CUSTOM 2026-12-01] magenta, its own border) */
 .dhead__icon--enemy { background: radial-gradient(circle, #3a1c18, #140d0c); border-color: rgba(255, 90, 74, .45); }
 .dhead__icon--enemy.is-boss { border-color: var(--orange-hi); box-shadow: 0 0 .18rem rgba(255, 110, 40, .45); }
 .dhead__icon--enemy.is-elite { border-color: var(--gold-2); }
@@ -93,7 +272,7 @@
 .dhead__prof, .dhead__sub { width: .24rem; height: .24rem; object-fit: contain; }
 .dhead__pos { font-size: calc(.12 * var(--t)); padding: 0 .06rem; border: 1px solid var(--line-2); color: var(--text-lo); }
 .dtag-elite, .dtag-token, .dtag-kind { font-size: calc(.13 * var(--t)); font-weight: 700; padding: .01rem .08rem; letter-spacing: .08em; }
-.dtag-elite { background: var(--gold); color: #1d1400; }
+.dtag-elite { background: var(--elite-item); color: #2a0020; }   /* ([CUSTOM 2026-12-01] magenta, not gold) */
 .dtag-token { background: #a9c3d8; color: #0b1520; }
 /* 0.2.0 自选编队 / 补位: the card of a 自选 piece, of a chess fielded as its stand-in (ui/detailPanel.js ChessDetail) */
 .dtag-diy { font-size: calc(.13 * var(--t)); font-weight: 700; padding: .01rem .08rem; letter-spacing: .08em; background: var(--mint-500); color: var(--text-on-mint); }
@@ -150,6 +329,19 @@
 .dskill__meta { display: flex; flex-direction: column; gap: .05rem; min-width: 0; }
 .dskill__name { font-size: calc(.19 * var(--t)); }
 .dskill__tags { display: flex; flex-wrap: wrap; gap: .06rem; align-items: center; }
+/* [CUSTOM] (user request 2026-10-31) the official skill-range button (ui/detailPanel.js SkillRangeButton): the client's
+   88×40 btn_bg_black pill (magnifier on the left) with 「范围」 on its right half, or the same pill in CSS */
+.dskill-range { display: flex; align-items: flex-start; gap: .1rem; margin-top: .06rem; flex-wrap: wrap; }
+.dskill-range__btn { display: inline-flex; align-items: center; justify-content: flex-end; gap: .04rem; height: .3rem;
+  aspect-ratio: 88 / 40; padding: 0 .08rem 0 0; min-height: 0; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .35);
+  background: #000 no-repeat center / 100% 100%; color: #fff; font-size: calc(.12 * var(--t)); font-weight: 700; line-height: 1;
+  white-space: nowrap; cursor: pointer; }
+.dskill-range__btn.has-art { border: 0; background-color: transparent; }
+.dskill-range__btn:not(.has-art) { justify-content: center; padding: 0 .08rem; }
+.dskill-range__btn.has-art span { width: 52%; text-align: center; }
+.dskill-range__glass { width: .15rem; height: .15rem; flex: none; }
+.dskill-range__btn:hover, .dskill-range.is-open .dskill-range__btn { filter: brightness(1.25); }
+.dskill-range__grid { padding: .04rem .06rem; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .12); }
 .dsp { font-size: calc(.12 * var(--t)); padding: 0 .06rem; line-height: 1.6; font-weight: 700; }
 .dsp--time { background: #7fd37a; color: #0b1a0a; }
 .dsp--atk { background: #ff8a3d; color: #1f0c00; }
@@ -249,23 +441,37 @@
 
 /* ---- bond popup ---- */
 .bpop {
-  position: absolute; left: 2.3rem; top: 2.1rem; width: 5.4rem; max-height: calc(100% - 2.4rem); z-index: 8; overflow: auto;
+  position: absolute; left: 2.3rem; top: 2.1rem; width: 5.4rem; z-index: 8;
   display: flex; flex-direction: column; gap: .12rem; padding: .2rem .22rem;
-  background: rgba(11, 15, 13, .97); border: 1px solid var(--line-2); box-shadow: 0 .14rem .4rem rgba(0, 0, 0, .65);
+  background: rgba(11, 15, 13, .8); border: 1px solid var(--line-2); box-shadow: 0 .14rem .4rem rgba(0, 0, 0, .65);
   animation: pop-in var(--t-med) var(--ease-out);
+  /* [CUSTOM] (owner's request 2026-11-20) sized to its content, a little see-through like the operator cards' .8 panel */
+  /* [CUSTOM 2026-11-26] (owner: "make the banner non movable but scrollable vertically") no dragging any more: capped to
+     the HUD's height (max-height here, the exact px from ui/bondStrip.js dockPopup) and scrolled inside by touch / wheel,
+     never the page (overscroll contained) */
+  max-height: calc(100% - 2.4rem); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  touch-action: pan-y; -webkit-overflow-scrolling: touch; user-select: none;
+  scrollbar-width: thin; scrollbar-color: rgba(78, 216, 175, .45) transparent;
+  /* [CUSTOM 2026-11-27] (owner: "have alliance banner only scrollable when it would cover the shop otherwise") no
+     scrollbar gutter reserved up front: ui/bondStrip.js fitPopupScroll sets .is-fit / .is-scroll (below) */
 }
+.bpop::-webkit-scrollbar { width: 3px; }
+.bpop::-webkit-scrollbar-thumb { background: rgba(78, 216, 175, .45); border-radius: 2px; }
+.bpop > * { flex-shrink: 0; }
+/* [CUSTOM 2026-11-26] (owner: "make alliance banner open like the image shown, aligning left of it with the exit button's
+   left border") the usual place: under the top-left chrome, its left edge on the exit button's (.gtop padding-left
+   .26rem); ui/bondStrip.js dockPopup measures the chrome and sets the exact left / top / max-height */
+.bpop--left { left: .26rem; top: 1.3rem; max-height: calc(100% - 1.6rem); }
 /* placement (gameLogic bondPopupPlace / BPOP — keep in sync): beside the left-docked detail card, left of the
    right-docked one, against the right edge, or over the card it was opened from — never over the selected unit's
    underframe when a place is free */
 .bpop--beside { left: 7.32rem; z-index: 10; }
 .bpop--besideR { left: auto; right: 5.92rem; z-index: 10; }
 .bpop--right { left: auto; right: .9rem; z-index: 10; }
-.bpop.is-over { z-index: 10; background: rgb(11, 15, 13); }
-.bpop__close { position: absolute; right: .08rem; top: .08rem; width: .36rem; height: .36rem; display: grid; place-items: center; background: none; border: 1px solid var(--line-2); color: var(--text-lo); }
-.bpop__close .icon { width: .18rem; height: .18rem; }
+.bpop.is-over { z-index: 10; background: rgba(11, 15, 13, .8); }
 .bpop__head { display: flex; gap: .16rem; align-items: center; }
-.bpop__disc { width: .86rem; height: .86rem; border-radius: 50%; display: grid; place-items: center; background: #1b2320; border: 3px solid rgba(255, 255, 255, .14); flex: none; }
-.bpop__disc .bglyph { width: .56rem; height: .56rem; }
+.bpop__disc { width: .6rem; height: .6rem; border-radius: 50%; display: grid; place-items: center; background: #1b2320; border: 3px solid rgba(255, 255, 255, .14); flex: none; }
+.bpop__disc .bglyph { width: .38rem; height: .38rem; }
 .bpop__disc .bglyph img { filter: brightness(0) invert(.8); }
 .bpop__disc.is-active { background: var(--mint-500); border-color: var(--mint-400); box-shadow: 0 0 .24rem rgba(23, 249, 183, .45); }
 .bpop__disc.is-active .bglyph img { filter: brightness(0) opacity(.85); }
@@ -274,7 +480,41 @@
 .bpop__owner { display: inline-flex; align-items: center; gap: .06rem; font-size: calc(.14 * var(--t)); color: var(--amber); }
 .bpop__owner b { color: #fff; font-weight: 700; max-width: 2.4rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .bpop.is-other .bpop__disc { box-shadow: 0 0 0 1px rgba(246, 163, 41, .55); }
-.bpop__facts { display: flex; gap: .16rem; font-size: calc(.15 * var(--t)); color: var(--text-lo); }
+/* [CUSTOM 2026-11-21] (owner) the operator count and the stacks at the card's top right, the alliance icon sized to the
+   shorter header — [CUSTOM 2026-11-26] (owner: "remove the x … move the stack and operator count to the right") no ✕, the
+   counts in its place */
+.bpop__head { padding-right: 0; }
+.bpop__titles { flex: 1 1 auto; }
+.bpop__facts { display: flex; flex-direction: column; align-items: flex-end; gap: .05rem; margin-left: auto; align-self: flex-start;
+  font-size: calc(.15 * var(--t)); color: var(--text-lo); white-space: nowrap; }
+.bpop__cnt { display: inline-flex; align-items: center; gap: .04rem; height: .25rem; padding: 0 .1rem; color: #fff;
+  background: rgba(255, 255, 255, .08); border-radius: 0; }
+.bpop__cnt-icon { width: .15rem; height: .17rem; flex: none; background: #b6b6b6;
+  -webkit-mask: var(--s-title-char-icon, none) center / contain no-repeat; mask: var(--s-title-char-icon, none) center / contain no-repeat; }
+.bpop__cnt.is-active .bpop__cnt-icon { background: #00f0b4; }
+.bpop__facts .bpop__cnt b { font-family: var(--font-num); font-weight: 500; font-size: calc(.18 * var(--t)); color: #fff; }
+.bpop__facts .bpop__cnt small { font-family: var(--font-num); font-size: calc(.18 * var(--t)); color: #fff; }
+.bpop__cnt-ok { width: .18rem; height: .18rem; flex: none; margin-left: .04rem; background: var(--s-active-icon, none) center / contain no-repeat; }
+.bpop__stack { display: inline-flex; align-items: center; gap: .08rem; height: .23rem; padding: 0 .1rem; color: #d0d0d0; font-size: calc(.16 * var(--t)); background: rgba(0, 0, 0, .35); }
+.bpop__facts .bpop__stack b { font-family: var(--font-num); font-weight: 500; font-size: calc(.16 * var(--t)); color: #fff; }
+.bpop__fnote { display: flex; flex-direction: column; align-items: flex-end; }
+.bpop.is-official { background: var(--s-detail-bg) center / 100% 100% no-repeat; border-color: rgba(255, 255, 255, .08); overflow: hidden; overflow-y: auto; }  /* [CUSTOM 2026-11-26] scrolls (see .bpop) */
+/* [CUSTOM 2026-11-27] (owner: "have alliance banner only scrollable when it would cover the shop otherwise") the cap
+   (ui/bondStrip.js dockPopup: just above the open shop bar's parts under it — and, owner: "alliance banner and chat: yes
+   same for that too", the bottom-left 交流 corner's — else the HUD's bottom) is measured and the
+   popup marked: .is-fit — its whole content fits, natural height, nothing to scroll, no gutter; .is-scroll — taller
+   than the cap, it scrolls inside with the gutter reserved (the name columns keep one width while it scrolls:
+   fitMemberNames). Without the marks (not measured yet) .bpop's overflow-y: auto stays the fallback. After
+   .bpop.is-official (same specificity). */
+.bpop.is-fit { overflow-y: hidden; }
+.bpop.is-scroll { overflow-y: auto; scrollbar-gutter: stable; }
+.bpop.is-official .bpop__cnt { background: var(--s-bond-inactive-bg) center / 100% 100% no-repeat; }
+.bpop.is-official .bpop__cnt.is-active { background-image: var(--s-bond-active-bg); }
+.bpop.is-official .bpop__stack { background: var(--s-stack-bg) center / 100% 100% no-repeat; }
+/* active_stack_bg: the green glow behind the top right of an active alliance's card (271 × 170 in the game's 584-wide card) */
+.bpop__glow { position: absolute; top: 0; right: 0; width: 46.4%; aspect-ratio: 271 / 170; pointer-events: none; z-index: 0;
+  background: var(--s-active-stack-bg) right top / 100% 100% no-repeat; }
+.bpop.is-official > :not(.bpop__glow) { position: relative; z-index: 1; }
 .bpop__facts b { color: #fff; font-size: calc(.18 * var(--t)); }
 .bpop__facts small { font-size: calc(.12 * var(--t)); }
 .bpop__off { margin: .08rem 0 0; font-size: calc(.14 * var(--t)); color: var(--text-lo); border-left: 2px solid rgba(255, 255, 255, .2); padding-left: .08rem; }
@@ -287,17 +527,32 @@
 .bpop__sec h4 small { font-size: calc(.13 * var(--t)); color: var(--text-lo); font-weight: 400; }
 .bpop__sec--now { padding: .1rem .12rem; background: rgba(78, 216, 175, .06); border-left: 3px solid var(--mint-500); }
 .bpop__desc { font-size: calc(.15 * var(--t)); line-height: 1.7; color: var(--text-md); }
-.bpop__members { display: grid; grid-template-columns: repeat(5, 1fr); gap: .08rem; }
-.bpop__member { position: relative; display: flex; flex-direction: column; align-items: center; gap: .03rem; padding: .04rem 0; background: none; border: 1px solid transparent; }
+/* [CUSTOM 2026-11-21] (owner) five members a row, each in a square box */
+.bpop__members { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .06rem; justify-items: center; }
+.bpop__member { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .03rem; width: 100%; max-width: 1rem; min-height: 1rem; padding: .04rem .02rem; background: none; border: 1px solid transparent; }
+/* [CUSTOM 2026-11-26] (owner: "so that all operator names can fit in two lines") wider name columns: the grid reaches into
+   the popup's side padding, tighter gaps, no 1rem cap on a member */
+.bpop__members { margin: 0 -.14rem; gap: .06rem .03rem; }
+.bpop__member { max-width: none; padding: .04rem .01rem; }
 .bpop__member:hover { border-color: var(--line-2); background: rgba(255, 255, 255, .03); }
 .bpop__member.is-on .uthumb__art { border-color: var(--mint-400); box-shadow: 0 0 .1rem rgba(23, 249, 183, .45); }
-.bpop__mname { font-size: calc(.12 * var(--t)); color: var(--text-lo); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* [CUSTOM 2026-11-21] (owner) a long name wraps onto a second line (ellipsis only past two) */
+/* (owner 2026-11-21: the game's name style — char_name_text: NotoSansHans-Medium, the narrower letters — and no clipped
+   p / g: a line box tall enough for the descenders) */
+/* [CUSTOM 2026-11-26] (owner: "Use a skinner text for operator names, so that all operator names can fit in two lines no
+   '...'") a condensed face (Rajdhani: index.html's web fonts; Roboto Condensed / Android's sans-serif-condensed / Arial
+   Narrow where it is missing; Han / Kana / Hangul fall through to the CJK faces) at the original size, never clamped or
+   split mid-word — (owner: "Only long names shrink.") ui/bondStrip.js fitMemberNames steps only a name that would need a
+   third line down, just enough to fit two */
+.bpop__mname { font-family: 'Rajdhani', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', var(--font-cjk); font-weight: 600; letter-spacing: -.005em;
+  font-size: calc(.12 * var(--t)); line-height: 1.15; padding-bottom: .01rem; color: var(--text-lo); width: 100%; max-width: 100%; overflow: visible; text-align: center;
+  display: block; white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .bpop__member.is-on .bpop__mname { color: var(--mint-400); }
 .bpop__member.is-owned .bpop__mname { color: var(--text-hi); }
-.bpop__ban { position: absolute; top: .02rem; right: .1rem; width: .2rem; height: .2rem; display: grid; place-items: center; background: var(--red); color: #fff; border-radius: 50%; }
+.bpop__ban { position: absolute; top: .02rem; right: .04rem; width: .2rem; height: .2rem; display: grid; place-items: center; background: var(--red); color: #fff; border-radius: 50%; }
 .bpop__ban .icon { width: .14rem; height: .14rem; }
 /* a member through 变形同构体 (the item pairing, not the operator's own bond): a gold 同构 tag on the portrait */
-.bpop__iso { position: absolute; top: .02rem; right: .08rem; padding: 0 .04rem; font-size: calc(.11 * var(--t)); line-height: 1.45; font-weight: 700; color: #141414; background: var(--gold-2); }
+.bpop__iso { position: absolute; top: .02rem; right: .02rem; padding: 0 .04rem; font-size: calc(.11 * var(--t)); line-height: 1.45; font-weight: 700; color: #141414; background: var(--gold-2); }
 /* a 自选 pick all of whose bonds are off this match (m.private.diyBanned): its 「自选」 tag moves down to the portrait's
    bottom corner (the 替补 mark's place), clear of the red ✕ and the tier chip */
 .bpop__member.is-banned .bpop__diy { top: .42rem; }
@@ -379,13 +634,19 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
   background: var(--mint-500); color: var(--text-on-mint); }
 
 /* ---- 机变 overlay ---- */
-.spov { position: absolute; inset: 0 0 0 2.8rem; z-index: 20; }
+.spov { --spov-l: 2.8rem; position: absolute; inset: 0 0 0 var(--spov-l); z-index: 20; }
+/* ([CUSTOM 2026-11-27] owner: "ensure this banner stays fully visible during bounty pick if it wasn't already") the
+   overlay's left edge also stays .1rem past the player list's right edge, which long names widen: css/devices.css
+   .gm > .spov (--team-right, ui/teamPanel.js) */
 /* the corner's buttons stay left of the veil (§35.51: in one row at 1280–1920 px 「玩法说明」 sat half and 「全屏」 wholly under it
    — the HUD is below the overlay): they wrap upwards within the 2.8rem column, as a phone's always do (devices.css) */
 @media (min-width: 768px) {
-  .gm.has-sp .gm__corner { flex-wrap: wrap-reverse; align-content: flex-start; max-width: calc(2.8rem - .24rem - .1rem); }
+  .gm.has-sp .gm__corner { max-width: calc(2.8rem - .24rem - .1rem); }
 }
 .gm.has-sp .gm__bonds, .gm.has-sp .gm__effects { opacity: 0; pointer-events: none; transition: opacity var(--t-med); }
+/* [CUSTOM] (owner's report 2026-11-17, from the game's footage: under 悬赏决策 the shop's offers and its 冻结 / 刷新 are
+   not there — the level and the funds are) [ASSUMED] the same under the other 机变 picks */
+.gm.has-sp .shopbar__cards, .gm.has-sp .shopbar__item, .gm.has-sp .shopbar__tools .toolbtn { visibility: hidden; pointer-events: none; }
 .spov__veil { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 10, 10, .58) 0, rgba(8, 10, 10, .8) .5rem, rgba(8, 10, 10, .82)); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); border-left: 1px solid var(--line); }
 .spov__inner { position: absolute; left: .3rem; right: .5rem; top: 1.14rem; bottom: .5rem; display: flex; flex-direction: column; gap: .16rem; animation: screen-in var(--t-slow) var(--ease-out); }
 .spov__head { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
@@ -438,7 +699,9 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .spov__tw b { max-width: 2.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(.22 * var(--t)); font-weight: 700; color: #f2f5f4; }
 .spov__tw small { font-size: calc(.17 * var(--t)); font-weight: 400; color: #c2c8c6; }
 .spov__turn .countdown { padding-left: .22rem; border-left: 1px solid rgba(220, 228, 225, .22); }
-.spov__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: .2rem; }
+/* [CUSTOM] (owner's report 2026-11-07: the six 悬赏决策 cards came out in three widths) equal columns and rows: a long name
+   (Skullshatterer/Bounty) no longer widens its column — minmax(0, 1fr), the name wraps in its card instead */
+.spov__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: .2rem; }
 /* the shared draft (the official 悬赏决策, the event's video 9:59): the grid keeps clear of the right-hand HUD; the top bar
    stays (the round, the funds and the timer stay readable while the others pick) */
 @media (min-height: 432px) {
@@ -477,12 +740,13 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
   border: 2px solid rgba(214, 228, 222, .7); background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, .1), rgba(0, 0, 0, .32)); }
 .spcard__icon img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 .06rem .12rem rgba(0, 0, 0, .6)); }
 .spcard__icon .icon { width: 60%; height: 60%; color: var(--mint-500); }
+.spcard__icon.is-elite { position: relative; }   /* [CUSTOM 2026-11-27] holds an elite item's EliteMark (choiceOverlay.js) */
 .spcard--bounty .spcard__icon { padding: 0; border: 1px solid rgba(255, 255, 255, .2); background: #4b4d4d; }
 .spcard--bounty .spcard__icon img { object-fit: cover; filter: none; }
 /* the official bounty card names its tier in the name (悬赏·频次II) and its pay in the text: no chip, no coin tag */
 .spcard--bounty .spcard__tier, .spcard--bounty .spcard__tag--coin { display: none; }
 .spcard__title { display: flex; flex-direction: column; align-items: flex-start; gap: .06rem; min-width: 0; }
-.spcard__name { font-size: .27rem; font-weight: 700; letter-spacing: .04em; line-height: 1.25; color: #f4f6f5; }
+.spcard__name { font-size: .27rem; font-weight: 700; letter-spacing: .04em; line-height: 1.25; color: #f4f6f5; overflow-wrap: anywhere; }
 /* the effect text: the official rich text (highlighted numbers, set bonuses, line breaks), clamped by lines — 7 fit a 3×2
    card (the longest item, 信标, takes 7 at 16:9 and on phones narrower than ≈ 740 px); it never shrinks below them
    (flex: none) */
@@ -549,38 +813,254 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
   .spcard__desc { font-size: .19rem; }
   .spov__grid--3 .spcard__desc { -webkit-line-clamp: 10; }
 }
-/* 「轮到你选」 (ui/turnPopup.js): the official effectChoose/* sprites around the middle of the screen, in design px of the
-   1920×1080 footage (--px, fitted to the viewport; offsets from the centre). Pops in, holds, fades: 1.2 s. */
-.sptp {
-  --px: min(.01rem, calc(100vw / 1920), calc(100vh / 1080));
-  position: fixed; left: 50%; top: 50%; z-index: var(--z-banner); width: 0; height: 0; pointer-events: none;
-  animation: sptp-out 1200ms linear both;
+/* ---- 机变 pick screen in the official look (ui/choiceOverlay.js ChoiceView, `.spov--ac`) ----
+   [CUSTOM] (owner's request 2026-11-16) AutoChessBattleEffectChoosePanel of ui/autochess/[uc]autochessbattle.ab, its
+   prefab's rects in its own 1280×720 units: --gp is one of them, fitted into the overlay (the 1044×602 card block + the
+   145-tall title band — 1040×720 here, the cards 126 under the title's top as in the prefab); the sprites come in as
+   custom properties (artVars). The plugin offers (.offerov) keep the older card. Animations: special_stage_in (enter),
+   card_small_select / card_small_unselect / card_small_state_switch, tip_your_turn and loop_glass; Unity's smoothed
+   curves are drawn linear between their keys [ASSUMED]. */
+.spov--ac { --ac-col: #35d8b4; --ac-emblem: #35d8b4; animation: ac-fade .16s linear both; }
+/* [CUSTOM] (owner's report 2026-11-17: the pick screen blocked the buttons behind it, 交流's emotes among them) only its
+   cards take a press; everything else goes through to the game screen (a press outside the cards still drops a selected
+   card: ChoiceView's window listener) */
+.spov--ac { pointer-events: none; }
+.spov--ac .spslot { pointer-events: auto; }
+.spov--ac.is-special { --ac-col: #f2bd3e; --ac-emblem: #fdc02d; }
+/* the room the unit is fitted into, from the overlay's insets (2.8rem + .3rem left, .5rem right, 1.14rem top, .5rem
+   bottom; the shared draft 1.5rem / .62rem; short phones .84rem / .22rem) — no container queries (client-static) */
+.gm.has-spdraft .spov--ac { --ac-side: 3.4rem; --ac-vert: 1.76rem; }
+/* [CUSTOM] (owner's report 2026-11-17: "Not centered") the pick screen is centred in the whole overlay: the inner box
+   keeps the same .3rem on both sides (the right-hand HUD is under the veil either way) */
+.gm .spov--ac .spov__inner, .gm.has-spdraft .spov--ac .spov__inner { left: .3rem; right: .3rem; }
+/* [CUSTOM] (owner's report 2026-11-17, on PC: still not centred) the shared draft's older grid spacing (.gm.has-spdraft
+   .spov__grid: .6rem gaps and padding) outranked the official cells' — it spread the cards and pushed them right */
+.gm.has-spdraft .spov--ac .spov__grid { gap: calc(7 * var(--gp)) calc(25 * var(--gp)); padding: 0; }
+@media (max-height: 431.98px) { .spov--ac, .gm.has-spdraft .spov--ac { --ac-side: 3.4rem; --ac-vert: 1.06rem; } }
+.spov--ac .spov__veil { background: rgba(36, 36, 36, .451); -webkit-backdrop-filter: none; backdrop-filter: none; border-left: 0; animation: ac-fade .067s linear both; }
+/* [CUSTOM] (owner's request 2026-11-18, the 悬赏决策 board) the dark veil covers the whole screen, the player column left of
+   the overlay too (the stage keeps its place: only the veil reaches past --spov-l). The exit button and the bottom-left
+   buttons are drawn over it (still clickable: the overlay lets presses through, .spov--ac): during a pick the HUD drops its
+   own layer (z-index auto) so those two can rise above the overlay (20); the board's layers under the HUD go to 0 so the
+   rest of the HUD stays above them, as its z-index 3 kept it */
+.gm .spov--ac .spov__veil { left: calc(-1 * var(--spov-l, 2.8rem)); }
+.gm.has-sp > .gm__hud { z-index: auto; }
+.gm.has-sp > :is(.gm__vignette, .gm__loading, .tempnote, .sitags) { z-index: 0; }
+.gm.has-sp > .gm__hud > .gm__corner { z-index: 21; }
+/* [CUSTOM 2026-11-25] (owner: "the players on the left shouldn't be covered by the black gradient, they should be visible
+   fully to see who's picking who's next") the player column rises above the veil too, as the corner buttons do (the
+   turn splash, --z-banner 40, stays on top) */
+.gm.has-sp > .gm__hud > .team { z-index: 21; }
+.gm.has-sp .gtop__exit { position: relative; z-index: 21; }
+.spac__lines, .spac__grad { position: absolute; inset: 0; pointer-events: none; }
+.spac__lines { background: var(--ac-lines) repeat; opacity: .039; }
+.spac__grad { bottom: auto; height: 100%; background: var(--ac-grad) 0 0 / 100% 100% no-repeat; }
+.spov--ac .spov__inner { display: block; animation: none; }
+/* [CUSTOM] (owner's report 2026-11-17, beside the game's footage: centred on the whole screen there, not on the room right
+   of the player column) the stage is centred on the viewport: --spov-l is the overlay's left edge (.spov / devices.css),
+   .3rem the inner box's; the unit fits the width that leaves that column's room on both sides */
+.spac__stage { --gp: min(.015rem, calc((100vw - 2 * (var(--spov-l, 2.8rem) + .3rem)) / 1079), calc((100vh - var(--ac-vert, 1.64rem)) / 720)); position: absolute; left: max(0px, calc((100vw - 1079 * var(--gp)) / 2 - var(--spov-l, 2.8rem) - .3rem)); top: max(0px, calc((100% - 720 * var(--gp)) / 2));
+  width: calc(1040 * var(--gp)); height: calc(720 * var(--gp)); }
+.spov--ac .spov__head { position: absolute; left: 0; right: 0; top: 0; height: calc(118 * var(--gp)); display: block; animation: ac-fade .2s linear both; }
+/* group_title: the emblem (title, tinted) at the band's left, 「name | description」 over the notice beside it */
+.spov--ac .spov__titles { position: absolute; left: 0; top: 0; width: calc(645 * var(--gp)); height: calc(145 * var(--gp)); padding: 0 0 0 calc(57 * var(--gp)); display: block; }
+.spov--ac .spov__deco { left: 0; top: 0; width: calc(241 * var(--gp)); height: calc(145 * var(--gp)); border: 0; background: var(--ac-emblem);
+  -webkit-mask: var(--ac-title) 0 0 / 100% 100% no-repeat; mask: var(--ac-title) 0 0 / 100% 100% no-repeat; }
+.spov--ac .spov__deco::after { content: none; }
+.spov--ac .spov__title { position: relative; display: flex; align-items: center; gap: calc(6 * var(--gp)); height: calc(56 * var(--gp)); margin: calc(12 * var(--gp)) 0 0;
+  font-size: calc(40 * var(--gp)); font-weight: 900; letter-spacing: 0; color: var(--ac-col); text-shadow: none; }
+.spov--ac .spov__name { flex: none; line-height: 1; white-space: nowrap; }
+.spov--ac .spov__bar { flex: none; align-self: center; width: calc(14 * var(--gp)); height: calc(32 * var(--gp)); margin: 0; background: linear-gradient(var(--ac-col), var(--ac-col)) 50% 0 / 3px 100% no-repeat; opacity: .698; }
+.spac__detail { flex: 1 1 auto; max-width: calc(340 * var(--gp)); min-width: calc(150 * var(--gp)); align-self: center; display: flex; flex-direction: column; }
+.spov--ac .spov__desc { font-size: calc(18 * var(--gp)); font-weight: 900; letter-spacing: 0; line-height: calc(22 * var(--gp)); color: var(--ac-col); }
+.spov--ac .spov__sub { position: absolute; left: 0; top: calc(72 * var(--gp)); width: calc(588 * var(--gp)); margin: 0; font-size: calc(15 * var(--gp)); font-weight: 400; line-height: calc(19 * var(--gp)); color: rgba(255, 255, 255, .6); text-shadow: none; }
+/* group_tip at the band's top-right: the tip (root_self / root_team_mate) left of the divider, the countdown past it */
+.spov--ac .spov__turn { position: absolute; right: 0; top: 0; width: calc(580 * var(--gp)); height: calc(97 * var(--gp)); display: block; animation: ac-fade .2s linear both; }
+.spac__sep { position: absolute; left: calc(420 * var(--gp)); top: calc(23 * var(--gp)); width: 2px; height: calc(41 * var(--gp)); background: rgba(228, 228, 228, .2); }
+.spov--ac .spov__turn .countdown { position: absolute; left: calc(436 * var(--gp)); top: calc(43.5 * var(--gp)); transform: translateY(-50%); padding-left: 0; border-left: 0; }
+.spac__tip { position: absolute; left: 0; top: 0; width: calc(422 * var(--gp)); height: calc(87 * var(--gp)); }
+.spov--ac .spov__turntxt { position: absolute; right: 0; top: calc(43.5 * var(--gp)); transform: translateY(-50%); gap: calc(8 * var(--gp)); font-size: calc(20 * var(--gp)); font-weight: 900; color: #e6e9e8; white-space: nowrap; }
+.spov--ac .spov__turntxt .icon { width: calc(26 * var(--gp)); height: calc(26 * var(--gp)); }
+.spov--ac .spov__turntxt.is-done { right: calc(34 * var(--gp)); color: var(--ac-col); }
+/* root_self: tip_glow behind the text (α .3), the deco_glow_top strip along the top, the text sliding in (tip_your_turn) */
+.spov--ac .spov__turntxt.is-mine { inset: 0; transform: none; animation: none; text-shadow: none; color: #00ffc4; }
+.spac__selfbg, .spac__selfglow, .spac__selffx, .spac__selfglow2 { position: absolute; pointer-events: none; }
+.spac__selfbg { left: calc(107.5 * var(--gp)); top: calc(14.5 * var(--gp)); width: calc(449 * var(--gp)); height: calc(58 * var(--gp)); background: var(--ac-tip-glow) 0 0 / 100% 100% no-repeat;
+  opacity: .298; animation: ac-tipbg .1s linear both; }
+.spac__selfglow { right: calc(-158 * var(--gp)); top: calc(-0.5 * var(--gp)); width: calc(916 * var(--gp)); height: calc(97 * var(--gp)); background: var(--ac-deco-glow) 0 0 / 100% 100% no-repeat;
+  animation: ac-fade .067s linear both; }
+.spac__selfglow::after { content: ''; position: absolute; inset: 0; background: inherit; mix-blend-mode: plus-lighter; opacity: 0; animation: ac-tipadd 1.067s linear both; }
+.spac__selftxt { position: absolute; right: calc(34 * var(--gp)); top: calc(43.5 * var(--gp)); transform: translateY(-50%); font-size: calc(20 * var(--gp)); font-weight: 900; line-height: 1; white-space: nowrap;
+  transform-origin: 100% 50%; animation: ac-tiptext 1.2s linear both; }
+.spac__selffx { left: calc(104 * var(--gp)); top: calc(26.5 * var(--gp)); width: calc(284 * var(--gp)); height: calc(34 * var(--gp)); transform-origin: 100% 50%;
+  background: rgb(192, 255, 241); -webkit-mask: var(--ac-fx-glow) 0 0 / 100% 100% no-repeat; mask: var(--ac-fx-glow) 0 0 / 100% 100% no-repeat; mix-blend-mode: plus-lighter;
+  opacity: 0; animation: ac-tipfx .2s linear both; }
+.spac__selfglow2 { left: calc(226 * var(--gp)); top: calc(26.5 * var(--gp)); width: calc(212 * var(--gp)); height: calc(34 * var(--gp));
+  background: rgb(204, 255, 234); -webkit-mask: var(--ac-fx-glow) 0 0 / 100% 100% no-repeat; mask: var(--ac-fx-glow) 0 0 / 100% 100% no-repeat; mix-blend-mode: plus-lighter;
+  opacity: 0; animation: ac-tipglow2 .267s linear both; }
+.spac__self--static .spac__selftxt { animation: none; }
+/* root_team_mate: the name (18 px) over 正在决策… (17 px), grey, right-aligned, and the hourglass whose sand runs */
+.spov--ac .spov__turntxt.is-other { right: calc(2 * var(--gp)); gap: calc(14 * var(--gp)); color: #c2c2c2; }
+.spov--ac .spov__tw { line-height: 1.35; }
+.spov--ac .spov__tw b { max-width: calc(220 * var(--gp)); font-size: calc(18 * var(--gp)); font-weight: 900; color: #c2c2c2; }
+.spov--ac .spov__tw small { font-size: calc(17 * var(--gp)); color: #c2c2c2; }
+.spac__glass { position: relative; flex: none; width: calc(37 * var(--gp)); height: calc(51 * var(--gp)); background: var(--ac-wait) 0 0 / 100% 100% no-repeat; }
+.spac__sand { position: absolute; left: 50%; width: calc(7 * var(--gp)); height: calc(6 * var(--gp)); margin-left: calc(-3.5 * var(--gp)); background: var(--ac-wait-sand) 0 0 / 100% 100% no-repeat; }
+.spac__sand--top { top: calc(14.5 * var(--gp)); animation: ac-sandtop 2.667s linear infinite; }
+.spac__sand--down { top: calc(29.5 * var(--gp)); animation: ac-sanddown 2.667s linear infinite; }
+/* group_card_small: 3 columns of 307×271, 25 × 7 apart, 54 right of the title band's left and 126 under its top */
+.spov--ac .spov__grid { position: absolute; left: calc(54 * var(--gp)); top: calc(126 * var(--gp)); width: calc(971 * var(--gp)); display: grid; grid-template-columns: repeat(3, calc(307 * var(--gp)));
+  grid-template-rows: repeat(2, calc(271 * var(--gp))); gap: calc(7 * var(--gp)) calc(25 * var(--gp)); padding: 0; animation: ac-rise .433s linear both; }
+.spov--ac .spov__grid--3 { grid-template-rows: calc(271 * var(--gp)); top: calc(200 * var(--gp)); margin: 0; }
+.spslot { position: relative; width: calc(307 * var(--gp)); height: calc(271 * var(--gp)); }
+.spslot.is-armed { z-index: 2; }
+.spov--ac .spcard__glow { display: block; position: absolute; left: calc(-27.5 * var(--gp)); top: calc(-21.5 * var(--gp)); width: calc(362 * var(--gp)); height: calc(314 * var(--gp));
+  border: solid transparent; border-width: calc(44 * var(--gp)); border-image: var(--ac-glow) 44 fill / calc(44 * var(--gp)) stretch; opacity: 0; pointer-events: none; transition: opacity .167s linear; }
+.spslot.is-armed .spcard__glow { opacity: .3; transition-duration: .1s; }
+.spov--ac .spcard { position: absolute; inset: 0; display: block; padding: 0; gap: 0; border: 0; background: none; box-shadow: none; filter: none; color: #fff; text-align: left;
+  transform: none; transition: transform .167s cubic-bezier(.3, .8, .4, 1); }
+.spov--ac .spcard.is-pickable:hover { transform: none; border: 0; box-shadow: none; filter: brightness(.96); }
+.spov--ac .spcard.is-armed, .spov--ac .spcard.is-armed:hover { transform: translateY(calc(-21 * var(--gp))); background: none; box-shadow: none; filter: none; transition-duration: .333s; transition-timing-function: cubic-bezier(.15, .85, .3, 1); }
+.spov--ac.has-armed .spcard.is-pickable:not(.is-armed) { filter: none; }
+.spov--ac .spcard.is-taken > *, .spov--ac .spcard.is-mine > * { opacity: 1; filter: none; }
+.spov--ac .spcard.is-taken, .spov--ac .spcard.is-mine, .spov--ac .spcard.is-busy { background: none; border: 0; box-shadow: none; }
+/* bg_normal (a second card behind the front one) — bg_selected (grey) once the card is taken or sold out */
+.spcard__bg { position: absolute; left: calc(-.5 * var(--gp)); top: 0; width: calc(308 * var(--gp)); height: calc(271 * var(--gp)); background: var(--ac-card) 0 0 / 100% 100% no-repeat; }
+.spcard.is-taken .spcard__bg { left: calc(10 * var(--gp)); top: calc(13.5 * var(--gp)); width: calc(291 * var(--gp)); height: calc(244 * var(--gp)); background-image: var(--ac-card-grey); }
+.spcard__lines { position: absolute; left: calc(9 * var(--gp)); top: calc(14 * var(--gp)); width: calc(292 * var(--gp)); height: calc(243 * var(--gp)); display: none;
+  background: var(--ac-lines) repeat; background-size: calc(28 * var(--gp)) auto; opacity: .149; pointer-events: none; }
+.spcard.is-taken .spcard__lines { display: block; }
+.spcard__frame { position: absolute; left: calc(10.5 * var(--gp)); top: calc(12.5 * var(--gp)); width: calc(290 * var(--gp)); height: calc(244 * var(--gp));
+  border: solid transparent; border-width: calc(8 * var(--gp)); border-image: var(--ac-frame) 8 / calc(8 * var(--gp)) stretch; opacity: 0; pointer-events: none; transition: opacity .1s linear; }
+.spcard.is-armed .spcard__frame { opacity: 1; transition-duration: .067s; }
+.spcard.is-busy .spcard__frame { opacity: .7; }
+/* group_layout: a scrolling body — the 86 px icon, the tier badge on its corner, the name beside it, the text under both */
+.spov--ac .spcard__body { position: absolute; left: calc(12.5 * var(--gp)); top: calc(17.5 * var(--gp)); width: calc(286 * var(--gp)); height: calc(236 * var(--gp));
+  padding: calc(4 * var(--gp)) 0 calc(6 * var(--gp)) calc(11 * var(--gp)); overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+.spov--ac .spcard__body::-webkit-scrollbar { display: none; }
+.spov--ac .spcard__head { position: relative; display: flex; align-items: center; gap: 0; width: calc(274 * var(--gp)); height: calc(100 * var(--gp)); padding: 0; }
+.spov--ac .spcard.is-taken .spcard__head { padding-right: 0; }
+.spov--ac .spcard__icon, .spov--ac.spov--ac .spov__grid--3 .spcard__icon { flex: none; width: calc(86 * var(--gp)); height: calc(86 * var(--gp)); margin-left: calc(2 * var(--gp)); padding: 0; border: 0; background: none; }
+.spov--ac .spcard__icon img { filter: none; object-fit: contain; }
+.spov--ac .spcard--bounty .spcard__icon { border: 0; background: none; }
+.spov--ac .spcard__icon .icon { color: var(--ac-col); }
+.spov--ac .spcard__tier { position: absolute; left: calc(-4 * var(--gp)); top: calc(1 * var(--gp)); width: calc(22 * var(--gp)); height: calc(22 * var(--gp)); z-index: 1; }
+.spov--ac .spcard__title { flex: none; justify-content: center; width: calc(152 * var(--gp)); min-height: calc(64 * var(--gp)); margin-left: calc(12 * var(--gp)); gap: calc(4 * var(--gp)); }
+.spov--ac .spcard__name { font-size: max(calc(20 * var(--gp)), 8px); font-weight: 900; letter-spacing: 0; line-height: 1.2; color: #fff; max-width: 100%; overflow-wrap: break-word; word-break: normal; }
+.spov--ac .spcard.is-taken .spcard__name { color: #c7c7c7; }
+.spov--ac .spcard__tag { font-size: max(calc(13 * var(--gp)), 7px); padding: 0 calc(6 * var(--gp)); }
+.spov--ac .spcard__desc, .spov--ac .spov__grid--3 .spcard__desc { display: block; width: calc(264 * var(--gp)); margin-top: calc(10 * var(--gp)); padding: 0; overflow: visible; -webkit-line-clamp: unset;
+  font-size: max(calc(16 * var(--gp)), 7px); line-height: 1.4; color: rgba(206, 206, 206, .8); }
+.spov--ac .spcard.is-taken .spcard__desc { color: #c7c7c7; }
+/* group_cost (a price, when the card has one) on the card's top edge */
+.spcard__cost { position: absolute; left: calc(131.5 * var(--gp)); top: calc(3.5 * var(--gp)); width: calc(44 * var(--gp)); height: calc(35 * var(--gp)); display: grid; place-items: center;
+  background: var(--ac-cost) 0 0 / 100% 100% no-repeat; }
+.spcard__cost b { transform: translateY(calc(-6 * var(--gp))); font-family: var(--font-display); font-size: calc(22 * var(--gp)); font-weight: 500; color: #ffc600; }
+.spcard.is-taken .spcard__cost { background-image: var(--ac-cost-grey); }
+.spcard.is-taken .spcard__cost b { color: #b9cac3; }
+/* group_avatar: the taker's head (card_avatar_item: head_bg, the avatar in its round mask, head_outline) at the top-right */
+.spov--ac .spcard__taker { position: absolute; left: calc(210 * var(--gp)); top: calc(-15.5 * var(--gp)); right: auto; width: calc(63 * var(--gp)); height: calc(63 * var(--gp)); border-radius: 0; box-shadow: none; }
+.spcard__head-bg, .spcard__head-ring { position: absolute; pointer-events: none; }
+.spcard__head-bg { inset: 0; background: var(--ac-head-bg) 0 0 / 100% 100% no-repeat; }
+.spcard__head-ring { left: calc(8 * var(--gp)); top: calc(8 * var(--gp)); width: calc(47 * var(--gp)); height: calc(47 * var(--gp)); background: var(--ac-head-ring) 0 0 / 100% 100% no-repeat; }
+.spov--ac .spcard__taker .pavatar { --pa: calc(40 * var(--gp)); position: absolute; left: calc(11.5 * var(--gp)); top: calc(11.5 * var(--gp)); border: 0; border-radius: 50%; overflow: hidden; }
+.spov--ac .spcard__busy { left: calc(10 * var(--gp)); right: calc(6 * var(--gp)); bottom: calc(14 * var(--gp)); font-size: max(calc(16 * var(--gp)), 8px); text-align: center; }
+/* btn_certain: the 确认 bar (btn_bg + btn_icon, 23 px heavy black) dropping in under the selected card; its hotspot is 274×56 */
+.spov--ac .spov__confirm { position: absolute; left: calc(16.5 * var(--gp)); top: calc(229.5 * var(--gp)); z-index: 3; width: calc(274 * var(--gp)); height: calc(56 * var(--gp));
+  display: flex; align-items: center; justify-content: center; gap: calc(10 * var(--gp)); padding: 0 0 0 calc(18 * var(--gp)); border: 0; background: none; cursor: pointer;
+  color: rgba(0, 0, 0, .902); font-size: calc(23 * var(--gp)); font-weight: 900; letter-spacing: .1em; animation: ac-certain .333s linear both; }
+.spov--ac .spov__confirm::before { content: ''; position: absolute; left: calc(-38.5 * var(--gp)); top: calc(-29.5 * var(--gp)); width: calc(354 * var(--gp)); height: calc(115 * var(--gp));
+  background: var(--ac-btn) 0 0 / 100% 100% no-repeat; z-index: -1; }
+.spov--ac .spov__confirm:hover::before, .spov--ac .spov__confirm:focus-visible::before { filter: brightness(.96); }
+.spov__confirm-icon { flex: none; width: calc(31 * var(--gp)); height: calc(31 * var(--gp)); background: var(--ac-btn-icon) 0 0 / 100% 100% no-repeat; }
+.spov--ac .spov__confirm b { position: relative; font-weight: 900; }
+.spov--ac .spov__confirm { isolation: isolate; }
+@keyframes ac-fade { from { opacity: 0; } }
+@keyframes ac-rise { 0% { opacity: 0; transform: translateY(calc(100 * var(--gp))); } 30.7% { transform: translateY(calc(21.6 * var(--gp))); } 46.2% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes ac-certain { 0% { opacity: 0; transform: translateY(calc(-18 * var(--gp))); pointer-events: none; } 20% { transform: translateY(calc(-3.9 * var(--gp))); } 30% { opacity: 1; }
+  95% { pointer-events: none; } 100% { opacity: 1; transform: none; pointer-events: auto; } }
+@keyframes ac-tipbg { from { opacity: 0; } }
+@keyframes ac-tipadd { 0% { opacity: 0; } 6.3% { opacity: .322; } 100% { opacity: 0; } }
+@keyframes ac-tiptext { 0% { opacity: 0; transform: translate(calc(-204.9 * var(--gp)), -50%) scale(1.244, 1.055); color: #00ffc4; }
+  2.75% { transform: translate(calc(-101.7 * var(--gp)), -50%) scale(1.605, .778); } 5.6% { opacity: 1; transform: translate(calc(-14.5 * var(--gp)), -50%) scale(2.509, .264); }
+  8.3% { transform: translate(calc(10.5 * var(--gp)), -50%) scale(.97, 1.03); color: #adffec; } 11.1% { transform: translate(0, -50%); } 47.3% { color: #00ffc4; } 100% { opacity: 1; transform: translate(0, -50%); color: #00ffc4; } }
+@keyframes ac-tipfx { 0% { opacity: 0; transform: translateX(calc(-270.7 * var(--gp))); } 16.5% { opacity: 1; transform: translateX(calc(-150.3 * var(--gp))) scale(1.057, .68); }
+  50% { opacity: 1; transform: translateX(calc(-47.2 * var(--gp))) scale(1.11, .215); } 100% { opacity: 0; transform: scale(1.091, 0); } }
+@keyframes ac-tipglow2 { 0%, 12.4% { opacity: 0; } 37.5% { opacity: .6; } 100% { opacity: 0; } }
+/* loop_glass: fill amounts with their fill origins flipping at 1.667 s (Image.Type Filled, vertical) */
+@keyframes ac-sanddown { 0% { clip-path: inset(100% 0 0 0); } 37.5%, 62.5% { clip-path: inset(0 0 0 0); } 62.51% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 0 100% 0); } }
+@keyframes ac-sandtop { 0% { clip-path: inset(0 0 0 0); } 37.5% { clip-path: inset(100% 0 0 0); } 62.5% { clip-path: inset(100% 0 0 0); } 62.51% { clip-path: inset(0 0 100% 0); } 100% { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .spov--ac, .spov--ac .spov__veil, .spov--ac .spov__head, .spov--ac .spov__turn, .spov--ac .spov__grid, .spac__selftxt, .spac__selfglow, .spac__selfbg { animation: none; }
+  .spac__selffx, .spac__selfglow2, .spac__selfglow::after { display: none; }
 }
-.sptp img { position: absolute; display: block; max-width: none; }
-.sptp__disc { position: absolute; left: calc(-265 * var(--px)); top: calc(-295 * var(--px)); width: calc(540 * var(--px)); height: calc(500 * var(--px));
-  animation: sptp-disc 220ms cubic-bezier(.2, .8, .3, 1) both; }
-.sptp__bg { inset: 0; width: 100%; height: 100%; }
-.sptp__ring { position: absolute; left: calc(43 * var(--px)); top: calc(23 * var(--px)); width: calc(454 * var(--px)); height: calc(454 * var(--px)); border-radius: 50%;
-  background: radial-gradient(closest-side, transparent 63%, rgba(31, 230, 190, .3) 64%, rgba(31, 230, 190, .3) 70%, transparent 71%,
-    transparent 83%, rgba(31, 230, 190, .26) 84%, rgba(31, 230, 190, .18) 99%, transparent 100%); }
-.sptp__cube { left: calc(-62 * var(--px)); top: calc(-146 * var(--px)); width: calc(131 * var(--px)); height: calc(134 * var(--px));
-  animation: sptp-pop 260ms ease-out both; }
-.sptp__spark { left: calc(-111 * var(--px)); top: calc(-174 * var(--px)); width: calc(64 * var(--px)); height: calc(64 * var(--px));
-  animation: sptp-pop 260ms 40ms ease-out both; }
-.sptp__text { position: absolute; left: calc(-200 * var(--px)); top: calc(9 * var(--px)); width: calc(408 * var(--px)); text-align: center; white-space: nowrap;
-  color: #2ee6c0; font-size: calc(72 * var(--px)); font-weight: 900; line-height: 1; letter-spacing: .02em;
-  text-shadow: 0 0 calc(16 * var(--px)) rgba(31, 230, 190, .55); animation: sptp-pop 200ms 60ms ease-out both; }
-.sptp__bar { left: calc(-134 * var(--px)); top: calc(99 * var(--px)); width: calc(279 * var(--px)); height: calc(17 * var(--px));
-  animation: sptp-in 200ms 120ms ease-out both; }
-.sptp__x { width: calc(30 * var(--px)); height: calc(31 * var(--px)); opacity: .8; animation: sptp-in 200ms 120ms ease-out both; }
-.sptp__x--tl { left: calc(-195 * var(--px)); top: calc(-144 * var(--px)); }
-.sptp__x--tr { left: calc(176 * var(--px)); top: calc(-144 * var(--px)); }
-.sptp__x--bl { left: calc(-195 * var(--px)); top: calc(84 * var(--px)); }
-.sptp__x--br { left: calc(176 * var(--px)); top: calc(84 * var(--px)); }
+/* 「轮到你选」 (ui/turnPopup.js): the official panel_player_select (panel_your_turn_show, 1.333 s) in the prefab's units
+   (--g: one of them in px — the card block's width / 971, set by TurnPopup; else the 1280×720 canvas fitted to the
+   viewport), on the card block's centre. Positions are the prefab's (Unity y up → CSS y down); keyframe stops are the
+   curve keys at 30 fps (2.5 % a frame), linear between them [ASSUMED]; m_add → plus-lighter. */
+.sptp {
+  --g: min(calc(100vw / 1280), calc(100vh / 720));
+  position: fixed; left: 50%; top: 50%; z-index: var(--z-banner); width: 0; height: 0; pointer-events: none;
+  animation: sptp-out 1333ms linear both;
+}
+.sptp img { display: block; max-width: none; }
+.sptp__fx, .sptp__foot { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.sptp__bg { position: absolute; left: calc(-267.5 * var(--g)); top: calc(-263 * var(--g)); width: calc(539 * var(--g)); height: calc(500 * var(--g)); animation: sptp-bg 1333ms linear both; }
+.sptp__rings { position: absolute; left: calc(4 * var(--g)); top: calc(-15 * var(--g)); width: 0; height: 0; animation: sptp-rings 1333ms linear both; }
+.sptp__ring { position: absolute; border-radius: 50%; mix-blend-mode: normal; opacity: 0;
+  -webkit-mask: var(--sptp-circle) 0 0 / 100% 100% no-repeat; mask: var(--sptp-circle) 0 0 / 100% 100% no-repeat; }
+.sptp__ring--1 { --d: 301; background: rgb(0, 233, 255); animation: sptp-ring1 1333ms linear both; }
+.sptp__ring--2 { --d: 207; background: rgb(0, 252, 255); animation: sptp-ring2 1333ms linear both; }
+.sptp__ring--3 { --d: 175; background: rgb(0, 209, 255); animation: sptp-ring3 1333ms linear both; }
+.sptp__ring { left: calc(var(--d) * -.5 * var(--g)); top: calc(var(--d) * -.5 * var(--g)); width: calc(var(--d) * var(--g)); height: calc(var(--d) * var(--g)); }
+.sptp__plus { position: absolute; left: calc(3 * var(--g)); top: calc(-10 * var(--g)); width: 0; height: 0; animation: sptp-plus 1333ms linear both; }
+.sptp__x { position: absolute; width: calc(21 * var(--g)); height: calc(22 * var(--g)); margin: calc(-11 * var(--g)) 0 0 calc(-10.5 * var(--g)); background: #fff;
+  -webkit-mask: var(--sptp-plus) 0 0 / 100% 100% no-repeat; mask: var(--sptp-plus) 0 0 / 100% 100% no-repeat; animation: sptp-plusc 1333ms linear both; }
+.sptp__x--tl { left: calc(var(--pw) * -.5); top: calc(var(--ph) * -.5); }
+.sptp__x--tr { left: calc(var(--pw) * .5); top: calc(var(--ph) * -.5); }
+.sptp__x--bl { left: calc(var(--pw) * -.5); top: calc(var(--ph) * .5); }
+.sptp__x--br { left: calc(var(--pw) * .5); top: calc(var(--ph) * .5); }
+.sptp__glow { position: absolute; background: var(--c); mix-blend-mode: plus-lighter; opacity: 0;
+  -webkit-mask: var(--sptp-glow) 0 0 / 100% 100% no-repeat; mask: var(--sptp-glow) 0 0 / 100% 100% no-repeat; }
+.sptp__glow--behind { --c: rgb(0, 68, 53); left: calc(-325.5 * var(--g)); top: calc(-317 * var(--g)); width: calc(655 * var(--g)); height: calc(608 * var(--g)); animation: sptp-gbehind 1333ms linear both; }
+.sptp__glow--front { --c: rgb(173, 255, 237); left: calc(-164.5 * var(--g)); top: calc(-167.5 * var(--g)); width: calc(333 * var(--g)); height: calc(309 * var(--g)); animation: sptp-gfront 1333ms linear both; }
+.sptp__spark { position: absolute; left: calc(-92.5 * var(--g)); top: calc(-133.9 * var(--g)); width: calc(80 * var(--g)); height: calc(80 * var(--g)); transform-origin: 70.6% 71.1%;
+  animation: sptp-spark 1333ms linear both; }
+.sptp__cube { position: absolute; left: calc(-63.5 * var(--g)); top: calc(-118.2 * var(--g)); width: calc(131 * var(--g)); height: calc(134 * var(--g)); transform-origin: 50% 83.7%;
+  animation: sptp-cube 1333ms linear both; }
+.sptp__img, .sptp__add { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sptp__add { mix-blend-mode: plus-lighter; opacity: 0; }
+.sptp__spark .sptp__add { animation: sptp-sparkadd 1333ms linear both; }
+.sptp__cube .sptp__add { animation: sptp-cubeadd 1333ms linear both; }
+.sptp__foot { left: calc(4 * var(--g)); top: calc(50 * var(--g)); animation: sptp-foot 1333ms linear both; }
+.sptp__text { position: absolute; left: calc(-200 * var(--g)); top: calc(-53.5 * var(--g)); width: calc(400 * var(--g)); height: calc(67 * var(--g)); text-align: center; white-space: nowrap;
+  font-size: calc(49 * var(--g)); font-weight: 900; line-height: calc(67 * var(--g)); color: #00ffc4; animation: sptp-text 1333ms linear both; }
+.sptp__bar { position: absolute; left: calc(-92.5 * var(--g)); top: calc(16.5 * var(--g)); width: calc(185 * var(--g)); height: calc(11 * var(--g)); }
+.sptp__baradd { background: #fff; animation: sptp-baradd 1333ms linear both; }
 @keyframes sptp-out { 0%, 87.5% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes sptp-disc { from { opacity: 0; transform: scale(.72); } }
-@keyframes sptp-pop { from { opacity: 0; transform: scale(1.25); filter: brightness(1.8); } }
-@keyframes sptp-in { from { opacity: 0; } }
+@keyframes sptp-bg { 0%, 2.5% { opacity: 0; transform: scale(0); } 7.5% { opacity: .9; } 10% { transform: scale(.917); } 32.5% { opacity: 1; } 52.5% { transform: scale(1); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes sptp-rings { 0% { transform: scale(1); } 87.5% { transform: scale(1.05); } 100% { transform: scale(1.2); } }
+@keyframes sptp-ring1 { 0%, 5% { opacity: 0; transform: scale(.3); } 12.5% { opacity: .15; } 15% { transform: scale(.922); } 37.5% { opacity: .102; } 40% { transform: scale(1); } 100% { opacity: .102; transform: scale(1); } }
+@keyframes sptp-ring2 { 0%, 5% { opacity: 0; transform: scale(.3); } 12.5% { opacity: .15; } 17.5% { transform: scale(.922); } 37.5% { opacity: .102; } 47.5% { transform: scale(1); } 100% { opacity: .102; transform: scale(1); } }
+@keyframes sptp-ring3 { 0%, 5% { opacity: 0; transform: scale(.3); } 12.5% { opacity: .15; } 20% { transform: scale(.922); } 37.5% { opacity: .102; } 55% { transform: scale(1); } 100% { opacity: .102; transform: scale(1); } }
+@keyframes sptp-plus { 0%, 5% { opacity: 0; --pw: calc(158 * var(--g)); --ph: calc(96 * var(--g)); } 7.5% { --pw: calc(158 * var(--g)); --ph: calc(96 * var(--g)); } 12.5% { opacity: 1; }
+  15% { --pw: calc(228.56 * var(--g)); --ph: calc(139.9 * var(--g)); } 32.5%, 100% { opacity: 1; --pw: calc(248 * var(--g)); --ph: calc(152 * var(--g)); } }
+@keyframes sptp-plusc { 0%, 12.5% { background: #fff; } 62.5%, 100% { background: rgb(24, 230, 184); } }
+@keyframes sptp-gbehind { 0%, 7.5% { opacity: 0; } 12.5% { opacity: 1; } 62.5%, 100% { opacity: 0; } }
+@keyframes sptp-gfront { 0%, 7.5% { opacity: 0; } 12.5% { opacity: .3; } 37.5%, 100% { opacity: 0; } }
+@keyframes sptp-spark { 0%, 7.5% { opacity: 0; transform: scale(.164); } 10% { opacity: 1; } 12.5% { transform: scale(1.406); } 17.5% { transform: scale(.845); } 22.5%, 100% { opacity: 1; transform: scale(1); } }
+@keyframes sptp-sparkadd { 0%, 7.5% { opacity: 0; } 10% { opacity: .47; } 37.5%, 100% { opacity: 0; } }
+@keyframes sptp-cube { 0% { opacity: 0; transform: translateY(calc(-505.1 * var(--g))) scale(.893, 1.123); } 2.5% { transform: translateY(calc(-264 * var(--g))) scale(.893, 1.123); }
+  5% { opacity: 1; transform: translateY(calc(-133.1 * var(--g))) scale(.84, 2.011); } 7.5% { transform: translateY(calc(-30.9 * var(--g))) scale(.55, 2.695); }
+  10% { transform: translateY(calc(7.2 * var(--g))) scale(1.12, .918); } 12.5% { transform: translateY(calc(-4 * var(--g))) scale(.96, 1.056); }
+  15% { transform: translateY(calc(-11 * var(--g))) scale(1); } 20%, 100% { opacity: 1; transform: none; } }
+@keyframes sptp-cubeadd { 0%, 7.5% { opacity: 0; } 10% { opacity: .5; } 37.5%, 100% { opacity: 0; } }
+@keyframes sptp-foot { 0%, 5% { opacity: 0; transform: translateY(calc(-39 * var(--g))); } 10% { transform: translateY(calc(-6.5 * var(--g))); } 12.5% { opacity: 1; transform: translateY(calc(-.6 * var(--g))); }
+  15% { transform: translateY(calc(1.9 * var(--g))); } 20%, 100% { opacity: 1; transform: none; } }
+@keyframes sptp-text { 0%, 12.5% { color: rgb(171, 255, 236); } 37.5%, 100% { color: #00ffc4; } }
+@keyframes sptp-baradd { 0%, 12.5% { opacity: .502; } 37.5%, 100% { opacity: 0; } }
+@property --pw { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --ph { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @media (prefers-reduced-motion: reduce) {
   .sptp { display: none; }
 }
@@ -648,10 +1128,17 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 }
 @keyframes tempnote-in { from { opacity: 0; } }
 .tempnote__label.is-right { transform: translate(0, -50%); border-left-width: 1px; border-right: 3px solid #ff5a47; }
+/* [CUSTOM] (owner's request 2026-11-04: it covered the bench slots) in the bottom-left corner above the chat button
+   (ui/underframe.js tempLabelAt sets left / bottom; this bottom is the fallback), smaller (readable minimums on phones) */
+.tempnote__label.is-corner { transform: none; left: .24rem; bottom: 1.1rem; max-width: max(2.3rem, calc(150px * var(--sp-ui, 1))); padding: .04rem .09rem .05rem .08rem; }
 .tempnote__title { display: flex; align-items: center; gap: .05rem; font-size: .15rem; font-weight: 700; color: #fff; white-space: nowrap; }
 .tempnote__title .icon { width: .17rem; height: .17rem; color: #ff6a55; flex: none; }
 .tempnote__title .num { color: #ff8a78; font-size: .17rem; }
 .tempnote__rule { font-size: .12rem; line-height: 1.45; color: rgba(255, 220, 214, .88); }
+.tempnote__label.is-corner .tempnote__title { font-size: max(.13rem, 10px); white-space: normal; }
+.tempnote__label.is-corner .tempnote__title .icon { width: max(.15rem, 11px); height: max(.15rem, 11px); }
+.tempnote__label.is-corner .tempnote__title .num { font-size: max(.14rem, 11px); }
+.tempnote__label.is-corner .tempnote__rule { font-size: max(.105rem, 8.5px); line-height: 1.35; }
 @media (prefers-reduced-motion: reduce) { .tempnote__frame polygon, .tempnote__label { animation: none; } }
 .sp-reduced-motion .tempnote__frame polygon, .sp-reduced-motion .tempnote__label { animation: none; }
 /* 0.2.0 补位: 「替补：X」 under the player's own prep pieces of a chess they do not own (screens/game/standInTags.js) */
@@ -678,6 +1165,8 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .uframe__btn:disabled { opacity: .5; cursor: default; }
 .uframe__btn--retreat { left: 25%; top: 25%; transform: translate(-80%, -90%); }
 .uframe__btn--sell, .uframe__btn--destroy { left: 75%; top: 25%; transform: translate(-20%, -90%); }
+/* [CUSTOM 2026-11-26] (owner: "Third slot is skill range icon") the skill-range toggle left the diamond: it is the third slot
+   of the selected operator's slot row on the field (render/units.js _layoutSlots, textures.js slotTexture) */
 /* the octagon plate every button stands on (the official util_btn plates are octagons) */
 .uframe__glyph, .uframe__plate {
   width: .56rem; height: .56rem; padding: .08rem; box-sizing: border-box;
@@ -796,3 +1285,42 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 /* #746: optional selected-unit bond timers; labels wrap at narrow widths and large text sizes. */
 .dbond-times__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .08rem .2rem; margin: .1rem 0; font-size: calc(.24 * var(--t)); }
 .dbond-times__row > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* [CUSTOM] (owner's audit 2026-11-20) the banner's skill pane as the game's tabgroup prefab (group_skill): the icon 99 × 99,
+   the name 27 #c6c6c6, the tags 31.5 high (skill_tag_text 114 wide, image_skill_tag_bkg tinted by SkillTagViewModel's
+   colours, white 24; skill_tag_time 98 wide, image_skill_duration_bkg with the seconds right of its clock), the text 24 */
+.obanner .dskill__icon { width: calc(var(--ob-u) * 99); height: calc(var(--ob-u) * 99); border: 0; background: none; }
+.obanner .dskill__name { font-size: calc(var(--ob-u) * 27); color: #c6c6c6; font-weight: 400; }
+.obanner .dskill__tags { display: flex; flex-wrap: wrap; gap: 0; }
+.obanner .dsp { position: relative; display: inline-grid; place-items: center; box-sizing: border-box; min-width: calc(var(--ob-u) * 114);
+  height: calc(var(--ob-u) * 31.5); padding: 0 calc(var(--ob-u) * 6); font-size: calc(var(--ob-u) * 24); font-weight: 400; line-height: 1;
+  color: #fff; background: none; border: 0; }
+.obanner .dsp::before { content: ''; position: absolute; inset: 0; background: var(--sk, #737373);
+  -webkit-mask: var(--ob-tag) center / 100% 100% no-repeat; mask: var(--ob-tag) center / 100% 100% no-repeat; }
+.obanner .dsp > span, .obanner .dsp > b { position: relative; }
+.obanner .dsp--time { --sk: #8fc31f; }
+.obanner .dsp--atk { --sk: #fd7a3f; }
+.obanner .dsp--def { --sk: #ffb400; }
+.obanner .dsp--trig { --sk: #737373; }
+.obanner .dsp--dur { min-width: calc(var(--ob-u) * 98); justify-items: end; padding: 0 calc(var(--ob-u) * 10) 0 calc(var(--ob-u) * 40);
+  background: var(--ob-dur) center / 100% 100% no-repeat; }
+.obanner .dsp--dur::before { content: none; }
+.obanner .dsp--dur b { font-weight: 400; color: #fff; }
+.obanner .ob-pane .dtext { font-size: calc(var(--ob-u) * 24); color: #fff; }
+
+/* (the prefab's group_skill has no heading of its own: the 技能 tab names it) */
+.ob-pane .dsec--skill > .dsec__title { display: none; }
+/* [CUSTOM] (owner's report 2026-11-20 "there should be an actual banner … like the bottom banner"; decompiled battle/[pack]common.ab
+   character_info_panel) the panel's own back, under everything: sprite_character_info_shadow (black, α 162 at the left edge →
+   0 at the right, its columns sampled) stretched over the panel's 785 units and the full height — for an item or a token
+   (no art) it is the whole back. Over the art, image_illust_shadow: sprite_illust_shadow (α 240 → 4 over 364 units) at .78 */
+/* [CUSTOM 2026-11-26] (owner: "ours looks much darker black than the games muted greyish across the entire card") both shadows
+   in the panel's #1c1c1c and lighter (×.75) */
+.obanner { background: linear-gradient(90deg, rgba(28, 28, 28, .476), rgba(28, 28, 28, .43) 12.5%, rgba(28, 28, 28, .356) 25%, rgba(28, 28, 28, .28) 37.5%,
+  rgba(28, 28, 28, .212) 50%, rgba(28, 28, 28, .144) 62.5%, rgba(28, 28, 28, .089) 75%, rgba(28, 28, 28, .038) 87.5%, transparent) 0 0 / calc(var(--ob-u) * 785) 100% no-repeat; }
+.obanner .dbanner__art::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--ob-u) * 364); pointer-events: none;
+  background: linear-gradient(90deg, rgba(28, 28, 28, .55) 33%, rgba(28, 28, 28, .5) 44%, rgba(28, 28, 28, .42) 55%, rgba(28, 28, 28, .29) 66%,
+    rgba(28, 28, 28, .15) 77%, rgba(28, 28, 28, .01) 99%); }
+/* (an item's skill icon is its whole art: not cropped to the square) */
+.obanner--item .dskill__icon { object-fit: contain; }
+

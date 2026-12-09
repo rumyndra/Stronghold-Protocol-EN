@@ -240,7 +240,8 @@ const liftoff = (h, u) => h.b.addBuff(u, { key: 'test:liftoff', persist: true, f
 const pool = (hp) => ({ hp, maxHp: hp, damage(pid, a) { this.hp = Math.max(0, this.hp - a); } });
 
 test('#32.6 review: 蚀裂\'s 毒雾 and the buff auras of 深池伙友卫队 / 扎罗 (远古威慑) keep a 隐匿 operator out; an airborne 起飞 one is still reached', REAL, () => {
-  // 假想敌：蚀裂 knocked out with no killer: its cloud (r 0.8) covers 角峰 (9,6) and 古米 (10,6) around its spot (9.5, 6)
+  // 假想敌：蚀裂 knocked out by 角峰: its cloud (r 1.5 × projectile_range 0.8 = 1.2, where its shot lands on 角峰 (9,6)) covers
+  // 角峰 and 古米 (10,6) (a knock-out with no killer leaves none: ON_OWNER_KILLED_BY_MAIN_TARGET)
   for (const mode of ['stealth', 'liftoff']) {
     const h = makeBattle({
       seed: 3, timeLimit: 60, autoFinish: false,
@@ -253,7 +254,7 @@ test('#32.6 review: 蚀裂\'s 毒雾 and the buff auras of 深池伙友卫队 / 
     const ticks = new Map([[jf, 0], [gm, 0]]);
     h.b.on('damaged', (c) => { if ((c.dmg.tags || []).includes('poison') && ticks.has(c.target)) ticks.set(c.target, ticks.get(c.target) + 1); }, { priority: 1000 });
     h.run(1);
-    h.b.kill(h.b.enemies.find((e) => e.defId === 'enemy_9006_actoxi'), null);
+    h.b.kill(h.b.enemies.find((e) => e.defId === 'enemy_9006_actoxi'), jf);
     h.run(10);
     assert.ok(ticks.get(jf) >= 8, `the cloud ticks on 角峰 (${ticks.get(jf)})`);
     if (mode === 'stealth') assert.equal(ticks.get(gm), 0, '隐匿 古米: no tick (in 0.1.1 every one)');

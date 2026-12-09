@@ -131,6 +131,15 @@ describe('official prefab quirks: vertical stretch and mirrored models', () => {
     assert.ok(drone._headTiles > plain._headTiles);
   });
 
+  test('UnitView: the bar follows the top above the feet, not the bounds\' whole height (逐腐兽, user report 2026-10-23)', async () => {
+    const b = { x: -184, y: -405, width: 792, height: 723 };   // 逐腐兽: 405 units drawn below the feet
+    const S = await import('../../public/js/render/spine.js');
+    const h = Object.getOwnPropertyDescriptor(S.SpineActor.prototype, 'height').get.call({ entry: { bounds: b } });
+    assert.equal(h, 318);
+    assert.equal(Object.getOwnPropertyDescriptor(S.SpineActor.prototype, 'height').get.call({ entry: { bounds: { x: 0, y: 0, width: 300, height: 400 } } }), 400);
+    assert.equal(Object.getOwnPropertyDescriptor(S.SpineActor.prototype, 'height').get.call({ entry: {} }), 380);
+  });
+
   test('UnitView: a mirrored prefab is drawn flipped against an unmirrored model facing the same way', async () => {
     const mirrored = view({ defId: 'enemy_1196_msfyin', motion: 'WALK' });
     const normal = view({ defId: 'enemy_1007_slime', motion: 'WALK' });

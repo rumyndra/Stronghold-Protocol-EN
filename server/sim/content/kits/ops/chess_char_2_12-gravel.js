@@ -42,7 +42,9 @@ export default {
               if (prev > 0 && buff.shield > 0) { buff.shield *= next / prev; u.markDirty(); }
             },
           });
-          battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's own barrier effect plays — [uc]skills
+          // skchr_gravel_2 buff gravel_s_1 (shield_atten) overrideEffectKey gravel_skill_02_buff (ofx skill())
+          battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
         },
         onEnd({ battle, unit }) { battle.removeBuff(unit, 'gravel:rats'); },
       },
@@ -61,7 +63,9 @@ export default {
                 u.markDirty();
               },
             });
-            battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id, kind: 'def' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's own buff effect plays — [uc]skills
+            // skchr_gravel_1 buff gravel_s_1 (def_atten) overrideEffectKey gravel_skill_01_buff (ofx skill())
+            battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id, kind: 'def', nofx: true });
           },
           onEnd({ battle, unit }) { battle.removeBuff(unit, 'gravel:shadow'); },
         },

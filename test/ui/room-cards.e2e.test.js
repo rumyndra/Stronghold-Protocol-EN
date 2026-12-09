@@ -6,7 +6,7 @@
 // player's outfit (the maintainer's decision 4 of 2026-10-21: one's own at once, the teammate's through room.skins →
 // room.state seats[].skins once the teammate's page has that appearance, the default without it or with
 // 「显示其他玩家的皮肤」 off; an outfit picture that fails to load gives way to the default portrait, not the avatar
-// frame); 默认 clears the pick; Esc closes the picker and gives the focus back; on a phone in landscape
+// frame); 随机 picks a random operator ([CUSTOM 2026-11-23] was 默认, clearing the pick); Esc closes the picker and gives the focus back; on a phone in landscape
 // the picker fits the screen and its grid scrolls inside it, with no on-screen keyboard.
 // The rooms are made through net (room.create / room.join), so the test does not depend on the lobby's layout.
 // Server side: test/lobby-card.test.js; the pure rules: test/ui/seat-art.test.js.
@@ -131,13 +131,13 @@ describe('名片干员 seat cards (real server)', { skip: !ENABLED && 'set SP_E2
       assert.ok(await host.page.$('.seat.is-ready.is-lit'), 'the ready seat stays lit');
       assert.equal(await request(guest, 'room.ready', { ready: false }), 'ok');
 
-      // the picker: 默认 is the choice and has the focus; search and rarity filter the tiles
+      // the picker: no pick, so no operator is lit and 随机 (the first tile) has the focus; search and rarity filter the tiles
       await host.click('[data-testid="seat-card-pick"]');
       await host.page.waitForSelector('.modal__box.cardpick');
       let pk = await picker(host);
       assert.ok(pk.tiles > 100, `tiles: ${pk.tiles}`);
-      assert.deepEqual(pk.on, ['']);
-      assert.equal(pk.focus, '', 'the current choice (默认) takes the focus');
+      assert.deepEqual(pk.on, []);
+      assert.equal(pk.focus, '', '随机 takes the focus while there is no pick');
       assert.ok(pk.inside && pk.pageFits && !pk.bodyScrolls, JSON.stringify(pk));
       await host.click('.cardpick__search input');
       await host.page.keyboard.type('斯卡蒂');
@@ -221,17 +221,15 @@ describe('名片干员 seat cards (real server)', { skip: !ENABLED && 'set SP_E2
       await host.page.waitForSelector('.room-screen .seat.is-me');
       await waitOp(host, '凯尔希', '浊心斯卡蒂', 'the pick after a reload');
 
-      // 默认 clears it: the teammate is back on the default
+      // [CUSTOM 2026-11-23] 随机 picks another operator at random: the teammate sees the new pick
       await host.click('[data-testid="seat-card-pick"]');
       await host.page.waitForSelector('.modal__box.cardpick');
-      // (the focus on the pick scrolled the grid down to it: 默认 is the first tile)
+      // (the focus on the pick scrolled the grid down to it: 随机 is the first tile)
       await host.page.$eval('.cardpick__op[data-char=""]', (el) => el.scrollIntoView({ block: 'center' }));
+      const was = await guest.page.evaluate(() => globalThis.__SP__.store.get().room.seats.find((s) => s?.name === '凯尔希')?.card);
       await host.click('.cardpick__op[data-char=""]');
-      const before = hv.find((s) => s.name === '凯尔希').op;
-      await waitOp(guest, '凯尔希', before, 'default again');
-      await guest.page.waitForFunction(() => !('card' in globalThis.__SP__.store.get().room.seats.find((s) => s?.name === '凯尔希')),
-        { timeout: 10000 });
-      assert.equal(await guest.page.evaluate(() => 'card' in globalThis.__SP__.store.get().room.seats.find((s) => s?.name === '凯尔希')), false);
+      await guest.page.waitForFunction((w) => { const c = globalThis.__SP__.store.get().room.seats.find((s) => s?.name === '凯尔希')?.card; return !!c && c !== w; },
+        { timeout: 10000 }, was);
 
       // a phone in landscape: the picker fits, its grid scrolls inside it, no input takes the focus
       for (const [w, h] of [[844, 390], [667, 375]]) {

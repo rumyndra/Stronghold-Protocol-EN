@@ -21,6 +21,14 @@ const NORMAL_ATTACK_SKILLS = {
   char_1023_ghost2: { 0: 'skchr_ghost2_1' },
   char_1020_reed2: { 1: 'skchr_reed2_2' },
   char_1014_nearl2: { 1: 'skchr_nearl2_2' },
+  // [CUSTOM 2026-11-30] (owner: "Vendela s2 attacks look very fast, too fast") 刺玫: skchr_vendla_2 has one clip, Skill — its
+  // cast (bindings skills.skchr_vendla_2: anims ["Skill"], the start effect, no modes); her attacks stay the Default mode's
+  // Attack (projectile_chr_vendla). Unlisted, the running skill's Skill clip stood in as every attack. The alternate S1
+  // (skcom_magic_rage, ASPD up) changes no attack either.
+  // [CUSTOM 2026-12-01] (owner, with a clip of the game: "S2 plays the same attack animation as normal attack, with a skill
+  // start animation that plays very very fast, almost invisible") confirmed — restored after r637 took it out: the Skill
+  // clip plays once as the skill starts (its 0.5 s at its own speed, SpineActor.setSkill), then every attack is Attack
+  char_494_vendla: { 0: 'skcom_magic_rage', 1: 'skchr_vendla_2' },
 };
 
 /**

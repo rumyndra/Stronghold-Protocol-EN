@@ -43,6 +43,7 @@ import { num, talentBb, traitBb, skillRec, batMod, up, once } from '../shared/ti
 import { elementDmg } from '../shared/tier6.js';
 import { burstDamageUp } from '../shared/tier5.js';
 import { hasHp } from '../../../attack.js';
+import { palsyChanged } from '../../../attack/element.js';
 import { canTargetEnemy, enemyStealthed } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { COLS, PALSY_MAX } from '../../../constants.js';
@@ -75,7 +76,7 @@ function setPalsy(battle, e, n) {
   const b = e.findBuff('palsy');
   if (!b) return;
   if (n <= 0) battle.removeBuff(e, b);
-  else { b.stacks = n; e.markDirty(); }
+  else { b.stacks = n; e.markDirty(); palsyChanged(battle, e, b); }
 }
 // 【麻痹付与】 takes the enemy's tile (PRTS 备注: 格子判定), unlike the reveal and the overflow (碰撞判定: bodyInRange)
 const tileIn = (e, set) => set.has(Math.round(e.y) * COLS + Math.round(e.x));
@@ -134,13 +135,17 @@ export default {
       const elem = (t) => battle.dealDamage(unit, t, { amount, type: 'elemental', element: 'neural', canDodge: false, isSkill: true, tags: ['skill', 'mantraOverflow'] });
       let left = Math.max(1, Math.floor(num(b3.max_target, 2)));
       if (holder.alive && hasHp(holder)) { elem(holder); left--; }
-      battle.fx('mantraArc', { x: holder.x, y: holder.y, id: unit.id, target: holder.id });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the bounce: S3's bounce projectile
+      // projectile_chr_mantra_s3_2's hit mantra_bounce_hit_01 on the holder, and each jump below flown as that projectile
+      // (trail mantra_bounce_trail_01, its hit on arrival) — instead of the generic 'mantraArc'
+      if (holder.alive) battle.fx('ofx', { x: holder.x, y: holder.y, id: unit.id, on: holder.id, name: 'mantra_bounce_hit_01' });
       const jump = (from, jumps) => {
         if (jumps <= 0 || left <= 0) return;
         const next = nearestFoe(battle, unit, from.x, from.y, JUMP_RADIUS, hit);
         if (!next) return;
         hit.add(next);
         left--;
+        battle.fx('shot', { x: next.x, y: next.y, id: unit.id, from: from.id, to: next.id, proj: 'projectile_chr_mantra_s3_2', t: hypot(next.x - from.x, next.y - from.y) / JUMP_SPEED }); // [CUSTOM] (as above)
         battle.addProjectile({
           from: { x: from.x, y: from.y }, target: next, speed: JUMP_SPEED, visual: 'bolt', source: unit,
           onHit: ({ target }) => { if (target && target.alive) elem(target); if (target) jump(target, jumps - 1); },

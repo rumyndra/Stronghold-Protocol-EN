@@ -2,7 +2,7 @@
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
 import {
-  num, tbb, live, selectedSkill, batOf, skillGridOf, hasAbnormal, cleanseAbnormal, aura,
+  num, tbb, live, selectedSkill, skillGridOf, hasAbnormal, cleanseAbnormal, aura,
 } from '../shared/tier6.js';
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -61,10 +61,22 @@ function pepe(bb, chess, def) {
     },
     skill: {
       kind: 'duration',
-      mods: { atkPct: num(bb.atk), batPct: batOf(bb.base_attack_time, def) },
+      // pepe S3: BASE_ATTACK_TIME is an ADDITION (formulaItem 0, charpack skchr_pepe_3): +base_attack_time s (until r284 the
+      // AK-calculator sign rule scaled it, ×1.2)
+      mods: { atkPct: num(bb.atk), batPct: Math.max(-0.9, num(bb.base_attack_time) / (num(chess?.stats?.bat ?? def?.raw?.stats?.bat, 1) || 1)) },
       attack: {
         splashRadius: 1,
-        onHit({ battle, unit, target }) { if (target && target.alive && stunMain > 0) battle.applyStatus(target, 'stun', { duration: stunMain, source: unit }); },
+        onHit({ battle, unit, target }) {
+          // [CUSTOM] (owner's report 2026-11-07: "pepe's s3 check for missing fxs") the game's pepe_s_3_fx on the struck
+          // enemy: by her 震荡 stacks (pepe_s3_range[atk]) — ≥ max_stack_cnt pepe_skill_03_hit_range_03, ≥ 2 _02, else _01
+          // — with its sound (PlayAudio pepe_s3_hit_0N → battle.ON_CUSTOM_TRIGGER.pepe_s3_hit_0N, p_imp_ctmnyhmr_sN)
+          if (target) {
+            const n = unit.mem.pepeStack || 0;
+            const lv = maxStack > 0 && n >= maxStack ? 3 : n >= 2 ? 2 : 1;
+            battle.fx('ofx', { x: target.x, y: target.y, id: unit.id, on: target.id, name: `pepe_skill_03_hit_range_0${lv}`, sfx: `battle.ON_CUSTOM_TRIGGER.pepe_s3_hit_0${lv}` });
+          }
+          if (target && target.alive && stunMain > 0) battle.applyStatus(target, 'stun', { duration: stunMain, source: unit });
+        },
       },
       onStart({ unit, skill }) {
         unit.mem.pepeStack = 0;

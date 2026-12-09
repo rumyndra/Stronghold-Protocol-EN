@@ -10,9 +10,9 @@
 // entry/loading illustration names) it is layered under the CSS art; otherwise the screen is
 // pure CSS/SVG (radar, ridgelines, glow), so it never issues a request that can 404.
 //
-// The full art, under the login box: 下载完整素材 (ui/assetDownload.js — its dialog downloads from this server) and
-// 导入素材包 (ui/assetImport.js — the player's own folder or zip, no server download) side by side, so an import never
-// opens the download (docs/history/0.3.0.md §32.14.39).
+// The full art: 下载完整素材 / 导入素材包 (ui/assetDownload.js, ui/assetImport.js) are no longer shown under the login box
+// [CUSTOM: the owner's request of 2026-11-20 — not needed: every asset streams from the server when first used].
+// The modules stay (their own tests).
 //
 // Plugins (DESIGN §32 P1a, the design study's §7.4): when the server has unofficial plugins (content.plugins of /healthz or
 // welcome — content.js installedCount), the footer says 「本服务器安装了 N 个插件」 — a button that loads the list
@@ -20,22 +20,18 @@
 // the page never asks for its catalogue — and the title page loads none of the panel's code.
 
 import { ResumeMatchButton } from '../ui/resumeMatch.js';
-import { AssetDownloadButton } from '../ui/assetDownload.js';
-import { AssetImportButton } from '../ui/assetImport.js';
-import { useEffect, useMemo, useState } from '../../vendor/hooks.module.js';
-import { NAME_MAX_LEN, APP_VERSION, DEV_BUILD } from '../../../shared/constants.js';
-import { html, Button, Icon, MicroLabel, TextField, PingPill } from '../ui/components.js';
-import { GuideButton } from '../ui/guide.js';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
+import { NAME_MAX_LEN, APP_VERSION, FORK_VERSION, DEV_BUILD } from '../../../shared/constants.js';
+import { html, Button, Icon, MicroLabel, TextField, PingPill, PlayersPill, Tooltip } from '../ui/components.js';
 import { openStats } from './stats.js';
 import { toast } from '../ui/toasts.js';
 import { net, identity } from '../net.js';
 import { store, useStore, shallowEqual } from '../store.js';
 import { data, useData } from '../data.js';
-import { FullscreenButton, PwaInstallButton, detectFeatures } from '../ui/device.js';
-import { LangToggle, useLang } from '../ui/lang.js';
+import { detectFeatures, fullscreen } from '../ui/device.js';
+import { useLang } from '../ui/lang.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
-import { GIcon } from '../ui/gameComponents.js';
 import { SettingsModal } from '../ui/settings.js';
 import { installedCount } from '../content.js';
 import { NoticesButton } from '../ui/notices.js';
@@ -171,8 +167,8 @@ export function TitleScreen() {
   useEffect(() => {
     if (currentName) setName((draft) => draft || currentName);
   }, [currentName]);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   // the list of the server's plugins once loaded (ui/pluginPanel.js — a component in state: set through an updater)
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [Installed, setInstalled] = useState(null);
   const openPlugins = () => {
     import('../ui/pluginPanel.js').then((m) => setInstalled(() => m.InstalledPlugins), (err) => console.warn('[plugins] the list did not load', err));
@@ -192,9 +188,41 @@ export function TitleScreen() {
   // CSS ridgelines only when there is no ridge art (avoids a swap flash when the art arrives).
   const cssRidges = assetsSettled && (!ridges || ridgesFailed);
 
+  // [CUSTOM 2026-11-23] (owner: "don't remove on pc, only when the line doesn't fit in the box") the connection line's
+  // status text gives way (out of the flow, still measured) only while the line would run past the card's border
+  const connRef = useRef(null);
+  const [connTight, setConnTight] = useState(false);
+  useLayoutEffect(() => {
+    const row = connRef.current;
+    if (!row) return undefined;
+    const fit = () => {
+      const box = row.parentElement;
+      const text = row.querySelector('.title-conn__text');
+      if (!box || !text) return;
+      // the card inside its border less 4 px a side (the line has always run into the card's padding a little on a PC)
+      const avail = box.clientWidth - 8;
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      let need = -gap;
+      for (const c of row.children) {
+        if (c.classList.contains('sr-only')) continue;
+        need += c.getBoundingClientRect().width + gap;
+      }
+      setConnTight(need > avail + .5);
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(fit);
+    ro.observe(row.parentElement || row);
+    for (const c of row.children) ro.observe(c);  // (a language, a font arriving, the ping's digits)
+    return () => ro.disconnect();
+  }, [conn.status, conn.ping, conn.players, settingsOpen]);
+
   const valid = isValidName(name);
   const start = () => {
     if (!valid) { toast(t('请输入博士代号'), 'warn'); return; }
+    // [CUSTOM 2026-11-20] 开始 also enters fullscreen (the title's own fullscreen button is gone): asked within the tap, so the
+    // browser allows it; refused or unsupported (an iPhone, a PWA already standalone) changes nothing
+    if (fullscreen.supported() && !fullscreen.active()) fullscreen.enter().catch(() => {});
     enterSession(name);
   };
 
@@ -233,7 +261,6 @@ export function TitleScreen() {
       <div>
         <div class="title-corner__tools">
           <${Button} variant="ghost" size="sm" icon="chart" class="title-stats" onClick=${openStats} title=${t('统计数据')}>${t('统计')}<//>
-          <${LangToggle} class="title-lang" />
         </div>
         <${MicroLabel} tone="hi">TARGET POINT<//><br /><${MicroLabel}>STRONGHOLD PROTOCOL<//>
       </div>
@@ -253,23 +280,29 @@ export function TitleScreen() {
           <${Icon} name="key" />
           <span>${t('收到同盟邀请')}</span><b class="num">${pendingJoin}</b><span class="t-lo">${t('· 输入代号后将自动加入')}</span>
         </div>` : null}
-        <${TextField} label=${t('博士代号')} micro="CALLSIGN" size="lg" icon="user" value=${name} maxLength=${NAME_MAX_LEN}
+        <${TextField} label=${t('博士代号')} size="lg" icon="user" value=${name} maxLength=${NAME_MAX_LEN}
           placeholder=${t('输入你的代号（最多 {NAME_MAX_LEN} 字）', { NAME_MAX_LEN })} autoFocus=${!touchUi}
           onInput=${setName} onEnter=${start} />
         <${Button} variant="primary" size="xl" block=${true} iconRight="chevrons" disabled=${!valid} onClick=${start}>${t('开始')}<//>
-        <div class="title-conn">
-          <span class=${`status-dot ${dotClass}`}></span>
-          <span>${STATUS_TEXT[conn.status] ? t(STATUS_TEXT[conn.status]) : conn.status}</span>
-          ${conn.status === 'online' ? html`<${PingPill} ms=${conn.ping} />` : null}
-          <${GuideButton} class="title-guide" label=${t('玩法说明')} />
-          <button type="button" class="title-settings fsbtn tapx" aria-label=${t('设置')} title=${t('设置')}
-            onClick=${() => setSettingsOpen(true)}><${GIcon} name="gear" /></button>
-          <${FullscreenButton} class="title-fs" />
+        <div class=${`title-conn${connTight ? ' is-tight' : ''}`} ref=${connRef}>
+          ${/* [CUSTOM 2026-11-23] (owner: "the ping and online pushed that line outside the box on mobile. remove the text next
+             to the green dot … only when the line doesn't fit in the box") the status text hidden (is-tight) only while the
+             line does not fit; the dot's tooltip and the screen-reader copy always */ ''}
+          <span class=${`status-dot ${dotClass}`} title=${STATUS_TEXT[conn.status] ? t(STATUS_TEXT[conn.status]) : conn.status}></span>
+          <span class="title-conn__text" aria-hidden="true">${STATUS_TEXT[conn.status] ? t(STATUS_TEXT[conn.status]) : conn.status}</span>
+          <span class="sr-only" role="status">${STATUS_TEXT[conn.status] ? t(STATUS_TEXT[conn.status]) : conn.status}</span>
+          ${conn.status === 'online' || conn.status === 'connected' ? html`<${PingPill} ms=${conn.ping} />` : null}
+          ${/* [CUSTOM 2026-11-22] (owner: "also add the online bubble to the very first page") */ ''}
+          ${conn.status === 'online' || conn.status === 'connected' ? html`<${PlayersPill} n=${conn.players} />` : null}
+          ${/* [CUSTOM 2026-11-23] (owner: "make the settings gear in start menu the same as main menu … just copy how the icon
+             looks, dont copy the animation and how its visible during menu open") the hub's gear (ui/settings.js
+             SettingsButton): its square button, line gear and tooltip — no turn, and hidden while 设置 is open (the window's
+             see-through box showed it) */ ''}
+          <${Tooltip} text=${t('设置')} placement="top">
+            <${Button} variant="secondary" size="sm" square=${true} class=${`settings-btn settings-btn--line title-settings${settingsOpen ? ' is-hidden' : ''}`} aria-label=${t('设置')}
+              onClick=${() => setSettingsOpen(true)}><span class="btn__icon settings-btn__gear" aria-hidden="true"><${Icon} name="gear" /></span><//>
+          <//>
         </div>
-      </div>
-      <div class="title-assets">
-        <${AssetDownloadButton} />
-        <${AssetImportButton} />
       </div>
     </main>
 
@@ -278,14 +311,14 @@ export function TitleScreen() {
 
     <footer class="title-foot">
       <${ResumeMatchButton} />
-      <${PwaInstallButton} />
+      ${/* [CUSTOM 2026-11-22] (owner: "remove the add to home page button") */ ''}
       <${NoticesButton} />
       ${installed ? html`<button type="button" class="title-plugins" data-testid="title-plugins" onClick=${openPlugins}>
         <${Icon} name="info" />${t('本服务器安装了 {n} 个插件', { n: installed })}</button>` : null}
       <span>${t('非官方同人复刻 · 游戏素材版权归 上海鹰角网络 / Yostar 所有')}</span>
       <span class="title-foot__meta">
         <a class="title-repo" href="https://github.com/sganggs/Stronghold-Protocol" target="_blank" rel="noopener noreferrer">${t('项目仓库')}</a>
-        <${MicroLabel}>v${APP_VERSION} · WEB SIMULATION<//>
+        <${MicroLabel}>v${FORK_VERSION} · BASE ${APP_VERSION} · WEB SIMULATION<//>
         ${DEV_BUILD ? html`<span class="title-dev" role="note">${t('开发版 · 不稳定，请勿用于公开服务器')}</span>` : null}
       </span>
     </footer>

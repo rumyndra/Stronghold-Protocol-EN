@@ -46,16 +46,18 @@ describe('#7 the 联防 leak counter (HUD)', () => {
     for (const [a, b] of [[undefined, undefined], [null, NaN], [-1, 'x']]) assert.equal(uniteRemaining(a, b), null);
   });
 
-  test('liveLp in 联防: the count replaces the own battle\'s leaks — uncapped in `left`, the LP loss capped at 10, falling live', () => {
+  test('liveLp in 联防: `left` (uncapped) is the tag; the LP loss counts the enemies through the objective so far, capped at 10 (user request 2026-10-30)', () => {
     let base = null;
     const step = (o) => { const r = liveLp(base, { phase: PHASE.UNITE, round: 7, lp: 30, statsLeaks: 2, leaks: 14, cap: 10, ...o }); base = r.base; return r; };
-    const seq = [15, 14, 12, 10, 9, 4, 0].map((n) => step({ uniteLeft: n }));
-    assert.deepEqual(seq.map((r) => r.left), [15, 14, 12, 10, 9, 4, 0]);
-    assert.deepEqual(seq.map((r) => r.pending), [10, 10, 10, 10, 9, 4, 0], 'min(10, left)');
-    assert.deepEqual(seq.map((r) => r.shown), [20, 20, 20, 20, 21, 26, 30]);
+    const seq = [[15, 0], [14, 0], [12, 1], [10, 3], [9, 3], [4, 4], [0, 12]].map(([l, t]) => step({ uniteLeft: l, uniteThrough: t }));
+    // [CUSTOM 2026-11-26] (owner) the tag: those not through yet — an enemy that escapes moves from it to the −N
+    assert.deepEqual(seq.map((r) => r.left), [15, 14, 11, 7, 6, 0, 0]);
+    assert.deepEqual(seq.map((r) => r.pending), [0, 0, 1, 3, 3, 4, 10], 'nothing until one passes, then min(10, through)');
+    assert.deepEqual(seq.map((r) => r.shown), [30, 30, 29, 27, 27, 26, 20]);
     assert.ok(seq.every((r) => r.unite), '联防中 while the player is a leaker (also at 0: the tag shows ×0)');
+    assert.equal(step({ uniteLeft: 3 }).pending, 0, 'no through count yet: nothing pending');
     // the settlement lands (m.private lp 26): nothing pending any more, no tag
-    const settled = step({ uniteLeft: 4, lp: 26, statsLeaks: 16 });
+    const settled = step({ uniteLeft: 4, uniteThrough: 4, lp: 26, statsLeaks: 16 });
     assert.deepEqual([settled.pending, settled.left, settled.shown], [0, null, 26]);
     // not a leaker / no count: the own battle's count (the old behaviour)
     const helper = liveLp(null, { phase: PHASE.UNITE, round: 7, lp: 30, leaks: 0 });
@@ -63,48 +65,45 @@ describe('#7 the 联防 leak counter (HUD)', () => {
     const legacy = liveLp(null, { phase: PHASE.UNITE, round: 7, lp: 30, leaks: 14 });
     assert.deepEqual([legacy.pending, legacy.left], [10, null]);
     // COMBAT ignores it
-    assert.equal(liveLp(null, { phase: PHASE.COMBAT, round: 7, lp: 30, leaks: 2, uniteLeft: 9 }).left, null);
+    // [CUSTOM 2026-11-27] COMBAT: the normal battle's own ×N (its leaks), never the 联防 count
+    assert.equal(liveLp(null, { phase: PHASE.COMBAT, round: 7, lp: 30, leaks: 2, uniteLeft: 9 }).left, 2);
   });
 
-  test('tooltips name the true count and the capped loss', () => {
-    const over = pendingTip(30, 10, { unite: true, left: 15 });
-    assert.match(over, /还剩 15 个.*剩余不足 10 个后，队友每击倒一个少扣 1 点.*扣除 10 点（每回合至多 10 点）/);
-    assert.doesNotMatch(over, /队友每击倒一个就少扣/, 'above the cap a kill does not lower the loss');
-    assert.match(pendingTip(30, 4, { unite: true, left: 4 }), /还剩 4 个，队友每击倒一个就少扣 1 点/);
-    assert.match(pendingTip(30, 8, { unite: true, left: 9, cap: 8 }), /剩余不足 8 个后.*每回合至多 8 点/);
-    assert.equal(rowLpTip({ lp: 30, pending: 10, unite: true, left: 13 }), '目标生命值 30，联防中：漏过的敌人还剩 13 个，按现在结算扣除 10 点（每回合至多 10 点）');
+  test('tooltips name the standing count and the loss so far', () => {
+    assert.match(pendingTip(30, 10, { unite: true, left: 15 }), /还剩 15 个；再次通过蓝门的在结算时扣除，目前 10 点（每回合至多 10 点）/);
+    assert.match(pendingTip(30, 8, { unite: true, left: 9, cap: 8 }), /每回合至多 8 点/);
+    assert.equal(rowLpTip({ lp: 30, pending: 10, unite: true, left: 13 }), '目标生命值 30，联防中：漏过的敌人还剩 13 个，再次通过蓝门的在结算时扣除，目前 10 点（每回合至多 10 点）');
     assert.match(rowLpTip({ lp: 30, pending: 8, unite: true, left: 13 }, 8), /每回合至多 8 点/, 'the configured cap');
     assert.equal(rowLpTip({ lp: 30, pending: 0, unite: true, left: 0 }), null);
   });
 
   test('team rows: a teammate\'s m.public players[].uniteLeft (uncapped) next to lp − pendingLp; the own row the top bar\'s value', () => {
     const pub = { phase: PHASE.UNITE };
-    assert.deepEqual(rowLp({ lp: 30, pendingLp: 10, uniteLeft: 13 }, pub), { lp: 30, pending: 10, unite: true, left: 13 });
+    assert.deepEqual(rowLp({ lp: 30, pendingLp: 10, uniteLeft: 13 }, pub), { lp: 30, pending: 10, unite: true, left: 3 }, '[CUSTOM 2026-11-26] those through moved to the −N');
     assert.deepEqual(rowLp({ lp: 30, uniteLeft: 0 }, pub), { lp: 30, pending: 0, unite: true, left: 0 }, 'all struck down: ×0');
     assert.deepEqual(rowLp({ lp: 30 }, pub), { lp: 30, pending: 0, unite: false, left: null }, 'a helper');
-    assert.deepEqual(rowLp({ lp: 30, pendingLp: 2, uniteLeft: 2 }, { phase: PHASE.COMBAT }), { lp: 30, pending: 2, unite: false, left: null }, 'COMBAT: no tag');
+    assert.deepEqual(rowLp({ lp: 30, pendingLp: 2, uniteLeft: 2 }, { phase: PHASE.COMBAT }), { lp: 30, pending: 2, unite: false, left: 2 }, 'COMBAT: the battle\'s own tag (its leaks), not uniteLeft');
     assert.deepEqual(rowLp({ lp: 30, uniteLeft: 12 }, pub, { lp: 30, pending: 10, unite: true, left: 11 }), { lp: 30, pending: 10, unite: true, left: 11 });
   });
 
-  test('team rows of a helper watching the 联防: a teammate\'s count comes from the local replica on screen (live with the kills), else m.public', () => {
+  test('team rows of a helper watching the 联防: a teammate\'s tag from the local replica on screen, the loss from its through count (at least m.public\'s)', () => {
     const pub = { phase: PHASE.UNITE, unite: { helpers: ['me'], leakers: ['b', 'c'] } };
-    const b = { playerId: 'b', lp: 30, pendingLp: 10, uniteLeft: 13 }; // the authority's last report (~1 Hz, a kill behind)
+    const b = { playerId: 'b', lp: 30, pendingLp: 2, uniteLeft: 13 }; // the authority's last report (~1 Hz, behind)
     const c = { playerId: 'c', lp: 4, pendingLp: 4, uniteLeft: 6 };
     const local = { b: 12, c: 9 };
-    assert.deepEqual(rowLp(b, pub, null, { uniteLocal: local }), { lp: 30, pending: 10, unite: true, left: 12 }, 'the replica wins');
-    assert.deepEqual(rowLp(b, pub, null, { uniteLocal: { b: 7 } }), { lp: 30, pending: 7, unite: true, left: 7 }, 'loss = min(10, left) from the same count');
-    assert.deepEqual(rowLp(b, pub, null, { uniteLocal: { b: 7 }, cap: 5 }), { lp: 30, pending: 5, unite: true, left: 7 }, 'the configured cap');
-    assert.deepEqual(rowLp(c, pub, null, { uniteLocal: local }), { lp: 4, pending: 4, unite: true, left: 9 }, 'never more than the LP left');
-    assert.deepEqual(rowLp(b, pub, null, { uniteLocal: {} }), { lp: 30, pending: 0, unite: true, left: 0 }, 'absent from the replica = all struck down');
-    assert.deepEqual(rowLp(b, pub, null, { uniteLocal: null }), { lp: 30, pending: 10, unite: true, left: 13 }, 'no replica on screen: m.public');
+    assert.deepEqual(rowLp(b, pub, null, { uniteLocal: local, uniteThrough: { b: 3 } }), { lp: 30, pending: 3, unite: true, left: 9 }, 'the replica wins (12 standing or through, 3 through)');
+    assert.deepEqual(rowLp(b, pub, null, { uniteLocal: local }), { lp: 30, pending: 2, unite: true, left: 10 }, 'no through count: m.public');
+    assert.deepEqual(rowLp(b, pub, null, { uniteLocal: { b: 7 }, uniteThrough: { b: 9 }, cap: 5 }), { lp: 30, pending: 5, unite: true, left: 0 }, 'the configured cap');
+    assert.deepEqual(rowLp(c, pub, null, { uniteLocal: local, uniteThrough: { c: 9 } }), { lp: 4, pending: 4, unite: true, left: 0 }, 'never more than the LP left');
+    assert.deepEqual(rowLp(b, pub, null, { uniteLocal: null }), { lp: 30, pending: 2, unite: true, left: 11 }, 'no replica on screen: m.public');
     assert.deepEqual(rowLp({ playerId: 'me', lp: 30 }, pub, null, { uniteLocal: local }), { lp: 30, pending: 0, unite: false, left: null }, 'a helper row gets no tag');
-    assert.deepEqual(rowLp(b, { ...pub, phase: PHASE.COMBAT }, null, { uniteLocal: local }), { lp: 30, pending: 10, unite: false, left: null }, 'COMBAT ignores it');
+    assert.deepEqual(rowLp(b, { ...pub, phase: PHASE.COMBAT }, null, { uniteLocal: local }), { lp: 30, pending: 2, unite: false, left: 2 }, 'COMBAT ignores it (the battle\'s own tag: its leaks)');
     const own = { lp: 30, pending: 10, unite: true, left: 11 };
     assert.deepEqual(rowLp(b, pub, own, { uniteLocal: { b: 2 } }), own, 'the own row keeps the top bar\'s value');
     // wiring: the game screen hands the runner's per-leaker counts to the team panel, which passes them to rowLp
     assert.match(read('public/js/screens/game.js'), /const uniteLocal = phase === PHASE\.UNITE && battleState && battleState\.uniteLeft \? battleState\.uniteLeft : null;/);
-    assert.match(read('public/js/screens/game.js'), /<\$\{TeamPanel\}[^\n]*uniteLocal=\$\{uniteLocal\}/);
-    assert.match(read('public/js/ui/teamPanel.js'), /rowLp\(p, pub, self \? selfLive : null, \{ uniteLocal, cap \}\)/);
+    assert.match(read('public/js/screens/game.js'), /<\$\{TeamPanel\}[^\n]*uniteLocal=\$\{uniteLocal\} uniteThrough=\$\{uniteThroughLocal\}/);
+    assert.match(read('public/js/ui/teamPanel.js'), /rowLp\(p, pub, self \? selfLive : null, \{ uniteLocal, uniteThrough, cap, combatLocal \}\)/);
   });
 
   test('the tag\'s tooltip speaks to the leaker on the own tag, names the teammate on a teammate\'s row', () => {
@@ -114,24 +113,38 @@ describe('#7 the 联防 leak counter (HUD)', () => {
     assert.equal(missTip(0, 'Doctor·B'), 'Doctor·B 漏过的敌人已全部被击倒');
     assert.equal(MissTag({ n: 5, name: 'Doctor·B' }).props.title, 'Doctor·B 漏过的敌人还剩 5 个（联防中）');
     assert.equal(MissTag({ n: 5 }).props.title, '你漏过的敌人还剩 5 个（队友正在迎战）');
-    assert.match(read('public/js/ui/teamPanel.js'), /<\$\{MissTag\} n=\$\{lp\.left\} name=\$\{self \? null : p\.name \|\| t\('博士'\)\} \/>/);
+    assert.match(read('public/js/ui/teamPanel.js'), /<\$\{MissTag\} n=\$\{lp\.left\} through=\$\{pub\?\.phase === PHASE\.COMBAT\} name=\$\{self \? null : p\.name \|\| t\('博士'\)\} \/>/);
   });
 
-  test('the phase capsule carries the official runner tag ×N in 联防 only; the tag reads the uncapped number', () => {
+  test('[CUSTOM 2026-11-25] the top bar carries the official runner tag ×N in 联防 (and [CUSTOM 2026-11-27] a normal battle), left of the LP (was: in the phase capsule); the tag reads the uncapped number', () => {
+    // owner: "for the top bar the pending LP should be on right side. With pending enemies on left of lp"
     const tagOf = (v) => [...walk(v)].find((n) => n.type === MissTag);
-    const unite = PhaseCapsule({ pub: { phase: PHASE.UNITE }, hud: { killed: 3, total: 17 }, miss: 14 });
-    assert.equal(tagOf(unite)?.props.n, 14);
-    assert.equal(tagOf(PhaseCapsule({ pub: { phase: PHASE.UNITE }, hud: { killed: 3, total: 17 }, miss: null })), undefined, 'a helper / observer');
-    assert.equal(tagOf(PhaseCapsule({ pub: { phase: PHASE.COMBAT }, hud: { killed: 3, total: 17 }, miss: 5 })), undefined);
+    assert.equal(tagOf(PhaseCapsule({ pub: { phase: PHASE.UNITE }, hud: { killed: 3, total: 17 } })), undefined, 'not in the capsule any more');
+    // [CUSTOM 2026-11-26] (owner: "Remove the unite word in top during unite phase, center the enemy number") no 联防 word
+    // tag either: the 联防 capsule holds the icon and the count only, like a normal battle's
+    const kids = (v) => [...walk(v.props.children)].filter((n) => n && typeof n === 'object' && n.type).map((n) => (typeof n.type === 'string' ? n.props.class ?? n.type : 'sprite'));
+    const unite = PhaseCapsule({ pub: { phase: PHASE.UNITE }, hud: { killed: 3, total: 17 } });
+    const combat = PhaseCapsule({ pub: { phase: PHASE.COMBAT }, hud: { killed: 3, total: 17 } });
+    assert.ok(![...walk(unite)].some((n) => hasClass(n, 'capsule__tag')));
+    assert.deepEqual(kids(unite), kids(combat));
+    assert.deepEqual(kids(unite), ['sprite', 'capsule__kills num', 'b']);
+    assert.match(textOf(unite), /3\/17/);
     const tag = MissTag({ n: 14 });
     assert.ok(hasClass(tag, 'misstag'));
     assert.match(textOf(tag), /14$/);
     assert.match(tag.props.title, /还剩 14 个/);
     assert.ok(hasClass(MissTag({ n: 0 }), 'is-clear'));
-    // wiring: the top bar hands the live value to the capsule; the game screen feeds liveLp with the leaker's count
-    assert.match(read('public/js/ui/hud.js'), /PhaseCapsule} pub=\$\{pub\} hud=\$\{hud\} miss=/);
+    // wiring: the top bar hands the live value to the LP tower's `before`; the game screen feeds liveLp with the leaker's count
+    const hud = read('public/js/ui/hud.js');
+    assert.match(hud, /const miss = !boss && \(phase === PHASE\.UNITE \|\| phase === PHASE\.COMBAT\) && Number\.isFinite\(live\?\.left\)\s+\? html`<\$\{MissTag\} n=\$\{live\.left\} through=\$\{phase === PHASE\.COMBAT\} name=\$\{lpOf\?\.name \?\? null\} \/>` : null;/);
+    assert.equal((hud.match(/pending=\$\{pending\} drainFrom=\$\{drainFrom\} before=\$\{miss\}/g) || []).length, 2, 'both top plates');
+    // the team rows' −N on the top bar's plate (owner: "change the style to the one on the top bar")
+    assert.match(read('public/js/ui/teamPanel.js'), /style=\$\{loseHp \? `--s-bg-lose-hp:url\("\$\{loseHp\}"\)` : undefined\}/);
+    assert.match(read('public/css/screens/game.css'), /\.team\.has-lose-hp \.lp__pend \{[^}]*background: var\(--s-bg-lose-hp\) center \/ 100% 100% no-repeat;/);
+    // live: a new leak's report goes out at once (battle/runner.js), not at the next 1 s report
+    assert.match(read('public/js/battle/runner.js'), /if \(!force && !leakNews && t - e\.lastProgressAt < every\) return;/);
     assert.match(read('public/js/screens/game.js'), /uniteLeft: leaker \? uniteRemaining\(localLeft, meP\?\.uniteLeft\) : null/);
-    assert.match(read('public/js/ui/teamPanel.js'), /<\$\{MissTag\} n=\$\{lp\.left\} name=/);
+    assert.match(read('public/js/ui/teamPanel.js'), /<\$\{MissTag\} n=\$\{lp\.left\} through=\$\{pub\?\.phase === PHASE\.COMBAT\} name=/);
   });
 });
 

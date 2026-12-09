@@ -123,7 +123,9 @@ export default {
                 resCut(battle, unit, e);
               }
               if (hasHp(target)) battle.dealDamage(unit, target, { amount: atk * num(b2.atk_scale_2, num(b2.atk_scale, 1)), type: 'arts', isAttack: true, isSkill: true, tags: [IGNITE_TAG] });
-              battle.fx('explosion', { x, y, id: unit.id, r: IGNITE_RADIUS, dmgType: 'arts' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing generic (`nofx`): her S2 shot's own projectile
+              // projectile_amgoat_s2 plays its reached amgoat_skill_02_range (and hit amgoat_skill_02_hit) where it lands
+              battle.fx('explosion', { x, y, id: unit.id, r: IGNITE_RADIUS, dmgType: 'arts', nofx: true });
             },
           },
         },

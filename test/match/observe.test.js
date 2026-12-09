@@ -4,7 +4,8 @@
 // a reloaded screen that watched a teammate's battle takes the watch back (resumedWatch).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { observeTarget, teammateProgress, cameraLayers, layerCamera, loneHalf, isClientCombat, resumedWatch } from '../../public/js/battle/observe.js';
+import { readFileSync } from 'node:fs';
+import { observeTarget, teammateProgress, cameraLayers, layerCamera, loneHalf, isClientCombat, resumedWatch, uniteOpening, loneUniteCamera, uniteEntryCol, uniteCrossed, noteUniteEnemies } from '../../public/js/battle/observe.js';
 
 const P = (id, seat, extra = {}) => ({ playerId: id, seat, name: id.toUpperCase(), alive: true, ...extra });
 const pubOf = (phase, fields, players) => ({ phase, combatMode: 'client', fields, players });
@@ -38,12 +39,12 @@ test('observeTarget: prep, own battle running / over, boss pairs, eliminated pla
   assert.deepEqual(observeTarget(P('d', 3), dead, 'a'), { fieldId: 'b2' }, 'eliminated: anything');
 });
 
-test('cameraLayers: ‹ LEFT / 全景 / RIGHT › with "你自己" / name / "无人在家"; none for normal or single boss fields', () => {
+test('cameraLayers: ‹ LEFT / 全景 / RIGHT › with "你自己" / name; none for normal, single boss or lone-helper 联防 fields', () => {
   const pub = { players: [P('a', 0), P('b', 1)] };
   const unite = { fieldId: 'u', kind: 'unite', rect: { r0: 9, r1: 12, c0: 0, c1: 20 }, players: ['a', 'b'], sides: { a: 'R', b: 'L' } };
   assert.deepEqual(cameraLayers(unite, pub, 'a').map((l) => [l.key, l.label]), [['L', 'B'], ['ALL', '全景'], ['R', '你自己']]);
   const single = { ...unite, players: ['b'], sides: { b: 'L' } };
-  assert.deepEqual(cameraLayers(single, pub, 'a').map((l) => l.label), ['B', '全景', '无人在家']);
+  assert.deepEqual(cameraLayers(single, pub, 'a'), [], 'a lone helper: its own field only, no halves (owner 2026-11-05)');
   assert.deepEqual(cameraLayers({ kind: 'normal' }, pub, 'a'), []);
   assert.deepEqual(cameraLayers({ kind: 'boss', players: ['a'], sides: { a: 'L' } }, pub, 'a'), [], 'a solo boss field has no halves');
   assert.deepEqual(layerCamera(unite, 'R', 'R'), { rect: unite.rect, side: 'R', half: true });
@@ -55,6 +56,28 @@ test('cameraLayers: ‹ LEFT / 全景 / RIGHT › with "你自己" / name / "无
   assert.equal(loneHalf({ kind: 'boss', players: ['a'], sides: { a: 'L' } }), null, 'boss fields keep their own rule');
   assert.equal(loneHalf(null), null);
   assert.deepEqual(layerCamera(single, 'ALL', 'L'), { rect: unite.rect, side: 'L' });
+});
+
+test('联防 opening (owner 2026-11-05): two helpers → the right half until an enemy passes the middle red box; a lone helper → the individual battle camera', () => {
+  const rect = { r0: 9, r1: 12, c0: 0, c1: 20 };
+  const pair = { fieldId: 'u', kind: 'unite', rect, players: ['a', 'b'], sides: { a: 'R', b: 'L' } };
+  const single = { ...pair, players: ['b'], sides: { b: 'L' } };
+  assert.deepEqual(uniteOpening(pair), { layer: 'R', auto: true, lone: null });
+  assert.deepEqual(uniteOpening(single), { layer: 'L', auto: false, lone: 'L' });
+  assert.equal(uniteOpening({ kind: 'normal' }), null);
+  assert.equal(uniteOpening({ kind: 'boss', players: ['a'], sides: { a: 'L' } }), null);
+  assert.deepEqual(loneUniteCamera(single, 'L'), { kind: 'normal', opts: { rect: { ...rect, c1: 10 }, side: 'L' } });
+  // the stage's red boxes: cols 10 and 18 on every event stage — the middle ones (the left field's) are at 10
+  const stage = JSON.parse(readFileSync(new URL('../../data/stages.json', import.meta.url), 'utf8')).act2autochess_m01;
+  assert.equal(uniteEntryCol(stage), 10);
+  assert.equal(uniteEntryCol(null), 10);
+  const w = { col: 18, enemies: new Set(), atBox: new Set() };
+  noteUniteEnemies(w, [['spawn', { id: 7, side: 'enemy' }], ['spawn', { id: 1, side: 'ally' }], ['spawn', { id: 9, side: 'enemy' }]]);
+  assert.deepEqual([...w.enemies], [7, 9]);
+  assert.equal(uniteCrossed(w, [[1, 15, 9], [7, 18.2, 9]]), false, 'an ally left of the box and an enemy on it');
+  assert.equal(uniteCrossed(w, [[9, 13, 10]]), false, 'an enemy never seen on the box (born past it) does not count');
+  assert.equal(uniteCrossed(w, [[7, 17.6, 9]]), false, 'still on the box tile');
+  assert.equal(uniteCrossed(w, [[7, 17.4, 9]]), true, 'past it');
 });
 
 test('resumedWatch: a reload while watching a teammate\'s battle adopts the resent field once per battle (review, DESIGN §20.15)', () => {

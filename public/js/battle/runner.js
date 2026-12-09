@@ -93,6 +93,7 @@ import { loadBrowserSim } from './simLoader.js';
 import { data as gameData } from '../data.js';
 import { InPageSimHost, WorkerSimHost } from './simHost.js';
 import { trackCombat, combineCombat } from './metrics.js';
+import { cleanCombatRecord } from '../../../shared/combatRecord.js';
 import { t } from '../../../shared/i18n.js';
 export { loadBrowserSim, SIM_DATA_FILES } from './simLoader.js';
 
@@ -202,6 +203,8 @@ export function createBattleRunner(deps) {
   /** battleId → the order its snapshot entered combatHistory, so the panel can name the latest one (`上一场战斗`);
    *  a battle that replaces its snapshot (replayed later with more seconds) takes the latest slot again */
   const combatOrder = new Map();
+  /** battleId → the round it was fought in ([CUSTOM 2026-11-28]: the latest battle of a player across local and server records) */
+  const combatRound = new Map();
   let combatSeq = 0;
   const rememberCombat = (e) => {
     if (!e.combatMetrics) return;
@@ -209,9 +212,36 @@ export function createBattleRunner(deps) {
     if (!(combatHistory.get(e.battleId)?.seconds > record.seconds)) {
       combatOrder.set(e.battleId, ++combatSeq);
       combatHistory.set(e.battleId, record);
+      combatRound.set(e.battleId, e.round ?? 0);
     }
   };
-  const forgetCombat = () => { combatHistory.clear(); combatOrder.clear(); combatSeq = 0; };
+  /**
+   * [CUSTOM 2026-11-28] (owner: "battle analytics should be server based, not local, because viewing other players match
+   * shows no local battle records if i didn't view their battles before") the match's battle records the server sends
+   * while the analytics panel is open (S2C m.combat; server/match/match/combatLog.js): battleId → { battleId, round,
+   * kind, fieldId, done, record, order }. Merged with the battles simulated here (the longer record of a battle wins).
+   */
+  const serverCombat = new Map();
+  let metricsSub = false;
+  const onServerCombat = (msg) => {
+    if (!msg || !Array.isArray(msg.records)) return;
+    if (msg.full) serverCombat.clear();
+    for (const r of msg.records) {
+      if (!r || typeof r.battleId !== 'string') continue;
+      const record = cleanCombatRecord(r.record);
+      if (!record) continue;
+      const prev = serverCombat.get(r.battleId);
+      if (prev && prev.record.seconds > record.seconds + 1e-9 && !r.done) continue;
+      serverCombat.set(r.battleId, { battleId: r.battleId, round: Number(r.round) || 0, kind: r.kind, fieldId: r.fieldId, done: !!r.done, record, order: ++combatSeq });
+    }
+  };
+  /** The analytics panel opened / closed: the server sends the records only while it is open (g.metricsSub). */
+  const subscribeMetrics = (on) => {
+    metricsSub = on === true;
+    if (!metricsSub) serverCombat.clear();
+    try { net?.send?.('g.metricsSub', { on: metricsSub }); } catch { /* offline: sent again when the session is back */ }
+  };
+  const forgetCombat = () => { combatHistory.clear(); combatOrder.clear(); combatRound.clear(); serverCombat.clear(); combatSeq = 0; };
   // Opt-in (设置「作战统计」, default off). A boolean deps.combatMetrics pins a test and ignores setCombatMetrics.
   // Otherwise screens/game.js pushes the settings store. A Worker host never attaches: its page battle is wire state.
   let metricsWanted = false;
@@ -230,8 +260,9 @@ export function createBattleRunner(deps) {
     // [ASSUMED] turning the meter on does not backfill a battle already prepared: the hooks would have missed the
     // damage already dealt. The next prepare attaches. Turning it off detaches at once.
     if (next) return;
-    for (const e of entries.values()) detachCombat(e);
-    for (const e of pending.values()) detachCombat(e);
+    // ([CUSTOM 2026-11-28] an authoritative battle keeps its meter: the server's analytics record)
+    for (const e of entries.values()) if (!e.authoritative) detachCombat(e);
+    for (const e of pending.values()) if (!e.authoritative) detachCombat(e);
   }
   /** @type {Map<string, any>} battleId → entry of a b.start still being prepared (prepare(); `battle` null until built) */
   const pending = new Map();
@@ -267,6 +298,7 @@ export function createBattleRunner(deps) {
   let rafH = null;
   let ivH = null;
   let lastPool = null;
+  let lastBossLp = null;   // [CUSTOM] the live team LP of a boss round (bossLpNow), published in state().bossLp
   /** solo pause: the runner clock's instant when m.public.paused turned true (null while running) */
   let pausedAt = null;
   /** a normal field's leak count (or a battle's bond layers) changed since the last publishState() */
@@ -346,13 +378,36 @@ export function createBattleRunner(deps) {
     return !loading && e && e.kind === 'unite' && e.left ? { ...e.left } : null;
   }
 
+  /** [CUSTOM] The 联防 field on screen: each leaker's enemies through the objective so far { [playerId]: n }, else null. */
+  function uniteThroughMap() {
+    const e = cur;
+    return !loading && e && e.kind === 'unite' && e.through ? { ...e.through } : null;
+  }
+
+  /**
+   * [CUSTOM] (owner's report 2026-11-02: in a boss round the team LP shown lagged the real one, the round ending with
+   * about 2 on screen) the merged team LP as it stands now: b.pool's teamLp less what the boss fields simulated here
+   * have cost beyond what the server has charged them so far (b.pool lpAcked; their meters' cumulative LP), or null.
+   */
+  function bossLpNow() {
+    const P = lastPool;
+    if (!P || !Number.isFinite(Number(P.teamLp))) return null;
+    let extra = 0;
+    for (const e of entries.values()) {
+      if (!e.battle || e.failed || !bossLike(e) || !P.lpAcked || !(e.fieldId in P.lpAcked)) continue;
+      const cum = Number(e.host?.meter?.lp ?? e.meter?.lp);
+      if (Number.isFinite(cum)) extra += Math.max(0, cum - (Number(P.lpAcked[e.fieldId]) || 0));
+    }
+    return Math.max(0, Math.round(Number(P.teamLp) - extra));
+  }
+
   function state() {
     const e = cur;
-    if (!e) return loading ? { loading: true, battleId: loading.battleId, fieldId: loading.fieldId, kind: loading.kind, leaks: leakMap(), uniteLeft: uniteLeftMap(), bondLayers: layerMap() } : null;
+    if (!e) return loading ? { loading: true, battleId: loading.battleId, fieldId: loading.fieldId, kind: loading.kind, leaks: leakMap(), uniteLeft: uniteLeftMap(), uniteThrough: uniteThroughMap(), bondLayers: layerMap() } : null;
     return {
       battleId: e.battleId, fieldId: e.fieldId, kind: e.kind, authoritative: e.authoritative, watch: e.watch,
       done: e.done, own: e.own, members: e.members.slice(), loading: !!loading, speed: e.speed, paused: pausedAt != null,
-      leaks: leakMap(), uniteLeft: uniteLeftMap(), bondLayers: layerMap(),
+      leaks: leakMap(), uniteLeft: uniteLeftMap(), uniteThrough: uniteThroughMap(), bondLayers: layerMap(), bossLp: lastBossLp,
     };
   }
 
@@ -372,6 +427,7 @@ export function createBattleRunner(deps) {
   function noteLeaks(e) {
     noteLayers(e);
     if (e.kind === 'unite') { noteUniteLeft(e); return; }
+    if (bossLike(e)) { const v = bossLpNow(); if (v !== lastBossLp) { lastBossLp = v; leaksDirty = true; } return; }
     if (e.kind !== 'normal') return;
     const b = e.battle;
     const mark = `${Number(b.leakedCount) || 0}:${b.finished ? 1 : 0}`;
@@ -390,6 +446,10 @@ export function createBattleRunner(deps) {
     let left = e.left;
     try { left = e.host.uniteLeft() || left; } catch { /* keep the last count */ }
     if (JSON.stringify(left) !== JSON.stringify(e.left)) { e.left = left; leaksDirty = true; }
+    // [CUSTOM] (user request 2026-10-30) the enemies through the objective so far (spec.js uniteThrough, in progress())
+    let through = e.through;
+    try { through = e.host.progress()?.through || through; } catch { /* keep the last count */ }
+    if (JSON.stringify(through) !== JSON.stringify(e.through)) { e.through = through; leaksDirty = true; }
   }
 
   /**
@@ -520,12 +580,32 @@ export function createBattleRunner(deps) {
     if (e && e.battle.finished && (e.held.length || e.stale)) emitFrame(e, false);
   }
 
+  /**
+   * [CUSTOM 2026-11-28] the authoritative battle's analytics record to the server (C2S b.metrics): once a second while it
+   * runs, and once more as it ends (`force`, before its b.result).
+   */
+  function reportMetrics(e, force) {
+    if (!e.combatMetrics || !net) return;
+    const t = now();
+    if (!force && t - (e.metricsAt ?? -Infinity) < 1000) return;
+    e.metricsAt = t;
+    let record = null;
+    try { record = e.combatMetrics(); } catch { return; }
+    try { net.send('b.metrics', { battleId: e.battleId, record }); } catch { /* offline */ }
+  }
+
   function progress(e, force = false) {
     if (!e.authoritative || e.resultSent || !net) return;
+    reportMetrics(e, force);
     const t = now();
     const every = bossLike(e) ? 250 : 1000;
-    if (!force && t - e.lastProgressAt < every) return;
+    // [CUSTOM 2026-11-25] (owner: "make the pending LP counter beside player names on the left of the screen live") a new
+    // leak (or 联防 count) goes out at once — the teammates' rows read it (server views.js pendingLp) — not at the next 1 s report
+    const leakSig = bossLike(e) ? '' : `${e.leaks ?? ''}|${JSON.stringify(e.left ?? null)}|${JSON.stringify(e.through ?? null)}`;
+    const leakNews = leakSig !== '' && leakSig !== e.sentLeakSig;
+    if (!force && !leakNews && t - e.lastProgressAt < every) return;
     e.lastProgressAt = t;
+    e.sentLeakSig = leakSig;
     e.meter = e.host.meter;
     const p = e.host.progress();
     const msg = { battleId: e.battleId, gt: Math.min(1e5, p.gt), killed: Math.min(p.killed, p.total), total: Math.min(1e5, p.total), done: !!p.done };
@@ -714,6 +794,24 @@ export function createBattleRunner(deps) {
     else if (!needPump && ivH != null) { clearIv(ivH); ivH = null; }
   }
 
+  /** Step an entry to its clock without showing anything (its events dropped: the view starts from its field meta). */
+  async function quietCatchUp(e) {
+    const b = e.battle;
+    if (!b || e.failed) return;
+    while (!b.finished && !e.failed && targetTick(e, clock()) - b.tickCount > ticksPerFrameCap(e.speed)) {
+      if (e.stepping) { await yieldFrame(); continue; }
+      const n = Math.min(PREPARE_SLICE, targetTick(e, clock()) - b.tickCount);
+      e.stepping = true;
+      try { await stepEntry(e, n); } finally { e.stepping = false; }
+      e.slices = [];
+      try { b.drainEvents(); } catch { /* the view starts from the meta */ }
+      noteLeaks(e);
+      progress(e);
+      if (b.finished) break;
+      await yieldFrame();
+    }
+  }
+
   /** Put an entry on screen: field meta into the store (the game screen enters it), then its current frame. */
   function show(e) {
     cur = e;
@@ -727,6 +825,8 @@ export function createBattleRunner(deps) {
       live: !e.done, battleId: e.battleId, players: e.members.slice(), local: true, speed: e.speed,
       // the watched player's effects column (user playtest #2; undefined for 联防 / boss pairs and server-run fields)
       effects: spectateEffects(e.spec, e.members),
+      // [CUSTOM] (owner's report 2026-11-05) each member's own column — a 联防 / boss half shows its player's effects
+      effectsBy: Object.fromEntries(e.members.map((pid) => [pid, spectateEffects(e.spec, [pid])]).filter(([, v]) => Array.isArray(v))),
       // which half each player holds (联防: the first helper takes the right half; boss pairs: L / R)
       sides: Object.fromEntries((e.spec.players || []).filter((p) => p && p.playerId).map((p) => [p.playerId, p.side === 'R' || Number(p.colOffset) >= 8 ? 'R' : 'L'])),
     };
@@ -782,8 +882,16 @@ export function createBattleRunner(deps) {
       loading = null;
       // a resend of what is already on screen (reconnect / resync) only updates the state; switching back shows it
       if (existing.failed) return;
-      if (cur !== existing) show(existing);
-      else { publishState(); schedule(); }
+      if (cur !== existing) {
+        // [CUSTOM] (owner's report 2026-11-02) a watched field off screen stood still (running(): only the field on
+        // screen and the authoritative ones step); switched back to, it ran its catch-up frames on screen — the missed
+        // seconds played fast. It now catches up silently first and is shown at its clock.
+        await quietCatchUp(existing);
+        if (existing.seq !== startSeq || entries.get(existing.battleId) !== existing || existing.failed) return;
+        if (cur !== existing) show(existing);
+        if (existing.battle.finished && !existing.done) finished(existing);
+        else { publishState(); schedule(); }
+      } else { publishState(); schedule(); }
       return;
     }
     const e = {
@@ -796,9 +904,10 @@ export function createBattleRunner(deps) {
       members: (msg.spec.players || []).map((p) => p && p.playerId).filter(Boolean),
       t0: null, lastProgressAt: -Infinity, done: false, resultSent: false,
       result: null, delivery: null,
-      // local-only combat accounting (battle/metrics.js), attached once the Battle exists; the 作战统计 panel reads
-      // it on demand — never sent to the server
-      combatMetrics: null,
+      // combat accounting (battle/metrics.js), attached once the Battle exists; the 作战统计 panel reads it on demand —
+      // [CUSTOM 2026-11-28] an authoritative battle's record also goes to the server (reportMetrics); `round`: the round
+      // it is fought in
+      combatMetrics: null, metricsAt: -Infinity, round: lastRound,
       // counted leaks so far (normal fields; noteLeaks) and the Battle state they were counted at; 联防 fields: each
       // leaker's enemies still standing (noteUniteLeft)
       leaks: 0, leakMark: '', left: null,
@@ -865,7 +974,8 @@ export function createBattleRunner(deps) {
       e.meter = e.host.meter;
       // The Worker page holds wire state only (time, ids): no `damaged` hook and no `heal`, so trackCombat cannot
       // run there. An in-page Battle gets the meter only when 作战统计 is on (default off; a test may pin it).
-      if (metricsEnabled() && !e.host.remote) e.combatMetrics = trackCombat(battle);
+      // [CUSTOM 2026-11-28] an authoritative battle always (its record goes to the server for everyone's analytics: b.metrics)
+      if ((metricsEnabled() || e.authoritative) && !e.host.remote) e.combatMetrics = trackCombat(battle);
       e.t0 = clock() - (e.elapsed / e.speed) * 1000;
       if (lastPool) await e.host.syncPool(lastPool.hp, lastPool.acked ? lastPool.acked[e.fieldId] : undefined);
       if (e.endReason) await endBattle(e);
@@ -902,6 +1012,7 @@ export function createBattleRunner(deps) {
   function onPool(msg) {
     if (!msg || typeof msg !== 'object') return;
     lastPool = msg;
+    { const v = bossLpNow(); if (v !== lastBossLp) { lastBossLp = v; publishState(); } }
     // a pending battle not built yet takes lastPool when it is built
     for (const e of [...entries.values(), ...pending.values()]) {
       if (e.battle && !e.failed) e.host.syncPool(msg.hp, msg.acked ? msg.acked[e.fieldId] : undefined);
@@ -980,6 +1091,7 @@ export function createBattleRunner(deps) {
     if (!keepMetrics) forgetCombat();
     cur = null;
     lastPool = null;
+    lastBossLp = null;
     if (rafH != null) { caf(rafH); rafH = null; }
     if (ivH != null) { clearIv(ivH); ivH = null; }
     publishState();
@@ -991,7 +1103,14 @@ export function createBattleRunner(deps) {
     offs.push(net.on('b.pool', onPool));
     offs.push(net.on('b.end', onEnd));
     // the session is back (reconnect / resume): results lost with the old socket go out again
-    offs.push(net.on('status', (st) => { if (st && st.status === 'online') redeliver(); }));
+    offs.push(net.on('status', (st) => {
+      if (st && st.status === 'online') {
+        redeliver();
+        // [CUSTOM 2026-11-28] the analytics subscription lives on the server's seat: asked for again on a new session
+        if (metricsSub) { try { net.send('g.metricsSub', { on: true }); } catch { /* still offline */ } }
+      }
+    }));
+    offs.push(net.on('m.combat', onServerCombat));
   }
   // phase changes: combat fields live until the next prep; leaving the match drops everything
   let lastPhase = null;
@@ -1043,42 +1162,52 @@ export function createBattleRunner(deps) {
      * Local-only damage/healing accounting (battle/metrics.js) for the 作战统计 panel: the own current battle
      * (`battle`), every battle simulated so far in this match (`match`) or the most recent battle that ended (`last`),
      * each restricted to `ownerId` when given. Read on demand by the panel — never sent to the server.
-     * @param {{ scope?: 'battle'|'match'|'last', ownerId?: string|null }} [opts]
+     * [CUSTOM 2026-11-30] (owner: "self would show a leaderboard of your own units, all shows leaderboard for every players
+     * units") `all`: every player's units — `battle` then is every battle of the latest round, not one field's
+     * @param {{ scope?: 'battle'|'match'|'last', ownerId?: string|null, all?: boolean }} [opts]
      */
-    combatMetrics({ scope = 'match', ownerId = null } = {}) {
+    combatMetrics({ scope = 'match', ownerId = null, all = false } = {}) {
+      if (all) ownerId = null;
       const localEntries = [...entries.values(), ...pending.values()];
+      const has = (rec) => ownerId == null || (rec?.owners || []).includes(ownerId);
+      // [CUSTOM 2026-11-28] (owner: "battle analytics should be server based, not local") every candidate record of a battle:
+      // the battles simulated here (live entries, then remembered snapshots) and the server's (m.combat) — per battle the
+      // longer one; `round` / `order` say which is the latest
+      const byBattle = new Map();
+      const offer = (battleId, record, round, order, done) => {
+        if (!record || !has(record)) return;
+        const prev = byBattle.get(battleId);
+        if (prev && !(record.seconds > prev.record.seconds)) { if (done) prev.done = true; return; }
+        byBattle.set(battleId, { record, round: round ?? prev?.round ?? 0, order: Math.max(order, prev?.order ?? 0), done: done || !!prev?.done });
+      };
+      for (const r of serverCombat.values()) offer(r.battleId, r.record, r.round, r.order, r.done);
+      for (const [id, record] of combatHistory) offer(id, record, combatRound.get(id), combatOrder.get(id) ?? 0, true);
+      for (const e of localEntries) if (e.combatMetrics) offer(e.battleId, e.combatMetrics(), e.round, Infinity, !!e.battle?.finished);
+      const latest = (list) => list.sort((x, y) => (y.round - x.round) || (y.order - x.order))[0] || null;
+      if (scope === 'battle' && all) {
+        const list = [...byBattle.values()];
+        const round = Math.max(-Infinity, ...list.map((x) => x.round));
+        return combineCombat(list.filter((x) => x.round === round).map((x) => x.record), null);
+      }
       if (scope === 'battle') {
-        // scouting another field must not replace the player's own current battle statistics
-        const e = ownerId == null ? cur : localEntries.filter((entry) => entry.members.includes(ownerId))
+        // the player's own current battle simulated here first (scouting another field must not replace it)
+        const e = ownerId == null ? cur : localEntries.filter((entry) => entry.members.includes(ownerId) && entry.combatMetrics)
           .sort((a, b) => b.seq - a.seq)[0];
-        return combineCombat(e?.combatMetrics ? [e.combatMetrics()] : [], ownerId);
+        if (e?.combatMetrics) return combineCombat([byBattle.get(e.battleId)?.record || e.combatMetrics()], ownerId);
+        // [CUSTOM 2026-11-26] (owner: "during prep phase of next round the stats stays for previous round, resets when battle
+        // starts") — the player's latest battle: running now (a server record of a battle not simulated here) or the last one
+        const best = latest([...byBattle.values()]);
+        return combineCombat(best ? [best.record] : [], ownerId);
       }
       if (scope === 'last') {
-        // 上一场战斗: the most recent battle that ended — a battle still on screen at RESULT keeps precedence over the
-        // snapshots an earlier round's prep remembered; a running battle is 当前战斗, never 上一场.
-        const own = (entry) => ownerId == null || entry.members.includes(ownerId);
-        const ended = localEntries.filter((entry) => entry.combatMetrics && own(entry) && entry.battle?.finished)
-          .sort((a, b) => b.seq - a.seq)[0];
-        if (ended?.combatMetrics) return combineCombat([ended.combatMetrics()], ownerId);
-        let best = null;
-        let bestOrder = -1;
-        for (const [id, record] of combatHistory) {
-          if (localEntries.some((entry) => entry.battleId === id)) continue;
-          // A watched (spectated / evicted replica) snapshot does not list the own player: it is skipped here instead
-          // of winning the order race and leaving the row list empty.
-          if (ownerId != null && !(record.owners || []).includes(ownerId)) continue;
-          const order = combatOrder.get(id) ?? 0;
-          if (order > bestOrder) { bestOrder = order; best = record; }
-        }
-        return combineCombat(best ? [best] : [], ownerId);
+        // 上一场战斗: the most recent battle that ended — a running battle is 当前战斗, never 上一场
+        const best = latest([...byBattle.values()].filter((x) => x.done));
+        return combineCombat(best ? [best.record] : [], ownerId);
       }
-      const records = new Map(combatHistory);
-      for (const e of localEntries) if (e.combatMetrics) {
-        const record = e.combatMetrics();
-        if (!(records.get(e.battleId)?.seconds > record.seconds)) records.set(e.battleId, record);
-      }
-      return combineCombat(records.values(), ownerId);
+      return combineCombat([...byBattle.values()].map((x) => x.record), ownerId);
     },
+    /** [CUSTOM 2026-11-28] the analytics panel opened (true) / closed: the server's records come only while it is open. */
+    subscribeMetrics,
     /**
      * The battle on screen as a report attaches it (diag.js): its b.start fields and its game time; null without one.
      * @returns {{ battleId: string, fieldId: string, kind: string, spec: object, time: number|null }|null}

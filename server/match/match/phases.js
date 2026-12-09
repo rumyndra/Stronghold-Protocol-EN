@@ -9,11 +9,16 @@ import { buildNormalWave, buildBossWave } from '../waves.js';
 import { pairPlayers, bossPairSalt } from '../finalAssault.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
 import { OK, fail, DELAYS, BAND_TURN_SECONDS } from './common.js';
+import { starable, restarBots } from '../botStar.js';
 
 export class MatchPhases {
   enterInfoCheck() {
     this.phase = PHASE.INFO_CHECK;
     for (const ps of this.order) if (ps.botControlled) ps.infoReady = true;
+    // [CUSTOM 2026-12-04] the 主盟约 stars (botStar.js): a star this opening cannot activate is dropped (a setup reroll),
+    // and every AI seat stars a core bond nobody else holds
+    for (const ps of this.order) if (ps.star && !starable(this, ps.star)) ps.star = null;
+    restarBots(this);
     // solo: no time limit (the player confirms); co-op: the official 25 s guard
     this.setDeadline(this.soloUntimed ? 0 : this.gd.timer('infoCheck'), () => this.enterBandDraft());
     this.markPublic();
@@ -128,12 +133,12 @@ export class MatchPhases {
       if (!ps || !ps.botControlled) return;
       const fallback = () => {
         // a strategy a teammate already took is not selectable (队友已选): the bot re-draws, else the first free one
-        let id = this.bot.pickBand(this, ps);
-        for (let k = 0; k < 8 && this.bandTaken(id, ps.playerId); k++) id = this.bot.pickBand(this, ps);
+        let id = this.botOf(ps).pickBand(this, ps);
+        for (let k = 0; k < 8 && this.bandTaken(id, ps.playerId); k++) id = this.botOf(ps).pickBand(this, ps);
         if (this.bandTaken(id, ps.playerId)) id = this.gd.bandIds().find((b) => !this.bandTaken(b, ps.playerId)) || id;
         this._applyBand(ps, id, { dedupe: true });
       };
-      if (this.bot.decide?.(this, ps, { kind: 'band',
+      if (this.botOf(ps).decide?.(this, ps, { kind: 'band',
         valid: () => this.phase === PHASE.BAND_DRAFT && token === this._turnToken,
         complete: () => token !== this._turnToken || !!this.draft?.picks[ps.playerId], fallback })) return;
       fallback();
@@ -288,6 +293,8 @@ export class MatchPhases {
     this.watchers.clear();
     this.unitePlan = null;
     this.uniteResultView = null;
+    this.roundLosses = null;
+    this.ending = 0;
     this.sp = null;
     this.wave = null;
     this.bossWaves = null;

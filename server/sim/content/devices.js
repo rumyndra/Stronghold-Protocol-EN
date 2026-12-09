@@ -388,7 +388,9 @@ function touchInfection(battle, st, u) {
   const key = BUFF[TERRAIN.infection];
   const b = u.findBuff(key);
   if (b) { if (b.timeLeft < I.duration) b.timeLeft = I.duration; return; }
-  battle.addBuff(u, { key, duration: I.duration, mods: { atkPct: I.atk, aspd: I.aspd }, interval: 1, onTick: infectionDamage(battle, I.damage) });
+  // [CUSTOM 2026-12-05] (owner: "Active originium tile give an atk and atk spd buff … This should have a status icon")
+  // visible: the client wears the game's effect for it (render/ofx/battle.js DOC_STATUS_FX 'terrain:infection')
+  battle.addBuff(u, { key, duration: I.duration, mods: { atkPct: I.atk, aspd: I.aspd }, interval: 1, onTick: infectionDamage(battle, I.damage), visible: true });
 }
 
 /** Layers an enemy gains per 【陷入沼泽】 trigger at 重量 ≥ heavyWeight (PRTS 沼泽控制: "若其重量大于等于3，改为获得2层"). */

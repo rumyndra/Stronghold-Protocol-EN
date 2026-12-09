@@ -65,7 +65,7 @@
 
 import { num, talentBb, traitBb, skillRec, batMod, installAura, up } from '../shared/tier1.js';
 import { COLS } from '../../../constants.js';
-import { chainHealNext } from '../../../ai.js';
+import { chainHealNext, healShotSpeed } from '../../../ai.js';
 
 const S1 = 'skchr_monstr_1';
 const S2 = 'skchr_monstr_2';
@@ -222,8 +222,12 @@ export default {
             // 【返回】 to the tile she left: SP emptied (S3_Restore ModifySp −100 %), 1 s 不死
             const fromX = unit.x, fromY = unit.y, dir0 = unit.dir;
             unit.dir = h.dir;
-            if (battle.moveRedeploy(unit, h.r, h.c, { clearSp: true })) battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
-            else unit.dir = dir0;
+            if (battle.moveRedeploy(unit, h.r, h.c, { clearSp: true })) {
+              battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the return is her S3_Restore mode, whose begin effect
+              // is monstr_skill_03_end_01 (bindings chars.char_4179_monstr.modes.S3_Restore.begin)
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'monstr_skill_03_end_01' });
+            } else unit.dir = dir0;
             unit.mem.mUndeadUntil = battle.time + RETURN_UNDEAD;
           },
         },
@@ -258,16 +262,35 @@ export default {
       ],
       install(battle, unit) {
         // the chain heals: after each heal attack of hers a chain from its target(s); under S3 every attack starts one on her
+        // ([CUSTOM] 2026-11-03: her heal rides her projectile — ai.js performAttack —, so the chain starts as it lands:
+        // hook 'healShot'; a heal on herself, which flies nowhere, at the attack)
+        const chainOn = (prof, t) => {
+          const sk = unit.skill;
+          const s1on = !!(sk && sk.id === S1 && sk.active && sk.pending);
+          const s2on = skillOn(unit, S2);
+          const base = unit.s.atk * (prof.atkScale ?? 1) * (prof.healScale ?? 1) * unit.s.atkScaleMul;
+          return { s1on, s2on, base };
+        };
+        battle.on('healShot', (c) => {
+          if (c.attacker !== unit || !unit.alive || !c.target || c.target.side !== 'ally') return;
+          const { s1on, s2on, base } = chainOn(c.profile, c.target);
+          const t = c.target;
+          chainFrom(battle, unit, t, base, { ...chain, count: s1on ? s1Count : chain.count, mainDone: true });
+          if (s2on && isProstsOf(t, unit)) {
+            battle.after(S2_EXTRA_DELAY, () => {
+              if (!unit.alive || !up(t)) return;
+              chainFrom(battle, unit, t, unit.s.atk * unit.s.atkScaleMul, chain);
+            }, { owner: unit });
+          }
+        }, { owner: unit });
         battle.on('attack', (c) => {
           if (c.attacker !== unit || !unit.alive) return;
           const prof = battle.effectiveProfile(unit);
           if (prof.heal && prof.dmgType === 'heal') {
-            const sk = unit.skill;
-            const s1on = !!(sk && sk.id === S1 && sk.active && sk.pending);
-            const s2on = skillOn(unit, S2);
-            const base = unit.s.atk * (prof.atkScale ?? 1) * (prof.healScale ?? 1) * unit.s.atkScaleMul;
+            const { s1on, s2on, base } = chainOn(prof);
             for (const t of c.targets || []) {
               if (!t || t.side !== 'ally') continue;
+              if (t !== unit && healShotSpeed(unit, prof) > 0) continue;   // (its chain starts as the heal lands: healShot)
               chainFrom(battle, unit, t, base, { ...chain, count: s1on ? s1Count : chain.count, mainDone: true });
               // S2: 0.6 s after her attack healed her 重构体, a second chain on it (her ATK × 1)
               if (s2on && isProstsOf(t, unit)) {
@@ -313,7 +336,9 @@ export default {
               unit.mem.mFatal = true;
               battle.addBuff(unit, { key: S3_UNDEAD_KEY, flags: { untargetable: true, noBlock: true }, tags: ['skill'] });
               battle.releaseBlocked(unit);
-              battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing procedural: the game's monstr_s_3[undead] shows no
+              // effect (buff templates) and the skill ends on the next tick (her return's monstr_skill_03_end_01)
+              battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
             }
             return;
           }

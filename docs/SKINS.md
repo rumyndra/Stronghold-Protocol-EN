@@ -108,6 +108,10 @@ of the same co-op match may therefore see different models for the same piece �
 
 ## 设置「显示其他玩家的皮肤」 (default on)
 
+**[CUSTOM 2026-12-06] (owner: "remove show other players outfits, always on") The switch is gone from 设置: `settings.otherSkins`
+is always true (`ui/gameLogic/settings.js` — a saved off is not read). What follows describes the rule the code still
+carries (`ownerSkin`, the renderer's `otherSkins` option), of which only the **on** side is reachable in the game.**
+
 A pure client preference (`settings.otherSkins`, `sp.pref.settings`; **never sent**):
 
 - **on** (the default) — a piece draws the appearance its owner chose, which the match published
@@ -169,6 +173,158 @@ and the 1:2 tile crops to the top exactly as it already does for a skin that shi
 while the record has any of the three; an operator the composed manifest does not hold at all (not even a 默认 tile
 exists) gets no section rather than an empty grid.
 
+## Official outfits (the install's own, 2026-11-28)
+
+[CUSTOM 2026-11-28] (owner: "update the extractor to include all relevant outfits to our project … there are live 2d
+skins as well"). Besides plugins, an installation with a local game client gets every official outfit of the roster
+operators — they are ordinary `chars[<charId>].skins[<skinId>]` records, so everything above (the picker, the sync, the
+seat cards, 「显示其他玩家的皮肤」) applies unchanged. Bots keep the default look.
+
+**Where they come from.** `tools/local-extract/extract.py --only skins` (`skins.py`, list: `skin_list.json`, rebuilt by
+`skin_list_build.py` from the clients' `skin_table.json`):
+
+| Output (under `public/assets/local/`) | What |
+| --- | --- |
+| `char/skin/<stem>.webp` | the 立绘 at the game's own size (`illust_<id>`), its alpha applied |
+| `char/skin-avatar/`, `char/skin-portrait/` | the square avatar and the 180 × 360 portrait |
+| `spine/skin/<stem>/front`, `back` | the battle model (straight-alpha pages) |
+| `spine/skin-token/<stem>/…` | a summon's model in that outfit (`tokenSkinMap`) |
+| `dyn/illust/<stem>/` | the animated illustration's skeleton, atlas and WebP pages (an outfit's, or the operator's own 精英二 one) |
+| `dyn/fx/<stem>.json`, `dyn/fx/tex/` | its effect layers (`tools/ofx/dynfx.py`) |
+
+`<stem>` is the skin id with `@` / `#` as `_` (a `#` cannot be in an asset URL). The records go to
+`data/local-assets.json` `chars` (not `groups`); the server merges them into the served `/data/assets.json`
+(`mergeLocalChars`) and leaves them out of the served `/data/local-assets.json`.
+
+**The record** (`tools/local-extract/skins-meta.mjs`):
+
+```
+{ name, group, sort, i18n: { en|ja|ko: { name, group } }, drawer?, avatar, portrait, illust,
+  art: { w, h, ui: [x, y, w, h], offset?, battle?: [x, y, w, h] },
+  spine: { front, back? }, mounts?: { front|back: { muzzle?, sp?, hit?, head? } },
+  fx?: { effects: { <effect>: <the outfit's> }, projectiles: [{ from, graphic, logic, muzzle, on }], overrides, audio },
+  dyn?: { skel, atlas, textures, animation, pos, scale, unit, camera, max, adjust, animations, fx? },
+  tokens?: { <tokenId>: { skin, spine: { front, back? }, fx? } } }
+```
+
+and `chars[<charId>].dynE2` (the same `dyn` shape) for an operator whose own 精英二 picture is animated.
+
+**What the client does with it.**
+
+- *Names*: the viewer's language (`i18n`, then English; the record's own for Chinese) — `ui/skins.js skinText`; the
+  picker lists them in the game's order (`sort`), an animated one carries the game's **L2D** mark.
+- *Pictures*: avatar, portrait and 立绘 everywhere the operator's are (`ui/assetUrls.js`); the 立绘 is framed with the
+  outfit's own placement — its prefab's RectTransform (`art.ui`: the seat cards) and ILLUST_OFFSET / ILLUST_SIZE
+  (`art.battle`: the battle's operator card) — `chessArtLayout`.
+- *Battle model*: the outfit's own clips play the operator's animation roles; each role's clip is carried over through
+  the two prefabs' `CharacterAnimator._animations` tables (an outfit may name another clip for a key). Lengths, strike
+  frames and events are the outfit skeleton's own.
+- *Summons*: a summon wears its summoner's outfit (`UnitInfo.skin` + `skinOf` — only sent when the summoner wears one;
+  `assets.js tokenSkinRecord`), on the prep board too.
+- *Mount points*: the outfit prefab's own mount bones and hit / head points replace the operator's
+  (`render/ofx/battle.js _mounts`); its shots leave from `_fakeMuzzlePoint` where the prefab sets one (`_shotMount`).
+- *Effects*: the outfit prefab swaps effects by name (`CharacterSkinHooker._replaceEffectPairs`). `tools/ofx/skins.py`
+  exports every swapped effect of an operator's outfits as the document `public/assets/ofx/sk_<key>.json`; the battle
+  builds the outfit's document from the operator's and that one (`_skinDoc`), so every effect looked up through the unit
+  (casts, hits, projectiles, buffs) is the outfit's.
+- *Animated illustration* (动态立绘): `ui/dynArt.js` + `render/dynIllust.js`, wherever the full picture shows — the
+  battle's operator card, the room's and the results' seat cards, the picker's preview (a tap plays `Interact`). The
+  game renders the prefab with an orthographic camera into a square shown at `adjust[0]` in the still picture's own
+  container, so the animation is placed from the still picture's box: every place that frames the picture frames the
+  animation. The skeleton is layered with the prefab's "General Effects" and "Idle Only Effects" (backdrops, fog, glows, particles — played by
+  the battle effect player) by Unity's sorting orders (within one order back to front: a layer of a skeleton part's
+  own order that rests behind the skeleton is drawn before that part). Their shaders (`Torappu/Particles-L2D/…`) are drawn as the game
+  compiled them: `tools/ofx/shdump.py` disassembles a shader's Direct3D programs from the install. Most of the family
+  is the battle family's programs under another name; its own ones — `Disturb2` (two scrolling noise reads push the
+  UV: water, clouds, painted backdrops), `Disturb Anchor (…)` (anchored push, weight texture, `_UVTween` scroll, a
+  dissolve and a second disturb texture behind toggles), `Disturb (…)`, `Mask/Erase` (cuts the picture's ragged edge),
+  and `Ram/Disturb(CustomData)`'s alpha doubled like its colour — are in `render/ofx/player.js` (`matUniforms`, the fragment shader's `uK` branches). The game's render target
+  keeps premultiplied colour and coverage (the L2D blend states: alpha-blend covers, additive adds colour only, Erase
+  uncovers) — what the page's canvas holds too. 设置「播放动态立绘」 (`liveArt`, on by default, in 显示 since 2026-12-06; also off with
+  界面动画) leaves the still picture. One WebGL context serves every animation on the page.
+  The illustration loops its `Idle` clip: the prefab's selected clip (`dyn.animation`) is whatever its author left
+  selected (`Start` on 魔王 追悼, `Interact` on 塑心 sale#12, `Special` on 迷迭香 精英二), and looping one of those cut from
+  its end back to its start. Two pixi-spine faults are corrected when PIXI loads (`render/app/spineFix.js`, for the
+  battle models too): a slot that ever held a clipping attachment kept clipping after an animation swapped it for a
+  picture — the clip never ended and masked everything drawn after it (夕 青玉砚: her face and the front half of the
+  figure); and four places of the runtime's yDown mode (the whole client draws yDown) that use the unflipped y scale —
+  non-rotating bones, a one-bone IK on such a bone or on a translation-only bone, a NoScale bone under a bone scaled
+  to 0 — put those bones at the mirror image of their pose (阿尔托莉娅 至虔者荣光's hands 233 px off her arms; 62 of the
+  81 illustrations and 256 of 1,340 battle models had such bones). Every bone of a yDown pose is now the mirror image
+  of the y-up pose (`test/ui/custom-spine-fix.test.js`).
+
+**The audit** (`.cache/skins-audit.json`, written by every `--only skins` run; decompiled classes: `CharacterAnimator`,
+`CharacterSkinHooker`, `CharacterAudioHooker`, `CharacterSkin`, `FaceSwitcher`, `DynIllustBase`). Of the 276 outfits this
+install holds (9 newer ones are not in the client yet), 233 differ from their operator in something the game's code acts
+on:
+
+| What differs | Outfits | Handled |
+| --- | --- | --- |
+| effect swaps (`_replaceEffectPairs`) | 216 (3,959 effects) | yes — `sk_<key>` documents |
+| shot mount (`_fakeProjectileConfigs`) | 97 | yes — `_shotMount` |
+| mount bones / hit and head points | 159 | yes — `_mounts` |
+| a summon's own model | 39 (53 models) | yes |
+| clip names per anim key | 25 | yes — carried over key by key; a clip the outfit lacks falls back as for any model |
+| clip length of a one-shot (deploy, death, a skill's begin / end) | 49 | plays at its own length (looks only; the battle's timing is the operator's) |
+| strike frame of an attack clip | 4 (安洁莉娜 summer#5, 比洛 snow#3, 推进之王 striker#2, 伊芙利特 rilakkuma#1) | the view strikes on the outfit's own frame |
+| 音律联觉 (Ambience Synesthesia) battle models | 16 | yes — [CUSTOM 2026-11-28] (owner: "for the mostima outfit i'm using … the in game model looks the same as base outfit mostima") they were read as picture-only: the bundle's container paths are lower case (`…_ambiencesynesthesia#6.prefab`) and `skins.py` matched the skin table's `ambienceSynesthesia#6` case-sensitively. Now matched without case: 16 battle models, 6 summon models and 363 effect swaps (`sk_lemuen`, `sk_logos`, `sk_swire2` new; 13 documents extended) |
+| own sounds (`CharacterAudioHooker`: 归溟幽灵鲨 boc#6, 新约能天使 / 艾雅法拉 / 澄闪 三丽鸥) | 4 | yes — see *Sounds and voices* below |
+| own voice set (`skin_table` `voiceId`, `voiceType` ALL) | 17 | yes, in the dubs the install holds |
+| `OnPlayAudio` Spine events (缄默德克萨斯 epoque#36, 维什戴尔 …) | 2 | nothing to do: they only declare the event name, no bank of their own |
+
+**Sounds and voices** (2026-11-28, the owner: "Continue with voice and sound effects that accompany the outfits").
+`tools/local-extract/skin_audio.py` (run by `--only skins` after the outfits; needs `node` and `ffmpeg`, and is skipped
+with a line of text without them) reads three things out of the install:
+
+- **an outfit's own sounds** — the battle prefab's audio hook swaps sound banks (`battle.<event>.<sub-signal>` →
+  another bank; a target that does not exist is silence). 新约能天使 / 艾雅法拉 / 澄闪's Sanrio outfits ring their own
+  shots, impacts and skill sounds; 归溟幽灵鲨 boc#6 withdraws and falls in silence (its hook names a bank the game's
+  table does not have).
+- **an outfit's own voice set** — every battle line re-recorded (17 outfits; 泥岩's three share one set).
+- **voiced sounds** — a bank sung or spoken in the dub the unit speaks (`audio_data` `soundFxVoiceLang`): 浊心斯卡蒂's
+  song when she is deployed and at each skill's start (her own, and her iteration#2 outfit's), 伊桑's laugh. This one
+  reaches the operators themselves too, not only their outfits.
+
+Nothing about which role takes which sound is decided there: each variant is the game's audio table with the banks
+renamed, and the project's own generators run on it (`tools/assets/plan.mjs`, `unitsfx.py`, `sfxbanks.py`). What is
+stored is the difference to the same build of the plain table, a patch (`null` = the entry goes):
+
+```
+chars[charId].skins[skinId].sfx   = { units, official, named, pools, banks, generic: { born | die | withdraw: url | null } }
+chars[charId].skins[skinId].voice = { id, <dub>: { slot: url | [urls] }, fx: { <dub>: { units, … } } }
+chars[charId].voiceFx             = { <dub>: { units, … } }
+```
+
+`public/js/audio.js` lays those over the tables it already reads (`_sound`), so every fix those carry stays. A tracked
+unit has a *sound id* — the outfit it is drawn in when that is one of its own model's, else the model id — and the unit
+table, the official per-skill banks, the pools, the deploy / death / withdraw sounds and the sim-named banks all take
+it. The outfit is the one the field view draws (`ui/skins.js` `ownerSkin` through `installAudio`'s `wornSkin`), so
+设置「显示其他玩家的皮肤」 silences another player's outfit sounds together with its look.
+
+The voice rule: a unit in an outfit with its own voice set speaks it in the dub the player asked for when the install
+has it, else 日本語, else English, and only then the operator's own voice (`unitVoiceLine`); a file that will not load
+falls back to the operator's own line. A voiced sound follows the voice actually heard; a dub without one rings the
+plain sound. Only the voice packs the install holds can be read — an EN install holds 日本語 and English; choosing
+中文 or 한국어 in the game's settings downloads that pack, and running `--only skins` again adds it.
+
+The files (504 of them, 30 MB: `public/assets/local/audio/voice/<dub>/<voice id>/`, `…/audio/sfx/…`, mono 80 kbps
+lines, sounds at 64 kbps a channel) are fetched without their extension like the rest of the audio
+(`/media/local/…`, `server/http/media.js`). The picker marks such an outfit (专属语音 / 专属音效) and its enlarged
+preview plays one of its lines (试听语音).
+
+Not done: the game's entrance animation's sounds (`ui.ON_DYNENTRANCE_START.*`: the project has no such animation); the
+Start / Interact / Special flourishes of an animated illustration's
+effects (its skeleton clips play; the effect layers are the idle ones); its lit 3D layers (`…/3D/Toon`,
+`MatCapTransparent`: parts of 3 illustrations — W 精英二, 令 精英二, 维什戴尔 sale#15); two outfits' effect
+textures the client keeps too deep for the extraction bridge (陈 sale#10, 能天使 sale#8); 6 swapped effects whose
+target the install does not hold (`common_empty` — an outfit hiding an effect — and five of 浊心斯卡蒂 boc#4's).
+Of the 85 animated illustrations 4 more are listed by the game's tables but not in this install.
+
+**Delivery.** The extracted files (about 1 GB, 6,980 files of illustrations, models, animated illustrations and
+effects, in 46 archives; the outfits' sounds and voices, 504 files in 2 more) arrive as tar archives in `<install>/asset-packs/`; the
+server unpacks them into `public/assets/` before it starts (`server/assetPacks.js`; by hand: `node tools/asset-packs.mjs
+unpack`).
+
 ## New files
 
 | Path | What |
@@ -203,7 +359,7 @@ exists) gets no section rather than an empty grid.
 | `public/js/ui/loadoutSync.js` | header, `installSkinsSync` | the fourth `installPrefSync` setting (`room.skins { skins }`) |
 | `public/js/ui/seatArt.js`, `public/js/screens/room.js`, `public/js/screens/bandDraft.js` | `seatCardSkin`, the seat cards and the 名片干员 picker, the draft's name cards | the 名片干员 portrait wears its player's outfit (0.3.2 decision 4, above) |
 | `public/js/main.js` | boot | `installSkinsSync({ net })` |
-| `public/js/ui/settings.js` | `CosmeticSection` | the 显示其他玩家的皮肤 switch — with or without a cosmetic plugin |
+| `public/js/ui/settings.js` | `CosmeticSection` | the personal cosmetic plugins' switches (the 显示其他玩家的皮肤 switch it held is gone: always on) |
 | `public/js/ui/gameLogic/settings.js` | `DEFAULT_SETTINGS`, `sanitizeSettings` | `otherSkins: true` |
 | `public/js/ui/fieldHost.js` | mount, store subscription, `OPTIONAL` | `view.setMe` and `view.setSkins` adopt and follow local identity / public seat choices; unmount removes the subscription |
 | `public/css/screens/loadout.css` | end | `.lo-skins` / `.lo-skin*` tiles, `.lo-skin-preview` |
@@ -255,7 +411,35 @@ exists) gets no section rather than an empty grid.
 - **Bots always wear the default model** (`PlayerState.setSkins` refuses a bot, as `setLoadout` does).
 - **The studio does not list skins.** It finds an operator, an enemy or an interface picture by its official name
   (`server/studio/targets.js`), so a skin key is copied from the installation's manifest or written in the stem form.
-- **No skin effects and no operator voices** (a separate piece of work; docs/ASSETS.md).
+- **A plugin's skin has no effects of its own and no operator voices.** The official outfits do swap effects, sounds
+  and voices (*Official outfits* above), from the install's own files.
 - **A 自选 slot's own record has `charId: null`**, so it wears its **pick's** operator's skin — the slot has no body of
   its own. The picker offers the appearance while picking that operator, and the choice is kept per operator, so
   changing the slot's operator changes the appearance with it.
+
+## Where a look is chosen: the detailed information menu and the cards' outfit switch
+
+> The 皮肤 section of the former list view (`ui/skinPicker.js` SkinSection / SkinTile / SkinPreview) no longer exists;
+> where an older section of this file names it, read the outfit drawer and the outfit switch below.
+
+[CUSTOM 2026-11-28] (owner: "in operator loadout, remove list view entirely … the old list menu will now become detailed
+information menu … remove the skin section and use the majority of the screen estate for the full art of the outfit, with
+l2d if there is one … the art can be clicked on which swaps the detailed info for a outfit drawer"; "add a switch button
+on top right of card art, that switches the operator to the next outfit. loops back to first outfit if its the last";
+"refer to skins as outfits everywhere"). 干员调配 no longer draws the 皮肤 section (`ui/skinPicker.js` SkinSection — the
+former list view's detail and the 自选编队 picker's list held it); a look is worn in two places, both in
+`public/js/screens/loadoutDetail.js`:
+
+- **The detailed information menu** (a press on a card's picture or name; over the whole overlay): the look's full-size
+  picture at the left (`chessArtUrl`: the worn outfit's, else the operator's own — its 精英二 one while 精锐 is shown),
+  its animated illustration over it when it has one and they play (`ui/dynArt.js`), and about 30 % at the right for the
+  operator's information. A press on the picture swaps the information for the **outfit drawer**: the operator's looks
+  (its own first, then `availableSkins`' wearable ones) as smaller full pictures one under another, each with its name;
+  a press wears it (`setSkin` / `clearSkin`), the one in use is marked and, under it, its own voice / sounds (SkinAudio).
+  Esc / 返回 step back (drawer → information → the cards); ← / → go to the previous / next operator.
+- **The cards' outfit switch** (`OutfitCycle`, the shirt at the picture's top right): one press wears the next look,
+  around to the operator's own after the last (`nextOutfit`). Not drawn for an operator with one look, nor when no
+  operator of the manifest has an outfit (the global rule above).
+
+The same holds for a 自选 slot's operator: its picker is the same cards (the switch on each), and the chosen card's
+detailed information menu has the same stage and drawer. The English pack says "outfit" for 皮肤 / 时装 everywhere.

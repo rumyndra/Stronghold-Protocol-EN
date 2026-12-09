@@ -24,7 +24,9 @@ globalThis.fetch = async (url) => {
 const { traitLines, fullTraitText } = await import('../../public/js/ui/loadoutModel.js');
 const { traitText } = await import('../../public/js/ui/detailPanel.js');
 const { ModuleInfo } = await import('../../public/js/screens/loadout.js');
-const { DiyPickerView } = await import('../../public/js/screens/diy.js');
+const { diyDraftKit, diyData } = await import('../../public/js/screens/diy.js');
+const { DetailInfo } = await import('../../public/js/screens/loadoutDetail.js');
+const { MODULE_NONE } = await import('../../public/js/ui/loadoutModel.js');
 const { chessLoadout } = await import('../../public/js/ui/gameLogic.js');
 const { getDefaultSource } = await import('../../server/sim/simdata.js');
 const { resolveProfile } = await import('../../server/sim/professions.js');
@@ -105,11 +107,14 @@ test('the 干员调配 module card: 特性 = the class trait (or the rewrite), �
   }
 });
 
-test('the 自选 picker\'s module card: the class trait, then the module\'s line (the roster\'s ModuleInfo)', () => {
+// ([CUSTOM 2026-11-28] a 自选 pick's module card is drawn by the chosen card's detailed information menu — screens/
+// loadoutDetail.js DetailInfo with the pick's kit, screens/diy.js diyDraftKit — since the picker's own detail is gone)
+test('the 自选 pick\'s module card: the class trait, then the module\'s line (the roster\'s ModuleInfo)', () => {
   const pick = { charId: 'char_112_siege', skillIndex: 2, uniEquipId: 'uniequip_002_siege' };
   const slot = { slotId: 'chess_char_5_diy1_a', tier: 5, shopLevel: 5 };
-  const tree = DiyPickerView({ m: null, slot, picks: { [slot.slotId]: pick }, kitted: [...KITTED_CHARS], onDone() {}, onClose() {},
-    filter: 'all', query: '', draft: { ...pick }, onFilter() {}, onQuery() {}, onDraft() {} });
+  const kit = diyDraftKit(slot, pick, diyData());
+  const tree = DetailInfo({ m: null, chess: kit.base, golden: kit.golden, entries: kit.previewEntries, onChange() {}, onReset() {}, level: 'elite', onLevel() {},
+    kit: { skillOptions: kit.skillOptions, moduleOptions: kit.moduleOptions, skill: kit.skillOn, module: kit.modOn ?? MODULE_NONE, getChess: kit.previewChess, fixed: false } });
   const expand = (v, d = 6) => {
     if (Array.isArray(v)) return v.map((x) => expand(x, d));
     if (!v || typeof v !== 'object') return v;

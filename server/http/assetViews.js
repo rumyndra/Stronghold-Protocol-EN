@@ -43,14 +43,17 @@ export function relOf(url) {
 }
 
 /** Is `o` a Spine object of data/assets.json (`{ skel: '/….skel', atlas, textures? }`)? */
-const isSpine = (o) => isObj(o) && typeof o.skel === 'string' && o.skel.startsWith('/') && /\.skel$/.test(o.skel);
+// ([CUSTOM 2026-11-28] or `{ skel: '/….json', atlas }`: a few animated illustrations ship a JSON skeleton — its atlas and
+// pages must sit under the same hashed folder, pixi-spine finds them next to the skeleton)
+const isSpine = (o) => isObj(o) && typeof o.skel === 'string' && o.skel.startsWith('/')
+  && (/\.skel$/.test(o.skel) || (/\.json$/.test(o.skel) && typeof o.atlas === 'string' && o.atlas.startsWith('/')));
 
 /** The URLs of a Spine object: skeleton, atlas, pages (the `<skel name>.png` when it lists none). */
 function spineUrls(o) {
   const out = [o.skel];
   if (typeof o.atlas === 'string' && o.atlas) out.push(o.atlas);
   const pages = Array.isArray(o.textures) ? o.textures.filter((u) => typeof u === 'string' && u) : [];
-  out.push(...(pages.length ? pages : [o.skel.replace(/\.skel$/, '.png')]));
+  out.push(...(pages.length ? pages : [o.skel.replace(/\.(?:skel|json)$/, '.png')]));
   return out;
 }
 
@@ -117,7 +120,16 @@ export function rewriteManifest(doc, name, index) {
         }
       } else groups[g] = walk(entries);
     }
-    return { doc: { ...walk({ ...doc, groups: null }), groups }, models, hashed, plain };
+    // [CUSTOM 2026-11-28] the operators' outfits (chars[<id>].skins / dynE2, tools/local-extract/skins.py: over 1 MB) reach
+    // the client through /data/assets.json (mergeLocalChars) — not a second time in this file, which it never reads them from
+    const lean = isObj(doc.chars)
+      ? { ...doc, groups: null, chars: Object.fromEntries(Object.entries(doc.chars).map(([id, c]) => {
+        if (!isObj(c) || (!('skins' in c) && !('dynE2' in c))) return [id, c];
+        const { skins: _s, dynE2: _d, ...rest } = c;
+        return [id, rest];
+      })) }
+      : { ...doc, groups: null };
+    return { doc: { ...walk(lean), groups }, models, hashed, plain };
   }
   return { doc: walk(doc), models, hashed, plain };
 }

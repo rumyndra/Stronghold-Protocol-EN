@@ -458,6 +458,18 @@ function devour(battle, pid, bb, members) {
     if (Object.keys(mods).length) S.passiveBuff(battle, m, 'bond:egir:devour', mods);
   }
   const amount = num(bb.damage_value, 0);
+  // [CUSTOM 2026-12-08] (owner: "In this clip, every operator dies from devour except for the mage girl … three … revived
+  // from the 5 aegir alliance effect") the marks and their attributes are set now; the marks RESOLVE in the returned step
+  // (installEgir runs it at once, or in 联防 after the carried HP / SP are restored). The game: MainGameInBattle._StartBattle
+  // sends ON_AUTO_CHESS_MODE_CHANGED — the eat marks (act1autochess_bond_eff_egir[eat_mark] ON_BUFF_START: base ATK / block
+  // for the marker) — before StartMainBattle, where 联防's _ApplyChessStatus restores each survivor's HP / SP ratio (and
+  // finishes the ones down since their own combat); the mark's damage, effect and layers are its ON_BUFF_LATE_ENABLE,
+  // run on the buff's first late tick — after the restore. A carried survivor pays the devour again (until now the
+  // 2026-10-11 decision spared it: the owner's 联防 footage shows the whole chain devoured again, knocked out, revived)
+  return () => resolveDevour(battle, pid, marks, amount);
+}
+
+function resolveDevour(battle, pid, marks, amount) {
   const layered = new Set();
   // a target knocked out during the pass = off the field, or in another deployment than when the marks were placed (items
   // deploymentOf: 不屈 and the 复活 of 埃芒加德 / M3茧甲 redeploy it at once; the 5-tier revive did until 0.2.0) — a
@@ -470,17 +482,25 @@ function devour(battle, pid, bb, members) {
     // every mark resolves whatever became of its marker — knocked out by an earlier mark (and revived or not), or down
     // since its own combat (downAtStart); a mark on a unit knocked out during the pass, or lying down since the 联防
     // start, resolves nothing (`knocked`: it is off the field)
-    if (knocked(t)) continue;
+    if (knocked(t)) {
+      // ([CUSTOM 2026-12-08] (owner's 联防 footage: the devour's water on 宴, down since her own combat) a mark on an
+      // operator down since the 联防 start still shows its effect — the game's eat_mark ON_BUFF_LATE_ENABLE plays
+      // bond_aegir_eat_01 on it — but deals nothing: it is out already)
+      if (egirDownAtStart(battle, t)) battle.fx('ofx', { x: t.x, y: t.y, id: m.id, on: t.id, name: 'bond_aegir_eat_01' });
+      continue;
+    }
     S.fxOn(battle, 'devour', t, 'bond:egirShip', 'devour', { from: m.id });
-    // The maintainer's 2026-10-11 联防 carry decision: reconstruct marks/attributes, but do not apply a second
-    // opening HP loss (or trigger deaths/revives) to an operator restored from the previous field. Battle.start
-    // applies its exact HP ratio and SP after the opening hooks. Fresh units and all other battle kinds still pay.
-    const restored = battle.kind === 'unite' && Number.isFinite(t.carry?.hpPct) && t.carry.hpPct > 0;
-  // PRTS: devour is physical HP loss sourced by its victim; the mark's owner receives the kill credit.
-  if (amount > 0 && !restored) battle.dealHPLose({ source: t, credit: m, target: t, amount, type: 'phys', tags: ['bond:egir:devour'] });
+    // [CUSTOM] (alliance audit 2026-11-18) the devour's official effect on its victim (act1autochess_bond_eff_egir[eat_mark]:
+    // CreateEffect bond_aegir_eat_01 on the marked unit with the damage, battle/prefabs/effects/bond.ab)
+    battle.fx('ofx', { x: t.x, y: t.y, id: m.id, on: t.id, name: 'bond_aegir_eat_01' });
+    // PRTS: devour is physical HP loss sourced by its victim; the mark's owner receives the kill credit.
+    if (amount > 0) battle.dealHPLose({ source: t, credit: m, target: t, amount, type: 'phys', tags: ['bond:egir:devour'] });
     if (!layered.has(t)) {
       layered.add(t);
-      S.gainLayers(battle, { playerId: pid, bonds: 'egirShip', n: S.tierOf(t), source: m, reason: 'bond' });
+      // ([CUSTOM 2026-12-08] the ball to the bond bar flies from the devoured operator: the game's garrison refresh runs
+      // on the eat mark's owner — AutoChessGarrisonManager._TriggerGarrisonStatusRefresh(target), EmitPluginEvent of
+      // its tile — not on the 阿戈尔 that devoured it)
+      S.gainLayers(battle, { playerId: pid, bonds: 'egirShip', n: S.tierOf(t), source: m, reason: 'bond', tile: [t.tileR, t.tileC] });
     }
   }
 }
@@ -528,12 +548,21 @@ function installEgir(battle, pid, bb, members) {
   const start = egirStart(battle);
   start.passes++;
   battle.on('battleStart', () => {
-    start.depth++;
+    let resolve = null;
+    const run = () => {
+      start.depth++;
+      try {
+        resolve?.();
+      } finally {
+        start.depth--;
+        if (--start.passes <= 0) for (const flush of start.flush.splice(0)) flush();
+      }
+    };
     try {
-      devour(battle, pid, bb, members);
+      resolve = devour(battle, pid, bb, members);
     } finally {
-      start.depth--;
-      if (--start.passes <= 0) for (const flush of start.flush.splice(0)) flush();
+      // ([CUSTOM 2026-12-08] 联防: resolved once the carried HP / SP are restored — Battle 'startRestored', devour)
+      if (battle.kind === 'unite') battle.on('startRestored', run, { once: true }); else run();
     }
   }, { once: true });
   if (!(max > 0)) return;
@@ -576,6 +605,8 @@ function installEgir(battle, pid, bb, members) {
  * 拉普兰德's module, 忍冬's 追凶 — PRTS "法术附加伤害"; item procs and the bonds' riders, own proc included [ASSUMED: 附加,
  * PRTS gives no class]); element damage; 无来源 damage (坚守's thorns); 流失.
  */
+export const SIRACUSA_PROC_FX = 'common_071_bond_siracusa_hit_01', SIRACUSA_PROC_SFX = 'battle.ON_CUSTOM_TRIGGER.siracusa_ex_attack';
+
 function siracusaRolls(dmg) {
   if (!dmg || dmg.isSplash || dmg.sourceless || dmg.type === 'element' || dmg.type === 'elemental') return false;
   const tags = dmg.tags;
@@ -601,7 +632,10 @@ function installSiracusa(battle, pid, bb, members) {
     if (!six) return;
     unit.mem.siraStealthEnd = Infinity;
     const off = ({ unit: u }) => { u.mem.siraStealthEnd = battle.time; };
-    battle.addBuff(unit, { key: 'bond:siracusa:stealth', duration: dur, flags: { stealth: true }, status: 'stealth', onExpire: off, onRemove: off });
+    // [CUSTOM 2026-11-26] (owner: "the clip I sent shows a dark fog over siracusa operators") the 隐匿 it grants,
+    // act2autochess_bond_eff_siracusa[invisible] (a derived buff inside the [buff] template), wears overrideEffectKey
+    // common_invisible (buff_template_holder.ab) — snapshot.js stealthFxView
+    battle.addBuff(unit, { key: 'bond:siracusa:stealth', duration: dur, flags: { stealth: true }, status: 'stealth', onExpire: off, onRemove: off, data: { stealthFx: 'common_invisible' } });
   });
   if (!six) return;
   const c = prdConstant(num(bb.prob, 0));
@@ -616,7 +650,12 @@ function installSiracusa(battle, pid, bb, members) {
     if (!(battle.rng() < Math.min(1, c * st.n))) return;
     st.n = 0;
     const amount = num(bb.base_damage, 0) + num(bb.damage_per_stack, 0) * S.bondLayers(battle, pid, 'siracusaShip');
-    S.fxOn(battle, 'bondProc', t, 'bond:siracusaShip', 'assassin', { from: u.id, amount });
+    // [CUSTOM] (owner's report 2026-11-11: "i'm not seeing the fear effect or the sound for siracusa") the proc's own effect
+    // and sound (buff template act2autochess_bond_eff_siracusa[ex][buff]: CreateEffect common_071_bond_siracusa_hit_01
+    // on the target, PlayAudio siracusa_ex_attack → battle.ON_CUSTOM_TRIGGER.siracusa_ex_attack, a_bat_xscthrtcl) stand
+    // for the generic proc flash (`nofx`); the fear itself shows the game's common_buff_fear (render STATUS_FX)
+    S.fxOn(battle, 'bondProc', t, 'bond:siracusaShip', 'assassin', { from: u.id, amount, nofx: true, sfx: SIRACUSA_PROC_SFX });
+    battle.fx('ofx', { x: t.x, y: t.y, id: t.id, src: t.id, name: SIRACUSA_PROC_FX });
     if (amount > 0) battle.dealDamage(u, t, { amount, type: 'true', canDodge: false, tags: ['bond:siracusa'] });
     if (t.alive && num(bb.fear, 0) > 0) battle.applyStatus(t, 'fear', { duration: num(bb.fear, 0), source: u });
   };
@@ -625,6 +664,8 @@ function installSiracusa(battle, pid, bb, members) {
 
 // =====================================================================================================================
 // 卡西米尔
+
+export const KAZIMIERZ_PULSE_FX = 'common_071_bond_kazimierz_hit_01_new', KAZIMIERZ_PULSE_SFX = 'battle.ON_BUFF_START.kazimierz_ex_attack';
 
 function installKazimierz(battle, pid, bb, members) {
   const st = { deploys: 0 };
@@ -654,8 +695,14 @@ function installKazimierz(battle, pid, bb, members) {
           battle.dealDamage({ source: m, target: e, amount, type: 'true', attackType: 'NORMAL',
             applyWay: 'NONE', dodgeMode: 'ignore', isSplash: true, tags: ['bond:kazimierz'] });
           if (e.alive && stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: m });
+          // [CUSTOM] (owner's report 2026-11-15: no effect / sound) each enemy the pulse hits gets the game's 0.5 s buff
+          // act2autochess_bond_eff_kazimierz[ex_damage_effect] (template [ex][damage] AOEDamage _buffs): its effect
+          // common_071_bond_kazimierz_hit_01_new and its audioSignal kazimierz_ex_attack →
+          // battle.ON_BUFF_START.kazimierz_ex_attack (a_bat_kswdrn; the bank holds 2 at once, oldest popped)
+          battle.fx('ofx', { x: e.x, y: e.y, id: e.id, src: e.id, name: KAZIMIERZ_PULSE_FX, sfx: KAZIMIERZ_PULSE_SFX });
         }
-        S.fxOn(battle, 'aoe', m, 'bond:kazimierzShip', 'pulse', { radius, dmgType: 'true', n: hits.length });
+        // (the game's own hit effects above stand for the generic pulse ring: `nofx`)
+        S.fxOn(battle, 'aoe', m, 'bond:kazimierzShip', 'pulse', { radius, dmgType: 'true', n: hits.length, nofx: true });
       }
     });
   }

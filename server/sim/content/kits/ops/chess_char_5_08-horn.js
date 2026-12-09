@@ -44,28 +44,40 @@ export default {
               if (!unit.mem.hornFlare) return;
               unit.mem.hornFlare = false;
               (unit.mem.flares ??= []).push({ x, y, until: battle.time + num(bb.projectile_delay_time, 6) });
-              battle.fx('zone', { x, y, id: unit.id, r: num(bb.projectile_range, 1.7), duration: num(bb.projectile_delay_time, 6) });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the light is the skill's RangedAttack_Light projectile
+              // projectile_chr_horn_s1_light (bindings skills.skchr_horn_1.abilities; no flight of its own): its reached
+              // effects at the impact — the flash horn_skill_01_hit_02 once, the glow horn_skill_01_hit_02_buff (a loop)
+              // for the light's life — instead of the generic zone
+              battle.fx('ofx', { x, y, id: unit.id, at: 'spot', name: 'horn_skill_01_hit_02' });
+              battle.fx('ofx', { x, y, id: unit.id, at: 'spot', name: 'horn_skill_01_hit_02_buff', dur: num(bb.projectile_delay_time, 6) });
             },
           },
         }),
         skchr_horn_2: () => ({
           kind: 'ammo', ammo: s2Ammo,
           attack: { atkScale: num(bb['attack@s2.atk_scale'], 1), fortressMeleeSplash: true },
-          onStart({ unit }) { unit.mem.hornS2Over = false; },
-          onEnd({ unit }) { unit.mem.hornS2Over = false; },
+          onStart({ unit }) { unit.mem.hornS2Over = false; unit.mem.hornFxKey = `horn:over:${unit.id}:${unit.mem.hornFxSeq = (unit.mem.hornFxSeq ?? 0) + 1}`; },
+          onEnd({ battle, unit }) {
+            if (unit.mem.hornS2Over) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: unit.mem.hornFxKey, stop: true });   // ([CUSTOM] fx only)
+            unit.mem.hornS2Over = false;
+          },
         }),
       }),
       skill: {
         kind: 'duration', duration: total,
         mods: mods({ atkPct: num(bb.atk), batPct: batPct(bb.base_attack_time, chess) }),
-        onStart({ unit }) { unit.mem.hornT = 0; unit.mem.hornAcc = 0; unit.mem.overload = false; },
+        onStart({ unit }) { unit.mem.hornT = 0; unit.mem.hornAcc = 0; unit.mem.overload = false; unit.mem.hornFxKey = `horn:over:${unit.id}:${unit.mem.hornFxSeq = (unit.mem.hornFxSeq ?? 0) + 1}`; },
         onTick({ battle, unit, dt }) {
           unit.mem.hornT += dt;
           if (!unit.mem.overload && unit.mem.hornT >= main - 1e-9) {
             unit.mem.overload = true;
             const delta = ovAtk - num(bb.atk);
             battle.addBuff(unit, { key: 'horn:overload', visible: true, mods: mods({ atkPct: delta }) });
-            battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's horn_s_3[overload_switch_effect] puts on
+            // horn_skill_03_buff_02_03_front (its _back on a back-facing model [ASSUMED: the template's direction check])
+            // until the skill ends; the fx stays `nofx` for its listeners
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: unit.dir === 'UP' ? 'horn_skill_03_buff_02_03_back' : 'horn_skill_03_buff_02_03_front', key: unit.mem.hornFxKey });
+            battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
           }
           if (!unit.mem.overload || !(ovPeak > 0)) return;
           unit.mem.hornAcc += dt;
@@ -75,7 +87,10 @@ export default {
             if (rate > 0) battle.loseHp(unit, unit.s.maxHp * rate * ovIv, { source: unit, silent: true });
           }
         },
-        onEnd({ battle, unit }) { unit.mem.overload = false; battle.removeBuff(unit, 'horn:overload'); },
+        onEnd({ battle, unit }) {
+          if (unit.mem.overload) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: unit.mem.hornFxKey, stop: true });   // ([CUSTOM] fx only)
+          unit.mem.overload = false; battle.removeBuff(unit, 'horn:overload');
+        },
       },
       trait: blockedMul > 1 ? { dmgMul: (b, u, t) => (t && t.blockedBy ? blockedMul : 1) } : undefined,
       talents: [
@@ -92,10 +107,14 @@ export default {
             if (c.unit !== unit || c.prevented || unit.mem.bloodBattle) return;
             c.prevented = true;
             unit.mem.bloodBattle = true;
-            battle.addBuff(unit, { key: 'horn:bloodBattle', visible: true, mods: mods({ hpMul: 1 - num(t1.max_hp), aspd: num(t1.attack_speed), defPct: num(t1.def) }) });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `official`: 血战 is the game's horn_t_1[reborn_effect]
+            // (put on by horn_t_1[muso]): the client loops its talent effect horn_buff_01_start_front on her while it holds
+            // (bindings talentFx), and its heal's one-shot effects horn_buff_01_convert_start / _02 (CreateBuff
+            // horn_t_1[effect_01] / [effect_02]) play once — the generic buff glow is gone
+            battle.addBuff(unit, { key: 'horn:bloodBattle', visible: true, official: 'horn_t_1[reborn_effect]', mods: mods({ hpMul: 1 - num(t1.max_hp), aspd: num(t1.attack_speed), defPct: num(t1.def) }) });
             unit.hp = Math.max(1, unit.hp);
             battle.heal(unit, unit, unit.s.maxHp * num(t1.hp_ratio, 1), { self: true });
-            battle.fx('bloodBattle', { x: unit.x, y: unit.y, id: unit.id });
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, on: unit.id, name: ['horn_buff_01_convert_start', 'horn_buff_01_convert_start_02'] });
           }, { owner: unit, priority: -40 });
         } },
       ],
@@ -125,7 +144,12 @@ export default {
             if (c.attacker !== unit || !unit.skill?.active || !c.profile) return;
             const shot = s2Ammo - num(unit.skill.ammoLeft) + 1;
             const over = shot > s2Ammo * HORN_S2_OVERLOAD_AT + 1e-9;
-            if (over && !unit.mem.hornS2Over) battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's horn_s_2[overload_switch_effect] puts on
+            // horn_skill_02_buff_03_front (_back on a back-facing model [ASSUMED]) until the skill ends; 'overload' `nofx`
+            if (over && !unit.mem.hornS2Over) {
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: unit.dir === 'UP' ? 'horn_skill_02_buff_03_back' : 'horn_skill_02_buff_03_front', key: unit.mem.hornFxKey });
+              battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
+            }
             unit.mem.hornS2Over = over;
             if (!over || !(magic > 0)) return;
             // decided at the shot (a shell still in flight when the skill ends keeps it): the effective profile of this

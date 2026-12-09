@@ -31,7 +31,8 @@
 //   summon read alike [ASSUMED]). A shadow coming in gives her 迷彩 while it
 //   stays when she stands on its x-5 (token_wisdel_passive[to_host] + token_wisdel_host[Camouflage]: only the host keeps
 //   it; PRTS "仅在登场时尝试给予维什戴尔迷彩…可受孤立干扰", "本天赋的迷彩不会因维什戴尔阻挡敌人而解除" — the engine's 迷彩
-//   never lifts by blocking). Shadows stay when she leaves [ASSUMED: no source withdraws them; their skill needs her range].
+//   never lifts by blocking). Shadows leave with her ([CUSTOM 2026-12-04] her Talents/2 wisdel_t_2[die_to_kill_token],
+//   charpack char_1035_wisdel: KillTokens — content/tokens.js DIE_TO_KILL_TOKEN).
 //   魂灵之影 (shadowKit): its stats are the form's (token variant), 禁疗, no normal attack, no range of its own (PRTS 备注 "持有
 //   禁疗 / 无视野范围 / 不进行普通攻击"); its skill (AUTO, 5 SP over time) "对一名在维什戴尔攻击范围内的敌人造成法术伤害，对其造成
 //   1秒停顿并附着残影，之后获得0-2点技力" — PRTS "技能仅攻击维什戴尔攻击范围内的敌人，优先攻击未携带残影的敌人，不可对空" (prefab
@@ -105,7 +106,10 @@ function markOf(battle, host, e) {
 function detonate(battle, unit, e, bomb) {
   battle.removeBuff(e, markKey(unit));
   const x = e.x, y = e.y;
-  battle.fx('aoe', { x, y, radius: bomb.radius, id: unit.id, skill: 'wisdel:bomb' });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 好礼's blast is the game's wisdel_bomb_01_hit (wisdel_t_1[projectile_shock]
+  // CreateEffect, buff templates; her projectiles' endTplFx — a ground effect) where it goes off — not the generic 'aoe'
+  battle.fx('aoe', { x, y, radius: bomb.radius, id: unit.id, skill: 'wisdel:bomb', nofx: true });
+  battle.fx('ofx', { x, y, id: unit.id, at: 'spot', name: 'wisdel_bomb_01_hit' });
   for (const v of battle.foesInRadius(x, y, bomb.radius, true)) { // 爆炸效果可对空
     battle.dealDamage(unit, v, { amount: unit.s.atk * bomb.scale * unit.s.atkScaleMul, type: 'phys', isSplash: true, tags: ['wisdel:bomb'] });
     if (bomb.stun > 0 && hasHp(v)) battle.applyStatus(v, 'stun', { duration: bomb.stun, source: unit });
@@ -169,7 +173,11 @@ function shadowKit(host) {
         const e = unit.mem.wisdelTarget;
         unit.mem.wisdelTarget = null;
         if (e && e.alive) {
-          battle.fx('strike', { x: e.x, y: e.y, id: unit.id, target: e.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the shadow's strike is the game's own, not the generic
+          // 'strike': its token_wisdel_attack_01_start on it (doc token_wisdel) and its projectile projectile_chr_wisdel_token
+          // (_proj.json: line token_wisdel_attack_01_line to the enemy, hit token_wisdel_attack_01_hit on it)
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'token_wisdel_attack_01_start' });
+          battle.fx('shot', { x: e.x, y: e.y, id: unit.id, proj: 'projectile_chr_wisdel_token', to: e.id });
           battle.dealDamage(unit, e, { amount: unit.s.atk * unit.s.atkScaleMul, type: 'arts', isSkill: true, tags: ['skill', 'wisdel:shadow'] });
           if (hasHp(e)) {
             const slug = num(bb.sluggish);
@@ -196,6 +204,7 @@ function shadowKit(host) {
       }, { owner: t });
       battle.on('death', (ctx) => {
         if (ctx.unit === t && host.findBuff(camoKey(t))) battle.removeBuff(host, camoKey(t));
+        if (ctx.unit === t) battle.fx('ofx', { x: host.x, y: host.y, id: host.id, key: camoKey(t), stop: true });
       }, { owner: t });
     },
   };
@@ -206,7 +215,11 @@ function grantCamo(battle, host, t) {
   if (!up(host) || !battle.allySelectable(host, t)) return;
   if (!absoluteRangeKeys(X5, t.tileR, t.tileC, t.dir, 0).includes(host.tileR * COLS + host.tileC)) return;
   battle.addBuff(host, { key: camoKey(t), flags: { camou: true }, source: t, tags: ['talent'], visible: true });
-  battle.fx('camouflage', { x: host.x, y: host.y, id: host.id });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 迷彩 is the game's token_wisdel_host[Camouflage]
+  // (token_wisdel_passive[to_host] → overrideEffectKey wisdel_camouflage_buff_01, buff templates): that loop on her while
+  // this shadow holds it (ended in shadowKit) — not the generic fade
+  battle.fx('camouflage', { x: host.x, y: host.y, id: host.id, nofx: true });
+  battle.fx('ofx', { x: host.x, y: host.y, id: host.id, name: 'wisdel_camouflage_buff_01', key: camoKey(t) });
 }
 
 /** Summon up to `n` shadows for `host` (never beyond SHADOW_CAP); the first one starts with `firstSp` SP. */
@@ -218,7 +231,9 @@ function summonShadows(battle, host, n, firstSp = 0) {
     const t = battle.spawnToken(host, SHADOW, tile[0], tile[1], { kit: shadowKit(host) });
     if (!t) return;
     if (i === 0 && firstSp > 0 && t.skill) t.skill.gainSp(firstSp, 'init');
-    battle.fx('summon', { x: t.x, y: t.y, id: host.id, token: SHADOW });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the shadow's own birth effect plays (bindings
+    // chars.token_10035_wisdel_wward.birth token_wisdel_birth_01_start, its aura token_wisdel_buff_01 looped on it)
+    battle.fx('summon', { x: t.x, y: t.y, id: host.id, token: SHADOW, nofx: true });
     grantCamo(battle, host, t);
   }
 }
@@ -264,7 +279,9 @@ export default {
           onTick({ battle, unit, skill }) {
             if (unit.mem.wisdelOverload || skill.timeLeft > skill.duration * (1 - OVERLOAD_AT) + 1e-9) return;
             unit.mem.wisdelOverload = true;
-            battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no generic chevrons: S2's buffs wisdel_skill_02_buff /
+            // wisdel_skill_02_buff_02 ([overload_start]) loop on her through the skill (bindings skills.skchr_wisdel_2, skill())
+            battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
           },
           onEnd({ unit }) { unit.mem.wisdelOverload = false; },
         },

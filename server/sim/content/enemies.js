@@ -229,7 +229,7 @@ function onBeforeAttack(b, c) {
  * swing starts (a skill that becomes ready during the wind-up takes that turn; PRTS 「可以攻击时」 reads as the swing's
  * start, where the attack would go ahead and the skill wait one turn), the attack cooldown restarting at the skill (a
  * clip shorter than the interval: the interval as after a strike), the skill's effect at the attack's damage frame (not
- * its own clip's), no attack-clip stand after it (昆图斯 is 自缚).
+ * its own clip's). The enemy stands for the skill's clip (castNow: the game casts it in the enemy's attack state).
  */
 function attackSlotSkill(b, e, c) {
   const a = attackTurnSkill(b, e);
@@ -264,7 +264,7 @@ export function attackTurnSkill(b, e, ownOnly = false) {
   }
   if (!ready) return null;
   const a = ready.length > 1 ? b.rng.pick(ready) : ready[0];
-  castNow(b, e, a);
+  castNow(b, e, a, ownOnly);
   return a;
 }
 
@@ -272,12 +272,34 @@ export function attackTurnSkill(b, e, ownOnly = false) {
  * Cast content skill `a` of enemy `e` now: its cooldown restarts — counted from the end of its clip when the kit gives
  * its length (`a.clip`, s: PRTS 「同一技能的冷却时间于该技能结束时开始计时」), else from the cast —, then it fires.
  */
-function castNow(b, e, a) {
+function castNow(b, e, a, ownTurn = false) {
   a.left = Math.max(TICK, a.cd + (a.clip > 0 ? a.clip : 0));
   a.casts = (a.casts ?? 0) + 1;
   e.skillAnimUntil = b.time + 0.5;
+  // [CUSTOM 2026-12-06] (owner: "opfor: blackcloud shouldn't be able to attack or move while using skill") an attack-class
+  // skill with a clip of its own (`clip`, ENEMY_ATTACK_SKILL_CLIP …) is an ability the enemy casts in its attack state: it
+  // stands for the whole clip, in an attack's turn too (假想敌：黑云's 全弹发射 Skill_2, 2 s) — until then only the own-turn
+  // cast with a known strike stood, the swing's turn walking on as its clip played
+  if (a.atk && a.clip > 0 && !(e.atkStandUntil > b.time + a.clip)) e.atkStandUntil = b.time + a.clip;
+  // [CUSTOM 2026-11-25] (owner: "lucian blood diamond … when he uses them hes supposed to stand still but keeps moving in
+  // ours") an attack-class skill cast in its own turn (no swing before it: 卢西恩 / 不祥幻影's aoe past their blocker) with
+  // its clip's strike known (`hitAt`, s: the clip's OnAttack — data/assets.json spine hits): the clip plays from its start,
+  // the enemy stands for the whole clip (the game's ability state: an enemy casting it does not walk), and the effect —
+  // and the cast the client winds the clip up to — comes on the strike; nothing if it is stunned, silenced (a skill that
+  // can be), knocked off balance or gone by then. A swing's turn (the attack's damage frame) keeps its effect at once.
+  if (ownTurn && a.hitAt > 0) {
+    const clip = a.clip > 0 ? a.clip : a.hitAt;
+    if (!(e.atkStandUntil > b.time + clip)) e.atkStandUntil = b.time + clip;
+    b.after(a.hitAt, () => {
+      if (!canCast(e, a.sil, b)) return;
+      if (a.sk) castSlot(b, e, a.sk, a.atk && !a.state ? (a.clip > 0 ? a.clip : 0) : null);
+      safe(b, e, () => a.fire(b, e, a));
+    }, { owner: e });
+    return;
+  }
   // display only: the skill slot it uses (render/app.js 'cast'); an attack-class one with its clip (DESIGN §35.57)
-  if (a.sk) castSlot(b, e, a.sk, a.atk ? (a.clip > 0 ? a.clip : 0) : null);
+  // (a skill shown as the model's skill state — helpers.js ENEMY_SKILL_STATE — swings no attack clip: no turn clip)
+  if (a.sk) castSlot(b, e, a.sk, a.atk && !a.state ? (a.clip > 0 ? a.clip : 0) : null);
   safe(b, e, () => a.fire(b, e, a));
 }
 
@@ -366,21 +388,21 @@ export const KITS = Object.freeze({
 /** Keys deliberately left to their data stats (reason). */
 export const STATS_ONLY = Object.freeze({
   enemy_1000_gopro_2: 'plain melee', enemy_1001_bigbo: 'plain leader (bounty)', enemy_1005_yokai: 'FLY, no attack (engine)',
-  enemy_1005_yokai_2: 'FLY ranged (engine)', enemy_1005_yokai_3: 'FLY ranged (engine)', enemy_1006_shield: 'heavy defender',
+  enemy_1006_shield: 'heavy defender',
   enemy_1006_shield_2: 'heavy defender', enemy_1006_shield_3: 'heavy defender', enemy_1007_slime: 'plain',
   enemy_1010_demon: 'plain', enemy_1010_demon_2: 'plain', enemy_1041_lazerd: 'FLY arts (engine)', enemy_1041_lazerd_2: 'FLY arts (engine)',
   enemy_1043_zomsbr: 'regen is data (hpRecoveryPerSec 80)', enemy_1061_zomshd: 'regen is data (hpRecoveryPerSec 200)',
   enemy_1046_agent: 'plain', enemy_1071_dftman: 'plain', enemy_1092_mdgint: 'plain (bounty)',
   enemy_1251_lysyta: 'R-series armour interaction absent', enemy_1251_lysyta_2: 'same',
   enemy_1252_lysytb_2: 'same', enemy_1254_lypa_2: 'no listed ability', enemy_1325_cbgpro: 'plain', enemy_1325_cbgpro_2: 'plain',
-  enemy_1381_winman: 'plain', enemy_1381_winman_2: 'plain', enemy_1387_winshd: '封冻/供暖器 zones absent', enemy_1415_mmkabi_2: 'chains absent',
+  enemy_1381_winman: 'plain', enemy_1381_winman_2: 'plain', enemy_1415_mmkabi_2: 'chains absent',
   enemy_1433_dsbasi: 'plain', enemy_1433_dsbasi_2: 'plain', enemy_1438_dspred: '赘生甲壳 absent',
   enemy_2002_bearmi: 'plain', enemy_2002_bearmi_2: 'plain',
   enemy_9012_acloon: '炎佑 is a bond summon (bonds.js)', enemy_10040_cnvbln: '狂欢时刻 absent', enemy_10043_sailor: 'bridges/cannons absent',
   enemy_10073_mpcar: 'plain', enemy_10124_uashld_2: 'taunt is data; 矿工游击队 absent',
 });
 
-// 圣杯 damage sharing: ground enemies near a living chalice pass `share` of the damage they take to it.
+// 圣杯 damage sharing: ground enemies near a living chalice keep `share` (5 %) of the damage they take; the rest goes to it.
 function chaliceShare(b, c) {
   const st = stOf(b);
   if (!(st.chalices > 0)) return;
@@ -390,10 +412,13 @@ function chaliceShare(b, c) {
     if (!o.alive || o === t || o.defId !== 'enemy_1430_lrrook' || !o.mem.ab) continue;
     const a = o.mem.ab.list[0];
     if (!a || !(a.share > 0) || hypot(o.x - t.x, o.y - t.y) > a.r) continue;
-    const part = c.dmg.amount * a.share;
+    // enemy_lrrook[dmgCore] (ON_TAKE_DAMAGE on the ground enemy): DamageScale × damage_scale (0.05) — the enemy keeps 5 % —
+    // and the cut (|delta|) goes to the chalice as FixedValueDamage PURE (arknights.wiki.gg: "absorbs 95%"). Until r274 the
+    // chalice took only the 5 %, in the hit's own type
+    const part = c.dmg.amount * (1 - a.share);
     c.dmg.amount -= part;
     // a 无来源 burst's share stays 无来源, credited like the burst (attack/element.js)
-    b.dealDamage(c.dmg.sourceless ? c.credit : c.source, o, { amount: part, type: c.dmg.type, canDodge: false, sourceless: c.dmg.sourceless, tags: [...(c.dmg.tags || []), 'chalice'] });
+    b.dealDamage(c.dmg.sourceless ? c.credit : c.source, o, { amount: part, type: 'true', canDodge: false, sourceless: c.dmg.sourceless, tags: [...(c.dmg.tags || []), 'chalice'] });
     break;
   }
 }

@@ -4,6 +4,10 @@
 import { RING1, alliesInGridOf, num, talentBb, up } from '../shared/tier1.js';
 import { gridOf, kitSkills } from '../shared/version.js';
 
+// [CUSTOM 2026-11-26] the 迷彩 both skills give (zebra_s_1[camouflage] / zebra_s_2[camouflage]) wears overrideEffectKey
+// zebra_buff_01 (buff_template_holder.ab; battle/prefabs/effects/zebra.ab) — snapshot.js stealthFxView
+const ZEBRA_CAMOU_FX = 'zebra_buff_01';
+
 const S1 = 'skchr_zebra_1';
 const S2 = 'skchr_zebra_2';
 
@@ -21,7 +25,7 @@ function zebra(_bb, chess, def) {
           const t = cand[0];
           if (!t) return;
           const dur = rec?.duration > 0 ? rec.duration : 4;
-          battle.addBuff(t, { key, duration: dur, flags: { camou: true }, mods: { hpRegen: num(sbb.hp_recovery_per_sec) }, source: unit });
+          battle.addBuff(t, { key, duration: dur, flags: { camou: true }, mods: { hpRegen: num(sbb.hp_recovery_per_sec) }, source: unit, data: { stealthFx: ZEBRA_CAMOU_FX } });
         },
       },
     };
@@ -33,7 +37,7 @@ function zebra(_bb, chess, def) {
         onStart({ battle, unit, skill: sk }) {
           const allies = alliesInGridOf(battle, unit, g);
           if (!allies.includes(unit)) allies.unshift(unit);
-          for (const a of allies) battle.addBuff(a, { key: `zebra:camou2:${unit.id}`, duration: sk.timeLeft, flags: { camou: true }, source: unit });
+          for (const a of allies) battle.addBuff(a, { key: `zebra:camou2:${unit.id}`, duration: sk.timeLeft, flags: { camou: true }, source: unit, data: { stealthFx: ZEBRA_CAMOU_FX } });
         },
       };
     }

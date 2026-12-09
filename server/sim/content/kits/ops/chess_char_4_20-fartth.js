@@ -35,7 +35,9 @@ export default withDefaults({
         skchr_fartth_2: () => ({
           kind: 'duration',
           mods: { aspd: num(bb.attack_speed), taunt },
-          onStart({ battle, unit }) { battle.fx('link', { x: unit.x, y: unit.y, id: unit.id }); },
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S2 effect stands for the generic link: her
+          // skill buff fartth_s_2[switchmode] → fartth_skill_02_buff (bindings skchr_fartth_2, played by ofx skill())
+          onStart({ battle, unit }) { battle.fx('link', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
           onTick({ battle, unit }) {
             const keys = [];
             for (const e of battle.enemies) if (e.alive && !e.hidden && e.blockedBy && e.blockedBy.side === 'ally' && e.blockedBy.alive) keys.push(tileKey(e));

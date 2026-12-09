@@ -66,6 +66,11 @@ export const COLORS = Object.freeze({
   sp: 0x6fd3ff,
   spReady: 0xffe066,
   spActive: 0xffb347,
+  // [CUSTOM] (owner's report 2026-11-19) 过载's second gauge [ASSUMED tone: the official red, not measured]
+  spOverload: 0xff4a3d,
+  // [CUSTOM 2026-11-27] (owner: "charged is its own definition") 蓄力's second SP layer (the SP past the cost, to 2×; render/
+  // units.js) [ASSUMED tone: an orange over the ready yellow, not measured from the client]
+  spCharged: 0xff8a1f,
   // the ammo bar's yellow cells (b.snap `ammo`) and 伺夜's 狼影 pips (b.snap `wolves`)
   ammo: 0xffd04a,
   wolf: 0xe8f0ff,
@@ -77,6 +82,10 @@ export const COLORS = Object.freeze({
 
 /** Chess tier accents (theme.css --tier-1…6) and rarity-ish frames for enemies. */
 export const TIER_COLORS = Object.freeze([0x9aa5a0, 0x9aa5a0, 0x7fd37a, 0x52b6ff, 0xb98cff, 0xffc600, 0xff6b3d]);
+/** [CUSTOM 2026-12-01] (owner: "For elite equipment, put back the border, make the border the same style as any normal
+ *  equipment, but make it a different color from the others, to identify as \"elite\"") an elite (进阶) item's plate border:
+ *  magenta, a hue no tier (TIER_COLORS) nor a plain equipped pip (mint) uses — the old gold was tier 5's own. */
+export const ELITE_ITEM_COLOR = 0xff4fd8;
 export const ENEMY_FRAME = Object.freeze({ normal: 0xc84a3c, elite: 0xff7a33, boss: 0xff2d55 });
 
 /**
@@ -159,14 +168,17 @@ export const PROJ = Object.freeze({
   // 暴鸰's bomb (sim content/enemies/fly.js kitBombd; official projectile_bombd, speed 5): dropped from the drone, it falls
   // onto its target with a low arc and bursts where the sim's 'explode' blast goes off
   droneBomb: { look: 'shell', speed: 5, once: true, tint: 0xffe2c8, glow: 0xff5a3a, len: 0.6, width: 0.3, head: 0.5, trail: 0xff7a4a, arc: 0.35, smoke: 0x2e2824, hit: 'boom' },
+  // [CUSTOM 2026-11-24] 灰毫's cannon shell (sim PROJECTILE_SPEEDS.shell; official projectile_chr_ashlok speed 5, raise 1):
+  // the generic stand-in when the official effects are off
+  shell: { look: 'shell', speed: 5, tint: 0xfff0d8, glow: 0xff9a4a, len: 0.7, width: 0.28, head: 0.52, trail: 0xffb06a, arc: 1, smoke: 0x2e2824, muzzle: 0xffb35c, hit: 'boom' },
 });
 
 /** Status keys (b.ev 'status' + UF flags) → icon atlas key (render/textures.js) and colour. */
 export const STATUS_ICON = Object.freeze({
-  stun: 'stun', freeze: 'freeze', cold: 'cold', stealth: 'stealth', shield: 'shield', fragile: 'fragile',
+  stun: 'stun', freeze: 'freeze', cold: 'cold', stealth: 'stealth', fragile: 'fragile',
   artsFragile: 'fragile', physFragile: 'fragile', elemFragile: 'fragile', sleep: 'sleep', invulnerable: 'invuln',
-  silence: 'silence', slow: 'slow', sluggish: 'slow', bind: 'bind', groundbind: 'bind', fear: 'fear', tremble: 'fear', weaken: 'weaken',
-  levitate: 'levitate', taunt: 'taunt', defDown: 'weaken', resDown: 'weaken', aspdDown: 'slow', disarm: 'silence',
+  silence: 'silence', slow: 'slow', sluggish: 'slow', bind: 'bind', groundbind: 'bind', weaken: 'weaken',
+  levitate: 'levitate', defDown: 'weaken', resDown: 'weaken', aspdDown: 'slow', disarm: 'silence',
   burn: 'burn', burnBurst: 'burn', neural: 'neural', neuralBurst: 'neural', necrosis: 'necrosis', apoptosis: 'necrosis',
   // a 傀儡师 fighting as its <替身> (sim professions.js buff 'trait:substitute', the 20 s form)
   substitute: 'doll',
@@ -176,12 +188,27 @@ export const STATUS_ICON = Object.freeze({
   refraction: 'refraction',
 });
 
+// [CUSTOM] (owner's request 2026-11-11 "the fear status should have an effect … remove the stand-in after") 恐惧 has no
+// icon of ours: the game's own common_buff_fear (render/ofx STATUS_FX) marks a feared unit
+/** Status names of a 护盾 (an HP shield): no icon — the HP bar shows it. */
+const NO_ICON = /shield|barrier/i;
+// [CUSTOM] (owner's request 2026-11-20 "remove the taunt triangle") 嘲讽 has no icon of ours: the game has no taunt icon —
+// the protected unit wears its source's own effect (刺玫 S2: vendla_skill_02_buff_01, played by the kit's 'ofx' fx)
+// [CUSTOM] (owner's request 2026-11-15 "remove our stand-in icon") statuses the game marks with its own effect only
+// (render/ofx STATUS_FX): 流星's DEF shred — buff_defdown; 寒霜's ASPD-down aura on operators — its talent buff
+// frostd_t_attack_speed_down's firstar_skill_01_buff (render/ofx talent, the 'tfx' with its source)
+// [CUSTOM 2026-11-22] (owner: "… remove the stand in") “庞贝”'s 灼烧 (ab:burnDot): the game's buff_burn on the unit
+// (ofx STATUS_FX), no flame icon of ours
+// [CUSTOM 2026-12-06] (owner: "check if expose has a red mark animation for the exposed operator, remove ours and use
+// theirs") 暴露 (ab:exposed): the game's buff_weak[limit] over the operator (ofx STATUS_FX), no 易伤 icon of ours
+const NO_ICON_KEYS = new Set(['skill:shotst_shred', 'ab:frost', 'ab:burnDot', 'ab:exposed']);
+
 /** Keyword fallbacks for namespaced / content status keys ('ab:frost', 'reed2:scorch', 'skill:shotst_shred' …). */
 const STATUS_GUESS = [
   [/frost|chill|cold/i, 'cold'], [/freez/i, 'freeze'], [/scorch|burn|ignit|flame/i, 'burn'], [/stun|daze/i, 'stun'],
-  [/sleep|slumber/i, 'sleep'], [/silenc/i, 'silence'], [/slow|slugg|bind|root|snare/i, 'slow'], [/fear|trembl/i, 'fear'],
-  [/fragil|shred|expos|wanted|vulner|mark/i, 'fragile'], [/weak|down$/i, 'weaken'], [/shield|resist|guard|ward|barrier/i, 'shield'],
-  [/invul|immun/i, 'invuln'], [/stealth|camou|invis/i, 'stealth'], [/levit|float/i, 'levitate'], [/taunt/i, 'taunt'],
+  [/sleep|slumber/i, 'sleep'], [/silenc/i, 'silence'], [/slow|slugg|bind|root|snare/i, 'slow'],
+  [/fragil|shred|expos|wanted|vulner|mark/i, 'fragile'], [/weak|down$/i, 'weaken'], [/resist|guard|ward/i, 'shield'],
+  [/invul|immun/i, 'invuln'], [/stealth|camou|invis/i, 'stealth'], [/levit|float/i, 'levitate'],
   [/neural/i, 'neural'], [/necro|apopt|erosion/i, 'necrosis'],
 ];
 
@@ -200,8 +227,11 @@ export function statusIconSuppressed(key, statuses) {
 /** Icon key (textures STATUS_KEYS) for a b.ev status key or flag name; null when it has no icon. */
 export function statusIconKey(key) {
   if (typeof key !== 'string' || !key) return null;
+  if (NO_ICON_KEYS.has(key)) return null;
   if (STATUS_ICON[key]) return STATUS_ICON[key];
   const tail = key.includes(':') ? key.slice(key.lastIndexOf(':') + 1) : key;
+  // [CUSTOM] (owner's request 2026-11-06, as the game) a 护盾 shows in the HP bar (units.js _updateHud), not as an icon
+  if (NO_ICON.test(tail)) return null;
   if (STATUS_ICON[tail]) return STATUS_ICON[tail];
   for (const [re, icon] of STATUS_GUESS) if (re.test(tail)) return icon;
   return null;
@@ -216,3 +246,11 @@ export const UNIT = Object.freeze({
   barWidth: 0.64,
   bossBarWidth: 2.2,
 });
+/**
+ * How much larger our operators are drawn than the game's over the same tile: the game draws a skeleton at 0.01 (Spine)
+ * × 0.27 (the standard battle prefab) = 1 / 370 of a world unit per skeleton unit, ours at UNIT.modelScale (1 / 320) —
+ * 370 / 320 ≈ 1.156 (the factor ofx/battle.js BONE_FX_SCALE grows model-held effects by). [CUSTOM 2026-11-25] (owner:
+ * "didn't you already find by how much bigger our operator draws compared to the game … also scale the element damage
+ * circle") the HUD marks drawn in the game's own HUD units grow by it too: the charge badge and the EP ring (units.js).
+ */
+export const MODEL_VS_GAME = UNIT.modelScale / (0.01 * 0.27);

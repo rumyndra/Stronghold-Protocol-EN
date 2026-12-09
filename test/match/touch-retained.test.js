@@ -18,7 +18,8 @@ function field(h, elites = 0) {
   opts.players[0].units = ['chess_char_1_01_b', 'chess_char_1_02_b'].slice(0, elites)
     .map((chessId, i) => ({ uid: 100 + i, kind: 'chess', chessId, row: 10 + i, col: 4 }));
   const b = new Battle({ ...opts, data: getDefaultSource(), spawns: [], timeLimit: 300, autoFinish: false });
-  b.start(); assert.equal(b.errorCount, 0); return b;
+  b.start(); while (b.initialDeploying) b.step();   // ([CUSTOM] the battle-start deployment: one unit per 0.2 s)
+  assert.equal(b.errorCount, 0); return b;
 }
 
 for (const reason of ['eliminated', 'quit']) for (const elites of [0, 2]) {

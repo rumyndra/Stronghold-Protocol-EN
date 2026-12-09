@@ -6,7 +6,8 @@ import { num, defOf, talentBb, traitBb, altSkills, gridKeys, fx, copyGrid, enemi
 export default {
   // ---- 3_08 薄绿 · 阵法术师 — S2 聚能涡旋: each attack strikes every enemy on her range (the trait's 群体法术伤害) and
   //      pushes each one towards her, end-of-skill burst on
-  //      every enemy in range; 地质学者: DEF aura (skill off) / less likely targeted (skill on);
+  //      every enemy in range, which drags each of them too; 地质学者: DEF aura on the allies around her, not herself
+  //      (skill off) / less likely targeted (skill on);
   //      精锐 module PLX-X: keeps part of the guard (DEF/RES) while the skill runs
   //      S1 风语: wider range (skill grid), attacks every enemy on it at attack@atk_scale. Auto-cast: the official
   //      rule is the 阵法术师 row SEARCH (PRTS 卫戍协议/帮助 "不受基础策略影响，在初始攻击范围内存在敌人时释放技能"; it covers
@@ -22,6 +23,7 @@ export default {
     const tGrid = copyGrid(d.talents?.[0]?.rangeGrid) ?? [[1, 0], [0, -1], [0, 0], [0, 1], [-1, 0]];
     const pullForce = num(bb['attack@force'], num(bb.force, 0));
     const endScale = num(bb.atk_scale, 0);
+    const burstForce = num(bb.force, 0);
     const keepDef = num(tb['soil_e_002[buff].def'], 0), keepRes = num(tb['soil_e_002[buff].magic_resistance'], 0);
     // every skill: PLX-X keeps part of the guard, 地质学者 taunt −1 while it runs, DEF aura only while it does not
     const guardOn = ({ battle, unit }) => {
@@ -64,15 +66,30 @@ export default {
         onEnd(ctx) {
           const { battle, unit, reason } = ctx;
           if (reason !== 'death' && unit.alive && endScale > 0) {
-            for (const e of enemiesOn(battle, unit, unit.rangeKeys)) battle.dealDamage(unit, e, { amount: unit.s.atk * endScale, type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
-            fx(battle, 'aoe', unit, { radius: 2, dmgType: 'arts', skill: 'mint_2' });
+            // [CUSTOM 2026-12-07] (owner: "Audit operator mint fully") the game's FinalAttack (skills.ab skchr_mint_2,
+            // fired by mint_s_2's ON_SKILL_FINISH) strikes every enemy on her range AND gives each the same
+            // mint_s_2[pull] its attacks do (its _activeBuffs: DragTowardSource) — the drag reads the plain `force` key,
+            // which the skill does not have (only attack@force): the game's default 0, 小力
+            // Its effects are the game's own, placed here (sim fx 'ofx'): its cast mint_skill_02_range_02 at her and its
+            // hit mint_skill_01_hit on each enemy it strikes (the burst's damage carries no ability hit of its own —
+            // 'noHitFx': by then the client has left her S2 mode, whose attack hit it would look for); the client no
+            // longer plays that cast at the activation (render/ofx/battle.js SKILL_FINISH_ABILITIES)
+            fx(battle, 'ofx', unit, { name: 'mint_skill_02_range_02' });
+            for (const e of enemiesOn(battle, unit, unit.rangeKeys)) {
+              fx(battle, 'ofx', e, { src: unit.id, on: e.id, name: 'mint_skill_01_hit', mount: 'hit' });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * endScale, type: 'arts', isSkill: true, tags: ['skill', 'burst', 'noHitFx'] });
+              if (e.alive && e.side === 'enemy' && battle.push(e, burstForce, { from: unit, inward: true }) > 0) fx(battle, 'pull', e, { src: unit.id });
+            }
           }
           guardOff(ctx);
         },
       },
       talents: [{ install(battle, unit) {
         unit.mem.mintAura = aura(battle, unit, {
-          key: 'talent:mint_geo', side: 'ally', tiles: () => gridKeys(tGrid, unit), active: () => !unit.skill?.active, mods: { defPct: num(t0.def) },
+          // ([CUSTOM 2026-12-07] (owner: "Audit operator mint fully") not on herself: the game's aura —
+          // Modes/Default/Talent/1 in her charpack, mint_t_1[ally] — is set to _selfOption EXCLUDE)
+          key: 'talent:mint_geo', side: 'ally', tiles: () => gridKeys(tGrid, unit), filter: (x) => x !== unit,
+          active: () => !unit.skill?.active, mods: { defPct: num(t0.def) },
         });
       } }],
     };

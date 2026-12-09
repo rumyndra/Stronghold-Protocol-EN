@@ -36,10 +36,11 @@
 //   freeze immunity, no normal attack. Ground only (不可对空): no flyer, no levitated enemy is slashed. The skill cannot be
 //   opened while its range holds no ground enemy at all [ASSUMED: PRTS 艾丽妮 S3's 备注 "技能范围内仅存在飞行单位时，该技能
 //   也可开启" marks the opposite as the rule for a skill that strikes ground enemies only; the strategy's SKILL_RANGE still
-//   counts unselectable ones, "无视其不可选中", so a stealthed ground enemy alone opens it and it ends with nobody to cut].
+//   counts unselectable ones, "无视其不可选中"; [CUSTOM 2026-11-23] (owner) not an unseen 隐匿 one (skills.js SKILL_RANGE),
+//   so neither the strategy nor this guard opens it on a stealthed ground enemy].
 
 import { num, talentBb, traitBb, moduleOn, skillRec, statBuff, giveSp, onHitBy } from '../shared/tier1.js';
-import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
+import { absoluteRangeKeys, sortEnemyTargets, enemyStealthed } from '../../../targeting.js';
 
 const S1 = 'skchr_chen_1';
 const S2 = 'skchr_chen_2';
@@ -71,7 +72,7 @@ function guardActivation(battle, unit, grid) {
   const sk = unit.skill;
   if (!sk || Object.prototype.hasOwnProperty.call(sk, 'activate')) return;
   const activate = sk.activate;
-  const ok = () => battle.unitsInGrid(unit, grid, { side: 'enemy' }).some((e) => !e.isFlying);
+  const ok = () => battle.unitsInGrid(unit, grid, { side: 'enemy' }).some((e) => !e.isFlying && !enemyStealthed(e));
   Object.defineProperty(sk, 'activate', {
     configurable: true, writable: true, enumerable: false,
     value(reason, opts) { return ok() ? activate.call(this, reason, opts) : false; },
@@ -154,7 +155,10 @@ export default {
               const e = slashTarget(battle, unit, m);
               if (!e) { skill.end('noTarget'); return; }
               m.n++;
-              battle.fx('slash', { x: e.x, y: e.y, id: unit.id, n: 1, skill: 'chen:shadowless' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing generic on the enemy (`nofx`): its 'dmg' below
+              // names her, and her S3 ability's own hit (bindings skchr_chen_3 hitGroups chen_skill_03_hit_01…10) plays on
+              // it (render/ofx/battle.js damage)
+              battle.fx('slash', { x: e.x, y: e.y, id: unit.id, n: 1, skill: 'chen:shadowless', nofx: true });
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(b3.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill', 'slash'] });
               if (m.n === times3 && e.alive && num(b3.stun) > 0) battle.applyStatus(e, 'stun', { duration: num(b3.stun), source: unit });
               if (!unit.alive || !skill.active) return;

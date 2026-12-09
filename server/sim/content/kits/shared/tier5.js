@@ -120,9 +120,9 @@ function leaderOf(battle, unit) {
 }
 
 /** Elemental HP damage (元素伤害): engine type 'elemental' (× elementalTakenMul in the pipeline, never trueTakenMul). */
-function elementHit(battle, src, tgt, amount, tag, element = null) {
+function elementHit(battle, src, tgt, amount, tag, element = null, extra = null) {
   if (!tgt || !tgt.alive || !(amount > 0)) return 0;
-  return battle.dealDamage(src, tgt, { amount, type: 'elemental', element, canDodge: false, tags: ['element', tag] });
+  return battle.dealDamage(src, tgt, { amount, type: 'elemental', element, canDodge: false, tags: ['element', tag], ...extra });
 }
 
 /** Periodic check while the unit is on the field. */

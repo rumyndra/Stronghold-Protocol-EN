@@ -49,6 +49,12 @@ import {
 import { mitigate, hasHp, periodicDamage, isHpLoss, damageAttackType } from '../../attack.js';
 import { hypot } from '../../detmath.js';
 
+/** [CUSTOM 2026-11-26] Names the official effect a status buff's 隐匿 / 迷彩 wears (snapshot.js stealthFxView). */
+function tagStealthFx(u, key, name) {
+  const b = u.findBuff(key);
+  if (b) b.data = { ...(b.data || {}), stealthFx: name };
+}
+
 // =====================================================================================================================
 // data helpers
 
@@ -137,12 +143,19 @@ function hammerInfo(key) {
 // =====================================================================================================================
 // membership / carrying
 
-/** "若携带者为【X】盟约干员": own bonds (incl. 变形同构体 grants), or 调和 while the core bond X is active. */
-export function memberOf(battle, u, bondId) {
+/**
+ * "若携带者为【X】盟约干员": own bonds (incl. 变形同构体 grants), or 调和 while the core bond X is active. `mani: false`:
+ * own bonds only — the item's buff template filters with `AutoChessFilterCharacterBondIds._considerManiShip` false
+ * (owner's question 2026-11-24, the client's buff templates: 铳骑之威 076, 天师古鼎 077, 海沟实验体 078, 蒸汽之心 079 and
+ * the 维式重锤 042–045, 黄沙罗盘 103 — its +addition_sp recipients too: AutochessCreateBuffToSpecifiedChar `_filterByBondIds`
+ * reads GetCharBondIds only —, the act1 耶拉冈德之泪 102; true for the act2 102 / 119 / 122 abilities)
+ */
+export function memberOf(battle, u, bondId, { mani = true } = {}) {
   if (!isOp(u) || !bondId) return false;
   if (unitBonds(u).includes(bondId)) return true;
-  return isMember(battle, u, bondId) && bondActive(battle, u.ownerId, bondId);
+  return mani && isMember(battle, u, bondId) && bondActive(battle, u.ownerId, bondId);
 }
+const OWN = Object.freeze({ mani: false });
 
 function runtime(battle) {
   return battleStore(battle, 'items:rt', () => {
@@ -292,7 +305,7 @@ export function holdsUndying(battle, u) {
 /** Effective multiplier of a hammer type on `u` and its params (null when the type does not apply). */
 function hammerMul(battle, rt, u, hs, type) {
   const own = hs.own[type];
-  const steam = hs.steam > 0 && memberOf(battle, u, 'victoriaShip') && fieldHammers(battle, rt, u.ownerId).has(type) ? 1 : 0;
+  const steam = hs.steam > 0 && memberOf(battle, u, 'victoriaShip', OWN) && fieldHammers(battle, rt, u.ownerId).has(type) ? 1 : 0;
   return own + steam;
 }
 const hammerParams = (hs, type) => hs.params[type] ?? hs.steamP ?? null;
@@ -560,7 +573,8 @@ const BY_EFFECT = {
   eff_acarm055(battle, u, rec, S) {
     const old = bp(rec, 'act1autochess_equip_acarm055_global_buff');
     if (old) {
-      S.on('deploy', (c) => { if (c.unit === u) battle.applyStatus(u, 'camou', { duration: num(old.camouflage_duration), source: u }); });
+      // [CUSTOM 2026-11-26] its 迷彩, acarm055[invisible], wears common_buff_micai_01 (act1autochess_acarm055_buff)
+      S.on('deploy', (c) => { if (c.unit === u && battle.applyStatus(u, 'camou', { duration: num(old.camouflage_duration), source: u })) tagStealthFx(u, 'camou', 'common_buff_micai_01'); });
       return;
     }
     const p = bp(rec, 'act2autochess_equip_acarm055_global_buff');
@@ -570,7 +584,8 @@ const BY_EFFECT = {
     S.on('damaged', (c) => {
       if (used || c.target !== u || !(c.amount > 0) || !u.alive || isHpLoss(c.dmg)) return;
       used = true;
-      battle.applyStatus(u, 'stealth', { duration: d, source: u });
+      // [CUSTOM 2026-11-26] its 隐匿, act2autochess_equip_acarm055_global_buff[invisible], wears common_invisible
+      if (battle.applyStatus(u, 'stealth', { duration: d, source: u })) tagStealthFx(u, 'stealth', 'common_invisible');
       fxOn(battle, 'camouflage', u, 'item:chess_item_4_04_e', rec.id, { duration: d });
     });
   },
@@ -620,6 +635,9 @@ const BY_EFFECT = {
       n++;
       c.skill.addAmmo(Math.max(1, Math.ceil(num(p.ammo_percent) * c.skill.ammo - 1e-9)));
       fxOn(battle, 'buff', u, 'item:chess_item_4_08_e', rec.id);
+      // [CUSTOM] (alliance audit 2026-11-18) the refill's official effect (act1autochess_acarm057_buff: CreateEffect
+      // bond_laterano_reload_01 on its carrier after AmmoSkillCountModifier, battle/prefabs/effects/bond.ab)
+      battle.fx('ofx', { x: u.x, y: u.y, id: u.id, on: u.id, name: 'bond_laterano_reload_01' });
     });
   },
   // 浓缩嗅盐 (chess_item_4_10_e): while HP ratio > hp_ratio, immune to 晕眩/冻结 … special states
@@ -702,7 +720,7 @@ const BY_EFFECT = {
     if (!p) return;
     const partner = partnerOf(p);
     S.on('attack', (c) => {
-      if (c.attacker !== u || !c.targets.some((t) => t && t.side === 'enemy') || !memberOf(battle, u, 'lateranoShip')) return;
+      if (c.attacker !== u || !c.targets.some((t) => t && t.side === 'enemy') || !memberOf(battle, u, 'lateranoShip', OWN)) return;
       if (!chance(battle, num(p.prob))) return;
       const cands = battle.enemiesInKeys(u.rangeKeys, u, u.profile);
       const t = battle.rng.pick(cands);
@@ -715,7 +733,7 @@ const BY_EFFECT = {
   // 天师古鼎 (chess_item_6_03_e, 炎): ASPD +attack_speed × min(operators gained this round, max_cnt) for the battle
   eff_acarm077(battle, u, rec, S) {
     const p = bp(rec, 'act1autochess_equip_acarm077_global_buff');
-    if (!p || !memberOf(battle, u, 'yanShip')) return;
+    if (!p || !memberOf(battle, u, 'yanShip', OWN)) return;
     const k = Math.min(Math.floor(num(p.max_cnt, 3)), Math.max(0, Math.floor(num(contentInfo(battle, u.ownerId).roundStats?.gainedChess))));
     if (k > 0) S.stat('yan', { aspd: num(p.attack_speed) * k });
   },
@@ -729,7 +747,7 @@ const BY_EFFECT = {
     S.on('damaged', (c) => {
       const src = c.source;
       if (c.target !== u || !src || src.side !== 'enemy' || !src.alive || battle.time < ready || isProc(c.dmg)) return;
-      if (!u.alive || !memberOf(battle, u, 'egirShip')) return;
+      if (!u.alive || !memberOf(battle, u, 'egirShip', OWN)) return;
       ready = battle.time + cd;
       const hits = partner && carries(battle, u, partner) ? 2 : 1;
       for (let i = 0; i < hits && src.alive; i++) battle.dealDamage(u, src, { amount: u.s.atk * sc, type: 'arts', tags: procTags('trench') });
@@ -750,7 +768,7 @@ const BY_EFFECT = {
     if (old) {
       const partner = partnerOf(old);
       S.on('kill', ({ killer, victim }) => {
-        if (killer !== u || victim?.side !== 'enemy' || !memberOf(battle, u, 'kjeragShip')) return;
+        if (killer !== u || victim?.side !== 'enemy' || !memberOf(battle, u, 'kjeragShip', OWN)) return;
         const count = partner && carries(battle, u, partner) ? 2 : 1;
         for (const e of battle.enemies) {
           if (!e.alive || !bodyInRadius(e, victim.x, victim.y, num(old.range_radius))) continue;
@@ -783,16 +801,21 @@ const BY_EFFECT = {
     }
     let firstDone = false;
     S.on('skillEnd', (c) => {
-      if (c.unit !== u || firstDone || c.reason === 'death' || !memberOf(battle, u, 'sargonShip')) return;
+      if (c.unit !== u || firstDone || c.reason === 'death' || !memberOf(battle, u, 'sargonShip', OWN)) return;
       firstDone = true;
-      if (u.skill && u.alive) u.skill.gainSp(num(p.sp), 'item', false, { ignoreLock: true });
+      if (u.skill && u.alive) {
+        u.skill.gainSp(num(p.sp), 'item', false, { ignoreLock: true });
+        // [CUSTOM] (alliance audit 2026-11-18) the restore's official effect (act1autochess_acarm103_buff: CreateEffect
+        // bond_charge_battle_01 on its carrier after the first-skill-end ModifySp, battle/prefabs/effects/bond.ab)
+        battle.fx('ofx', { x: u.x, y: u.y, id: u.id, on: u.id, name: 'bond_charge_battle_01' });
+      }
     });
     S.on('skillStart', (c) => {
-      if (c.unit !== u || !partner || !memberOf(battle, u, 'sargonShip') || !carries(battle, u, partner)) return;
+      if (c.unit !== u || !partner || !memberOf(battle, u, 'sargonShip', OWN) || !carries(battle, u, partner)) return;
       const n = num(p.addition_sp);
       if (!(n > 0)) return;
       for (const a of battle.allyUnits) {
-        if (a.kind === 'op' && a.ownerId === u.ownerId && onField(a) && a.skill && memberOf(battle, a, 'sargonShip')) a.skill.gainSp(n, 'item', false, { ignoreLock: true });
+        if (a.kind === 'op' && a.ownerId === u.ownerId && onField(a) && a.skill && memberOf(battle, a, 'sargonShip', OWN)) a.skill.gainSp(n, 'item', false, { ignoreLock: true });
       }
     });
   },

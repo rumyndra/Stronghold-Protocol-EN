@@ -171,13 +171,15 @@ test('2_05 哈洛德 S1 治疗强化·γ型: ATK +atk; the 重症优先 target o
 test('2_06 莎草 S2 临考发挥: locks the highest-max-HP ally as the only main target; ATK +atk, shorter interval, +1 chain jump', () => {
   for (const id of both('chess_char_2_06')) {
     const bb = bbAlt(id);
-    const defs = { chess: { t_big: plain('t_big', { stats: { maxHp: 9000 } }), t_1: plain('t_1'), t_2: plain('t_2'), t_3: plain('t_3') } };
-    const h = run({ defs, units: [U(id, 10, 4, { carryState: READY }), { chessId: 't_big', row: 10, col: 5 }, { chessId: 't_1', row: 9, col: 5 }, { chessId: 't_2', row: 11, col: 5 }, { chessId: 't_3', row: 10, col: 6 }] });
+    // (t_4 at 9,6: the healer herself is no bounce target — [CUSTOM] owner's report 2026-11-07, sim ai.js chainHealNext —
+    // so the extra jump needs a fourth wounded ally within reach of the chain)
+    const defs = { chess: { t_big: plain('t_big', { stats: { maxHp: 9000 } }), t_1: plain('t_1'), t_2: plain('t_2'), t_3: plain('t_3'), t_4: plain('t_4') } };
+    const h = run({ defs, units: [U(id, 10, 4, { carryState: READY }), { chessId: 't_big', row: 10, col: 5 }, { chessId: 't_1', row: 9, col: 5 }, { chessId: 't_2', row: 11, col: 5 }, { chessId: 't_3', row: 10, col: 6 }, { chessId: 't_4', row: 9, col: 6 }] });
     const u = h.unit(id), big = h.unit('t_big');
     usesAlt(u, id);
     const count0 = u.profile.heal.count;
     h.step();
-    for (const k of ['t_1', 't_2', 't_3']) { const a = h.unit(k); a.hp = a.s.maxHp * 0.2; }
+    for (const k of ['t_1', 't_2', 't_3', 't_4']) { const a = h.unit(k); a.hp = a.s.maxHp * 0.2; }
     h.runUntil(() => u.skill.active, 5);
     assert.equal(u.mem.papyrsLock, big, 'locked: highest max HP (at full HP)');
     approx(u.s.atk, u.base.atk * (1 + bb.atk));
@@ -187,7 +189,9 @@ test('2_06 莎草 S2 临考发挥: locks the highest-max-HP ally as the only mai
     const atks = h.hooksOf('attack').filter((c) => c.attacker === u);
     assert.ok(atks.length >= 2);
     for (const c of atks) assert.equal(c.targets[0], big, 'the locked ally is the only main target');
-    const firstHeals = heals(h, u, (c) => Math.abs(c.t - atks[0].t) < 1e-9 && !(c.opts?.tags || []).length);
+    // (her heal rides her projectile: it lands — and jumps — when it reaches the main target)
+    const t1 = heals(h, u, (c) => c.t >= atks[0].t - 1e-9 && !(c.opts?.tags || []).length)[0]?.t;
+    const firstHeals = heals(h, u, (c) => Math.abs(c.t - t1) < 1e-9 && !(c.opts?.tags || []).length);
     assert.equal(firstHeals.length, count0 + bb['attack@chain.extra_value'], 'main target + jumps (one more)');
     // the lock leaves the field ⇒ the skill stops at once; the chain count is restored
     h.b.retreat(big, { reason: 'retreat', permanent: true });
@@ -256,7 +260,7 @@ test('2_08 泡泡 S1 防御力强化·β型: set off by a hit (TAKE_DAMAGE); DEF
     const u = h.unit(id);
     usesAlt(u, id);
     h.runUntil(() => u.skill.active, 3);
-    assert.equal(started(h, u)[0].reason, 'TAKE_DAMAGE');
+    assert.equal(started(h, u)[0].reason, 'DEFAULT');
     approx(u.s.def, u.base.def * (1 + bb.def + (tb.def ?? 0)), 'DEF (+ elite module while blocking)');
     assert.equal(u.s.taunt, 0);
     const t0 = started(h, u)[0].t;
@@ -449,7 +453,7 @@ test('2_17 折桠 S1 绝境抵抗: TAKE_DAMAGE; DEF +def and 抵抗 (control sta
     const u = h.unit(id);
     usesAlt(u, id);
     h.runUntil(() => u.skill.active, 3);
-    assert.equal(started(h, u)[0].reason, 'TAKE_DAMAGE');
+    assert.equal(started(h, u)[0].reason, 'DEFAULT');
     approx(u.s.def, u.base.def * (1 + bb.def));
     approx(h.b.resistOf(u), -bb.one_minus_status_resistance, '抵抗');
     h.b.applyStatus(u, 'stun', { duration: 4, source: h.enemies()[0] });
@@ -466,7 +470,7 @@ test('2_17 折桠 S1 绝境抵抗: TAKE_DAMAGE; DEF +def and 抵抗 (control sta
   }
 });
 
-test('2_18 灰毫 S2 专注轰击: cast with an enemy in range (DEFAULT, the deliberate deviation from the 重装 row — DESIGN §21.29), then blocks nothing, ranged splash bombs only, shorter interval, ATK +atk', () => {
+test('2_18 灰毫 S2 专注轰击: cast with an enemy in range (DEFAULT, the deliberate deviation from the 重装 row — DESIGN §21.29), then blocks nothing, ranged splash bombs only, attack interval ×(1 + base_attack_time), ATK +atk', () => {
   for (const id of both('chess_char_2_18')) {
     const bb = bbAlt(id);
     const enemies = { w: enemyRec({ key: 'w', hp: 1e7, speed: 2, atk: 50, bat: 1 }) };
@@ -489,7 +493,7 @@ test('2_18 灰毫 S2 专注轰击: cast with an enemy in range (DEFAULT, the del
     assert.ok(!h.hooksOf('damaged').some((x) => x.target === u), 'with the walker in range, before anything hit her');
     assert.ok(u.s.flags.noBlock);
     approx(u.s.atk, u.base.atk * (1 + u.findBuff('talent:ashlok').mods.atkPct + bb.atk), 'ATK (+ 炮术研习)');
-    approx(u.s.interval, (u.base.bat + bb.base_attack_time) * 100 / u.s.aspd, 'base attack time shortened');
+    approx(u.s.interval, u.base.bat * (1 + bb.base_attack_time) * 100 / u.s.aspd, 'ashlok_s_2 BAT MULTIPLIER: ×(1 + base_attack_time)');
     const w = h.enemies()[0];
     assert.ok(h.runUntil(() => w.x < 4.5, 8), 'walks past her');
     const w2 = h.enemies()[1];
@@ -516,6 +520,8 @@ test('2_19 锡人 S1 “老科利”: alchemy unit — 8 s of weaken −atk and 
     assert.equal(started(h, u).length, 1);
     const atk0 = u.s.atk;
     const [g, f, g2, far] = h.enemies();
+    // (owner 2026-11-05) the flask is thrown at his Skill clip's event and the unit opens where it lands
+    assert.ok(h.runUntil(() => (u.mem.tinZones ?? 0) > 0, 3), 'the flask landed');
     h.run(0.5);
     approx(g.s.atk, 100 * (1 + bb.atk), 'weakened');
     approx(g2.s.atk, 100 * (1 + bb.atk), 'neighbour inside the unit radius');
@@ -589,6 +595,7 @@ test('modules: removing the elite module changes the trait / talent behaviour th
       const x = h.unit('t_el'), u = h.unit(id);
       x.elem.neural = 900;
       h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 5);
+      h.run(0.2);   // (his heal lands with his projectile: 1 tile at speed 7)
       const r = (900 - x.elem.neural) / u.s.atk;
       done(h);
       return r;
@@ -763,5 +770,60 @@ test('every tier-2 loadout (skill × module, normal & elite) fights 30 s with it
         }
       }
     }
+  }
+});
+
+test('[CUSTOM] 2_16 拉普兰德 (领主): the enemy she blocks gets her melee attack on the wire (atk kind none, swing e[4] 1); one she does not block her ranged one', () => {
+  const id = 'chess_char_2_16_a';
+  const kinds = (pos) => {
+    const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5, carryState: IDLE }], enemies: [{ key: 'e', pos }],
+      flags: { allyWindup: true } });
+    h.run(4);
+    const u = h.unit(id);
+    const atk = h.eventsOf('atk').filter((e) => e[1] === u.id).map((e) => e[3]);
+    const sw = h.eventsOf('swing').filter((e) => e[1] === u.id).map((e) => e[4] ?? 0);
+    done(h);
+    return { atk: [...new Set(atk)], sw: [...new Set(sw)] };
+  };
+  const near = kinds([9, 5]);
+  assert.deepEqual(near.atk, ['none'], 'blocked: melee');
+  assert.ok(near.sw.every((x) => x === 1) && near.sw.length, 'its swings say melee');
+  const far = kinds([9, 7]);
+  assert.deepEqual(far.atk, ['arrow'], 'two tiles off: ranged');
+  const front = kinds([9, 6]);
+  assert.deepEqual(front.atk, ['arrow'], 'in front of her but not blocked (the official footage: a caster standing still): ranged');
+  assert.ok(far.sw.every((x) => x === 0), 'its swings do not');
+});
+
+test('2_03 崖心 (hidden): S1 钩索 — the next attack is arts atk_scale × ATK on the FARTHEST enemy and drags it; S2 束缚链 drags the farthest', () => {
+  for (const id of both('chess_char_2_03')) {
+    const b1 = bbAlt(id);
+    const h = run({
+      defs: { enemies: { near: dummy('near', { def: 0, res: 0 }), far: dummy('far', { def: 0, res: 0 }) }, chess: { [id]: { ...raw(id), garrisonIds: [] } } },
+      units: [U(id, 9, 2, { carryState: READY, moduleId: 'none' })],
+      enemies: [{ key: 'near', pos: [9, 3] }, { key: 'far', pos: [9, 5] }],
+    });
+    const u = h.unit(id);
+    assert.equal(u.skill.id, 'skchr_slchan_1');
+    assert.ok(h.runUntil(() => dealt(h, u, (c) => c.dmg?.isSkill).length > 0, 10), 'skill attack lands');
+    const hit = dealt(h, u, (c) => c.dmg?.isSkill)[0];
+    assert.equal(hit.target.defId, 'enemy_far', 'farthest enemy');
+    assert.equal(hit.dmg.type, 'arts');
+    approx(hit.dmg.amount ?? hit.amount, u.s.atk * b1.atk_scale, `${id} 125%/135% arts`, 0.02);
+    h.run(1.5);
+    assert.ok(h.enemy('enemy_far').x < 5 - 0.5, `dragged toward her (${h.enemy('enemy_far').x})`);
+    done(h);
+  }
+  for (const id of both('chess_char_2_03')) {
+    const h = run({
+      defs: { enemies: { near: dummy('near'), far: dummy('far') }, chess: { [id]: { ...raw(id), garrisonIds: [] } } },
+      units: [{ chessId: id, row: 9, col: 2, carryState: READY, moduleId: 'none' }],
+      enemies: [{ key: 'near', pos: [9, 3] }, { key: 'far', pos: [9, 5] }, { key: 'far', pos: [8, 5] }],
+    });
+    const u = h.unit(id);
+    assert.ok(h.runUntil(() => statuses(h, 'stun', (c) => c.source === u).length > 0, 10));
+    const hitIds = statuses(h, 'stun', (c) => c.source === u).map((c) => c.unit?.defId ?? c.target?.defId);
+    assert.deepEqual(hitIds.sort(), ['enemy_far', 'enemy_far'], `two farthest (${hitIds})`);
+    done(h);
   }
 });

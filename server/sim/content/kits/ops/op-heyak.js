@@ -64,8 +64,15 @@ const WIND_RANGE = 5;
 const WIND_HALF = 0.5;
 /** "旋风在生成后1.77s内，攻击倍率由最低值线性递增至最大值". */
 const WIND_RAMP = 1.77;
-/** How often a flying whirlwind is drawn again (fx 'tornado'). */
-const WIND_FX_EVERY = 0.5;
+/**
+ * How often a flying whirlwind's official effect is moved to its new spot (fx 'ofx' `key`). [CUSTOM] (owner's request
+ * 2026-11-03: no fallbacks) it was 0.5 s for the generic 'tornado' redrawn each time; the official one is one held effect
+ * that moves — 0.1 s steps keep its glide smooth. Drawing only: no sim state depends on it.
+ */
+const WIND_FX_EVERY = 0.1;
+/** The whirlwind's official projectile (S3 mode abilities R1–R3): flight heyak_skill_03_trail_01 (speed 1.0, the
+ *  sim's WIND_SPEED), hit heyak_skill_03_hit_01, reached / replace heyak_skill_03_trail_01_end. */
+const WIND_FLY = 'heyak_skill_03_trail_01', WIND_HIT = 'heyak_skill_03_hit_01', WIND_END = 'heyak_skill_03_trail_01_end';
 /** S3's 3-10 when the data carries no grid. */
 const R310 = Object.freeze([[1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [-1, 0], [-1, 1], [-1, 2], [-1, 3], [-1, 4]]);
 /** A whirlwind hit after she left the field: no 传承终焉, no module trait (PRTS 备注). */
@@ -112,11 +119,18 @@ export default {
         battle.after(delay, () => {
           // a whirlwind not yet out when she left is never released [ASSUMED: "已存在的旋风" only fly on]
           if (!(unit.alive && unit.deployed && unit.deploySeq === seq)) return;
-          const w = { x: x0 + dc, y: y0 + dr, dx: fc, dy: fr, left: WIND_RANGE, age: 0, fxAge: 0, seq };
-          battle.fx('tornado', { x: w.x, y: w.y, id: unit.id, r: WIND_HALF, dur: WIND_FX_EVERY + 0.1 });
+          const w = { x: x0 + dc, y: y0 + dr, dx: fc, dy: fr, left: WIND_RANGE, age: 0, fxAge: 0, seq, key: `heyak:wind:${unit.id}:${battle.time}:${lane}` };
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the whirlwind is projectile_chr_heyak_s3's flight
+          // heyak_skill_03_trail_01, held at its spot (moved below with its key) instead of the generic 'tornado'
+          battle.fx('ofx', { x: w.x, y: w.y, id: unit.id, at: 'spot', name: WIND_FLY, key: w.key, dur: WIND_RANGE / WIND_SPEED + 0.5 });
           if (!windHit(battle, unit, w)) winds.push(w);
         }, { owner: unit });
       }
+    }
+    /** [CUSTOM] (owner's request 2026-11-03: no fallbacks) The whirlwind gone: its flight effect stops, its end plays. */
+    function windEnd(battle, unit, w) {
+      battle.fx('ofx', { x: w.x, y: w.y, id: unit.id, key: w.key, stop: true });
+      battle.fx('ofx', { x: w.x, y: w.y, id: unit.id, at: 'spot', name: WIND_END });
     }
     /** The first enemy the whirlwind touches, struck: 浮空 first (PRTS: before 传承终焉), then the damage. True when it hit. */
     function windHit(battle, unit, w) {
@@ -138,7 +152,11 @@ export default {
           ...(away ? { resIgnoreFlat: -pen, tags: [AWAY_TAG] } : null),
         });
       }
-      battle.fx('tornadoPulse', { x: w.x, y: w.y, id: unit.id, r: WIND_HALF });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the whirlwind strikes: its projectile's hit
+      // heyak_skill_03_hit_01 on the enemy and its end heyak_skill_03_trail_01_end where it stops, instead of the generic
+      // 'tornadoPulse'
+      if (best.alive) battle.fx('ofx', { x: best.x, y: best.y, id: unit.id, on: best.id, name: WIND_HIT });
+      windEnd(battle, unit, w);
       return true;
     }
 
@@ -261,11 +279,13 @@ export default {
               w.y += w.dy * step;
               w.left -= step;
               w.age += dt;
-              if (windHit(battle, unit, w) || w.left <= 1e-9) { winds.splice(i, 1); continue; }
+              if (windHit(battle, unit, w)) { winds.splice(i, 1); continue; }
+              if (w.left <= 1e-9) { windEnd(battle, unit, w); winds.splice(i, 1); continue; }
               w.fxAge += dt;
               if (w.fxAge + 1e-9 >= WIND_FX_EVERY) {
                 w.fxAge = 0;
-                battle.fx('tornado', { x: w.x, y: w.y, id: unit.id, r: WIND_HALF, dur: WIND_FX_EVERY + 0.1 });
+                // [CUSTOM] (owner's request 2026-11-03: no fallbacks) its official flight effect moves along (same key)
+                battle.fx('ofx', { x: w.x, y: w.y, id: unit.id, key: w.key });
               }
             }
           }, { owner: unit });

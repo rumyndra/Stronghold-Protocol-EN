@@ -9,6 +9,7 @@ import {
   instantKind, whileOn, permBuff,
 } from '../shared/tier5.js';
 import { hypot } from '../../../detmath.js';
+import { finalScale } from '../shared/tier1.js';
 
 /** Straight-road length through each tile (max of the horizontal and vertical runs of ground-passable tiles). */
 const ROAD_CACHE = new WeakMap();
@@ -34,6 +35,12 @@ function straightRun(battle, r, c) {
   return m.get(r * COLS + c) ?? 0;
 }
 
+/** The board rect S2's drifting unit is kept in, [c0, c1, r0, r1] (the client's glide clamps to it). */
+const zoneLim = (battle) => { const R = battle.rect; return [R.c0, R.c1, R.r0, R.r1]; };
+
+/** 棘刺's thrown alchemy units fly at 10 tiles/s (projectile_chr_thorn2_s1 / _s2 / _s3: public/assets/ofx/_proj.json mv). */
+export const THORN2_THROW_SPEED = 10;
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 引星棘刺 — S2 解构涌潮 (instant / 2 charges elite): throws an alchemy unit at the target: for 12/15 s ground enemies
@@ -56,6 +63,7 @@ export default {
     const baseDur = num(bb.projectile_delay_time, num(bb.remaining_time, 12));
     const r0 = num(bb.projectile_range, 1.1), grow = num(bb.value), speed = num(bb.projectile_move_speed);
     const healMul = Math.max(0, num(bb.heal_scale, 1));
+    const regenMul = bb.hp_recovery_per_sec != null ? finalScale(bb.hp_recovery_per_sec) : 1;
     const extend = (battle, unit) => (battle.alliesInGrid(unit).some((a) => a !== unit && isOp(a)) ? Math.min(num(t0.projectile_extend), num(t0.projectile_extend_max, Infinity)) : 0);
     // S3 ramp: value after `steps` intervals, clamped towards the max ("效果逐渐提升…15秒后达到最大")
     const ramp = (base, per, max, steps) => {
@@ -70,7 +78,9 @@ export default {
         // one DEF buff per alchemy unit, so two units on one ally add up (+60 +60; PRTS 度算浪波 备注 「效果均可叠加」,
         // GitHub #388 — one shared key let the last unit's buff replace the other's)
         z.defKey ??= `thorn2:bastion:${unit.id}:${unit.mem.bastionSeq = (unit.mem.bastionSeq ?? 0) + 1}`;
-        for (const a of allies) battle.addBuff(a, { key: z.defKey, duration: AURA_DUR, mods: mods({ defFlat: num(bb.def) }) });
+        // (`visible`: the client shows the game's buff effect for it on the ally, thorn2_skill_01_buff — render/ofx
+        // battle.js KIT_STATUS_FX)
+        for (const a of allies) battle.addBuff(a, { key: z.defKey, duration: AURA_DUR, visible: true, source: unit, mods: mods({ defFlat: num(bb.def) }) });
         if (z.acc >= 1 - 1e-9) {
           z.acc -= 1;
           const regen = unit.s.atk * num(bb.hp_recovery_per_sec_ratio);   // 生命回复速度 (see the header)
@@ -80,7 +90,11 @@ export default {
       }
       // sea: follows its operator while it stands on the field; the first burn lands with the unit, then one per
       // `interval` (so the 15th step — the max — is reached 15 s after the throw, for the debuff and the damage alike)
-      if (z.anchor && z.anchor.alive && z.anchor.deployed) { z.x = z.anchor.x; z.y = z.anchor.y; }
+      if (z.anchor && z.anchor.alive && z.anchor.deployed && (z.x !== z.anchor.x || z.y !== z.anchor.y)) {
+        z.x = z.anchor.x; z.y = z.anchor.y;
+        // (its landed effects move with it: the zone re-sent under its key — render/ofx/battle.js zoneLanded)
+        battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: RING1, duration: Math.max(0, z.dur - z.t), key: z.key });
+      }
       const iv = Math.max(0.1, num(bb.interval, 1));
       const steps = Math.min(Math.max(0, num(bb.max_stack_cnt, 15)), Math.floor((z.t - AURA_IV + 1e-9) / iv));
       const foes = battle.foesInRadius(z.x, z.y, RING1);
@@ -107,6 +121,10 @@ export default {
             const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
             const z = { type: 'guard', r: t.tileR, c: t.tileC, x: t.x, y: t.y, t: 0, acc: 0, dur: num(bb.projectile_delay_time, 6) + extend(battle, unit), key };
             (unit.mem.zones ??= []).push(z);
+            // [CUSTOM] (owner's report 2026-11-03: S1 drew the generic zone) the alchemy unit is thrown as her official
+            // projectile (projectile_chr_thorn2_s1, 10 tiles/s) and lands as its arrival effects (thorn2_token_start,
+            // thorn2_skill_01_token, thorn2_skill_01_range: render/ofx/battle.js lob → zoneLanded)
+            battle.fx('lob', { x: z.x, y: z.y, id: unit.id, proj: 'projectile_chr_thorn2_s1', t: hypot(z.x - unit.x, z.y - unit.y) / THORN2_THROW_SPEED });
             battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: RING1, duration: z.dur });
           },
         }),
@@ -118,8 +136,14 @@ export default {
               .slice(0, Math.max(1, num(bb.max_target_token, 3)));
             const dur = num(bb.projectile_delay_time, 19) + extend(battle, unit);
             for (const a of ops) {
-              (unit.mem.zones ??= []).push({ type: 'sea', anchor: a, x: a.x, y: a.y, t: 0, acc: Math.max(0.1, num(bb.interval, 1)) - AURA_IV, dur });
-              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: dur });
+              const key = `thorn2:sea:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
+              (unit.mem.zones ??= []).push({ type: 'sea', anchor: a, x: a.x, y: a.y, t: 0, acc: Math.max(0.1, num(bb.interval, 1)) - AURA_IV, dur, key });
+              // [CUSTOM] (owner's report 2026-11-03: S3 drew the generic zone) each alchemy unit is thrown as her official
+              // projectile (projectile_chr_thorn2_s3, 10 tiles/s) and lands on its operator as its arrival effects
+              // (thorn2_token_start, thorn2_skill_03_token), following it under the zone's key. (The game's lines
+              // between the units are drawn by a script of its own, Thorn2S3Renderer: not reproduced.)
+              battle.fx('lob', { x: a.x, y: a.y, id: unit.id, proj: 'projectile_chr_thorn2_s3', t: hypot(a.x - unit.x, a.y - unit.y) / THORN2_THROW_SPEED });
+              battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: dur, key });
             }
           },
         }),
@@ -154,7 +178,15 @@ export default {
           const key = `thorn2:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;
           const z = { x: t.x, y: t.y, vx: (dx / len) * speed, vy: (dy / len) * speed, t: 0, acc: 0, dur: baseDur + extra, key };
           (unit.mem.zones ??= []).push(z);
-          battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key });
+          // [CUSTOM] (owner's report 2026-11-03: S2's effects were missing) the alchemy unit is thrown as her official
+          // projectile (projectile_chr_thorn2_s2, speed 10 — _proj.json mv) and lands as its arrival effects
+          // (thorn2_token_start, thorn2_skill_02_token: render/ofx/battle.js lob → zoneLanded, moving with the zone's key)
+          battle.fx('lob', { x: z.x, y: z.y, id: unit.id, proj: 'projectile_chr_thorn2_s2', t: hypot(z.x - unit.x, z.y - unit.y) / THORN2_THROW_SPEED });
+          // [CUSTOM] (owner's report 2026-11-13: the unit drifts and its circle grows) `vx` / `vy` / `grow` (tiles per s): the
+          // client glides it and grows its range effect between the sends (render/ofx/battle.js zoneLanded, ZONE_AURA)
+          // [CUSTOM] (owner's report 2026-11-14: the ball overshot and jumped back each second) `lim`: the board rect the sim
+          // keeps it in (below), so the client's glide stops at its edge too
+          battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r: r0, duration: z.dur, key, vx: z.vx, vy: z.vy, grow, lim: zoneLim(battle) });
         },
       },
       talents: [
@@ -181,7 +213,13 @@ export default {
           const g = skillGrid(chess, def);
           if (g) { unit.rangeGrid = g; battle.refreshRange(unit); }
         }
-        // alchemy units keep working after she falls (they are already thrown)
+        // alchemy units keep working after she falls (they are already thrown) — except S2's:
+        // [CUSTOM] (owner's request 2026-11-14) his S2 alchemy units end when he is knocked out
+        battle.on('death', (c) => {
+          if (c.unit !== unit || c.reason !== 'killed' || !unit.mem.zones?.length) return;
+          for (const z of unit.mem.zones) if (!z.type) battle.fx('zoneEnd', { x: z.x, y: z.y, id: unit.id, key: z.key });
+          unit.mem.zones = unit.mem.zones.filter((z) => z.type);
+        }, { owner: unit });
         battle.every(AURA_IV, () => {
           const zones = unit.mem.zones;
           if (!zones || !zones.length) return;
@@ -195,10 +233,19 @@ export default {
             z.y = Math.max(R.r0, Math.min(R.r1, z.y + z.vy * AURA_IV));
             const r = r0 + grow * z.t;
             const foes = battle.foesInRadius(z.x, z.y, r).filter((e) => !e.isFlying);
-            for (const e of foes) battle.addBuff(e, { key: 'thorn2:rot', duration: AURA_DUR, mods: { healingTakenMul: healMul } });
+            // thorn2_s_2 on enemies: heals ×heal_scale and HP_RECOVERY_PER_SEC (+ _BY_MAX_HP_RATIO) FINAL_SCALER ×(1 + v) — their
+            // own regeneration too (until r286 only heals)
+            for (const e of foes) battle.addBuff(e, { key: 'thorn2:rot', duration: AURA_DUR, mods: { healingTakenMul: healMul, hpRegenMul: regenMul } });
             if (z.acc >= 1 - 1e-9) {
               z.acc -= 1;
-              for (const e of foes) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'alchemy'] });
+              // [CUSTOM] (owner's report 2026-11-13: "enemies taking damage by it should have a black ish effect on them") the
+              // buff template thorn2_s2_damage (buff_template_holder.ab) on each hit: NoSourceDamage, then
+              // CreateEffect thorn2_skill_hit on the enemy and PlayAudio thorn2_s2_projectile_hit — they stand for the
+              // generic hit spark ('zone' tag: no hit effect, attack/health.js)
+              for (const e of foes) {
+                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'alchemy', 'zone'] });
+                battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'thorn2_skill_hit', sfx: 'battle.ON_CUSTOM_TRIGGER.thorn2_s2_projectile_hit' });
+              }
               // (白铁's 铁钳号 too, like a ground enemy — its kit cancels the hit)
               for (const a of battle.allyTargetsInRadius(z.x, z.y, r, unit)) battle.dealDamage(unit, a, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'alchemy'] });
               const regen = unit.s.atk * num(bb.hp_recovery_per_sec_ratio_chr);   // 生命回复速度 (see the header)
@@ -207,14 +254,18 @@ export default {
                   if (battle.allySelectable(a, unit)) battle.addBuff(a, { key: `${z.key}:regen`, duration: 1 + 2 * battle.dt, source: unit, mods: { hpRegen: regen } });
                 }
               }
-              battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r, duration: Math.max(0, z.dur - z.t), key: z.key });
+              // [CUSTOM] (owner's report 2026-11-14) not re-sent at the very end of its life (the client drew its stand-in zone then)
+              if (z.dur - z.t > 1e-6) battle.fx('zone', { x: z.x, y: z.y, id: unit.id, r, duration: z.dur - z.t, key: z.key, vx: z.vx, vy: z.vy, grow, lim: zoneLim(battle) });
             }
           }
           for (const [e, steps] of seaHits) { // S3 debuff: 不叠加 — the strongest zone wins
             if (!e.alive) continue;
-            battle.addBuff(e, { key: 'thorn2:sea', duration: AURA_DUR, visible: true, mods: mods({
-              atkPct: ramp(bb.atk, bb.atk_per_interval, bb.max_atk, steps),
-              defPct: ramp(bb.def, bb.def_per_interval, bb.max_def, steps),
+            // (`source`: the client shows the game's debuff effect for it, thorn2_skill_03_buff — render/ofx battle.js KIT_STATUS_FX)
+            battle.addBuff(e, { key: 'thorn2:sea', duration: AURA_DUR, visible: true, source: unit, mods: mods({
+              // thorn2_s3_enemy_hit: ATK / DEF / RES are all FINAL_SCALER (×(1 + v)), not added to other % buffs (until
+              // r283 ATK / DEF were the additive atkPct / defPct)
+              atkMul: 1 + ramp(bb.atk, bb.atk_per_interval, bb.max_atk, steps),
+              defMul: 1 + ramp(bb.def, bb.def_per_interval, bb.max_def, steps),
               resMul: 1 + ramp(bb.magic_resistance, bb.magic_resistance_per_interval, bb.max_magic_resistance, steps),
             }) });
           }

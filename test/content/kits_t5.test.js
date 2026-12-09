@@ -221,6 +221,7 @@ test('乌尔比安 S3: anchor 135 % ATK + stun on the first enemy ahead, moves t
   const hp0 = u.s.maxHp, atk0 = u.s.atk;
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.active, 2), 'CUSTOM_RANGE: enemy 4 tiles ahead');
+  h.run(1.4);   // [CUSTOM 2026-11-22] S3's blast lands at 0.433 s + its flight, the redeploy after Skill_3_Begin + Skill_3_End (1.333 s)
   approx(u.s.maxHp, hp0 * (1 + bb.max_hp));
   approx(u.s.atk, atk0 * (1 + bb.atk));
   const hit = tagged(h, 'anchor', e);
@@ -251,6 +252,7 @@ test('乌尔比安 S3 while he blocks (e.g. after a 突袭 landing): the anchor 
     const blocked = e0.blockedBy === u;
     u.skill.gainSp(1000);
     assert.ok(h.runUntil(() => u.skill.active, 2), near);
+    h.run(1.4);   // [CUSTOM 2026-11-22] S3's blast lands at 0.433 s + its flight, the redeploy after Skill_3_Begin + Skill_3_End (1.333 s)
     return { h, u, e0, far, blocked, anchor: fxOf(h, 'anchor')[0] };
   };
   { // blocking the enemy on his tile: the anchor on his own tile, he stays
@@ -559,6 +561,9 @@ test('塞雷娅 S2: heals every injured ally in the skill range for 95 % ATK (+1
   h.step();
   a.hp = b.hp = far.hp = 5000;
   assert.ok(h.runUntil(() => u.skill.activations > 0, 12));
+  // [CUSTOM] (owner's report 2026-11-17) the heal lands on the Heal clip's strike, 0.467 s after the cast
+  assert.equal(a.hp, 5000, 'not at the cast');
+  h.run(0.5);
   approx(a.hp - 5000, u.s.atk * bb.heal_scale, 1e-6);
   approx(b.hp - 5000, u.s.atk * bb.heal_scale, 1e-6);
   assert.equal(far.hp, 5000, 'outside the skill range');
@@ -677,7 +682,12 @@ test('凛御银灰 S2: 6 front enemies in the skill range take 260 % ATK phys + 
   for (const p of tiles) h.spawn('enemy_dummy', { pos: p });
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.activations > 0, 2));
+  // [CUSTOM] (owner's report 2026-11-06) the slash lands at his Skill_2 clip's OnAttack event, 0.4 s after the cast
+  const castAt = h.b.time;
+  assert.equal(tagged(h, 'svash2').length, 0, 'nothing as the charge begins');
+  h.run(0.45);
   const hits = tagged(h, 'svash2');
+  assert.ok(hits.length && hits.every((c) => c.time == null || c.time >= castAt + 0.4 - 0.06), 'the slash at the clip event');
   assert.equal(hits.length, bb.max_target);
   for (const c of hits) {
     approx(c.amount, u.s.atk * bb.atk_scale, 1e-6);
@@ -702,7 +712,7 @@ test('凛御银灰 S2 auto-cast: SKILL_RANGE — an enemy inside the skill range
   assert.equal(u.skill.rule, 'SKILL_RANGE');
   h.step();
   u.skill.gainSp(1000);
-  h.run(0.2);
+  h.run(0.7);   // (the slash: 0.4 s into his Skill_2 clip)
   assert.equal(u.skill.activations, 1, 'enemies only in the skill range: cast');
   assert.equal(h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack && !c.dmg.isSkill).length, 0, 'no attack needed');
   const hits = tagged(h, 'svash2');
@@ -731,6 +741,9 @@ test('引星棘刺 S2: alchemy unit (+3 s with an op in range) — 120 % ATK art
   assert.equal(u.mem.zones[0].dur, bb.projectile_delay_time + t0.projectile_extend);
   h.run(1.3);
   approx(e.s.healingTakenMul, bb.heal_scale);
+  h.b.addBuff(e, { key: 'test:regen', mods: { hpRegen: 100 } });
+  approx(e.s.hpRegen, 100 * (1 + bb.hp_recovery_per_sec), 1e-6, 'thorn2_s_2: regeneration FINAL_SCALER too');
+  h.b.removeBuff(e, 'test:regen');
   const ticks = tagged(h, 'alchemy', e);
   assert.ok(ticks.length >= 1);
   approx(ticks[0].amount, u.s.atk * bb.atk_scale, 1e-6);
@@ -777,7 +790,7 @@ test('山 S2 stance: DEF −30 %, ATK +35 %, block +1, hits all blocked, regen; 
   assert.equal(u.blocking.length, 1);
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.active, 3));
-  approx(u.s.def, u.base.def * (1 + t1.def + bb.def));
+  approx(u.s.def, u.base.def * (1 + t1.def) * (1 + bb.def), 1e-6, 'f12yin_s_2 DEF FINAL_SCALER: after the talent');
   approx(u.s.atk, u.base.atk * (1 + bb.atk));
   h.run(3);
   assert.equal(u.blocking.length, 2, 'block +1');
@@ -1181,6 +1194,7 @@ test('乌尔比安 S3: lands one tile beyond an occupied anchor tile; the anchor
   h.step();
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.active, 2));
+  h.run(1.4);   // [CUSTOM 2026-11-22] S3's blast lands at 0.433 s + its flight, the redeploy after Skill_3_Begin + Skill_3_End (1.333 s)
   assert.deepEqual([u.tileR, u.tileC], [9, 7], 'anchor tile taken by an ally → the tile beyond');
   assert.ok(h.runUntil(() => !u.skill.active, 30));
   assert.deepEqual([u.tileR, u.tileC], [9, 3], 'back home');
@@ -1194,6 +1208,7 @@ test('乌尔比安 S3: lands one tile beyond an occupied anchor tile; the anchor
   g.step();
   v.skill.gainSp(1000);
   assert.ok(g.runUntil(() => v.skill.active, 2));
+  g.run(1.4);
   const anchor = fxOf(g, 'anchor')[0];
   assert.equal(anchor[2], 4, 'stopped in front of the crate');
   assert.deepEqual([v.tileR, v.tileC], [9, 4]);
@@ -1211,6 +1226,12 @@ test('引星棘刺 S2: with no enemy in range the unit is thrown at the farthest
   assert.ok(z, 'a unit was thrown');
   assert.deepEqual([z.y, z.x], [10, 5]);
   assert.ok(z.vx > 0 && z.vy === 0, 'drifting away from her');
+  // [CUSTOM] (owner's report 2026-11-03) thrown as her official projectile, then the zone (keyed: it drifts)
+  const fx = h.eventsOf('fx');
+  const lob = fx.findIndex((x) => x[1] === 'lob' && x[4]?.proj === 'projectile_chr_thorn2_s2');
+  const zone = fx.findIndex((x) => x[1] === 'zone' && x[4]?.key === z.key);
+  assert.ok(lob >= 0 && zone > lob, 'the throw, then its zone');
+  assert.ok(Math.abs(fx[lob][4].t - 2 / 10) < 1e-6, 'two tiles at speed 10');
   clean(h);
 });
 
@@ -1272,6 +1293,7 @@ test('凛御银灰 S2: the slash ignores 隐匿 (PRTS) and reveals the stealthed
   h.b.applyStatus(hid, 'stealth', { duration: 99 });
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.activations > 0, 3));
+  h.run(0.45);   // (the slash: 0.4 s into his Skill_2 clip)
   assert.equal(tagged(h, 'svash2', hid).length, 1, 'the stealthed enemy is slashed');
   assert.ok(hid.findBuff('reveal'), '… and revealed');
   clean(h);

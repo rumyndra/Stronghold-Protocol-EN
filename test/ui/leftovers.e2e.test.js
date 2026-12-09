@@ -5,8 +5,8 @@
 // Mock harness (public/dev/game-mock.html, in-process server):
 //   1. a third item dropped on a full operator opens the equip-replace dialog (both equipped items with icon / name /
 //      effect); 取消 and Esc send nothing and change nothing; picking the 2nd item + 确认替换 sends g.equip {replaceUid};
-//   2. 最终攻势: the countdown gauge counts the level's 120 s; the red DOT warning shows the drain start once the level time
-//      ran out and a live indicator while the team LP drains (m.public.overtimeAt);
+//   2. 最终攻势: the countdown gauge counts the level's 120 s, no warning before the drain; a live indicator
+//      while the team LP drains (m.public.overtimeAt);
 //   4. solo battle: the pause button sends g.pause {on}, m.public.paused shows the overlay and freezes the countdown,
 //      Space resumes; no pause control in co-op or in prep.
 // Real server (test/e2e/fastServer.mjs, real clicks and canvas drags):
@@ -140,47 +140,35 @@ describe('client leftovers — mock harness', { skip: !ENABLED && 'set SP_E2E=1 
     await page.close();
   });
 
-  test("2. 最终攻势: the 120 s countdown gauge, then the red DOT overtime warning (drain start + live drain)", async () => {
-    // start of the round: 95 s of 120 left → 4 of 5 bars, no warning yet
+  test("2. 最终攻势: the 120 s countdown with no warning before the drain, and no banner while it drains (the team LP turns red)", async () => {
+    // [CUSTOM] (owner's decision 2026-11-15, as in the game's footage) the countdown is the level's 120 s
+    // (m.public.deadline) and there is no "team LP starts draining in N s" banner
     let { page, problems } = await open('phase=FINAL_ASSAULT');
-    const lit = await page.$$eval('.gtop__right .countdown__gauge i.on', (els) => els.length);
-    assert.equal(lit, 4, 'gauge counts the 120 s level time');
     assert.equal(await page.$('.otwarn'), null);
     assert.deepEqual(problems, []);
     await page.close();
 
-    // the level time ran out: the drain starts in ~18 s
+    // the level's 120 s are over (the mock's drain is still ~18 s away): the countdown reads 0, no warning
     ({ page, problems } = await open('phase=FINAL_ASSAULT&variant=overtime'));
-    await page.waitForSelector('.otwarn[data-state="pending"]', { timeout: 3000 });
-    const pend = await page.$eval('.otwarn', (el) => el.textContent);
-    assert.match(pend, /DOT/);
-    assert.match(pend, /\d+\s*秒后全队生命值开始流失/);
-    const secs = Number(pend.match(/(\d+)\s*秒后/)[1]);
-    // the mock sets the drain 18 s after its script ran; the page is read after networkidle0, which waits for the
-    // official effects the board preloads (about 8 s here), so only the range is checked
-    assert.ok(secs > 0 && secs <= 18, `drain in ${secs} s`);
-    assert.equal(await page.$eval('.gtop__right .countdown', (el) => el.getAttribute('aria-label')), '剩余0秒');
+    assert.equal(await page.$('.otwarn'), null);
+    const label = await page.$eval('.gtop__right .countdown', (el) => el.getAttribute('aria-label'));
+    const secs = Number((label.match(/(\d+)/) || [])[1]);
+    assert.equal(secs, 0, `countdown ${label}`);
     await page.screenshot({ path: path.join(OUT, 'leftover-fa-overtime.png') });
     assert.deepEqual(problems, []);
     await page.close();
 
-    // draining: live indicator, the team LP turns red, the lost counter moves every second
+    // draining: [CUSTOM] (owner's report 2026-11-17) no banner — the team LP turns red
     ({ page, problems } = await open('phase=FINAL_ASSAULT&variant=drain'));
-    await page.waitForSelector('.otwarn[data-state="drain"]', { timeout: 3000 });
-    const d1 = await page.$eval('.otwarn', (el) => el.textContent);
-    assert.match(d1, /超时 · 生命值 −1\/秒/);
-    assert.ok(await page.$('.gtop__center .lp--danger'), 'the team LP tower turns red');
-    const lost = async () => Number((await page.$eval('.otwarn__lost b', (el) => el.textContent)) || 0);
-    const l1 = await lost();
-    await sleep(2100);
-    const l2 = await lost();
-    assert.ok(l2 >= l1 + 2, `the drain counter is live (${l1} → ${l2})`);
+    await page.waitForSelector('.gtop__center .lp--danger', { timeout: 3000 });
+    assert.equal(await page.$('.otwarn'), null, 'no overtime banner');
     await page.screenshot({ path: path.join(OUT, 'leftover-fa-drain.png') });
     assert.deepEqual(problems, []);
     await page.close();
 
     ({ page, problems } = await open('phase=HIDDEN_CORE&variant=drain'));
-    await page.waitForSelector('.otwarn[data-state="drain"]', { timeout: 3000 });
+    await page.waitForSelector('.gtop__center .lp--danger', { timeout: 3000 });
+    assert.equal(await page.$('.otwarn'), null);
     assert.deepEqual(problems, []);
     await page.close();
   });

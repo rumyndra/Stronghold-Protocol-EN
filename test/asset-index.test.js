@@ -256,11 +256,12 @@ describe('content-hashed URLs through a real server', () => {
 
   const view = async () => JSON.parse((await get(srv.port, '/data/assets.json')).body);
 
+  // [CUSTOM 2026-11-30] (owner: "Do 1") server/http/files.js SWR_ASSET_CACHE / SWR_LIST_CACHE
   test('/data/assets.json is served with hashed URLs (no-cache, its own ETag, 304, gzip, HEAD); the committed file stays as it was', async () => {
     const r = await get(srv.port, '/data/assets.json');
     assert.equal(r.status, 200);
     assert.equal(r.headers['content-type'], 'application/json; charset=utf-8');
-    assert.equal(r.headers['cache-control'], 'no-cache');
+    assert.equal(r.headers['cache-control'], 'public, max-age=0, stale-while-revalidate=604800');
     assert.match(r.headers.etag, /^"[0-9a-f]{16}"$/);
     const v = JSON.parse(r.body);
     assert.equal(v.chars.c.avatar, `/assets/~${sha16(png)}/char/a.png`);
@@ -292,7 +293,8 @@ describe('content-hashed URLs through a real server', () => {
     assert.deepEqual(old.body, png, 'an old page still gets the file');
     assert.equal(old.headers['cache-control'], 'no-cache');
     const plain = await get(srv.port, '/assets/char/a.png');
-    assert.equal(plain.headers['cache-control'], 'public, max-age=86400');
+    // [CUSTOM] a plain assets/ URL revalidates on every load (its files are rewritten while developing: server/http/files.js)
+    assert.equal(plain.headers['cache-control'], 'public, max-age=0, stale-while-revalidate=2592000');
     assert.equal(plain.headers.etag, `"${sha16(png)}"`, 'a content ETag on the plain URL too (an mtime change alone is a 304)');
     assert.equal((await get(srv.port, '/assets/char/a.png', { 'if-none-match': `"${sha16(png)}"` })).status, 304);
     const font = await get(srv.port, v.fonts.faces.f.woff2);
@@ -331,7 +333,7 @@ describe('content-hashed URLs through a real server', () => {
     assert.deepEqual(range.body, mp3.subarray(0, 10));
     assert.equal((await get(srv.port, loop)).headers['cache-control'], IMMUTABLE, 'the .mp3 fallback URL too');
     assert.equal((await get(srv.port, '/media/~0000000000000000/bgm/lobby')).headers['cache-control'], 'no-cache');
-    assert.equal((await get(srv.port, '/media/bgm/lobby')).headers['cache-control'], 'public, max-age=86400');
+    assert.equal((await get(srv.port, '/media/bgm/lobby')).headers['cache-control'], 'public, max-age=0, stale-while-revalidate=2592000');   // [CUSTOM] (files.js) [CUSTOM 2026-11-30] (owner: "Do 1") server/http/files.js SWR_ASSET_CACHE / SWR_LIST_CACHE
   });
 
   test('the segment never opens a way out of the served folders', async () => {
@@ -373,7 +375,7 @@ test('/data/local-fx.json (the official effects\' file list): served with hashed
     await srv.assetIndex.whenReady();
     const r = await get(srv.port, '/data/local-fx.json');
     assert.equal(r.status, 200);
-    assert.equal(r.headers['cache-control'], 'no-cache');
+    assert.equal(r.headers['cache-control'], 'public, max-age=0, stale-while-revalidate=604800');
     assert.match(r.headers.etag, /^"[0-9a-f]{16}"$/);
     const v = JSON.parse(r.body);
     assert.equal(v.groups['fx/prefabs'].p.path, `/assets/~${sha16(desc)}/local/fx/prefabs/p.json`);

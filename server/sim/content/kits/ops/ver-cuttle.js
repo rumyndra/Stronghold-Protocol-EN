@@ -3,6 +3,7 @@
 // [ASSUMED]「编入队伍」is the deployed board, not the bench.
 
 import { hypot } from '../../../detmath.js';
+import { sortEnemyTargets } from '../../../targeting.js';
 import { installAura, num, talentBb, traitBb, up } from '../shared/tier1.js';
 import { isAbyssal } from '../shared/tier5.js';
 import { kitSkills } from '../shared/version.js';
@@ -44,8 +45,14 @@ function cuttle(_bb, chess, def) {
       }
       if (sid === S2) battle.on('beforeAttack', (ctx) => {
         if (ctx.attacker !== unit || !unit.skill?.active) return;
-        // [ASSUMED] when every enemy is below half health she holds the shot; there is no fallback target.
-        ctx.targets = (ctx.targets || []).filter((t) => t && t.hpRatio >= 0.5);
+        // "不再以生命值低于50%的敌人为目标": those are not candidates — she shoots the next one at ≥ 50 % in her order
+        // (until r288 a low-HP pick just dropped the shot); with none she holds it [ASSUMED]
+        const n = Math.max(1, (ctx.targets || []).length);
+        const kept = (ctx.targets || []).filter((t) => t && t.hpRatio >= 0.5);
+        if (kept.length >= n) { ctx.targets = kept; return; }
+        const pool = battle.enemiesInKeys(unit.rangeKeys, unit, ctx.profile ?? unit.profile).filter((e) => e.hpRatio >= 0.5 && !kept.includes(e));
+        sortEnemyTargets(battle, unit, pool, (ctx.profile ?? unit.profile)?.priority ?? null);
+        ctx.targets = kept.concat(pool).slice(0, n);
       }, { owner: unit });
     },
   };

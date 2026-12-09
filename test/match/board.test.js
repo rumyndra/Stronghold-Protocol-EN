@@ -91,10 +91,13 @@ test('g.move: legality per chess position, BAD_TILE outside, deploy cap 8, swaps
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 9, col: 6 } }), { error: ERR.BAD_TILE }, 'forbidden tile');
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 15, col: 4 } }), { error: ERR.BAD_TILE }, 'outside the board');
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 9, col: 3 } }), { ok: true });
-  // ranged may use a melee tile; board→board swap keeps legality (melee cannot be swapped onto high ground)
-  assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: b.uid, to: { area: 'board', row: 9, col: 3 } }), { error: ERR.BAD_TILE }, 'the melee occupant cannot go to 10,4');
-  assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: b.uid, to: { area: 'board', row: 9, col: 4 } }), { ok: true });
-  assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 9, col: 4 } }), { ok: true }, 'melee/ranged swap on melee tiles');
+  // ranged may use a melee tile; board→board swap keeps legality (melee cannot be swapped onto high ground): [CUSTOM
+  // 2026-11-23] (owner: "just have the swapped unit retreat to bench") the melee occupant withdraws to the bench instead
+  assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: b.uid, to: { area: 'board', row: 9, col: 3 } }), { ok: true }, 'the melee occupant cannot go to 10,4: it is benched');
+  assert.ok(ps.hand.some((p) => p && p.uid === a.uid) && !ps.board.has('10,4'), 'the occupant went to the bench, 10,4 stays empty');
+  assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 9, col: 4 } }), { ok: true });
+  assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 9, col: 3 } }), { ok: true }, 'melee/ranged swap on melee tiles');
+  assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 9, col: 4 } }), { ok: true });
   assert.equal(ps.board.get('9,4').uid, a.uid);
   assert.equal(ps.board.get('9,3').uid, b.uid);
   // fill to the cap (8)

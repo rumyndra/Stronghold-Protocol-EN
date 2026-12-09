@@ -41,7 +41,7 @@ export class PlayerEconomy {
    * Bond layer gain (prep-side). `requireActive` = "使已激活的【X】层数+N". Returns layers added: at most the room left
    * under BOND_LAYER_CAP (999, shared/constants.js) — a gain at the cap adds 0 and dispatches nothing.
    */
-  addLayers(bondId, n, { requireActive = false, reason = '' } = {}) {
+  addLayers(bondId, n, { requireActive = false, reason = '', uid = null } = {}) {
     if (!this.gd.bond(bondId) || !Number.isFinite(n) || n <= 0) return 0;
     if (requireActive && !(this.bonds[bondId] && this.bonds[bondId].active)) return 0;
     const before = this.layers[bondId] || 0;
@@ -51,7 +51,9 @@ export class PlayerEconomy {
     this.recompute();
     // A live prep gain, not a view delta: reconnects and combat-result backfill must not replay the cue.
     if ([PHASE.ROUND_START, PHASE.SP_DRAFT, PHASE.PREP].includes(this.m.phase)) {
-      this.m.sendTo(this.playerId, { t: 'm.layer', playerId: this.playerId, bondId, add });
+      // [CUSTOM 2026-11-22] (owner: the alliance stack's effect when a garrison gives it) `uid`: the piece whose garrison
+      // gave it — the game's ON_ADD_BOND_COUNT carries its tile (AutoChessEffectManager._EmmitBoundEffect)
+      this.m.sendTo(this.playerId, { t: 'm.layer', playerId: this.playerId, bondId, add, ...(Number.isInteger(uid) ? { uid } : null) });
     }
     this.m.dispatch(this, 'onLayers', { bondId, from: before, to: before + add, reason });
     return add;

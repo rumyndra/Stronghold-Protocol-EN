@@ -110,7 +110,8 @@ describe('开技能转正面', () => {
 
   test('背面有自己的技能动作的干员不转正面（陈 / 灰烬 / excu）', async () => {
     for (const id of [CHEN, ASHLOK, EXCU]) {
-      const v = await op(id, 'UP');
+      // [CUSTOM] (owner's report 2026-11-14) 灰毫's stance is her S2's (her S1 attacks with her normal clips)
+      const v = await op(id, 'UP', store(), id === ASHLOK ? { skillIndex: 1 } : {});
       assert.equal(v._wantsBack(), true, id);
       const a = v.actor;
       cast(v, true);

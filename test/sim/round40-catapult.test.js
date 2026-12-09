@@ -63,7 +63,7 @@ test('three physical stones land 0.3 s apart; DEF and a one-hit shield each appl
   const s = field([{ uid: 1, id: 'pri', row: 10, col: 5, stats: { tauntLevel: 5 } }]);
   s.h.b.addBuff(s.h.unit(1), { key: 'test:shield', shield: s.e.s.atk, persist: true });
   assert.ok(s.h.runUntil(() => s.e.stats.attacks >= 1, 15));
-  s.h.run(0.7);
+  s.h.run(0.7 + 0.6); // (each stone flies up to 4 / 8 s before it lands)
   assert.equal(loss(s.h.unit(1)), s.e.s.atk * 2, 'a shield equal to one hit absorbs one stone');
   done(s.h);
 });
@@ -136,7 +136,7 @@ test('入戏 aims inside the side-6 square at radius 0.5 and does not force the 
     { uid: 2, id: 'near', row: 10, col: 6 },
   ], { enemies: { [KEY]: zeroed }, inPlay: true });
   assert.ok(z.h.runUntil(() => z.e.stats.attacks >= 1, 15));
-  z.h.run(0.7);
+  z.h.run(0.7 + 0.6);
   assert.equal(loss(z.h.unit(1)), z.e.s.atk * 3, 'bound 0 splashes on the target');
   assert.equal(loss(z.h.unit(2)), 0, 'radius 0.5 does not reach the next tile');
   done(z.h);
@@ -154,7 +154,7 @@ test('入戏 aims inside the side-6 square at radius 0.5 and does not force the 
   const sig = (seed) => {
     const { h, e } = field(cluster, { seed, inPlay: true });
     assert.ok(h.runUntil(() => e.stats.attacks >= 1, 15));
-    h.run(0.7);
+    h.run(0.7 + 0.6);
     const atk = e.s.atk;
     const got = [];
     for (const u of h.allies()) {
@@ -174,4 +174,26 @@ test('入戏 aims inside the side-6 square at radius 0.5 and does not force the 
   assert.equal(farHits, 0, 'four tiles out is past ±3 plus the 0.5 radius');
   assert.ok(primaryHits < 17 * 3, 'the main target is not force-hit by every stone');
   assert.ok(clusterHits > 0, 'a stone still lands inside the square');
+});
+
+// [CUSTOM] (owner's report 2026-11-03: its 3 stones and splashes were not drawn) each stone is thrown as its official
+// projectile (fx 'lob' `land`) and its damage lands when it does — distance / 8 later
+test('each stone is a lob of projectile_enemy_mnctpt; its damage lands at the end of its flight', () => {
+  const { h, e } = field([{ uid: 1, id: 'pri', row: 10, col: 5, stats: { tauntLevel: 5 } }]);
+  const pri = h.unit(1);
+  assert.ok(h.runUntil(() => h.eventsOf('fx').some((f) => f[1] === 'lob'), 15), 'a throw');
+  const t0 = h.b.time;
+  const lob = h.eventsOf('fx').find((f) => f[1] === 'lob');
+  assert.equal(lob[4].proj, 'projectile_enemy_mnctpt');
+  assert.equal(lob[4].land, 1);
+  assert.equal(lob[4].id, e.id);
+  const flight = Math.hypot(pri.x - e.x, pri.y - e.y) / 8;
+  assert.ok(Math.abs(lob[4].t - flight) < 1e-9, `flight ${lob[4].t}`);
+  assert.equal(loss(pri), 0, 'nothing lands at the throw');
+  h.run(0.7 + flight + 0.1);
+  assert.equal(h.eventsOf('fx').filter((f) => f[1] === 'lob').length, 3, 'three throws');
+  const ts = stonesOn(h, e, pri).map((c) => c.t);
+  assert.equal(ts.length, 3);
+  assert.ok(ts[0] - t0 >= flight - 0.05, `landed ${ts[0] - t0} after the throw`);
+  done(h);
 });

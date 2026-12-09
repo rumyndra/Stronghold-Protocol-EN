@@ -146,6 +146,15 @@ export function normalizeSkill(rec) {
     kind: s.kind ?? null,
     bb,
     description: s.description ?? s.desc ?? '',
+    // 过载 (term ba.overdrive "技能持续拥有两段计量槽"): the skill's own text names it (洛洛 S2, 号角 S2 / S3) — the client
+    // draws its gauge in two halves, the second red (snapshot unitInfo `overdrive`, UF.OVERLOAD)
+    overdrive: /ba\.overdrive/.test(String(s.descRaw ?? '')) || undefined,
+    // [CUSTOM 2026-11-27] (owner: "make sure that the charged icon with N and a yellow animated circle is not visible on
+    // this archetype of charged effect, they are different from skills that can stack. charged is its own definition")
+    // 蓄力 (term ba.charged "技力达到上限可继续回复，回复至上限2倍时进入蓄力状态…任何时候开启均消耗全部技力"): the skill's own text
+    // names it (卡涅利安 S1–S3, 灵知 S2, 流明 S2, 斥罪 S1, 假日威龙陈 S2, 薇薇安娜 S1) — its 2 "charges" are the 2× SP store, not
+    // stacked casts (snapshot unitInfo `chargedSkill`: no stored-charges badge, the SP bar's 蓄力 layer)
+    chargedTerm: /ba\.charged/.test(String(s.descRaw ?? '')) || undefined,
   };
 }
 

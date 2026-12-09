@@ -162,7 +162,8 @@ describe('sim fx coverage', () => {
     assert.ok(kinds.size > 50, `found ${kinds.size} kinds`);
     const missing = [...kinds].filter((k) => !FX_KINDS[k]);
     assert.deepEqual(missing, [], 'add these to render/fx.js FX_KINDS');
-    for (const k of ['aoe', 'zone', 'counter', 'crit', 'dp', 'heal', 'taunt', 'summon', 'pull', 'sonic', 'shield', 'overload', 'takeoff', 'sleep', 'buff', 'reveal', 'dodge', 'burst', 'displace', 'appear', 'disappear', 'substitute', 'swap', 'sandChains', 'sandChainsCharged', 'summonBurst', 'summonStun', 'radiantSword', 'paperDoll']) {
+    // ('taunt' / 'sonic' left the sim 2026-11-03: 维荻 S2 and 阿柯尔 S2 play their official effects — fx 'ofx')
+    for (const k of ['aoe', 'zone', 'counter', 'crit', 'dp', 'heal', 'summon', 'pull', 'shield', 'overload', 'takeoff', 'sleep', 'buff', 'reveal', 'dodge', 'burst', 'displace', 'appear', 'disappear', 'substitute', 'swap', 'sandChains', 'sandChainsCharged', 'summonBurst', 'summonStun', 'radiantSword', 'paperDoll']) {
       assert.ok(kinds.has(k), `the scan finds ${k}`);
       assert.ok(FX_KINDS[k], k);
     }
@@ -191,7 +192,10 @@ describe('sim fx coverage', () => {
     assert.equal(statusIconKey('stun'), 'stun');
     assert.equal(statusIconKey('talent:angel_bless_ally'), null);
     for (const junk of [null, 1, '', {}]) assert.equal(statusIconKey(junk), null);
-    for (const k of ['ab:frost', 'reed2:scorch', 'sluggish', 'tremble', 'weaken']) assert.ok(STATUS_KEYS.includes(statusIconKey(k)), k);
+    for (const k of ['ab:frost', 'reed2:scorch', 'sluggish', 'weaken']) assert.ok(STATUS_KEYS.includes(statusIconKey(k)), k);
+    // [CUSTOM] (owner's request 2026-11-11) 恐惧 shows the game's common_buff_fear, no stand-in icon of ours
+    for (const k of ['fear', 'tremble', 'ab:fear']) assert.equal(statusIconKey(k), null, k);
+    assert.ok(!STATUS_KEYS.includes('fear'));
   });
 });
 
@@ -217,11 +221,14 @@ describe('impostor atlas allocator', () => {
       const a = atlas.alloc(100, 110);
       const b = atlas.alloc(100, 110);
       assert.ok(a && b && a.page === b.page);
-      assert.deepEqual([a.x, a.y, a.w, a.h], [0, 0, 112, 112]);
-      assert.deepEqual([b.x, b.y], [112, 0]);
+      // [CUSTOM 2026-11-27] a slot's frame (x/y/w/h) lies GUTTER px inside its 16-px-grid cell (cx/cy/cw/ch) —
+      // custom-impostor-gutter.test.js (the faint line beside enemies)
+      assert.deepEqual([a.cx, a.cy, a.cw, a.ch], [0, 0, 112, 128]);
+      assert.deepEqual([a.x, a.y, a.w, a.h], [2, 2, 108, 124]);
+      assert.deepEqual([b.cx, b.cy], [112, 0]);
       atlas.free(a);
       const c = atlas.alloc(90, 100);
-      assert.deepEqual([c.x, c.y], [0, 0], 'freed slot reused');
+      assert.deepEqual([c.cx, c.cy], [0, 0], 'freed slot reused');
       const k = atlas.alloc(100, 110, { clip: true });
       assert.ok(k.clip && k.page !== a.page && k.page.kind === 'clip');
       // queue + flush: one render per page with work, erasers hidden again, bodies parked

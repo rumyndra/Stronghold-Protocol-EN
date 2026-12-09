@@ -5,10 +5,13 @@ import { EXTERNAL_BOT, llmIntegrationEnabledNow } from './llmGate.js';
 
 import { ADAPTIVE_BOT, IOLETA_ADAPTIVE_BOT } from './botAdaptive.js';
 import { IOLETA_BOT } from './botIoleta.js';
+import { RECRUIT_BOT, TACTICIAN_BOT } from './botStyles.js';
 
 // Registration does not enable external IO or select an opt-in strategy.
 export const BOT_STRATEGIES = createBotRegistry([...(llmIntegrationEnabledNow && EXTERNAL_BOT ? [EXTERNAL_BOT] : []),
-  IOLETA_BOT, ADAPTIVE_BOT, IOLETA_ADAPTIVE_BOT]);
+  IOLETA_BOT, ADAPTIVE_BOT, IOLETA_ADAPTIVE_BOT,
+  // [CUSTOM 2026-12-04] the difficulty levels an AI seat plays (botStyles.js; room.setBotStyle, room.setAiTakeoverLevel)
+  RECRUIT_BOT, TACTICIAN_BOT]);
 
 /** @param {string | import('./botStrategyContract.js').BotStrategyDefinition} [selection] */
 export function getBotStrategy(selection = 'legacy', registry = BOT_STRATEGIES) {

@@ -23,7 +23,9 @@ export default {
     return {
       skill: {
         kind: 'duration', mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) },
-        targeting: { rangeGrid: def?.skill?.rangeGrid ?? null, maxTargets: num(bb['attack@max_target'], 1) },
+        // S2 mode's selector: DIRECTIONAL_DIST_TO_SOURCE_ASC (_postFilter 13) — the nearest along her line first (until r288 her
+        // normal order: nearest the exit)
+        targeting: { rangeGrid: def?.skill?.rangeGrid ?? null, maxTargets: num(bb['attack@max_target'], 1), priority: 'nearest' },
         attack: { onHitStatus: { key: 'sluggish', duration: num(bb['attack@sluggish'], 1) } },
       },
       skills: { skchr_udflow_1: { kind: 'duration', mods: { atkPct: num(s1.atk), defPct: num(s1.def) } } },
@@ -36,6 +38,7 @@ export default {
           const amount = sea ? num(t.damage_seamonster, num(t.damage) * 2) : num(t.damage);
           battle.addBuff(ctx.target, {
             key: `udflow:dot:${unit.id}`, duration: dur, interval: iv, refresh: 'extend', source: unit, visible: false,
+            official: 'udflow_t_1',   // the game's buff: its electric haze shows on the enemy (client talentHitFx)
             onTick: ({ battle: b, unit: e }) => b.dealDamage(unit, e, { amount, type: 'arts', canDodge: false, tags: ['dot'] }),
           });
         }, { owner: unit });

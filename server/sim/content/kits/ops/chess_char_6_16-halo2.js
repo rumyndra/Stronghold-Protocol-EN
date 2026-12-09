@@ -97,7 +97,9 @@ function halo2(bb, chess, def) {
           ctx.targets = keep.slice(0, n);
           const fresh = ctx.targets.some((e) => !(unit.mem.haloLocks || []).includes(e));
           unit.mem.haloLocks = ctx.targets.slice();
-          if (fresh && ctx.targets.length > 1) battle.fx('link', { x: ctx.targets[0].x, y: ctx.targets[0].y, id: unit.id, ids: ctx.targets.map((e) => e.id) });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) tagged with its skill: the game's S3 line is
+          // halo2_skill_03_line_01 (no projectile carries it), not S2's link the client's halo2Link draws for every link
+          if (fresh && ctx.targets.length > 1) battle.fx('link', { x: ctx.targets[0].x, y: ctx.targets[0].y, id: unit.id, ids: ctx.targets.map((e) => e.id), skill: 'skchr_halo2_3' });
         }, { owner: unit });
         battle.on('hit', (ctx) => {
           const locks = unit.mem.haloLocks;

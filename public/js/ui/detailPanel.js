@@ -35,14 +35,16 @@
 // screen's 局内数值 section draws the same ones for the chosen skill / module, without a live entry (GitHub issue #64).
 
 import { BondTimers } from './bondTimers.js';
-import { useEffect } from '../../vendor/hooks.module.js';
-import { html, Icon, TierChip, MicroLabel, Button, confirmDialog, useTicker } from './components.js';
-import { OperatorImage, Img, RichText, UnitThumb, BondGlyph, GIcon, diyToken } from './gameComponents.js';
+import { useEffect, useState } from '../../vendor/hooks.module.js';
+import { html, Icon, TierChip, MicroLabel, Button, confirmDialog, useTicker, EliteMark } from './components.js';
+import { OperatorImage, OperatorDynArt, Img, RichText, UnitThumb, BondGlyph, GIcon, diyToken, cardArtCssWidth, cropPlan, useShownSkin, BANNER_ART_SHIFT } from './gameComponents.js';
 import { attackInterval, rangeGridBox, fmtNum, tileKey, chessLoadout, nextThreshold, bondTier, briefingBondTip, pieceBondIds, grantedBonds, morphPairings, ownStandIn, standInOf, standInLoadout, standInLabel, standInTip, standInForText, ownDiyRecord, ownDiyPick, diyRecordFor, pickGetter, unitPick, unitCultivation } from './gameLogic.js';
-import { skillIconUrl, skillRecordIconUrl, profIconUrl, subProfIconUrl, itemIconUrl, enemyIconUrl, tokenAvatarUrl, factionIconUrl, uiUrl, moduleTypeIconUrl } from './assetUrls.js';
+import { chessArtLayout, skillIconUrl, skillRecordIconUrl, profIconUrl, subProfIconUrl, itemIconUrl, enemyIconUrl, tokenAvatarUrl, factionIconUrl, uiUrl, moduleTypeIconUrl } from './assetUrls.js';
 import { abilityRows } from './abilityLines.js';
-import { data } from '../data.js';
+import { BannerStatus, BannerTabs, BannerAbility, BannerTrait, BannerItemHead } from './operatorBanner.js';
+import { data, localAsset } from '../data.js';
 import { attackRangeGrid } from '../../../shared/loadoutRecord.js';
+import { diyTokenOwner } from '../../../shared/diy.js';
 import { SKILL_SUMMON_START_DEPLOY } from '../../../shared/constants.js';
 import { moduleBadge, fullTraitText } from './loadoutModel.js';
 import { t, tc, N_ } from '../../../shared/i18n.js';
@@ -111,6 +113,37 @@ export function RangeGrid({ grid, class: cls }) {
     }
   }
   return html`<div class=${cx('rgrid', cls)} style=${rangeGridStyle(box)} aria-label=${t('攻击范围')}>${cells}</div>`;
+}
+
+/**
+ * [CUSTOM] (user request 2026-10-31) The grid of a skill that changes the operator's range (its own `rangeGrid`: the
+ * official skill's rangeId), else null.
+ */
+export function skillRangeGrid(sk) {
+  return sk && Array.isArray(sk.rangeGrid) && sk.rangeGrid.length ? sk.rangeGrid : null;
+}
+
+/**
+ * [CUSTOM] (user request 2026-10-31) The official skill-range button under a skill that changes the operator's range —
+ * the client's ui/skillrange/common_skill_range_button_black.ab sprite (a dark pill with a magnifier, text id
+ * COMMON_SKILL_RANGE_BUTTON_DESC 「范围」; tools/local-extract JOBS → local group ui/skillrange) — opening the skill's
+ * range grid beside it, as the official button opens skill_range_display_dialog. Without the extracted sprite: the
+ * same pill drawn in CSS with a magnifier glyph.
+ */
+export function SkillRangeButton({ sk }) {
+  const [open, setOpen] = useState(false);
+  const grid = skillRangeGrid(sk);
+  if (!grid) return null;
+  const art = localAsset('ui/skillrange', 'btn_bg_black');
+  const toggle = (e) => { e.stopPropagation(); setOpen((v) => !v); };
+  return html`<div class=${cx('dskill-range', open && 'is-open')}>
+      <button type="button" class=${cx('dskill-range__btn', art && 'has-art')} style=${art ? `background-image:url("${art}")` : undefined}
+        aria-expanded=${open ? 'true' : 'false'} title=${t('技能范围')} onClick=${toggle}>
+        ${art ? null : html`<svg class="dskill-range__glass" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.2" fill="none" stroke="currentColor" stroke-width="2" /><path d="M9.6 9.6l4 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>`}
+        <span>${t('范围')}</span>
+      </button>
+      ${open ? html`<div class="dskill-range__grid"><${RangeGrid} grid=${grid} /></div>` : null}
+    </div>`;
 }
 
 function Stat({ k, v, sub, tone = null, title }) {
@@ -373,7 +406,21 @@ export function chessStatsBlock({ rec, chess, live = null }) {
 }
 
 /** A skill's tags (SP type, trigger, initial SP · cost, duration, charges): the operator card's and a map character's. */
-function skillTags(sk) {
+function skillTags(sk, banner = false) {
+  // [CUSTOM] (owner's audit 2026-11-20; decompiled SkillTagViewModel / UIDataHelper.LoadSkillTags, the tabgroup prefab's
+  // skill_tag_text / skill_tag_time) the banner's tags are the game's three: the SP type on image_skill_tag_bkg tinted
+  // TAG_SP_WITH_TIME #8fc31f / TAG_SP_WHEN_ATTACK #fd7a3f / TAG_SP_WHEN_TAKE_DAMAGE #ffb400, the trigger on it tinted
+  // TAG_BKG_NORMAL #737373 (white text, 24), and the duration on image_skill_duration_bkg (its clock, then the seconds:
+  // TAG_SKILL_DURATION_FORMAT — [ASSUMED] "Ns"); no initial SP / cost / charges line (the game shows none there)
+  if (banner) {
+    // (LoadSkillTags adds the SP tag for the three recovery types only: none for a passive's — an item's trap skill)
+    const sp = { INCREASE_WITH_TIME: 'time', 1: 'time', INCREASE_WHEN_ATTACK: 'atk', 2: 'atk', INCREASE_WHEN_TAKEN_DAMAGE: 'def', 4: 'def' }[sk.spType] || null;
+    const spKey = { time: 'INCREASE_WITH_TIME', atk: 'INCREASE_WHEN_ATTACK', def: 'INCREASE_WHEN_TAKEN_DAMAGE' }[sp];
+    return html`
+      ${sp ? html`<span class="dsp dsp--${sp}"><span>${t(SP_TYPE[spKey])}</span></span>` : null}
+      <span class="dsp dsp--trig"><span>${t(SKILL_TYPE[sk.skillType]) || t('自动触发')}</span></span>
+      ${sk.duration > 0 ? html`<span class="dsp dsp--dur"><b class="num">${sk.duration}s</b></span>` : null}`;
+  }
   return html`
     <span class="dsp dsp--${sk.spType === 'INCREASE_WHEN_ATTACK' ? 'atk' : sk.spType === 'INCREASE_WHEN_TAKEN_DAMAGE' ? 'def' : 'time'}">${t(SP_TYPE[sk.spType]) || t('技力')}</span>
     <span class="dsp dsp--trig">${t(SKILL_TYPE[sk.skillType]) || t('自动触发')}</span>
@@ -388,7 +435,7 @@ function skillTextNote(sk) {
   return note ? html`<p class="dhint dhint--rule" data-skill-note=${sk.skillId}><${Icon} name="info" />${t(note)}</p>` : null;
 }
 
-export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bonds, offBonds = null, loadout, onBond, live = null, hint = null, unitItems = null, standIn = null, diy = null, cultOpts = null, morphMode = 'official', onUnequip = null, ownerId, skin = null }) {
+export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bonds, offBonds = null, loadout, onBond, live = null, hint = null, unitItems = null, standIn = null, diy = null, cultOpts = null, morphMode = 'official', onUnequip = null, ownerId, skin = null, banner = false }) {
   const m = data.get('assets');
   const hp = hpOf(live, snapHp);
   // 0.2.0 自选编队: `chess` is then the composed 自选 record (the operator, the slot's tier / price); its skill and module are
@@ -462,11 +509,13 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
         <${Img} src=${skIcon} class="dskill__icon" fallback=${html`<span class="dskill__icon dskill__icon--empty">${skSlot ? html`<b class="num">${skSlot}</b>` : null}</span>`} />
         <div class="dskill__meta">
           <b class="dskill__name">${skSlot && (lo?.choices || 0) > 1 ? html`<span class="dskill__slot num" title=${t('技能 {skSlot}', { skSlot })}>${skSlot}</span>` : null}${sk.name}${lo && !lo.defaultSkill && !si ? html`<span class="dtag-loadout" title=${t('干员调配中选择的技能')}>${t('已调配')}</span>` : null}</b>
-          <div class="dskill__tags">${skillTags(sk)}</div>
+          <div class="dskill__tags">${skillTags(sk, banner)}</div>
         </div>
       </div>
       <${RichText} as="p" text=${sk.descRaw || sk.desc} class="dtext" />
       ${skillTextNote(sk)}
+      ${/* [CUSTOM 2026-11-27] (owner: "Remove the skill range button inside operator card skill description") no 范围 button
+        under the skill text (SkillRangeButton): the field's skill-range toggle beside the item slots shows it */ ''}
     <//>` : null;
   blocks.module = golden && lo?.module ? html`<${Section} key="module" title=${t('模组')} micro="MODULE" class="dsec--module">
       <div class=${cx('dmodule', lo.module.none && 'is-none')} data-module=${lo.module.id}>
@@ -485,6 +534,34 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
     : !piece && carried.length ? html`<${Section} key="equip" title=${t('装备')} micro=${`EQUIP ${slotPolicy.slotsUsed(carried)}/${slotPolicy.slotCap(2)}`} class="dsec--equip">
       ${carried.map((id, i) => html`<${ItemRow} key=${`${i}:${id}`} itemId=${id} carried=${carried} off=${offBonds} mode=${morphMode} />`)}
     <//>` : null;
+  // the game's side banner (ui/operatorBanner.js): its status part replaces the header and the stats, the 特质 and the
+  // 特性 take the game's pane layouts; the other blocks go under the tabs as they are
+  if (banner) {
+    const fs = fr?.stats || {};
+    const camps = bondIds.map((id) => {
+      const rec = data.lookup('bonds', id);
+      const e = (Array.isArray(bonds) ? bonds : []).find((b) => b && b.bondId === id) || null;
+      const isOff = isOffIn(offBonds, id);
+      return { id, name: rec?.name || id, off: isOff, active: !isOff && !!e?.active, title: isOff ? briefingBondTip(rec?.name || id, 'off') : rec?.name || id };
+    });
+    const maxHp = live && Number.isFinite(live.maxHp) ? live.maxHp : fs.maxHp;
+    blocks.head = BannerStatus({
+      profession: body.profession, name: si ? si.name : c.name, tier: c.tier, golden,
+      tag: si ? html`<span class="dtag-standin" data-standin=${si.charId} title=${standInTip(si, c.name)}>${standInLabel(si)}</span>` : null,
+      phase: Number.isInteger(fr?.status?.phase) ? fr.status.phase : golden ? 2 : 0, level: fr?.status?.level ?? 1,
+      stats: {
+        atk: liveStat(live, 'atk', fs.atk), def: liveStat(live, 'def', fs.def), res: liveStat(live, 'res', fs.res ?? 0, fmtRes),
+        block: liveStat(live, 'blockCnt', fs.blockCnt, (v) => String(v)), cost: { v: fs.cost ?? '—' },
+      },
+      rangeNode: html`<${RangeGrid} grid=${cardRangeGrid(live, fr, c)} />`,
+      camps, onBond, hp: hp || (Number.isFinite(maxHp) ? { hp: maxHp, max: maxHp } : null),
+    });
+    blocks.stats = null;
+    blocks.garrison = garrisons.map((g) => html`<${BannerAbility} key=${g.garrisonId || 'garrison'} garrison=${g} typeIcon=${uiUrl(m, `garrisonTypeIcon/${garrisonTypeIconKey(g)}`)} />`);
+    if (!blocks.garrison.length) blocks.garrison = null;
+    blocks.trait = body.trait?.desc ? html`<${BannerTrait} key="trait" subIcon=${subProfIconUrl(m, body)} subName=${body.subProfessionName || ''}
+      text=${html`<${RichText} text=${traitText(body, golden, lo)} />`} />` : null;
+  }
   const talents = chessTalents(fr);
   blocks.talents = talents.length ? html`<${Section} key="talents" title=${t('天赋')} micro="TALENT" class="dsec--talent">
       ${talents.map((t, i) => html`<div key=${i} class="dtalent"><b>${t.name}</b><${RichText} text=${t.descRaw || t.desc} class="dtext" /></div>`)}
@@ -505,18 +582,18 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
  * 变形同构体 lists its pairings (its 天赋栏: MorphPairings, `offBonds` marks 本局禁用); a bond item says which bond it gives
  * a 变形同构体 wearer (MorphGrantLine). (An equipped item is shown on its wearer's card: ChessDetail's 装备 rows.)
  */
-export function ItemDetail({ item, piece, editable, onDestroy, offBonds = null, morphMode = 'official', unequipAllowed = false }) {
+export function ItemDetail({ item, piece, editable, onDestroy, offBonds = null, morphMode = 'official', unequipAllowed = false, noHead = false }) {
   const m = data.get('assets');
   return html`
-    <div class="dhead dhead--item">
-      <div class=${cx('dhead__icon', item.isGolden && 'is-golden')}><${Img} src=${itemIconUrl(m, item)} fallback=${html`<${GIcon} name="bolt" />`} /></div>
+    ${noHead ? null : html`<div class="dhead dhead--item">
+      <div class=${cx('dhead__icon', item.isGolden && 'is-golden')}><${Img} src=${itemIconUrl(m, item)} fallback=${html`<${GIcon} name="bolt" />`} />${item.isGolden ? html`<${EliteMark} />` : null}</div>
       <div class="dhead__info">
-        <div class="dhead__chips"><${TierChip} tier=${item.tier} golden=${item.isGolden} size="lg" />${item.isGolden ? html`<span class="dtag-elite">${t('进阶')}</span>` : null}
+        <div class="dhead__chips"><${TierChip} tier=${item.tier} size="lg" />${item.isGolden ? html`<span class="dtag-elite">${t('进阶')}</span>` : null}
           <span class="dtag-kind">${item.itemType === 'MAGIC' ? t('奇术') : t('装备')}</span></div>
         <h3 class="dhead__name">${item.name}</h3>
         ${item.flavor ? html`<span class="dhead__flavor">${item.flavor}</span>` : null}
       </div>
-    </div>
+    </div>`}
     <${Section} title=${t('效果')} micro="EFFECT"><${RichText} as="p" text=${item.descRaw || item.desc} class="dtext" /><//>
     ${item.canGiveBond ? html`<${Section} title=${t('天赋')} micro="TALENT" class="dsec--morph"><${MorphPairings} off=${offBonds} mode=${morphMode} /><//>` : null}
     ${item.canGiveBond && morphMode === 'plus' ? html`<p class="dhint" data-testid="morph-free"><${Icon} name="info" />${t('不占装备格')}</p>` : null}
@@ -594,6 +671,23 @@ export function summonDeployHint(token, startDeploy = SKILL_SUMMON_START_DEPLOY)
 }
 
 /** Chess id of the operator owning a token piece (`ownerUid`), from the player's own pieces (indexPieces). */
+/**
+ * [CUSTOM 2026-12-06] The owner's choice a summon's card and range follow (ui/gameLogic/loadout.js tokenVariantFor `pick`):
+ * the owner piece's 自选 pick (its variant key and skill) or its selected skill (m.private.loadout), else null.
+ */
+function tokenPickOf(piece, pieces, priv) {
+  if (!piece || piece.kind !== 'token' || !Number.isInteger(piece.ownerUid)) return null;
+  const owner = pieces?.get(piece.ownerUid)?.piece;
+  const c = owner && owner.kind === 'chess' ? data.lookup('chess', owner.id) : null;
+  if (!c) return null;
+  const diy = ownDiyPick(priv, c);
+  if (diy && typeof diy.charId === 'string') {
+    return { diyOwner: diyTokenOwner(diy.charId, c.status), skillIndex: Number.isInteger(diy.skillIndex) ? diy.skillIndex : null };
+  }
+  const lo = chessLoadout(c, priv?.loadout ?? null, (id) => data.lookup('chess', id));
+  return Number.isInteger(lo?.skillIndex) ? { skillIndex: lo.skillIndex } : null;
+}
+
 function tokenOwnerId(piece, pieces) {
   if (!piece || piece.kind !== 'token' || !Number.isInteger(piece.ownerUid)) return null;
   const owner = pieces?.get(piece.ownerUid)?.piece;
@@ -645,19 +739,21 @@ function MapCharDetail({ token, snapHp, live, m }) {
       </div>
       <${RichText} as="p" text=${sk.descRaw || sk.desc} class="dtext" />
       ${skillTextNote(sk)}
+      ${/* ([CUSTOM 2026-11-27] no 范围 button here either: above) */ ''}
     <//>` : null}
     ${talents.length ? html`<${Section} title=${t('天赋')} micro="TALENT" class="dsec--talent">
       ${talents.map((x, i) => html`<div key=${i} class="dtalent"><b>${x.name}</b><${RichText} text=${x.descRaw || x.desc} class="dtext" /></div>`)}
     <//>` : null}`;
 }
 
-export function TokenDetail({ token, piece, ownerId = null, snapHp = null, live = null }) {
+export function TokenDetail({ token, piece, ownerId = null, tokenPick = null, snapHp = null, live = null }) {
   const m = data.get('assets');
   // a band map character (外勤医疗's Touch / 预备干员-医疗, tokens.json kind 'mapChar') is an operator of the mode, not a
   // summon: no owner variants — its stats, skill, talents and 特性 are on the record (GitHub #260, PR #278)
   if (token?.kind === 'mapChar') return MapCharDetail({ token, snapHp, live, m });
-  // the owner's variant: its stats, talents and token skill (a golden owner's summon is stronger)
-  const v0 = tokenVariantFor(token, ownerId);
+  // the owner's variant: its stats, talents and token skill (a golden owner's summon is stronger) — the owner's skill's
+  // (tokenPick)
+  const v0 = tokenVariantFor(token, ownerId, tokenPick);
   const s = v0?.stats || token.stats || {};
   const hp = hpOf(live, snapHp);
   const st = {
@@ -686,6 +782,47 @@ export function TokenDetail({ token, piece, ownerId = null, snapHp = null, live 
     ${token.descRaw || token.desc ? html`<${Section} title=${t('说明')}><${RichText} as="p" text=${token.descRaw || token.desc} class="dtext" /><//>` : null}
     ${skill ? html`<${Section} title=${t('技能')}><p class="dtext"><b>${skill.name}</b> ${skill.desc}</p><//>` : null}
     ${talents.length ? html`<${Section} title=${t('天赋')}>${talents.map((t, i) => html`<p class="dtext" key=${i}><b>${t.name}</b> ${t.desc}</p>`)}<//>` : null}`;
+}
+
+/**
+ * A summon's card as the game's side banner: the status part (the TOKEN class box, its name, its owner variant's elite /
+ * level, its stats, range and HP — no tier, no alliances), then the tabs: 属性 (what it is, the deploy hint), 技能 (its
+ * token skill), 特性 (its variant's trait), 天赋 (its talents).
+ */
+export function TokenBannerBlocks({ token, piece, ownerId = null, tokenPick = null, snapHp = null, live = null }) {
+  const v0 = tokenVariantFor(token, ownerId, tokenPick);
+  const s = v0?.stats || token.stats || {};
+  const hp = hpOf(live, snapHp);
+  const maxHp = live && Number.isFinite(live.maxHp) ? live.maxHp : s.maxHp;
+  const talents = (v0?.talents || []).filter((x) => x && x.name && x.desc);
+  const skill = v0?.skill && v0.skill.desc && !/^skcom_withdraw/.test(String(v0.skill.skillId || '')) ? v0.skill : null;
+  const hint = piece ? summonDeployHint(token) : null;
+  const trait = v0?.trait?.descRaw || v0?.trait?.desc || '';
+  const out = [BannerStatus({
+    profession: token.profession || 'TOKEN', name: token.name,
+    tag: piece?.count > 1 ? html`<span class="dtag-kind num">×${piece.count}</span>` : null,
+    tier: null, golden: false, phase: Number.isInteger(v0?.phase) ? v0.phase : 0, level: v0?.level ?? 1,
+    stats: {
+      atk: liveStat(live, 'atk', s.atk), def: liveStat(live, 'def', s.def), res: liveStat(live, 'res', s.res ?? 0, fmtRes),
+      block: liveStat(live, 'blockCnt', s.blockCnt, (v) => String(v)), cost: { v: s.cost ?? '—' },
+    },
+    rangeNode: html`<${RangeGrid} grid=${live && Array.isArray(live.range) && live.range.length ? live.range : v0?.rangeGrid || token.rangeGrid || null} />`,
+    camps: [], hp: hp || (Number.isFinite(maxHp) ? { hp: maxHp, max: maxHp } : null),
+  })];
+  if (token.descRaw || token.desc || hint) {
+    out.push(html`<${Section} key="desc" title=${t('说明')} micro="ATTRIBUTES">
+      ${token.descRaw || token.desc ? html`<${RichText} as="p" text=${token.descRaw || token.desc} class="dtext" />` : null}
+      ${hint ? html`<p class="dhint"><${Icon} name="info" />${hint}</p>` : null}
+    <//>`);
+  }
+  if (skill) out.push(html`<${Section} key="skill" title=${t('技能')} micro="SKILL"><p class="dtext"><b>${skill.name}</b> <${RichText} text=${skill.descRaw || skill.desc} /></p><//>`);
+  if (trait) out.push(html`<${BannerTrait} key="trait" subIcon=${null} subName=${t('召唤物')} text=${html`<${RichText} text=${trait} />`} />`);
+  if (talents.length) {
+    out.push(html`<${Section} key="talents" title=${t('天赋')} micro="TALENT" class="dsec--talent">
+      ${talents.map((x, i) => html`<div key=${i} class="dtalent"><b>${x.name}</b><${RichText} text=${x.descRaw || x.desc} class="dtext" /></div>`)}
+    <//>`);
+  }
+  return out;
 }
 
 /**
@@ -771,7 +908,7 @@ export function resolveDetail(target, pieces, { priv = null, backups = data.get(
     if (!e) return null;
     const p = e.piece;
     if (p.kind === 'item') { const it = data.lookup('items', p.id); return it ? { type: 'item', item: it, piece: p } : null; }
-    if (p.kind === 'token') { const t = data.lookup('tokens', p.id) || diyToken(p.id); return t ? { type: 'token', token: t, piece: p, ownerId: tokenOwnerId(p, pieces) } : null; }
+    if (p.kind === 'token') { const t = data.lookup('tokens', p.id) || diyToken(p.id); return t ? { type: 'token', token: t, piece: p, ownerId: tokenOwnerId(p, pieces), tokenPick: tokenPickOf(p, pieces, priv) } : null; }
     const c = data.lookup('chess', p.id);
     const d = ownDiy(c);
     if (d) return { type: 'chess', ...appearance, chess: d.chess, piece: p, standIn: null, diy: d.diy };
@@ -798,6 +935,15 @@ export function resolveDetail(target, pieces, { priv = null, backups = data.get(
     return c ? { type: 'chess', ...appearance, chess: c, hint: target.hint || null, standIn: si, ...(items.length ? { unitItems: items } : {}), ...(cv ? { cultOpts: cv } : {}), ...tap } : null;
   }
   if (target.kind === 'item') { const it = data.lookup('items', target.id); return it ? { type: 'item', item: it } : null; }
+  // [CUSTOM 2026-11-26] (owner) an equipped item's plate at its wearer's bottom left (render/app.js 'itemClick'): the item's
+  // banner, with its wearer (an own piece: `holderUid`) and its instance (`itemUid`, for 卸下 when the room allows it)
+  if (target.kind === 'worn') {
+    const it = data.lookup('items', target.id);
+    if (!it) return null;
+    const holder = Number.isInteger(target.holderUid) ? pieces?.get(target.holderUid)?.piece || null : null;
+    const still = holder && Number.isInteger(target.itemUid) ? (holder.items || []).some((x) => x?.uid === target.itemUid) : true;
+    return still ? { type: 'item', item: it, worn: { holder, itemUid: Number.isInteger(target.itemUid) ? target.itemUid : null } } : null;
+  }
   if (target.kind === 'enemy') { const en = data.lookup('enemies', target.id); return en ? { type: 'enemy', enemy: en, count: target.count } : null; }
   if (target.kind === 'token') { const t = data.lookup('tokens', target.id) || diyToken(target.id); return t ? { type: 'token', token: t } : null; }
   if (target.kind === 'unit') {
@@ -822,7 +968,12 @@ export function resolveDetail(target, pieces, { priv = null, backups = data.get(
     if (dr) return { type: 'chess', ...appearance, chess: dr, piece: own?.piece || null, unitId: u.id, unitItems: Array.isArray(u.items) ? u.items : null, standIn: null, diy: pick, ...cv };
     if (c) return { type: 'chess', ...appearance, chess: c, piece: own?.piece || null, unitId: u.id, unitItems: Array.isArray(u.items) ? u.items : null, standIn: si, ...cv };
     const t = data.lookup('tokens', u.defId) || diyToken(u.defId);
-    if (t) return { type: 'token', token: t, unitId: u.id, ownerId: tokenOwnerId(own?.piece, pieces) };
+    if (t) {
+      // (the token skill the battle gave it — its owner's skill's: UnitInfo skillPrefab — else its owner piece's choice)
+      const op = tokenPickOf(own?.piece, pieces, priv);
+      const tokenPick = typeof u.skillPrefab === 'string' && /^sktok_/.test(u.skillPrefab) ? { ...op, skillId: u.skillPrefab } : op;
+      return { type: 'token', token: t, unitId: u.id, ownerId: tokenOwnerId(own?.piece, pieces), tokenPick };
+    }
     const en = data.lookup('enemies', u.defId);
     return en ? { type: 'enemy', enemy: en, unitId: u.id } : null;
   }
@@ -858,7 +1009,193 @@ export function selectVoiceKey(detail) {
  *   (the owner's request of 2026-10-08 「添加一下干员点击上去的语气一样的语音」 lifted 2026-10-03's 「整备阶段不需要干员语音」
  *   for this line only; [ASSUMED] the official prep tap says 选中干员 like the battle's FOCUS_CHAR)
  */
-export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestroy, bonds = [], offBonds = null, loadout = null, ops = null, onBond = null, side = 'left', shopOpen = false, live = null, bondTimers = null, voice = false, morphMode = 'official', onUnequip = null, unequipAllowed = false }) {
+/**
+ * The operator card as the game's side banner (act2autochess_character_info_subpanel_status / _tabgroup,
+ * ui/autochess/[uc]autochessbattle.ab; Torappu.Battle.UI UICharacterInfoPanel): the operator's full-size art behind the
+ * card from the screen edge, fading out towards the board ([ASSUMED] the fade: a CSS mask), the status part (class,
+ * name, tier / elite, stats, attack range, bonds, HP) always shown, and the rest under tabs — the game's
+ * UICharacterTabGroup buttons in its order: AUTOCHESS_EQUIP (the 特质 and the equipment), SKILL, SUBPROFESSION_TRAIT
+ * (特性), TALENT. ChessDetail's blocks are kept as they are (CHESS_SECTIONS) and only grouped here.
+ */
+export const BANNER_TABS = Object.freeze([
+  Object.freeze({ id: 'equip', label: N_('属性'), micro: 'ATTRIBUTES' }),
+  Object.freeze({ id: 'skill', label: N_('技能'), micro: 'SKILL' }),
+  Object.freeze({ id: 'trait', label: N_('特性'), micro: 'TRAIT' }),
+  Object.freeze({ id: 'talent', label: N_('天赋'), micro: 'TALENT' }),
+]);
+const BANNER_STATUS = new Set(['head', 'stats']);
+const BANNER_PANE = { skill: 'skill', trait: 'trait', talents: 'talent', actions: null };
+
+/**
+ * ChessDetail's blocks grouped for the banner: `status` (head, stats), `tabs` (BANNER_TABS order, only the ones with
+ * content: `{ id, label, micro, blocks }`) and `actions`. Blocks of any other key (the 特质 — one per garrison —, the
+ * module, the equipment, the merge hint) go under the first tab.
+ */
+export function bannerGroups(blocks) {
+  const status = [], actions = [];
+  const panes = Object.fromEntries(BANNER_TABS.map((tb) => [tb.id, []]));
+  for (const b of (Array.isArray(blocks) ? blocks : [blocks]).flat()) {
+    if (!b) continue;
+    const k = typeof b.key === 'string' ? b.key : '';
+    if (BANNER_STATUS.has(k)) status.push(b);
+    else if (k === 'actions') actions.push(b);
+    // [CUSTOM 2026-11-26] (owner: "remove the bottom equipment section") the card lists no equipment: the plates at the
+    // operator's bottom left show it, a tap on one opening its banner (render/units.js itemPipAt)
+    else if (k === 'equip') continue;
+    else panes[BANNER_PANE[k] || 'equip'].push(b);
+  }
+  const tabs = BANNER_TABS.filter((tb) => panes[tb.id].length).map((tb) => ({ ...tb, blocks: panes[tb.id] }));
+  return { status, tabs, actions };
+}
+
+/** The banner: its status part, then the game's tabs and detail panel (ui/operatorBanner.js BannerTabs). */
+function ChessBanner({ blocks }) {
+  const [tab, setTab] = useState('equip');
+  const g = bannerGroups(blocks);
+  const cur = g.tabs.find((tb) => tb.id === tab) ? tab : g.tabs[0]?.id;
+  return html`
+    ${g.status}
+    ${g.tabs.length ? html`<${BannerTabs} tabs=${g.tabs} cur=${cur} onTab=${setTab} actions=${g.actions.length ? g.actions : null} />` : g.actions}`;
+}
+
+/**
+ * [CUSTOM] (owner's report 2026-11-20, the official item card side by side with ours) an item's banner as the game draws
+ * it: the item is its trap character (data/items.json `trap`, tools/build-data.mjs trapCard) — the TRAP class box
+ * (icon_profession_token_lighten, the status prefab's _professionIcons for TOKEN and TRAP), its name, its tier | LV 1, the
+ * trap's ATK / DEF / RES / Block / Cost, its range, its HP, and one 技能 tab: the item's art as the skill icon, the trap
+ * skill's name, its trigger tag (被动) and text. No other part (the destroy button sits on the board).
+ */
+function ItemBannerBlocks(it) {
+  const tp = it.trap, s = tp.stats || {}, sk = tp.skill;
+  const icon = itemIconUrl(data.get('assets'), it);
+  const out = [BannerStatus({
+    profession: 'TOKEN', name: it.name, tier: it.tier, golden: !!it.isGolden, phase: 0, level: 1, elite: false,
+    stats: { atk: { v: s.atk ?? 0 }, def: { v: s.def ?? 0 }, res: { v: s.res ?? 0 }, block: { v: s.block ?? 0 }, cost: { v: s.cost ?? 0 } },
+    rangeNode: html`<${RangeGrid} grid=${tp.rangeGrid || it.rangeGrid || null} />`,
+    camps: [], hp: Number.isFinite(s.hp) ? { hp: s.hp, max: s.hp } : null,
+  })];
+  if (sk) {
+    out.push(html`<${Section} key="skill" title=${t('技能')} micro="SKILL" class="dsec--skill">
+      <div class="dskill" data-skill=${sk.skillId || ''}>
+        <${Img} src=${icon} class="dskill__icon" fallback=${html`<span class="dskill__icon dskill__icon--empty"></span>`} />
+        <div class="dskill__meta">
+          <b class="dskill__name">${it.name}</b>
+          <div class="dskill__tags">${skillTags(sk, true)}</div>
+        </div>
+      </div>
+      ${/* (the trap skill is named after the item and says what its effect says: the item's own, localized, name and text —
+         the trap record is only in the official Chinese) */ null}
+      <${RichText} as="p" text=${it.descRaw || it.desc || sk.descRaw || sk.desc} class="dtext" />
+    <//>`);
+  }
+  return out;
+}
+
+/** A band map character's banner blocks (MapCharDetail's record, the operator banner's parts). */
+export function MapCharBannerBlocks({ token, snapHp, live }) {
+  const m = data.get('assets');
+  const s = token.stats || {};
+  const hp = hpOf(live, snapHp);
+  const maxHp = live && Number.isFinite(live.maxHp) ? live.maxHp : s.maxHp;
+  const sk = token.skill && token.skill.desc ? token.skill : null;
+  const talents = chessTalents(token);
+  const trait = token.trait?.descRaw || token.trait?.desc || '';
+  // the sub-class name a chess of the same sub-class carries (the token record has the id only)
+  const subName = token.subProfessionId ? (Object.values(data.get('chess') || {}).find((c) => c && c.subProfessionId === token.subProfessionId && c.subProfessionName)?.subProfessionName || '') : '';
+  const out = [BannerStatus({
+    profession: token.profession, name: token.name, tier: null, golden: false,
+    phase: Number.isInteger(token.phase) ? token.phase : 0, level: token.level ?? 1,
+    stats: {
+      atk: liveStat(live, 'atk', s.atk), def: liveStat(live, 'def', s.def), res: liveStat(live, 'res', s.res ?? 0, fmtRes),
+      block: liveStat(live, 'blockCnt', s.blockCnt, (v) => String(v)), cost: { v: s.cost ?? '—' },
+    },
+    rangeNode: html`<${RangeGrid} grid=${live && Array.isArray(live.range) && live.range.length ? live.range : token.rangeGrid || null} />`,
+    camps: [], hp: hp || (Number.isFinite(maxHp) ? { hp: maxHp, max: maxHp } : null),
+  })];
+  if (sk) {
+    out.push(html`<${Section} key="skill" title=${t('技能')} micro="SKILL" class="dsec--skill">
+      <div class="dskill" data-skill=${sk.skillId || ''}>
+        <${Img} src=${skillRecordIconUrl(m, sk, { empty: false })} class="dskill__icon" fallback=${html`<span class="dskill__icon dskill__icon--empty"></span>`} />
+        <div class="dskill__meta">
+          <b class="dskill__name">${sk.name}</b>
+          <div class="dskill__tags">${skillTags(sk, true)}</div>
+        </div>
+      </div>
+      <${RichText} as="p" text=${sk.descRaw || sk.desc} class="dtext" />
+      ${skillTextNote(sk)}
+    <//>`);
+  }
+  if (trait) out.push(html`<${BannerTrait} key="trait" subIcon=${subProfIconUrl(m, token)} subName=${subName} text=${html`<${RichText} text=${trait} />`} />`);
+  if (talents.length) {
+    out.push(html`<${Section} key="talents" title=${t('天赋')} micro="TALENT" class="dsec--talent">
+      ${talents.map((x, i) => html`<div key=${i} class="dtalent"><b>${x.name}</b><${RichText} text=${x.descRaw || x.desc} class="dtext" /></div>`)}
+    <//>`);
+  }
+  return out;
+}
+
+/** The banner's skill-tag sprites as CSS variables (css .obanner .dsp: --ob-tag, --ob-dur), '' without the files. */
+function bannerSprites() {
+  const tag = localAsset('ui/battlecommon', 'image_skill_tag_bkg'), dur = localAsset('ui/battlecommon', 'image_skill_duration_bkg');
+  return `${tag ? `--ob-tag:url("${tag}");` : ''}${dur ? `--ob-dur:url("${dur}");` : ''}`;
+}
+
+/** The art layer behind the banner: the effective operator (a stand-in's for a 补位 chess), E2 for a golden piece. */
+function BannerArt({ detail }) {
+  const si = detail.standIn && detail.standIn.standInFor ? detail.standIn : null;
+  const body = si || detail.chess;
+  const golden = !!(detail.chess?.isGolden || detail.piece?.golden);
+  // ([CUSTOM 2026-11-28] the placement of the outfit the picture is drawn in — useShownSkin, as OperatorImage resolves it)
+  const shown = useShownSkin(body?.charId, { ownerId: detail.ownerId, skin: detail.skin ?? null });
+  const lay = chessArtLayout(data.get('assets'), body, { golden, skin: shown, local: data.get('local'), battle: true });
+  return html`<div class=${cx('dbanner__art', lay && 'is-placed')} aria-hidden="true">
+    <${OperatorImage} m=${data.get('assets')} chess=${body} art golden=${golden} ownerId=${detail.ownerId} skin=${detail.skin}
+      class=${cx('dbanner__img', lay && 'is-placed')} style=${lay ? bannerArtStyle(lay) : undefined} cssW=${cardArtCssWidth(lay)}
+      placed=${lay ? cropPlan(lay) : null} />
+    ${/* [CUSTOM 2026-11-28] the picture's animated illustration (an outfit's, or the operator's own 精英二 one) in the same box */ ''}
+    ${lay ? html`<${OperatorDynArt} chess=${body} golden=${golden} ownerId=${detail.ownerId} skin=${detail.skin}
+      class="dbanner__img is-placed" style=${bannerArtStyle(lay)} />` : null}
+  </div>`;
+}
+
+/**
+ * [CUSTOM 2026-11-25] (owner: "find the placement setting from the game for the art") where the battle's operator card
+ * draws the picture: battle/[pack]common.ab character_info_panel (785 wide, the canvas's height) → mask_illust (clips
+ * to it) → panel_illust (stretched over the panel, moved (−20, −68), scaled 1.5) → the illust at the prefab's
+ * ILLUST_OFFSET (its centre from panel_illust's, y up) and ILLUST_SIZE (UICharacterInfoPanel._LoadIllust) — in the
+ * banner's units (--ob-u, 1 unit of the 1920 × 1080 canvas) from its left edge and the screen's middle.
+ */
+export function bannerArtStyle([x, y, w, h]) {
+  // ([CUSTOM 2026-11-28] BANNER_ART_SHIFT: the art follows the card's narrower plate, 65 units left)
+  const S = 1.5, cx0 = 785 / 2 - 20 - BANNER_ART_SHIFT, cy0 = 68;
+  const l = cx0 + S * x - (S * w) / 2, t = cy0 - S * y - (S * h) / 2;
+  const u = (n) => `calc(var(--ob-u) * ${Math.round(n * 100) / 100})`;
+  return `left:${u(l)};top:calc(50% + ${u(t)});width:${u(S * w)};height:${u(S * h)}`;
+}
+
+/**
+ * [CUSTOM 2026-11-26] (owner) an equipped item's banner (resolveDetail 'worn': its plate at the wearer's bottom left was
+ * tapped): read-only — equipped items are locked —, except 卸下 on an own wearer while the room's 卸下装备 rule allows it
+ * (server/match/player/items.js unequip).
+ */
+function wornActions(worn, { editable, unequipAllowed, onUnequip }) {
+  if (!worn || !editable || !unequipAllowed || typeof onUnequip !== 'function' || !worn.holder || !Number.isInteger(worn.itemUid)) return null;
+  return html`<div key="actions" class="dactions"><${Button} variant="secondary" data-testid="unequip" onClick=${() => onUnequip(worn.itemUid)}>${t('卸下')}<//></div>`;
+}
+
+/**
+ * [CUSTOM 2026-11-26] (owner: "remove the x for tile banners since tapping outside already closes it") the cards a tap on
+ * a tile opens — a special terrain tile and a stage device standing on its tile (the wind blower of battlefield #05, a
+ * crate, a turret …) — have no close button: any press outside closes them (screens/game.js field / screen listeners).
+ */
+export const TILE_CARDS = Object.freeze(new Set(['terrain', 'device']));
+/**
+ * [CUSTOM 2026-11-27] (owner: "Remove the x from enemy banners") the cards drawn without the close button: the tile cards
+ * and an enemy's card (a press anywhere outside closes every card: gameLogic closesOnFieldPress / the screen listener).
+ */
+export const NO_CLOSE_CARDS = Object.freeze(new Set([...TILE_CARDS, 'enemy']));
+
+export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestroy, bonds = [], offBonds = null, loadout = null, ops = null, onBond = null, side = 'left', shopOpen = false, live = null, bondTimers = null, voice = false, morphMode = 'official', onUnequip = null, unequipAllowed = false, passive = false, leaving = false }) {
   const getter = typeof live === 'function' ? live : null;
   useTicker(detail && (getter || bondTimers) ? 250 : 0);
   // 选中干员 voice (audio.voice 'select'): once per opened operator — the panel stays mounted while the target changes,
@@ -868,7 +1205,8 @@ export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestr
   // and battle lines the card and audio.js show), never by the operator it replaces; a 自选 record is already the pick's
   const selectChar = voice && detail?.type === 'chess' ? detail.standIn?.assets?.voice || detail.standIn?.charId || detail.chess?.assets?.voice || detail.chess?.charId || null : null;
   useEffect(() => {
-    if (selectKey && selectChar) audio.voice(selectChar, 'select');
+    // ([CUSTOM 2026-11-28] in the voice of the outfit the card shows, when that outfit has its own — audio.js unitVoiceLine)
+    if (selectKey && selectChar) audio.voice(selectChar, 'select', { skin: audio.skinFor(selectChar, detail.ownerId, detail.skin ?? null) });
   }, [selectKey, selectChar]);
   if (!detail) return null;
   let liveNow = null;
@@ -885,17 +1223,57 @@ export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestr
     const ok = await confirmDialog({ title: t('销毁道具'), text: t('道具无法出售。确定要销毁「{name}」吗？', { name: item?.name || '' }), okText: t('销毁'), danger: true });
     if (ok) onDestroy(piece);
   };
-  return html`<aside class=${cx('dpanel', 'brackets', `dpanel--${detail.type}`, side === 'right' && 'dpanel--right', side === 'right' && shopOpen && 'is-shop')} role="dialog" aria-label=${t('详情')}
+  const chess = detail.type === 'chess';
+  // [CUSTOM] (owner's report 2026-11-10 "the banner for tokens is still our stand-in … make it the game's style") a summon's
+  // card is the same side banner (TokenBanner); a band map character keeps its own card
+  // [CUSTOM] (owner's report 2026-11-10 "items cannot be used on the operator if its behind the banner. make it the game's
+  // style, translucent, and able to use equipment behind it") an item's card is the side banner too: its icon in the class
+  // box, its name and tier, the effect under the one 属性 tab — and while it is dragged (passive) every part of it lets the
+  // pointer through to the field
+  if (detail.type === 'item' && detail.item) {
+    const it = detail.item;
+    return html`<aside class=${cx('obanner', 'obanner--item', passive && 'is-passive', leaving && 'is-leaving')} style=${bannerSprites()} role="dialog" aria-label=${t('详情')} data-side="left">
+      <${ChessBanner} blocks=${[it.trap ? ItemBannerBlocks(it) : [
+        BannerItemHead({ icon: itemIconUrl(data.get('assets'), it), name: it.name, tier: it.tier, golden: !!it.isGolden,
+          tag: html`<span class="dtag-kind">${it.itemType === 'MAGIC' ? t('奇术') : t('装备')}</span>${it.isGolden ? html`<span class="dtag-elite">${t('进阶')}</span>` : null}` }),
+        html`<div key="item" class="ob-item">${ItemDetail({ item: it, piece: detail.piece, editable: editable && !passive, onDestroy: destroyIt, offBonds, morphMode, unequipAllowed, noHead: true })}</div>`,
+      ], wornActions(detail.worn, { editable: editable && !passive, unequipAllowed, onUnequip })]} />
+    </aside>`;
+  }
+  // [CUSTOM] (owner's report 2026-11-20: 预备干员-医疗's card was still the old one) a band map character is an operator of
+  // the mode: the same side banner as a chess (its art, the status part, 技能 / 特性 / 天赋)
+  if (detail.type === 'token' && detail.token && detail.token.kind === 'mapChar') {
+    const tk = detail.token;
+    return html`<aside class=${cx('obanner', passive && 'is-passive', leaving && 'is-leaving')} style=${bannerSprites()} role="dialog" aria-label=${t('详情')} data-side="left" data-map-char=${tk.tokenId}>
+      <div class="dbanner__art" aria-hidden="true"><${OperatorImage} m=${data.get('assets')} chess=${{ charId: tk.tokenId }} art class="dbanner__img" /></div>
+      <${ChessBanner} blocks=${MapCharBannerBlocks({ token: tk, snapHp, live: liveNow })} />
+    </aside>`;
+  }
+  if (detail.type === 'token' && detail.token && detail.token.kind !== 'mapChar') {
+    return html`<aside class=${cx('obanner', 'obanner--token', passive && 'is-passive', leaving && 'is-leaving')} role="dialog" aria-label=${t('详情')} data-side="left">
+      <div class="dbanner__art dbanner__art--token" aria-hidden="true"><${Img} src=${tokenAvatarUrl(data.get('assets'), detail.token.tokenId)} class="dbanner__img" /></div>
+      <${ChessBanner} blocks=${TokenBannerBlocks({ token: detail.token, piece: detail.piece, ownerId: detail.ownerId ?? null, tokenPick: detail.tokenPick ?? null, snapHp, live: liveNow })} />
+    </aside>`;
+  }
+  // the operator card is the game's side banner (ui/operatorBanner.js): its own full-height layer on the left, without
+  // the frame and the close button of the other cards (it closes as the game's does: a tap elsewhere)
+  if (chess) {
+    return html`<aside class=${cx('obanner', passive && 'is-passive', leaving && 'is-leaving')} style=${bannerSprites()} role="dialog" aria-label=${t('详情')} data-side="left">
+      <${BannerArt} detail=${detail} />
+      ${bondTimers ? html`<div class="obanner__timers"><${BondTimers} rows=${bondTimers()} /></div>` : null}
+      <${ChessBanner} blocks=${ChessDetail({ chess: detail.chess, ownerId: detail.ownerId, skin: detail.skin, piece: detail.piece, snapHp, editable: editable && !passive, onSell: sellIt,
+        bonds, offBonds, loadout, onBond: passive ? null : onBond, live: liveNow, hint: detail.hint || null, unitItems: detail.unitItems || null,
+        standIn: detail.standIn || null, diy: detail.diy || null, cultOpts: detail.cultOpts || { ops }, morphMode, onUnequip: passive ? null : onUnequip, banner: true })} />
+    </aside>`;
+  }
+  return html`<aside class=${cx('dpanel', 'brackets', `dpanel--${detail.type}`, passive && 'is-passive', side === 'right' && 'dpanel--right', side === 'right' && shopOpen && 'is-shop')} role="dialog" aria-label=${t('详情')}
       data-side=${side === 'right' ? 'right' : 'left'}>
-    <button type="button" class="dpanel__close" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
+    ${passive || NO_CLOSE_CARDS.has(detail.type) ? null : html`<button type="button" class="dpanel__close" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>`}
     <div class="dpanel__scroll">
       ${bondTimers ? html`<${BondTimers} rows=${bondTimers()} />` : null}
-      ${detail.type === 'chess' ? html`<${ChessDetail} chess=${detail.chess} ownerId=${detail.ownerId} skin=${detail.skin} piece=${detail.piece} snapHp=${snapHp} editable=${editable} onSell=${sellIt}
-        bonds=${bonds} offBonds=${offBonds} loadout=${loadout} onBond=${onBond} live=${liveNow} hint=${detail.hint || null} unitItems=${detail.unitItems || null}
-        standIn=${detail.standIn || null} diy=${detail.diy || null} cultOpts=${detail.cultOpts || { ops }} morphMode=${morphMode} onUnequip=${onUnequip} />` : null}
       ${detail.type === 'item' ? html`<${ItemDetail} item=${detail.item} piece=${detail.piece} editable=${editable} onDestroy=${destroyIt} offBonds=${offBonds} morphMode=${morphMode} unequipAllowed=${unequipAllowed} />` : null}
       ${detail.type === 'enemy' ? html`<${EnemyDetail} enemy=${detail.enemy} snapHp=${snapHp} count=${detail.count} live=${liveNow} />` : null}
-      ${detail.type === 'token' ? html`<${TokenDetail} token=${detail.token} piece=${detail.piece} ownerId=${detail.ownerId ?? null} snapHp=${snapHp} live=${liveNow} />` : null}
+      ${detail.type === 'token' ? html`<${TokenDetail} token=${detail.token} piece=${detail.piece} ownerId=${detail.ownerId ?? null} tokenPick=${detail.tokenPick ?? null} snapHp=${snapHp} live=${liveNow} />` : null}
       ${detail.type === 'terrain' ? html`<${TerrainDetail} terrain=${detail.terrain} />` : null}
       ${detail.type === 'device' ? html`<${DeviceDetail} device=${detail.device} snapHp=${snapHp} live=${liveNow} />` : null}
     </div>

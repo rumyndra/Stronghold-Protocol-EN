@@ -15,7 +15,6 @@ import assert from 'node:assert/strict';
 
 import { data } from '../../public/js/data.js';
 import { skinsStore, setSkin, clearSkin, setSkins, availableSkins, hasAnySkinChoices, hasSkinChoices, chosenSkin, parseStoredSkins } from '../../public/js/ui/skins.js';
-import { SkinPreview } from '../../public/js/ui/skinPicker.js';
 
 const OPERATOR = 'char_498_inside';
 const OTHER = 'char_003_kalts';
@@ -25,7 +24,9 @@ const SKIN2 = 'char_498_inside@winter#1';
 const ART_ONLY = 'char_498_inside@art#9';
 
 /** The picker's own source: the gate is a rule about where it is applied, and the module is hook-driven (no Node render). */
-const PICKER_SRC = readFileSync(new URL('../../public/js/ui/skinPicker.js', import.meta.url), 'utf8');
+// ([CUSTOM 2026-11-28] the looks are offered by the detailed information menu's outfit drawer and the cards' outfit switch —
+// screens/loadoutDetail.js outfitRows — since the 皮肤 section of ui/skinPicker.js is gone)
+const PICKER_SRC = readFileSync(new URL('../../public/js/screens/loadoutDetail.js', import.meta.url), 'utf8');
 const FIXTURE_ID = 'x'.repeat(64);
 
 test('the normative picker order keeps the 0.3.1 cultivation section immediately after skins', () => {
@@ -34,11 +35,18 @@ test('the normative picker order keeps the 0.3.1 cultivation section immediately
   assert.doesNotMatch(docs, /with 潜能与练度 last/);
   // both screens draw the roster's shared CultivationSection — the 自选编队 picker no longer inlines the 0.3.1 detail
   // block — so 潜能与练度 immediately follows 皮肤 in each of them
-  for (const file of ['loadout', 'diy']) {
-    const src = readFileSync(new URL(`../../public/js/screens/${file}.js`, import.meta.url), 'utf8');
-    const skin = src.indexOf('<${SkinSection}');
-    assert.ok(skin >= 0 && src.indexOf('<${CultivationSection}', skin) > skin, `${file}.js: 皮肤 then 潜能与练度`);
-  }
+  // [CUSTOM 2026-11-23] (owner: "remove potential and level all together") neither screen draws 潜能与练度 now: 皮肤 stays
+  // and nothing of the cultivation section follows it
+  // [CUSTOM 2026-11-28] (owner: "remove the skin section and use the majority of the screen estate for the full art of
+  // the outfit … the art can be clicked on which swaps the detailed info for a outfit drawer") 干员调配 draws no 皮肤
+  // section: the detailed information menu's stage and outfit drawer (screens/loadoutDetail.js) are where a look is worn
+  const lo = readFileSync(new URL('../../public/js/screens/loadout.js', import.meta.url), 'utf8');
+  assert.equal(lo.indexOf('<${SkinSection}'), -1);
+  assert.equal(lo.indexOf('<${CultivationSection}'), -1);
+  const detail = readFileSync(new URL('../../public/js/screens/loadoutDetail.js', import.meta.url), 'utf8');
+  assert.ok(detail.indexOf('<${OutfitDrawer}') >= 0 && detail.indexOf('wearOutfit(charId, id)') >= 0);
+  const diy = readFileSync(new URL('../../public/js/screens/diy.js', import.meta.url), 'utf8');
+  assert.equal(diy.indexOf('<${CultivationSection}'), -1, 'diy.js: no 潜能与练度');
 });
 
 /**
@@ -152,12 +160,13 @@ describe('皮肤 picker: what one operator offers', () => {
     withManifest(artOnly, () => assert.equal(hasSkinChoices(OPERATOR), true, 'a picture-only outfit is offered'));
   });
 
-  test('the section is gated globally, not per operator (the picker must not go back to hasSkinChoices)', () => {
-    assert.match(PICKER_SRC, /if \(!hasAnySkinChoices\(\)\) return null;/, 'the gate is the global criterion');
-    const skinsImport = PICKER_SRC.match(/import \{([^}]*)\} from '\.\/skins\.js'/) || [];
+  test('the looks are gated globally, not per operator (the drawer and the switch must not go back to hasSkinChoices)', () => {
+    assert.match(PICKER_SRC, /if \(!charId \|\| !hasAnySkinChoices\(\)\) return \[\];/, 'the gate is the global criterion');
+    const skinsImport = PICKER_SRC.match(/import \{([^}]*)\} from '\.\.\/ui\/skins\.js'/) || [];
     assert.ok(skinsImport[1] && !/\bhasSkinChoices\b/.test(skinsImport[1]), 'and the per-operator one is not even imported');
-    // the 默认 tile is kept for an operator without a skin: an empty grid is what the rule must not draw
-    assert.match(PICKER_SRC, /if \(!rows\.length\) return null;/);
+    // the 默认 row is kept for an operator without an outfit; the switch is drawn only with a second look
+    assert.match(PICKER_SRC, /return availableSkins\(charId\)\.filter\(\(x\) => x\.own \|\| x\.playable\);/);
+    assert.match(PICKER_SRC, /if \(rows\.length < 2\) return null;/);
   });
 });
 
@@ -189,20 +198,5 @@ describe('皮肤 picker: the choice', () => {
     assert.deepEqual(parseStoredSkins(null), {});
     assert.deepEqual(parseStoredSkins([]), {});
     assert.deepEqual(parseStoredSkins('x'), {});
-  });
-});
-
-describe('皮肤 picker: the enlarged preview', () => {
-  const ART = '/i/kitchen.png';
-  test('one illustration inside the modal', () => {
-    const v = SkinPreview({ art: ART, name: '厨房' });
-    assert.equal(v.props.class, 'lo-skin-preview');
-    const img = v.props.children;
-    assert.equal(img.type, 'img');
-    assert.equal(img.props.src, ART);
-  });
-
-  test('no art at all renders nothing (a skin with no illustration uses the tile art, so this is the empty case)', () => {
-    assert.equal(SkinPreview({ art: null }), null);
   });
 });

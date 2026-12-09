@@ -9,6 +9,8 @@
 .settle { overflow: hidden; overflow: clip; background: #040606; color: #eef3f1; }
 /* the sprites sit in boxes of their own (theme.css caps an img at its parent, which is 0 wide round the target point) */
 .settle img { max-width: none; }
+/* [CUSTOM 2026-12-05] (owner: "it shows ugly black bars on wide screen like a phone") wider than 16:9 the stage's pieces
+   spread to the screen's edges: --ex each side (settle.js useStageFit), each piece's `translate` */
 .settle__stage { position: absolute; left: 50%; top: 50%; width: 19.2rem; height: 10.8rem; transform: translate(-50%, -50%) scale(var(--k, 1)); }
 .settle__barbg { position: absolute; left: -10rem; right: -10rem; top: 9rem; bottom: -6rem; background: linear-gradient(180deg, #0d1010, #070909 40%); border-top: 1px solid rgba(200, 214, 210, .1); }
 .settle__barbg .sprite { position: absolute; left: 0; top: 0; width: 100%; height: 1.8rem; object-fit: fill; }
@@ -210,6 +212,7 @@ small.selite { width: auto; height: auto; font-family: var(--font-display); font
 .sop__slots { position: absolute; left: 0; right: 0; bottom: 0; height: .6rem; display: flex; gap: .05rem; padding: .05rem; box-sizing: border-box; background: #d3d8d6; }
 .sop__slot { flex: 1 1 0; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; background: #3a403f; box-shadow: inset 0 0 0 1px #8e9593; }
 .sop__slot.has-item { background: #2c3231; box-shadow: inset 0 0 0 1px #5e6664; }
+.sop__slot { position: relative; }   /* [CUSTOM 2026-11-26] holds an elite item's EliteMark (ui/components.js) */
 .sop__slot img { display: block; min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; width: 92%; height: 92%; object-fit: contain; }
 .sop__slot .sop__trap { width: 100%; height: 100%; }
 .sop__slot b { font-size: calc(.2 * var(--t)); color: #e6eae8; }
@@ -383,3 +386,58 @@ span.settle__nexticon .icon { width: .34rem; height: .34rem; }
   .settle *, .settle *::before, .settle *::after { animation: none; }
   .sintro { display: none; }
 }
+
+/* ---- [CUSTOM 2026-11-23] (owner: "for the end screen, make it more like the lobby screen. with banners, animated portraits, the
+   same size assistant image with same zoom and all that, with ai teammate blurb up top … remove the cup thing") the team page's
+   seats are the room's seat cards (css/screens/room.css .rseat: the art at the room's width-to-height, its placement and zoom,
+   the badge on top, the name card banner with the avatar), at a size of this 19.2 × 10.8 stage; the 评语 and 通过回合 at the
+   art's foot where the room shows the ready state ------------------------------------------------------------------------- */
+.steam__cards { top: .82rem; gap: .78rem; align-items: stretch; }
+.steam .rseat.stseat { --w: 3.6rem; height: 7.45rem; }   /* (the room's card: 266 × 551 px at 1280 × 720 — 2.07 tall per wide) */
+.steam .stseat .rseat__art { overflow: hidden; }
+.stseat__low { align-items: center; gap: .08rem; padding: 0 .06rem .04rem; }
+.stseat__title { display: flex; align-items: center; justify-content: center; gap: .06rem; max-width: 100%; }
+.steam .rseat__art img.stseat__ticon { position: static; inset: auto; flex: none; width: .4rem; height: .4rem; object-fit: contain; transform: none; filter: drop-shadow(0 0 .06rem rgba(40, 230, 180, .7)); }
+.stseat__ticon.icon { width: .34rem; height: .34rem; color: #4af2c4; }
+/* (owner: "doing that should also make sure the rock-solid defense or whatever isn't cut off") the 评语 whole: a second line
+   rather than an ellipsis */
+.stseat__title b { min-width: 0; font-size: calc(.28 * var(--t)); font-weight: 900; font-style: italic; line-height: 1.1; color: #4af2c4; text-align: center; text-wrap: balance;
+  text-shadow: 0 0 .1rem rgba(20, 200, 150, .6), 0 .02rem 0 #04140f; }
+.stseat__rounds { display: flex; align-items: center; justify-content: center; gap: .12rem; height: .5rem; padding: 0 .24rem; border-radius: .25rem; background: rgba(8, 44, 36, .86); box-shadow: inset 0 0 0 1px rgba(74, 242, 196, .3); }
+.stseat__rounds span { font-size: calc(.2 * var(--t)); color: #d4e6e1; white-space: nowrap; }
+.stseat__rounds b { font-family: var(--font-display); font-size: calc(.34 * var(--t)); font-weight: 600; color: #4af2c4; line-height: 1; }
+.stseat.is-fail .stseat__rounds { background: rgba(54, 10, 8, .86); box-shadow: inset 0 0 0 1px rgba(255, 90, 80, .32); }
+.stseat.is-fail .stseat__rounds b { color: #ff574a; }
+.stseat .rseat__art::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(180deg, transparent, rgba(6, 10, 9, .8) 75%); pointer-events: none; }
+.stseat .rseat__low { z-index: 2; }
+.stseat__band { display: flex; align-items: center; gap: .05rem; min-width: 0; letter-spacing: 0; }
+.stseat__band .bandicon { flex: none; width: .24rem; height: .24rem; }
+.stseat__band .bandicon img { width: 100%; height: 100%; object-fit: contain; }
+.stseat__band > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stseat .tcard__glyph { padding-bottom: 2rem; }
+
+/* (owner: "add the leave button to top left for leaving the lobby") the room's exit button, the logo beside it */
+.steam .steam__exit { position: absolute; left: .32rem; top: .22rem; z-index: 3; width: .62rem; height: .62rem; }
+.steam .slogo { left: 1.12rem; top: .26rem; }
+
+/* (owner: "the ultimate simulation icon looks super janky, and full report back to alliance aren't centered … resize and
+   reposition the things at the bottom to make it fit under the whiteish line") the bar's contents sized and placed inside
+   the bar under its light top edge (9.15 – 10.8): the CSS mode pill, the outcome, the rounds, the time and date, and the two
+   buttons — each button's art fitted to its face (btn_bg_02: columns 8 – 178, rows 1 – 67 of 187 × 85; btn_next_bg: columns
+   1 – 268, rows 1 – 68 of 297 × 86, as 下一步's), so the label sits in the middle of what is seen */
+.steam__outcome { top: 9.5rem; gap: .06rem; }
+.smode--plain { min-width: 0; height: .4rem; padding: 0 .16rem 0 .5rem; }
+.smode--plain .smode__bg--css { padding-left: .1rem; border-radius: .2rem; }
+.smode--plain .smode__bg--css .icon { width: .28rem; height: .28rem; }
+.smode--plain .smode__name { font-size: calc(.19 * var(--t)); }
+.steam__title { width: 2.9rem; height: .54rem; font-size: calc(.44 * var(--t)); line-height: 1.1; }   /* (SettleTitle scales the text into this box) */
+.steam__rounds { top: 9.45rem; height: 1.2rem; left: 3.45rem; }
+.steam__rounds span { font-size: calc(.22 * var(--t)); }
+.steam__rounds b { font-size: calc(.66 * var(--t)); }
+.steam__when { top: 9.52rem; gap: .12rem; }
+.steam__row { height: .42rem; font-size: calc(.22 * var(--t)); }
+.steam .sbtn { top: 9.6rem; height: .86rem; }
+.steam .sbtn--ghost { left: 11.9rem; width: 2.6rem; font-size: calc(.27 * var(--t)); }
+.steam .sbtn--primary { left: 14.8rem; width: 3.9rem; font-size: calc(.34 * var(--t)); }
+.steam .sbtn--ghost img.settle__btnbg { inset: auto; left: -4.678%; top: -1.47%; width: 109.357%; height: 125%; }
+.steam .sbtn--primary img.settle__btnbg { inset: auto; left: -.3745%; top: -1.4706%; width: 111.236%; height: 126.4706%; }

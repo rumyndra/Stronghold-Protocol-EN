@@ -42,7 +42,10 @@ export default {
             const pick = battle.rng.pick(pool);
             if (!pick) return;
             (pick.mem.insiderAmmo ??= new Map()).set(unit.id, { src: unit, seq, n: allyAmmo });
-            battle.fx('buff', { x: pick.x, y: pick.y, id: pick.id, kind: 'ammo' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own effect of the grant on that ally, not the
+            // generic buff sparkle: charpack char_498_inside AddAmmo's buff inside_t_1[active] (ally_ammo, durationKey
+            // duration) shows overrideEffectKey inside_buff_01_start (looping, at its feet) for that long
+            battle.fx('ofx', { x: pick.x, y: pick.y, id: unit.id, on: pick.id, name: 'inside_buff_01_start', dur });
           }, { owner: unit });
         }, { owner: unit });
         once(battle, 'insider:bonusAmmo', () => battle.on('skillStart', ({ unit: u, skill }) => {

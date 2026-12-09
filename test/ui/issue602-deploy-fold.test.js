@@ -70,14 +70,16 @@ describe('prepDeployCamera: the deploy fold off does not zoom, and a mid-drag to
   const pub = { round: 6, bossRound: 14, hiddenRound: 15, players: [pl('a', 0), pl('b', 1)] };
   const open = prepCameraFor(pub, 'a', false);
   const zoomed = prepCameraFor(pub, 'a', true);
+  // [CUSTOM 2026-11-20] a deploy's own fold camera: the same official camera without the corner buttons' band
+  const deployZoomed = { kind: zoomed.kind, opts: { ...zoomed.opts, deploy: true } };
   const frame = (extra) => ({ pub, myId: 'a', ownPrep: true, pen: false, folded: false, current: open, ...extra });
 
   test('picking up while the setting is on zooms even though the drag is busy', () => {
     const step = deployZoomStep(false, true);
     assert.equal(step.release, false);
     assert.equal(step.zoomed, true);
-    assert.deepEqual(prepDeployCamera(frame({ deployFold: true, busy: true, releaseDeploy: step.release })), zoomed);
-    assert.equal(prepDeployCamera(frame({ deployFold: true, busy: true, current: zoomed, releaseDeploy: false })), null, 'already zoomed');
+    assert.deepEqual(prepDeployCamera(frame({ deployFold: true, busy: true, releaseDeploy: step.release })), deployZoomed);
+    assert.equal(prepDeployCamera(frame({ deployFold: true, busy: true, current: deployZoomed, releaseDeploy: false })), null, 'already zoomed');
   });
 
   test('the setting off from the start: no zoom, and a hand-made fold during the drag still waits', () => {
@@ -136,7 +138,7 @@ describe('prepDeployCamera: the deploy fold off does not zoom, and a mid-drag to
 
     const picked = tick();
     assert.equal(picked.zoomRef, true);
-    assert.deepEqual(picked.cam, zoomed);
+    assert.deepEqual(picked.cam, deployZoomed);
 
     penCollapsed = collapsed;
     collapsed = true;
@@ -145,7 +147,7 @@ describe('prepDeployCamera: the deploy fold off does not zoom, and a mid-drag to
     assert.equal(opened.next, null);
     assert.equal(opened.release, true);
     assert.equal(opened.zoomRef, true, 'the pen does not spend the one-shot restore');
-    assert.deepEqual(opened.cam, zoomed);
+    assert.deepEqual(opened.cam, deployZoomed);
 
     setting = false;
     const off = tick();
@@ -201,9 +203,10 @@ describe('prepDeployCamera: the deploy fold off does not zoom, and a mid-drag to
     collapsed = penCollapsed;
     pen = false;
     const closed = tick();
-    assert.equal(closed.next, null);
+    // [CUSTOM 2026-11-20] the deploy's fold camera (no corner band) gives way to the player's own folded camera
+    assert.deepEqual(closed.next, zoomed);
     assert.equal(closed.release, true);
-    assert.equal(closed.zoomRef, false, 'the matching folded camera spends the owed zoom');
+    assert.equal(closed.zoomRef, false, 'the player\'s folded camera spends the owed zoom');
     assert.equal(closed.bar, true);
     assert.deepEqual(closed.cam, zoomed);
 
@@ -224,19 +227,20 @@ describe('game.js wiring', () => {
   const game = read('public/js/screens/game.js');
 
   test('deployFold is derived from the interaction state on the own editable prep board, never written into `collapsed`', () => {
-    assert.match(game, /const deployFold = deployFoldsShop\(\{\n\s+ownPrep: !!view && viewModeRef\.current === 'prep' && showPrep, editable, pen, drag: !!drag, facing: !!facing,\n\s+enabled: playerSettings\.prepDeployFold !== false,\n\s+\}\);/);
+    assert.match(game, /const deployFold = deployFoldsShop\(\{\n\s+ownPrep: !!view && viewModeRef\.current === 'prep' && showPrep, editable, pen, drag: !!drag, facing: !!facing, select: focusUid != null,\n\s+enabled: playerSettings\.prepDeployFold !== false,\n\s+\}\);/);
     // the player's own state feeds the camera state only ORed with the temporary fold (pen behavior untouched)
     assert.match(game, /const shopFolded = showShop && \(pen \? penRef\.current\.collapsed : \(collapsed \|\| deployFold\)\);/);
-    assert.match(game, /const barCollapsed = collapsed \|\| deployFold;/);
+    // [CUSTOM] (owner's request 2026-11-18) a pick screen folds the bar too, for its duration (the camera's shopFolded does not)
+    assert.match(game, /const barCollapsed = collapsed \|\| deployFold \|\| !!sp \|\| hasPersonalChoice;/);
     // nothing ever persists the temporary fold as the player's 收起/展开 state
     assert.doesNotMatch(game, /setCollapsed\(\s*(?:deployFold|barCollapsed)\b/);
   });
 
   test('the camera effect zooms on pickup and restores through prepDeployCamera, on the short flight', () => {
-    assert.match(game, /const step = deployZoomStep\(deployZoomedRef\.current, deployFold\);\n\s+const next = prepDeployCamera\(\{\n\s+pub, myId, deployFold, releaseDeploy: step\.release, folded: shopFolded,\n\s+ownPrep: !!view && viewModeRef\.current === 'prep' && showPrep,\n\s+pen, busy: !!drag \|\| !!facing, current: camRef\.current,\n\s+\}\);\n\s+\/\/ a null release because the pen is open stays owed; a null only because the camera already\n\s+\/\/ matches the player's fold spends it\. \[ASSUMED\]\n\s+deployZoomedRef\.current = deployZoomRemember\(step, \{ next, pen \}\);/);
+    assert.match(game, /const step = deployZoomStep\(deployZoomedRef\.current, deployFold\);\n\s+const next = prepDeployCamera\(\{\n\s+pub, myId, deployFold, releaseDeploy: step\.release, folded: shopFolded,\n\s+ownPrep: !!view && viewModeRef\.current === 'prep' && showPrep,\n\s+pen, busy: !!drag \|\| !!facing, current: camRef\.current, focusUid,\n\s+\}\);\n\s+\/\/ a null release because the pen is open stays owed; a null only because the camera already\n\s+\/\/ matches the player's fold spends it\. \[ASSUMED\]\n\s+deployZoomedRef\.current = deployZoomRemember\(step, \{ next, pen \}\);/);
     assert.doesNotMatch(game, /deployZoomedRef\.current = step\.zoomed/);
     const call = game.indexOf('const next = prepDeployCamera({');
-    const effectEnd = game.indexOf('}, [view, deployFold, shopFolded, showPrep, pen, !!drag, !!facing, prepCamKey]);', call);
+    const effectEnd = game.indexOf('}, [view, deployFold, shopFolded, showPrep, pen, !!drag, !!facing, prepCamKey, focusUid]);', call);
     assert.ok(call > 0 && effectEnd > call, 'deployFold stays in the effect deps');
     assert.equal(FOLD_CAMERA_MS < CAMERA_MS, true, `${FOLD_CAMERA_MS} ms is shorter than the ${CAMERA_MS} ms camera flight`);
     assert.equal((game.match(/ms: FOLD_CAMERA_MS/g) || []).length, 1, 'the pickup zoom and the fold / unfold restore share one flight');
@@ -303,4 +307,29 @@ describe('0.3.0 port of PR #646', () => {
   test('a drag under a still pointer follows a camera flight (the pickup zoom): the view judges it again every flying frame', () => {
     assert.match(app, /const flying = !!camTo;\n\s+stepCamera\(now\);\n[\s\S]{0,300}?if \(flying && mode === 'prep' && drag\.dragging\) drag\.refresh\(\);/);
   });
+});
+
+// [CUSTOM] (owner's report 2026-11-19; decompiled AutoChessCameraPlugin / AutoChessHighlightState) a tapped own piece
+// folds the shop like a pickup and the camera frames it (CUSTOM_CHARACTER: the rig at the piece, its height kept)
+test('a selected own piece folds the shop and asks for the camera framing it; deselecting gives the plain camera back', async () => {
+  const { deployFoldsShop: fold, prepDeployCamera: cam } = await import('../../public/js/ui/gameLogic.js');
+  const { presetCamera } = await import('../../public/js/render/projection.js');
+  const own = { ownPrep: true, editable: true, pen: false };
+  assert.equal(fold({ ...own, select: true }), true);
+  assert.equal(fold({ ...own, select: true, enabled: false }), false, 'the setting off: no fold');
+  const base = { pub: { phase: 'PREP', round: 3, players: [] }, myId: 'p1', ownPrep: true, pen: false, folded: false };
+  const on = cam({ ...base, deployFold: true, focusUid: 7, current: { kind: 'prep', opts: { shop: true } } });
+  assert.equal(on.opts.focusUid, 7);
+  assert.equal(on.opts.shop, false);
+  assert.equal(cam({ ...base, deployFold: true, focusUid: 7, current: on }), null, 'already framed');
+  const off = cam({ ...base, deployFold: false, focusUid: null, current: on });
+  assert.ok(off && off.opts.focusUid === undefined, 'deselected: the plain prep camera');
+  const noFold = cam({ ...base, deployFold: false, focusUid: 9, current: { kind: 'prep', opts: { shop: true } } });
+  assert.equal(noFold.opts.focusUid, 9, 'the setting off still frames the piece (the game\'s camera does not depend on it)');
+  // the piece's column and row move the camera with it; the height (scale) stays the camera's own
+  const vp = { width: 1920, height: 1080 };
+  const a = presetCamera('prep', vp, { shop: false, focus: { x: 2, y: 7 } }), b = presetCamera('prep', vp, { shop: false, focus: { x: 8, y: 11 } });
+  const plain = presetCamera('prep', vp, { shop: false });
+  assert.ok(b.tx - a.tx > 5.9 && b.tx - a.tx < 6.1 && b.ty - a.ty > 3.9 && b.ty - a.ty < 4.1);
+  assert.ok(Math.abs(a.scale - plain.scale) < 1e-9 && Math.abs(a.dist - plain.dist) < 1e-9);
 });

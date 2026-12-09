@@ -157,6 +157,20 @@ export function versionLabel(id) {
   return v ? t(v.label) : String(id ?? '');
 }
 
+/**
+ * The color of each version in the room's and the lobby's version menus [CUSTOM: the owner's request of 2026-11-20 — "a
+ * similar spectrum of colors" to the difficulties; cool hues, so a version never reads as a difficulty].
+ */
+export const VERSION_COLORS = Object.freeze({
+  act2autochess: '#3bd8b5',
+  act1autochess: '#5aa9ff',
+  'act2autochess@V2_1': '#8f8cff',
+  'act1autochess@V1_1': '#b98cff',
+});
+
+/** A version's menu color. @param {unknown} id */
+export const versionColor = (id) => (typeof id === 'string' && VERSION_COLORS[id]) || '#9fd3ff';
+
 /** The welcome entry of a version (its cs), or null. @param {any} s @param {string} id */
 export const welcomeVersion = (s, id) => (Array.isArray(s?.versions) ? s.versions.find((e) => e.id === id) || null : null);
 

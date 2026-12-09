@@ -133,6 +133,8 @@ export function switchableBox({ board, pixi, spec }) {
   return {
     get mesh() { return inner ? inner.mesh || null : null; },
     get inner() { return inner; },
+    // [CUSTOM 2026-11-29] the drawn model's world box when the board knows it (board3d createDevice), else null
+    bounds() { return inner && typeof inner.bounds === 'function' ? inner.bounds() : null; },
     // Resolve before DeviceView computes size / HP height, including the first frame after a board switch.
     get spec() { return board()?.deviceSpec(spec) || spec; },
     update(cam, b) {

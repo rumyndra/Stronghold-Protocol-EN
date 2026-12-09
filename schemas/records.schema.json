@@ -486,6 +486,11 @@
                             "minimum": -1000000000,
                             "maximum": 1000000000
                           },
+                          "defFinal": {
+                            "type": "number",
+                            "minimum": -1000000000,
+                            "maximum": 1000000000
+                          },
                           "hpFlat": {
                             "type": "number",
                             "minimum": -1000000000,
@@ -692,6 +697,11 @@
                             "maximum": 1000000000
                           },
                           "artsDealtMul": {
+                            "type": "number",
+                            "minimum": -1000000000,
+                            "maximum": 1000000000
+                          },
+                          "hpRegenMul": {
                             "type": "number",
                             "minimum": -1000000000,
                             "maximum": 1000000000
@@ -1290,6 +1300,11 @@
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
                                 },
+                                "defFinal": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
                                 "hpFlat": {
                                   "type": "number",
                                   "minimum": -1000000000,
@@ -1496,6 +1511,11 @@
                                   "maximum": 1000000000
                                 },
                                 "artsDealtMul": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
+                                "hpRegenMul": {
                                   "type": "number",
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
@@ -1967,6 +1987,11 @@
                   "minimum": -1000000000,
                   "maximum": 1000000000
                 },
+                "defFinal": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
                 "hpFlat": {
                   "type": "number",
                   "minimum": -1000000000,
@@ -2173,6 +2198,11 @@
                   "maximum": 1000000000
                 },
                 "artsDealtMul": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "hpRegenMul": {
                   "type": "number",
                   "minimum": -1000000000,
                   "maximum": 1000000000
@@ -3289,6 +3319,11 @@
                               "minimum": -1000000000,
                               "maximum": 1000000000
                             },
+                            "defFinal": {
+                              "type": "number",
+                              "minimum": -1000000000,
+                              "maximum": 1000000000
+                            },
                             "hpFlat": {
                               "type": "number",
                               "minimum": -1000000000,
@@ -3495,6 +3530,11 @@
                               "maximum": 1000000000
                             },
                             "artsDealtMul": {
+                              "type": "number",
+                              "minimum": -1000000000,
+                              "maximum": 1000000000
+                            },
+                            "hpRegenMul": {
                               "type": "number",
                               "minimum": -1000000000,
                               "maximum": 1000000000
@@ -4093,6 +4133,11 @@
                                     "minimum": -1000000000,
                                     "maximum": 1000000000
                                   },
+                                  "defFinal": {
+                                    "type": "number",
+                                    "minimum": -1000000000,
+                                    "maximum": 1000000000
+                                  },
                                   "hpFlat": {
                                     "type": "number",
                                     "minimum": -1000000000,
@@ -4299,6 +4344,11 @@
                                     "maximum": 1000000000
                                   },
                                   "artsDealtMul": {
+                                    "type": "number",
+                                    "minimum": -1000000000,
+                                    "maximum": 1000000000
+                                  },
+                                  "hpRegenMul": {
                                     "type": "number",
                                     "minimum": -1000000000,
                                     "maximum": 1000000000
@@ -4770,6 +4820,11 @@
                     "minimum": -1000000000,
                     "maximum": 1000000000
                   },
+                  "defFinal": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
                   "hpFlat": {
                     "type": "number",
                     "minimum": -1000000000,
@@ -4976,6 +5031,11 @@
                     "maximum": 1000000000
                   },
                   "artsDealtMul": {
+                    "type": "number",
+                    "minimum": -1000000000,
+                    "maximum": 1000000000
+                  },
+                  "hpRegenMul": {
                     "type": "number",
                     "minimum": -1000000000,
                     "maximum": 1000000000
@@ -6106,6 +6166,11 @@
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
                                 },
+                                "defFinal": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
                                 "hpFlat": {
                                   "type": "number",
                                   "minimum": -1000000000,
@@ -6312,6 +6377,11 @@
                                   "maximum": 1000000000
                                 },
                                 "artsDealtMul": {
+                                  "type": "number",
+                                  "minimum": -1000000000,
+                                  "maximum": 1000000000
+                                },
+                                "hpRegenMul": {
                                   "type": "number",
                                   "minimum": -1000000000,
                                   "maximum": 1000000000
@@ -6910,6 +6980,11 @@
                                         "minimum": -1000000000,
                                         "maximum": 1000000000
                                       },
+                                      "defFinal": {
+                                        "type": "number",
+                                        "minimum": -1000000000,
+                                        "maximum": 1000000000
+                                      },
                                       "hpFlat": {
                                         "type": "number",
                                         "minimum": -1000000000,
@@ -7116,6 +7191,11 @@
                                         "maximum": 1000000000
                                       },
                                       "artsDealtMul": {
+                                        "type": "number",
+                                        "minimum": -1000000000,
+                                        "maximum": 1000000000
+                                      },
+                                      "hpRegenMul": {
                                         "type": "number",
                                         "minimum": -1000000000,
                                         "maximum": 1000000000
@@ -7587,6 +7667,11 @@
                         "minimum": -1000000000,
                         "maximum": 1000000000
                       },
+                      "defFinal": {
+                        "type": "number",
+                        "minimum": -1000000000,
+                        "maximum": 1000000000
+                      },
                       "hpFlat": {
                         "type": "number",
                         "minimum": -1000000000,
@@ -7793,6 +7878,11 @@
                         "maximum": 1000000000
                       },
                       "artsDealtMul": {
+                        "type": "number",
+                        "minimum": -1000000000,
+                        "maximum": 1000000000
+                      },
+                      "hpRegenMul": {
                         "type": "number",
                         "minimum": -1000000000,
                         "maximum": 1000000000

@@ -96,7 +96,7 @@ import { textCount } from '../../../shared/plugins/textNumber.js';
 import { genericKit } from './generic.js';
 import { bardRegen } from '../professions.js';
 import { normDir, localOrder } from '../dir.js';
-import { SKILL_SUMMON_START_DEPLOY } from '../../../shared/constants.js';
+import { SKILL_SUMMON_START_DEPLOY, GEO } from '../../../shared/constants.js';
 import { hypot } from '../detmath.js';
 import { atPotential } from '../../../shared/potential.js';
 import { textFinite } from '../../../shared/plugins/textNumber.js';
@@ -489,11 +489,14 @@ export function summonToken(battle, owner, tokenId, placement = 'melee', opts = 
 // ---------------------------------------------------------------------------------------------------------------
 // token kits
 
-const inert = ({ hideFromEnemies = false, block = null } = {}) => () => ({
+const inert = ({ hideFromEnemies = false, block = null, invincible = false } = {}) => () => ({
   skill: null,
   trait: { noAttack: true },
   install(battle, unit) {
     if (hideFromEnemies) untargetable(battle, unit);
+    // [CUSTOM 2026-12-09] (owner: "Audit every token against game install and wiki" — "Ok" to its fixes) a piece the
+    // game makes 无敌 (投递坐标: its token_angel2_inv buff, abnormal flags INVINCIBLE + BLOCK_FREE): no damage reaches it
+    if (invincible) battle.addBuff(unit, { key: 'token:invincible', flags: { invulnerable: true }, persist: true, allowDead: true });
     if (block != null) battle.addBuff(unit, { key: 'token:block', persist: true, allowDead: true, mods: { blockCnt: block } });
   },
 });
@@ -901,7 +904,10 @@ function applyManifoldCopy(battle, unit, target, scale) {
     battle.refreshRange(unit); // current + initial range of the copied grid
   }
   const tp = target.profile || {};
-  const ranged = tp.attack === 'ranged' || target.def?.position === 'RANGED';
+  // [CUSTOM 2026-11-27] (owner: "fix the side bugs you found") 近/远程位 is the deploy position, as the 缪尔赛思 kit's
+  // own copy (chess_char_6_11-mlyss.js isRanged): a melee-position operator whose attack is a shot (蒂比, Mechanist —
+  // their kits' attack 'ranged') copies as melee; the attack shape only for a unit with no position
+  const ranged = target.def?.position ? target.def.position === 'RANGED' : tp.attack === 'ranged';
   const p = unit.profile;
   if (p) {
     p.attack = ranged ? 'ranged' : 'melee';
@@ -1059,7 +1065,11 @@ function manifold(bb, raw, def) {
 export function champagneHold(battle, bomb) {
   // PRTS 香槟炸弹: entity type 装置, not selected by ordinary auras/talents. The internal selection barrier has no
   // visible status icon; it does not change the owner's explosion or the established HP protection (#476).
-  battle.addBuff(bomb, { key: 'token:champagneHold', flags: { noHeal: true, healFree: true, isolated: true }, persist: true, allowDead: true });
+  battle.addBuff(bomb, { key: 'token:champagneHold', flags: { noHeal: true, healFree: true, isolated: true }, persist: true, allowDead: true, own: true });
+  // [CUSTOM 2026-12-08] (owner: "Swires champagne bomb shouldnt be able to receive buff or debuff") no other buff or
+  // debuff reaches it — a 灵巧 neighbour's ASPD, a bond's, a status (battle/status.js addBuff `buffImmune`, applyStatus) —
+  // past the ones it holds as it is put down (its own: this hold, its 不可选中 trait)
+  bomb.buffImmune = true;
   battle.on('hit', (ctx) => { if (ctx.target === bomb) ctx.dmg.cancel = true; }, { owner: bomb, priority: 1000 });
   battle.on('elementHit', (ctx) => { if (ctx.target === bomb) ctx.dmg.cancel = true; }, { owner: bomb, priority: 1000 });
   battle.on('damaged', (ctx) => { if (ctx.target === bomb && bomb.alive) bomb.hp = bomb.s.maxHp; }, { owner: bomb, priority: 1000 });
@@ -1115,6 +1125,8 @@ function ulpiaMarker() {
     trait: { noAttack: true },
     install(battle, unit) {
       untargetable(battle, unit);
+      // [CUSTOM 2026-12-09] (the token audit) 无敌, as the game's ulpia_block_passive (INVINCIBLE + ALLY_TARGET_FREE)
+      battle.addBuff(unit, { key: 'token:ulpiaBlock', flags: { invulnerable: true }, persist: true, allowDead: true });
       bindToOwnerSkill(battle, unit);
       const home = () => {
         if (!unit.alive) return;
@@ -1160,7 +1172,8 @@ function catShield(bb, raw, def) {
     trait: { noAttack: true },
     install(battle, unit) {
       const st = stateOf(battle);
-      battle.addBuff(unit, { key: 'token:catDevice', flags: { invulnerable: true }, persist: true, allowDead: true });
+      // ([CUSTOM 2026-12-09] (the token audit) 禁疗 as well: the game's catsld_t_1[inv] holds INVINCIBLE + HEAL_FREE)
+      battle.addBuff(unit, { key: 'token:catDevice', flags: { invulnerable: true, noHeal: true, healFree: true }, persist: true, allowDead: true });
       const ownerHp = () => { const o = ownerOf(unit); return o ? o.s.maxHp : unit.s.maxHp; };
       const valid = (a) => a && a.alive && a.deployed && a.kind === 'op';
       const pick = () => {
@@ -1216,41 +1229,49 @@ function yanyouFallbackDef(battle) {
 }
 
 /**
- * 炎佑 (PRTS “炎佑” 级别0(卫戍协议), enemy_database enemy_9012_acloon; user playtest #4 item 12):
- *   * moves on its own — "持续追踪全场范围内仇恨值最高的敌方单位": it flies after the highest-aggro targetable enemy of
- *     the whole field (the operator order: taunt, least remaining path, earliest spawned; while 祛恶之焰 channels, its
- *     locked target) and hovers over it (YANYOU_STOP short of its position; a 2nd 炎佑 of 9 炎 hovers 0.8 row beside the
- *     first); with no enemy on the field it stays where it is (user playtest #4: "停留在最后在的位置，而不是往一个固定位置
- *     返回"; PRTS says it then tracks a random tile — the user's first-hand account wins);
- *   * normal attack: rangeRadius 2.0, arts, 3 targets ("可同时攻击3个目标", talent 1.attack@max_target);
- *   * every damage it deals adds burn = ATK × 2.ep_damage_ratio (20 %: "自身造成伤害时，附加攻击力20%的灼燃损伤"; the
- *     official 下半 notice: "祛恶之焰附带的灼燃损伤调整为基于炎佑的攻击力") — normal attacks AND flame ticks;
- *   * 元素脆弱 aura: enemies within YANYOU_FRAGILE_RADIUS (1.5, PRTS "自身<固定半径>半径1.5范围内") take 元素伤害 (burst
- *     damage) × 2.damage_scale (1.2) — not the gauge fill (attack/element.js);
- *   * immune to element damage ("即将受到元素损伤前取消此元素损伤");
- *   * 祛恶之焰 [模式乙] (the 炎 bond's mode, Skill_2; cooldown / initCooldown 15, atk_scale 0.6, hit_duration 20,
- *     range_radius 1.0): "触发索敌和普通攻击相同：锁定1个目标持续施法，最多持续20秒，每秒对目标周围半径1.0范围内的所有
- *     敌方单位造成攻击力60%的法术伤害（范围伤害为中点判定…对被锁定的目标也不例外）※施法期间受到沉默影响后，立即结束技能".
- *     It fires when a normal attack would (SP = the 15 s cooldown), locks that attack's first target, channels on it
- *     (no normal attacks meanwhile), deals the 1 s ticks (the first at once) and ends after 20 s, when the locked
- *     target is gone (dead, left, untargetable — "锁定1个目标…最多持续") or when silenced; the cooldown then runs again
- *     [ASSUMED: the cooldown counts from the end of the channel, like the engine's timed skills]. While stunned /
- *     frozen the channel keeps its lock but deals nothing.
+ * 炎佑 — as the game builds it (battle/enm_pfb_28.ab enemy_9012_acloon, config/buff_template_holder.ab acloon_* and
+ * act1autochess_bond_eff_yan; user request 2026-10-18: everything as the game has it, the guesses before replaced):
+ *   * moves: it follows the highest-aggro enemy of the whole field, onto that enemy's position ± a random 0.4, picked
+ *     again every 0.25 s; with none, a random LOW tile, a new one every 5 s (see YANYOU);
+ *   * normal attack: rangeRadius 2.0, arts, 3 targets (talent 1.attack@max_target), highest aggro first;
+ *   * every damage it deals adds a FIRE element hit of ATK × 2.ep_damage_ratio (acloon_element, ON_OUTPUT_DAMAGE) —
+ *     normal attacks AND flame ticks;
+ *   * 元素脆弱 aura: enemies within its talent 2's range (2.range_radius 0.8) take 元素伤害 × 2.damage_scale (1.2);
+ *   * immune to element damage (acloon_gather_attribute cancels it);
+ *   * 祛恶之焰 (the 炎 bond's mode 2, Skill_2; cooldown / initCooldown 15, atk_scale 0.6, hit_duration 20): locks the
+ *     highest-HP GROUND enemy within range_radius 1.0, channels on it (no normal attacks), every 1 s from 1 s after
+ *     the cast deals ATK × 0.6 arts to every enemy within 0.8 of it (the lock included), ends after 20 s, when the
+ *     lock is gone or when silenced, then waits 0.933 s before attacking. While stunned / frozen the channel keeps its
+ *     lock but deals nothing [ASSUMED].
  */
-const YANYOU_STOP = 0.25;             // [ASSUMED] how close it hovers to the tracked enemy (tiles)
-const YANYOU_FRAGILE_RADIUS = 1.5;    // PRTS "在场期间自身<!--固定半径-->半径1.5范围内的敌方单位受到20%的元素脆弱"
+/**
+ * The game's own numbers for 炎佑 (battle/enm_pfb_28.ab enemy_9012_acloon; config/buff_template_holder.ab acloon_*):
+ *   FLAME_AOE    祛恶之焰's tick (template acloon_s_2: AOEDamage _radius 0.8, every enemy ground or air, the lock included)
+ *   FLAME_TICK   its period (the skill's active buff: triggerInterval 1.0, waitFirstTriggerInterval: the first after 1 s)
+ *   FLAME_POST   the pause after the channel (Skill_2 _minPostDelayWhenProjectileInvalid 0.933)
+ *   TRACE_EVERY  how often it picks whom to follow (CommonAbilities/Ability1 _searchCoolDown 0.25)
+ *   TRACE_OFFSET the random offset of the spot it flies to around that enemy (_traceRandomOffset ±0.4, ±0.4)
+ *   WANDER_EVERY with no enemy: a new random LOW tile this often (_defaultSearchCoolDown 5)
+ * The 元素脆弱 aura's radius is its talent 2's range (talents bb 2.range_radius, 0.8).
+ */
+const YANYOU = Object.freeze({ FLAME_AOE: 0.8, FLAME_TICK: 1, FLAME_POST: 0.933, TRACE_EVERY: 0.25, TRACE_OFFSET: 0.4, WANDER_EVERY: 5 });
 const YANYOU_AURA_EVERY = 0.2;        // aura refresh period (s); the status lasts two periods
 const YANYOU_PROFILE = Object.freeze({ canHitFly: true });
 
-/** Highest-aggro targetable enemy of the whole field for `u` (operator order, targeting.js sortEnemyTargets). */
-function topAggroEnemy(battle, u) {
-  let best = null, bk = null;
-  for (const e of battle.enemies) {
-    if (!canTargetEnemy(u, e, YANYOU_PROFILE)) continue;
-    const k = [-(e.s.taunt || 0), battle.remainingDistance(e), e.spawnSeq];
-    if (!bk || k[0] < bk[0] || (k[0] === bk[0] && (k[1] < bk[1] - 1e-9 || (Math.abs(k[1] - bk[1]) <= 1e-9 && k[2] < bk[2])))) { best = e; bk = k; }
-  }
-  return best;
+/**
+ * [CUSTOM] How long 炎佑's attack clip plays after an attack (s): the clip (data/enemies.json attackAnim, 1.5 s),
+ * shortened like the client's when the attacks come quicker than it.
+ */
+function yanyouClipTime(unit, battle) {
+  const anim = unit.def?.attackAnim ?? battle.data.rawEnemy?.(TOKEN_IDS.yanyou)?.attackAnim ?? null;
+  const clipDur = num(anim?.dur, 1.5) > 0 ? num(anim?.dur, 1.5) : 1.5;
+  const iv = num(unit.s.interval, 0);
+  const speed = iv > 0 && iv < clipDur ? clipDur / iv : 1;
+  // with committed attacks (battle flag allyWindup) the clip started a wind-up before the strike (lastAttackAt):
+  // what is left of it after the strike; without them the whole clip from the attack, as before
+  if (battle.flags?.allyWindup === false) return clipDur / speed;
+  const hit = Number.isFinite(anim?.hit) ? Math.min(clipDur, Math.max(0, anim.hit)) : clipDur / 2;
+  return (clipDur - hit) / speed;
 }
 
 function yanyouKit(bb, raw) {
@@ -1269,7 +1290,21 @@ function yanyouKit(bb, raw) {
   const initCd = num(sk.initCooldown, cd);
   const flameScale = num(sk.bb?.atk_scale, 0);
   const flameDur = num(sk.bb?.hit_duration, 0);
-  const flameR = num(sk.bb?.range_radius, 0);
+  // Skill_2's range_radius (1.0): how far from 炎佑 the skill looks for its lock (the AoE is YANYOU.FLAME_AOE)
+  const flameR = num(sk.bb?.range_radius, 0) > 0 ? num(sk.bb.range_radius, 0) : radius;
+  const auraR = num(tal['2.range_radius'], 0.8);
+  /**
+   * The enemy 祛恶之焰 locks: Skill_2's selector — ground enemies only (MotionMask WALK_ONLY), the highest current HP
+   * first (FilterType HP_DES) — within flameR of 炎佑.
+   */
+  const flameTarget = (battle, u) => {
+    let best = null;
+    for (const e of battle.foesInRadius(u.x, u.y, flameR)) {
+      if (e.motion === 'FLY' || !canTargetEnemy(u, e, YANYOU_PROFILE)) continue;
+      if (!best || e.hp > best.hp + 1e-9 || (Math.abs(e.hp - best.hp) <= 1e-9 && e.spawnSeq < best.spawnSeq)) best = e;
+    }
+    return best;
+  };
   /** The channel's locked target while it is still valid (alive, on the field, targetable), else null. */
   const lockOf = (u) => {
     const t = u.mem.flame?.target;
@@ -1294,12 +1329,13 @@ function yanyouKit(bb, raw) {
     skill: cd > 0 && flameDur > 0 ? {
       kind: 'duration', duration: flameDur, spType: 'time', spCost: cd, initSp: Math.max(0, cd - initCd), trigger: 'DEFAULT',
       attack: { noAttack: true },                                  // channelling: no normal attacks
+      // [CUSTOM] not while its attack clip still plays (yanyouAttackClip)
+      // (and only with a ground enemy for it to lock: with flyers alone it keeps attacking)
+      canStart({ battle, unit }) { return !unit.swing && !(battle.time - unit.lastAttackAt < yanyouClipTime(unit, battle) - 1e-9) && !!flameTarget(battle, unit); },
       onStart({ battle, unit }) {
-        // "触发索敌和普通攻击相同": the normal attack's first target
-        const list = battle.enemiesInKeys(unit.rangeKeys, unit, YANYOU_PROFILE);
-        sortEnemyTargets(battle, unit, list, null);
-        unit.mem.flame = { target: list[0] ?? null, acc: 1 };
-        if (!list[0]) unit.skill.end('noTarget');
+        const t = flameTarget(battle, unit);
+        unit.mem.flame = { target: t, acc: 0 };   // the first tick a full period after the cast
+        if (!t) unit.skill.end('noTarget');
       },
       onTick({ battle, unit, dt }) {
         const f = unit.mem.flame;
@@ -1309,15 +1345,20 @@ function yanyouKit(bb, raw) {
         if (!t) { unit.skill.end('targetLost'); return; }
         if (!unit.canAct) return;                                  // stunned / frozen: the lock holds, no damage
         f.acc += dt ?? battle.dt;
-        if (f.acc < 1 - 1e-9) return;
-        f.acc -= 1;
+        if (f.acc < YANYOU.FLAME_TICK - 1e-9) return;
+        f.acc -= YANYOU.FLAME_TICK;
         // centre-point AoE around the locked target, searched again every second (the target itself included)
-        const hit = flameR > 0 ? battle.foesInRadius(t.x, t.y, flameR) : [];
+        const hit = battle.foesInRadius(t.x, t.y, YANYOU.FLAME_AOE);
         if (!hit.includes(t)) hit.unshift(t);
         for (const e of hit) battle.dealDamage(unit, e, { amount: unit.s.atk * flameScale, type: 'arts', isSkill: true, tags: ['flame'] });
-        battle.fx('yanyouFlame', { x: t.x, y: t.y, id: unit.id, target: t.id, r: flameR, n: hit.length, dur: 1 });
+        battle.fx('yanyouFlame', { x: t.x, y: t.y, id: unit.id, target: t.id, r: YANYOU.FLAME_AOE, n: hit.length, dur: 1 });
       },
-      onEnd({ unit }) { unit.mem.flame = null; },
+      // after the channel (its 20 s, the locked target gone, a silence) the skill's post delay before it attacks again
+      onEnd({ unit }) {
+        unit.mem.flame = null;
+        unit.atkCd = Math.max(unit.atkCd || 0, YANYOU.FLAME_POST);
+        if (unit.atkCd === YANYOU.FLAME_POST) unit.atkCdFixed = true;   // [CUSTOM 2026-12-06] a fixed pause (Unit.markDirty)
+      },
     } : null,
     trait: { attack: 'ranged', dmgType: 'arts', projectile: 'bolt', canHitFly: true, maxTargets, heal: null, noAttack: false },
     install(battle, unit) {
@@ -1325,6 +1366,14 @@ function yanyouKit(bb, raw) {
       if (!(unit.base.spRecovery > 0)) unit.base.spRecovery = 1; // the cooldown ticks as time SP (data spRecovery 0)
       unit.base.blockCnt = 0;
       const speed = moveSpeed * MOVE_SCALE;
+      // [CUSTOM] the attack clip it plays (data/enemies.json attackAnim, 1.5 s): it stands for the whole clip after each
+      // normal attack — shortened like the client's clip when the attacks come quicker than it — and for the whole of
+      // 祛恶之焰's channel
+      const busy = () => {
+        if (unit.skill?.active || unit.swing) return true;      // (a committed attack winding up stands too)
+        if (!Number.isFinite(unit.lastAttackAt)) return false;
+        return battle.time - unit.lastAttackAt < yanyouClipTime(unit, battle) - 1e-9;
+      };
       onDeploy(battle, unit, () => { unit.mem.keysAt = null; refreshKeys(unit); });
       // every damage it deals adds burn (not the burn itself, not element bursts; not a killing blow — the hook runs
       // before the kill, at 0 HP: no burst on the corpse)
@@ -1338,27 +1387,59 @@ function yanyouKit(bb, raw) {
       }
       // "即将受到元素损伤前取消此元素损伤"
       battle.on('elementHit', (ctx) => { if (ctx.target === unit) ctx.dmg.cancel = true; }, { owner: unit });
+      // How it moves — the game's trace ability (enemy_9012_acloon CommonAbilities/Ability1): every TRACE_EVERY s it
+      // picks the enemy to follow — the highest-aggro one it can target anywhere on the field (GroupTraceSelector:
+      // HATRED_DES, ground and air) — and flies to that enemy's position plus a random offset (TRACE_OFFSET on each
+      // axis, drawn when it takes a new enemy); with none, a random LOW tile of the field (DefaultTraceSelector), a new
+      // one every WANDER_EVERY s. [ASSUMED] it holds still while it attacks, as the game's ranged units stand to shoot.
+      const pickFollow = () => {
+        const list = battle.enemies.filter((e) => e.alive && canTargetEnemy(unit, e, YANYOU_PROFILE));
+        if (!list.length) return null;
+        sortEnemyTargets(battle, unit, list, null);
+        return list[0];
+      };
+      const randomLowTile = () => {
+        const R = battle.rect, tiles = [];
+        // [CUSTOM] (owner's report 2026-11-14: in a one-helper 联防 it flew off into the right half, which that field does not
+        // show) a lone helper's 联防 field is its own half already (Battle.js: the game's hidden rightNormal area)
+        for (let r = R.r0; r <= R.r1; r++) for (let c = R.c0; c <= R.c1; c++) if (battle.grid.isLow(r, c)) tiles.push([r, c]);
+        if (!tiles.length) return null;
+        const [r, c] = tiles[battle.rng.int(tiles.length)];
+        return { x: c, y: r };
+      };
+      let traceAcc = YANYOU.TRACE_EVERY, wanderAcc = 0;
+      const offset = () => ({ dx: battle.rng.range(-YANYOU.TRACE_OFFSET, YANYOU.TRACE_OFFSET), dy: battle.rng.range(-YANYOU.TRACE_OFFSET, YANYOU.TRACE_OFFSET) });
       let auraAcc = YANYOU_AURA_EVERY;
       battle.on('tick', ({ dt }) => {
         if (!unit.alive || !unit.deployed) return;
-        if (unit.canAct && !unit.s.flags.noMove && speed > 0) {
-          const tgt = lockOf(unit) ?? topAggroEnemy(battle, unit);
-          if (tgt) {
-            const dx = tgt.x - unit.x, dy = tgt.y + num(unit.mem.hoverDy, 0) - unit.y;
-            const d = hypot(dx, dy);
-            if (d > YANYOU_STOP + 1e-6) {
-              const step = Math.min(d - YANYOU_STOP, speed * dt);
-              const R = battle.rect;
-              unit.x = Math.max(R.c0, Math.min(R.c1, unit.x + (dx / d) * step));
-              unit.y = Math.max(R.r0, Math.min(R.r1, unit.y + (dy / d) * step));
-            }
-          }
+        traceAcc += dt;
+        if (traceAcc >= YANYOU.TRACE_EVERY - 1e-9) {
+          traceAcc = 0;
+          const t = pickFollow();
+          if (t !== unit.mem.follow) { unit.mem.follow = t; unit.mem.followOff = t ? offset() : null; }
+        }
+        const f = unit.mem.follow;
+        if (f && !(f.alive && canTargetEnemy(unit, f, YANYOU_PROFILE))) { unit.mem.follow = null; traceAcc = YANYOU.TRACE_EVERY; }
+        let goal = null;
+        if (unit.mem.follow) {
+          wanderAcc = 0; unit.mem.wander = null;
+          goal = { x: unit.mem.follow.x + unit.mem.followOff.dx, y: unit.mem.follow.y + unit.mem.followOff.dy };
+        } else {
+          wanderAcc -= dt;
+          if (wanderAcc <= 1e-9 || !unit.mem.wander) { unit.mem.wander = randomLowTile(); wanderAcc = YANYOU.WANDER_EVERY; }
+          goal = unit.mem.wander;
+        }
+        if (goal && unit.canAct && !unit.s.flags.noMove && speed > 0 && !busy()) {
+          const R = battle.rect;
+          const gx = Math.max(R.c0, Math.min(R.c1, goal.x)), gy = Math.max(R.r0, Math.min(R.r1, goal.y));
+          const dx = gx - unit.x, dy = gy - unit.y, d = hypot(dx, dy);
+          if (d > 1e-3) { const step = Math.min(d, speed * dt); unit.x += (dx / d) * step; unit.y += (dy / d) * step; }
         }
         refreshKeys(unit);
         auraAcc += dt;
         if (fragMul > 1 && auraAcc >= YANYOU_AURA_EVERY - 1e-9) {
           auraAcc = 0;
-          for (const e of battle.foesInRadius(unit.x, unit.y, YANYOU_FRAGILE_RADIUS)) {
+          for (const e of battle.foesInRadius(unit.x, unit.y, auraR)) {
             battle.applyStatus(e, 'elemFragile', { duration: 2 * YANYOU_AURA_EVERY, value: fragMul - 1, source: unit });
           }
         }
@@ -1407,6 +1488,22 @@ function airTile(battle, playerId, taken) {
 }
 
 /**
+ * Where 炎佑 appears: the start of the wave template level's "dragon" route — the branch act1autochess_bond_eff_yan
+ * summons it on (SummonEnemiesFollowBranchRoute 'dragon'; levels/activities/act1autochess/level_act1autochess_01 …
+ * escaped_single: branch dragon → routes[0], startPosition row 9, col 10): the bottom-right tile of the player's board,
+ * mapped onto this field the way its pieces are (a 联防 helper's +8 columns, a boss field's rows, a mirrored pair half).
+ * The rect's corner when the player has no board mapping.
+ */
+const YANYOU_ROUTE_START = Object.freeze({ row: 9, col: 10 });
+function yanyouSpawnSpot(battle, playerId) {
+  const ps = battle.getPlayer(playerId);
+  const R = battle.rect;
+  let r = R.r0, c = R.c1;
+  if (ps && typeof battle._boardTile === 'function') [r, c] = battle._boardTile(ps, YANYOU_ROUTE_START.row, YANYOU_ROUTE_START.col);
+  return { x: Math.max(R.c0, Math.min(R.c1, c)), y: Math.max(R.r0, Math.min(R.r1, r)) };
+}
+
+/**
  * 炎 bond summon: spawn `count` “炎佑” for `playerId` (flying ally that picks its own targets; bonds.js computes the
  * numbers). atk / hp (0.3 × the 炎 sums at battle start) are ADDED to the template stats (600 / 12000): PRTS "登场时使
  * 自身攻击力、生命值增加召唤自身的玩家场地上的所有【炎】盟约干员攻击力、生命值的30%（最终加算）". atkMul (9 炎: ×1.5,
@@ -1434,7 +1531,10 @@ export function spawnYanyou(battle, playerId, { atk, hp, atkMul = 1, dmgTakenMul
     if (num(atkMul, 1) !== 1 && num(atkMul, 1) >= 0) mods.atkMul = num(atkMul, 1);
     if (num(dmgTakenMul, 1) !== 1 && num(dmgTakenMul, 1) >= 0) mods.dmgTakenMul = num(dmgTakenMul, 1);
     if (Object.keys(mods).length) battle.addBuff(u, { key: 'bond:yanyou', persist: true, allowDead: true, mods });
-    u.mem.hoverDy = out.length === 0 ? 0 : (out.length % 2 ? 0.8 : -0.8); // the 2nd one hovers beside the first
+    // [CUSTOM] it keeps the free tile above as its claimed tile (so it never blocks a deployment or another unit) but
+    // appears where the game spawns it: the dragon route's start (yanyouSpawnSpot)
+    const at = yanyouSpawnSpot(battle, playerId);
+    if (at) { u.x = at.x; u.y = at.y; }
     u.hp = u.s.maxHp;
     battle.fx('yanyouSummon', { x: u.x, y: u.y, id: u.id, playerId });
     out.push(u);
@@ -1623,7 +1723,7 @@ const RAW_KITS = {
   [TOKEN_IDS.ulpiaMarker]: ulpiaMarker,
   [TOKEN_IDS.goldenOath]: goldenOath,
   [TOKEN_IDS.catShield]: catShield,
-  [TOKEN_IDS.deliveryTarget]: inert({ hideFromEnemies: true }),
+  [TOKEN_IDS.deliveryTarget]: inert({ hideFromEnemies: true, invincible: true }),
   [TOKEN_IDS.eagle1]: inert({ hideFromEnemies: true }),
   [TOKEN_IDS.eagle2]: inert({ hideFromEnemies: true }),
   [TOKEN_IDS.eagle3]: inert({ hideFromEnemies: true }),
@@ -1674,6 +1774,29 @@ const SKILL_SUMMON_PER_CAST = Object.freeze({ [TOKEN_IDS.rosmonGear]: 2, [TOKEN_
 const SKILL_SUMMON_UNCAPPED = new Set([TOKEN_IDS.goldenOath]);
 /** Tactician talent tokens that replace the engine's generic 援军. */
 const TACTICIAN_TOKENS = new Set([TOKEN_IDS.wolfPack, TOKEN_IDS.manifold]);
+/**
+ * [CUSTOM 2026-12-04] (owner: "If you found a rule that didn't read before, apply to all and not just the operator I
+ * pointed out") The operators whose battle data carries die_to_kill_token (charpack scan of the install, 2026-12-04 — a
+ * CommonAbilities / Talents buff of that template, its one node KillTokens: "干员离场后，附属的召唤物随之消失"): when one
+ * leaves the field, every summon of hers still standing leaves too. Kits that already do it (summonDeck, 海嗣, …) run
+ * first; this catches the rest (小自在, 黄金方碑, 战术装备, 流形, 残影, 猫猫护盾, …). 娜斯提 is not here: hers is
+ * nasti_a[die_kill_token] (KillTokens of some modes only — her kit).
+ */
+export const DIE_TO_KILL_TOKEN = new Set([
+  'char_1012_skadi2', 'char_1014_nearl2', 'char_1034_jesca2', 'char_1035_wisdel', 'char_1046_sbell2', 'char_113_cqbw',
+  'char_2015_dusk', 'char_2023_ling', 'char_2027_wang', 'char_248_mgllan', 'char_249_mlyss', 'char_250_phatom',
+  'char_254_vodfox', 'char_344_beewax', 'char_391_rosmon', 'char_400_weedy', 'char_4046_ebnhlz', 'char_4048_doroth',
+  'char_4055_bgsnow', 'char_4072_ironmn', 'char_4117_ray', 'char_4162_cathy', 'char_4195_radian', 'char_427_vigil',
+]);
+
+/**
+ * [CUSTOM 2026-12-09] (owner: "swire the elegant wit's s2 is supposed to be gone once she is downed … I know the bombs are
+ * supposed to disappear with her") the same die_to_kill_token carried by a SKILL's prefab instead of the operator's
+ * (battle/prefabs/[uc]skills.ab scan of the install, 2026-12-09: skchr_swire2_2's ExtraAbility0 holds
+ * swire2_skill_2[kill], template die_to_kill_token, for as long as the skill is equipped): with that skill equipped, her
+ * summons leave the field with her. 琳琅诗怀雅 S2's 香槟炸弹 — the 2026-12-04 charpack scan did not look at skill prefabs.
+ */
+export const DIE_TO_KILL_TOKEN_SKILLS = new Set(['skchr_swire2_2']);
 
 const tokenIdsOf = (u) => (u.def?.tokens || []).map((t) => (typeof t === 'string' ? t : t?.tokenId)).filter(Boolean);
 /**
@@ -1754,6 +1877,16 @@ export function install(battle) {
       battle.retreat(t, { reason: 'expired', permanent: true });
     }
   }, { priority: -90 });
+
+  // die_to_kill_token (DIE_TO_KILL_TOKEN): her summons leave with her — after the kits' own handlers
+  battle.on('death', (ctx) => {
+    const o = ctx.unit;
+    if (!o || o.kind !== 'op' || battle.finished || !(DIE_TO_KILL_TOKEN.has(o.def?.charId) || DIE_TO_KILL_TOKEN_SKILLS.has(String(o.def?.skill?.id ?? '').replace(/\[\d+\]$/, '')))) return;
+    for (const t of battle.allyUnits.slice()) {
+      // (流形's split clones keep their own 25 s [ASSUMED: spawned by the 流形, not by her — test/content/tokens_summons #5])
+      if (t.kind === 'token' && t.ownerUnit === o && t.alive && !t.mem.isClone && !t.mem.mlyssClone) battle.retreat(t, { reason: 'expired', permanent: true });
+    }
+  }, { priority: -300 });
 
   // summon kills (夕 化境, …): owner kits listen to `summonKill`
   battle.on('kill', (ctx) => {

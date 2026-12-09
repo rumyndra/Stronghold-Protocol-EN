@@ -40,6 +40,28 @@
 .toolbtn--ice.is-on kbd { color: #28435a; border-color: #5d88aa; }
 .toolbtn--ice.is-on:hover:not(:disabled) { background: #c2e5ff; color: #0b1822; box-shadow: 0 0 .22rem rgba(159, 212, 255, .6); }
 .toolbtn--ice.is-on kbd { background: rgba(255, 255, 255, .35) !important; }
+/* [CUSTOM] (owner's report 2026-11-07) a strategy's special refresh waits: the game's lit refresh button (autochessbattle
+   btn_refresh root_fx, clip loop_btn_refresh_sweep, 5 s loop) — the button's own glow (bg_add, additive, alpha 0 → 1 at
+   0.667 s → 0 at 2.5 s) and a gold band tilted 35° (sweep, white_sprite, colour-dodge #665527, a 7 px bright core)
+   crossing it between 0.167 s and 2.667 s */
+.toolbtn--amber.is-special { position: relative; overflow: hidden; isolation: isolate; }
+.toolbtn--amber.is-special::before, .toolbtn--amber.is-special::after { content: ''; position: absolute; pointer-events: none; z-index: -1; }
+.toolbtn--amber.is-special::before {
+  inset: 0; background: color-mix(in srgb, var(--amber) 55%, transparent); mix-blend-mode: screen; opacity: 0;
+  animation: refresh-special-glow 5s linear infinite;
+}
+.toolbtn--amber.is-special::after {
+  top: -60%; bottom: -60%; left: 0; width: .3rem; transform: translateX(-200%) rotate(35deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 214, 120, .55) 35%, rgba(255, 246, 214, .95) 50%, rgba(255, 214, 120, .55) 65%, transparent);
+  mix-blend-mode: color-dodge;
+  animation: refresh-special-sweep 5s cubic-bezier(.3, .1, .4, 1) infinite;
+}
+@keyframes refresh-special-glow { 0% { opacity: 0; } 13.3% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes refresh-special-sweep {
+  0%, 3.3% { left: 0; transform: translateX(-200%) rotate(35deg); }
+  53.3%, 100% { left: 100%; transform: translateX(100%) rotate(35deg); }
+}
+@media (prefers-reduced-motion: reduce) { .toolbtn--amber.is-special::before { animation: none; opacity: .5; } .toolbtn--amber.is-special::after { display: none; } }
 .toolbtn__free { font-size: .13rem; padding: .01rem .06rem; background: var(--mint-500); color: var(--text-on-mint); letter-spacing: 0; }
 .toolbtn .hex { --hex-h: .26rem; }
 
@@ -101,6 +123,7 @@
   linear-gradient(180deg, #1c2320, #0f1311); }
 .scard__water { position: absolute; left: -.2rem; top: .34rem; width: 1.1rem; height: 1.1rem; opacity: .1; }
 .scard__water .bglyph { width: 100%; height: 100%; }
+.scard__gtype { width: 100%; height: 100%; object-fit: contain; display: block; }
 .scard__art { position: absolute; right: -.14rem; top: 0; height: 100%; width: auto; max-width: none; object-fit: cover; pointer-events: none;
   -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 88%); mask-image: linear-gradient(180deg, #000 55%, transparent 88%); }
 .scard__top { position: absolute; left: .06rem; right: .06rem; top: .06rem; display: flex; align-items: flex-start; justify-content: space-between; z-index: 2; }
@@ -129,6 +152,19 @@
 .scard__bond.is-off { color: var(--text-dim); text-decoration: line-through; text-decoration-color: rgba(255, 84, 84, .6); } /* the mode never activates it (标准) */
 .scard__class { display: flex; align-items: center; gap: .05rem; font-size: .13rem; color: var(--text-lo); }
 .scard__prof { width: .18rem; height: .18rem; object-fit: contain; opacity: .85; }
+.scard__prof.is-glyph { filter: invert(1); mix-blend-mode: screen; } /* prof battlecard: a dark glyph on a white plate → white glyph */
+/* [CUSTOM] (user report 2026-10-13) on a phone the card text is drawn far larger than designed (Android's minimum font
+   size / the system font scale in WebView apps): the name, one line per bond and the class line, on a near-solid dark
+   plate, covered the whole portrait. On touch screens the bonds share one line (each shortened with …, its glyph
+   always shown), the class line is left to the detail card, and the plate fades in lower down. */
+@media (pointer: coarse) {
+  .scard__body { padding-top: .16rem; background: linear-gradient(0deg, rgba(8, 11, 10, .95) 45%, rgba(8, 11, 10, .55) 75%, transparent); }
+  .scard__bonds { flex-wrap: nowrap; overflow: hidden; gap: .02rem .05rem; }
+  .scard__bond { flex: 0 1 auto; min-width: 0; }
+  .scard__bond > .bglyph { flex: none; }
+  .scard__bond > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scard__class { display: none; }
+}
 .scard__mergetag { position: absolute; z-index: 3; right: 0; top: .38rem; font-size: .12rem; font-weight: 700; padding: .01rem .06rem; background: var(--gold); color: #1d1400; letter-spacing: .08em; }
 /* 0.2.0 补位: a chess the player does not own shows its stand-in (ui/shopBar.js ChessCard) — a small 「替补」 mark */
 .scard__standin { position: absolute; z-index: 3; left: 0; top: .38rem; max-width: calc(100% - .1rem); font-size: max(.11rem, 8px); font-weight: 700; line-height: 1.4;
@@ -238,3 +274,458 @@
 .shopbar.has-armed .scard:not(.is-armed):not(.scard--sold) { filter: brightness(.72); }
 .lvcard.is-armed { background: linear-gradient(180deg, #ffd65a, #e0a800); color: #1d1400; box-shadow: 0 0 0 2px #fff4c2, 0 0 .3rem rgba(255, 198, 0, .5); animation: pulse-gold 1.1s var(--ease-in-out) infinite; }
 .lvcard.is-armed .lvcard__label { letter-spacing: .12em; padding-left: .12em; }
+
+/* ==========================================================================================
+   [CUSTOM] (owner's request 2026-11-09) the game's shop: every layer from the client's sprites (ui/shopBar.js shopSkin →
+   --sp-* custom properties, local group ui/battle; .is-game only when they are installed), sized and placed as the
+   prefabs autochess_shop / autochess_shop_card_item / autochess_shop_cost_item do in the 1920 × 1080 canvas
+   (1 unit = .01rem). Text colours are the prefabs': card name #fff fs16, alliance rows #b8b8b8 fs14, price #ffc700
+   (grey #bfc4c2 when short of funds), LEVEL number #57e8cc fs56, upgrade tip #6eedd1, funds #ffba00 fs28, Hide #38e6c9.
+   ========================================================================================== */
+.shopbar.is-game .shopbar__row {
+  gap: .08rem; padding: .16rem .14rem .1rem; border: 0; box-shadow: none;
+  background: var(--sp-shadow-total) center / 100% 100% no-repeat;
+}
+.shopbar.is-game .shopbar__row::before { display: none; }
+.shopbar.is-game.is-frozen .shopbar__row { border: 0; }
+.shopbar.is-game .shopbar__item { border-left: 0; padding-left: .04rem; }
+.shopbar.is-game .shopbar__remain { background: rgba(48, 48, 48, .7); border-left: 0; color: #fff; font-size: .2rem; padding: .03rem .14rem; margin-bottom: .34rem; }
+.shopbar.is-game .shopbar__remain b { color: #fff; font-size: .2rem; }
+
+/* the card: 158 × 176 — bg_black, the portrait (90 × 179 at the top right), bg_common over it, the garrison / alliance
+   watermark (65², alpha .35), repeat_line (tiled, alpha .5), the level frame, the tier chip (29² at (8, 9)) and the
+   price badge (44 × 35, top centre) */
+.shopbar.is-game .scard { width: 1.58rem; height: 1.76rem; border: 0; background: #000 var(--sp-bg-black) center / 100% 100% no-repeat; overflow: visible; }
+.shopbar.is-game .scard::before { content: ''; position: absolute; left: -.04rem; right: -.04rem; bottom: -.18rem; height: .2rem; z-index: -1;
+  background: var(--sp-card-shadow) center / 100% 100% no-repeat; opacity: .3; }
+.shopbar.is-game .scard__bg { display: none; }
+.shopbar.is-game .scard__art { right: -.07rem; top: 0; width: .9rem; height: 1.76rem; object-fit: cover; object-position: top; clip-path: inset(0 .07rem 0 0); }
+.scard__vignette, .scard__lines, .scard__frame { display: none; }
+.shopbar.is-game .scard__vignette { display: block; position: absolute; inset: .02rem .015rem; pointer-events: none; background: var(--sp-bg-common) center / 100% 100% no-repeat; }
+.shopbar.is-game .scard__water { left: .078rem; top: .326rem; width: .65rem; height: .65rem; opacity: .35; }
+.shopbar.is-game .scard__lines { display: block; position: absolute; inset: .02rem .015rem; pointer-events: none; opacity: .5; background: var(--sp-repeat-line) 0 0 / .18rem .18rem repeat; }
+.shopbar.is-game .scard__frame { display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: var(--sp-frame-lv1) center / 100% 100% no-repeat; }
+.shopbar.is-game .scard--lv2 .scard__frame { background-image: var(--sp-frame-lv2); }
+.shopbar.is-game .scard--lv3 .scard__frame { background-image: var(--sp-frame-lv3); }
+.shopbar.is-game .scard__top { left: .08rem; right: .08rem; top: .09rem; z-index: 4; }
+.shopbar.is-game .scard__top .tier { width: .29rem; height: .29rem; font-size: .14rem; }
+.shopbar.is-game .scard__top .tier img { width: 100%; height: 100%; }
+.scard__cost { position: absolute; left: 50%; top: -.035rem; transform: translateX(-50%); width: .44rem; height: .35rem; display: grid; place-items: center;
+  background: var(--sp-cost-1) center / 100% 100% no-repeat; color: #ffc700; font-size: .22rem; line-height: 1; z-index: 4; }
+.scard__cost b { transform: translateY(-.02rem); font-weight: 700; }
+/* [CUSTOM] (owner's report 2026-11-10 "the cost icon isn't correct position") the recording's card badge: 59 × 47 px on
+   the 276 px card (1.747 px a unit) = 34 × 27, its top 7 px (4) above the card's top edge, centred; digits 15 high (it
+   sits in .scard__top, 9 below the card's top: −13 from there) */
+.shopbar.is-game .scard__top .scard__cost { top: -.13rem; width: .34rem; height: .27rem; font-size: .2rem; }
+/* [CUSTOM 2026-11-23] (owner: "the cost number bubble in shop is too small on operators and on refresh button, make it just a
+   bit bigger so the number doesn't look crowded inside it") the badge 20 % larger round the same digits, on the same centre */
+.shopbar.is-game .scard__top .scard__cost { top: -.157rem; width: .41rem; height: .325rem; }
+.scard__cost.is-poor { background-image: var(--sp-cost-2); color: #bfc4c2; }
+.shopbar.is-game .scard__pips { position: absolute; right: 0; top: .02rem; }
+.shopbar.is-game .scard__body { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: 0 .02rem .06rem; background: none; gap: .02rem; }
+.shopbar.is-game .scard__bonds { order: 1; flex-direction: column; gap: .01rem; padding-left: .02rem; }
+.shopbar.is-game .scard__bond { font-size: .14rem; color: #b8b8b8; gap: .04rem; }
+.shopbar.is-game .scard__bond .bglyph { width: .28rem; height: .28rem; opacity: .72; }
+.shopbar.is-game .scard__name { order: 2; font-size: .16rem; font-weight: 600; letter-spacing: 0; padding-left: .31rem; }
+.shopbar.is-game .scard__class { order: 2; position: absolute; left: .07rem; bottom: .08rem; }
+.shopbar.is-game .scard__class span { display: none; }
+.shopbar.is-game .scard__prof { width: .22rem; height: .22rem; opacity: 1; }
+.shopbar.is-game .scard__skill { top: auto; bottom: .62rem; right: .06rem; width: .28rem; height: .28rem; }
+/* [CUSTOM] (owner's report 2026-11-10: the big icon, the class icon, "the text size for alliance and operator name looks
+   incorrect"), measured on the owner's English recording (card 276 px = 158 units, 1.747 px a unit):
+   - the big icon is the type of the operator's own effect (garrisonTypeIcon, shopBar.js), 51.5 × 45 at (13, 44), its grey
+     at about .3 over the card;
+   - the alliance rows: icon 22 (17 × 14 drawn), its name from 25, capitals 8 high; the name row: the class glyph 14 high
+     from 7 (prof battlecard glyph, white: invert + screen), the name from 25 in regular weight, capitals 11 high, centred
+     13 above the card's bottom */
+.shopbar.is-game .scard__water { left: .13rem; top: .44rem; width: .515rem; height: .45rem; opacity: .3; }
+.shopbar.is-game .scard__gtype { width: 100%; height: 100%; object-fit: contain; display: block; }
+.shopbar.is-game .scard__body { padding-bottom: .035rem; }
+.shopbar.is-game .scard__bonds { padding-left: .04rem; }
+.shopbar.is-game .scard__bond { font-size: .12rem; gap: .03rem; }
+.shopbar.is-game .scard__bond .bglyph { width: .22rem; height: .22rem; }
+.shopbar.is-game .scard__name { font-size: .16rem; font-weight: 400; padding-left: .23rem; }
+.shopbar.is-game .scard__class { left: .05rem; bottom: .03rem; }
+.shopbar.is-game .scard__prof.is-glyph { width: .18rem; height: .18rem; filter: invert(1); mix-blend-mode: screen; opacity: .85; }
+.shopbar.is-game .scard:not(.is-disabled):not(.scard--sold):hover { border-color: transparent; box-shadow: none; }
+.shopbar.is-game .scard.is-merge { box-shadow: none; }
+/* frozen (state_fx_frozen): ice_matte along the bottom, icon_ice above it — drawn by .scard__frost (below) */
+.shopbar.is-game .scard.is-frozen::after { content: none; }
+.shopbar.is-game .scard__ice { bottom: .005rem; width: .31rem; height: .34rem; background: var(--sp-ice-icon) center / 100% 100% no-repeat; border: 0; z-index: 6; }
+.shopbar.is-game .scard__ice .icon { display: none; }
+/* sold / empty slot (state_empty: bg_empty) */
+.shopbar.is-game .scard--sold { background: var(--sp-bg-empty) center / 100% 100% no-repeat; border: 0; }
+.shopbar.is-game .scard--sold .scard__soldtxt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* the equipment card (group_equip): deco_item behind the 93² icon, the name row with icon_item */
+.shopbar.is-game .scard--item .scard__itemart { top: .3rem; width: .93rem; height: .93rem; background: none; }
+/* [CUSTOM] (owner's report 2026-11-20: the item art looked cropped) the official bg_deco is 128×99, wider than the 93×93
+   equip icon box it was painted in (autochess_shop_card_item group_equip): drawn on its own, centred, uncropped */
+.shopbar.is-game .scard--item .scard__itemart::before { content: ""; position: absolute; left: 50%; top: 50%; width: 1.28rem; height: .99rem;
+  transform: translate(-50%, -50%); background: var(--sp-deco-item) center / 100% 100% no-repeat; pointer-events: none; z-index: -1; }
+.shopbar.is-game .scard--item .scard__itemart img { position: relative; }
+.shopbar.is-game .scard--item .scard__idesc { display: none; }
+.shopbar.is-game .scard--item .scard__name { padding-left: .25rem; background: var(--sp-icon-item) .06rem center / .16rem .16rem no-repeat; }
+/* [CUSTOM 2026-11-30] (owner: "for equipment, theres an elite effect like operators, use that … remove it now that shimmer is
+   here") an elite item's card shows only the operators' elite shimmer (shopBar.js TripleFx): no gold glow, corner tab or 进阶 tag */
+/* 确认购买 (btn_double_check: bg_doublecheck1 / 2 over the lower card) */
+.shopbar.is-game .scard__confirm { background: var(--sp-double-check) center / 100% 100% no-repeat; color: #dbfff7; z-index: 6; }
+.shopbar.is-game .scard__confirm.is-no { background: var(--sp-double-check-no) center / 100% 100% no-repeat; color: #e3e3e3; }
+
+/* the LEVEL card (group_upgrade, 111 × 175): teal with repeat_line, the inner frame with LEVEL and the level, the upgrade
+   tip, deco_up / deco_down, stripe_line; upgrade_disable / upgrade_max sprites when it cannot level */
+.shopbar.is-game .lvcard { width: 1.11rem; height: 1.75rem; clip-path: none; padding: 0; gap: 0; justify-content: flex-start; color: #57e8cc; align-self: flex-end;
+  background: var(--sp-repeat-line) 0 0 / .18rem .18rem repeat, #0f7563; }
+.shopbar.is-game .lvcard__frame { position: absolute; left: .07rem; top: .33rem; width: .97rem; height: .854rem; border: 0; padding: .1rem 0 0; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  background: var(--sp-level-frame) center / 100% 100% no-repeat, rgba(3, 3, 0, .6); }
+.shopbar.is-game .lvcard__frame::before, .shopbar.is-game .lvcard__frame::after { display: none; }
+/* [CUSTOM] (owner's report 2026-11-10 "the level number is not centered") the game's box: LEVEL near its top, the number
+   centred in the room under it (its middle at ~57 % of the box) */
+.shopbar.is-game .lvcard__micro { font-size: .1rem; line-height: 1; letter-spacing: .12em; color: #57e8cc; }
+.shopbar.is-game .lvcard__num { font-size: .56rem; line-height: .9; color: #57e8cc; }
+.shopbar.is-game .lvcard__label { position: absolute; left: 0; right: 0; bottom: .1rem; font-size: .2rem; letter-spacing: .08em; padding: 0; color: #6eedd1; text-align: center; }
+.shopbar.is-game .lvcard__price { top: -.035rem; }
+.shopbar.is-game .lvcard__key { bottom: auto; top: 1.3rem; right: .06rem; color: #57e8cc !important; }
+.shopbar.is-game .lvcard.is-disabled { background: var(--sp-upgrade-disable) center / 100% 100% no-repeat; color: #b5b5b5; }
+.shopbar.is-game .lvcard.is-disabled .lvcard__num, .shopbar.is-game .lvcard.is-disabled .lvcard__micro { color: #b5b5b5; }
+.shopbar.is-game .lvcard.is-disabled .lvcard__label { color: #454545; }
+.shopbar.is-game .lvcard.is-disabled .lvcard__frame { background: none; }
+.shopbar.is-game .lvcard.is-max { background: var(--sp-upgrade-max) center / 100% 100% no-repeat; color: #669990; }
+.shopbar.is-game .lvcard.is-max .lvcard__num, .shopbar.is-game .lvcard.is-max .lvcard__label, .shopbar.is-game .lvcard.is-max .lvcard__micro { color: #669990; }
+.shopbar.is-game .lvcard.is-max .lvcard__frame { background: none; }
+/* [CUSTOM] (owner's report 2026-11-09 "level button has two level words") upgrade_disable / upgrade_max carry their own LEVEL */
+.shopbar.is-game .lvcard.is-disabled .lvcard__micro, .shopbar.is-game .lvcard.is-max .lvcard__micro { visibility: hidden; }
+
+/* 冻结 / 刷新 (btn_frozen / btn_refresh, 128 × 55 with their 147 × 77 backs, icon 31², text #000 fs19, the price badge
+   above 刷新) */
+.shopbar.is-game .toolbtn { position: relative; height: .55rem; min-width: 1.28rem; padding: 0 .14rem 0 .1rem; gap: .08rem; border: 0; box-shadow: none; color: rgba(0, 0, 0, .9);
+  font-size: .19rem; letter-spacing: .02em; background: var(--sp-frozen-unselect) center / 1.47rem .77rem no-repeat; background-position: center calc(50% + .09rem); }
+.shopbar.is-game .toolbtn:hover:not(:disabled) { background: var(--sp-frozen-unselect) center calc(50% + .09rem) / 1.47rem .77rem no-repeat; box-shadow: none; filter: brightness(1.06); }
+.shopbar.is-game .toolbtn--ice.is-on, .shopbar.is-game .toolbtn--ice.is-on:hover:not(:disabled) { background: var(--sp-frozen-bg) center calc(50% + .09rem) / 1.47rem .77rem no-repeat; color: rgba(0, 0, 0, .9); box-shadow: none; }
+.shopbar.is-game .toolbtn--amber, .shopbar.is-game .toolbtn--amber:hover:not(:disabled) { background: var(--sp-refresh-bg) center calc(50% + .09rem) / 1.47rem .77rem no-repeat; }
+.shopbar.is-game .toolbtn:disabled { background: var(--sp-lock-bg) center calc(50% + .09rem) / 1.49rem .77rem no-repeat; color: rgba(0, 0, 0, .9); }
+/* [CUSTOM] (owner's report 2026-11-09 "the shop icons should be bigger") above the prefab's sizes (bond icon 22, class
+   icon 16, button icon 31): 28 / 22 / 38 */
+.shopbar.is-game .toolbtn__img { width: .38rem; height: .38rem; }
+.shopbar.is-game .toolbtn .scard__cost { top: -.38rem; }
+/* [CUSTOM] (owner's report 2026-11-10 "the text and icon for freeze and refresh are too big, the cost number for refresh
+   isn't correct"; measured on the owner's English game recording, plate 211 × 88 px = the 128 × 55 button): the icon back
+   to the prefab's 31 (59 % of the plate height), the label a medium-weight 16 ("Freeze" spans 35 % of the plate, its
+   capitals 27 % of its height; ours in bold 19 spanned 48 %), and the price badge the card badge's size in the recording
+   (57 × 45 px = 34 × 27) centred on the plate's top edge (its centre 2 above it), not floating above the button */
+.shopbar.is-game .toolbtn { font-size: .16rem; font-weight: 500; letter-spacing: 0; gap: .1rem; }
+.shopbar.is-game .toolbtn__img { width: .31rem; height: .31rem; }
+.shopbar.is-game .toolbtn .scard__cost { top: -.155rem; width: .34rem; height: .27rem; font-size: .2rem; }
+.shopbar.is-game .toolbtn .scard__cost { top: -.1825rem; width: .41rem; height: .325rem; }  /* (the same: centred on the plate's top edge) */
+/* [CUSTOM] (owner's report 2026-11-11) free refreshes: the game's FREE plate (cost_free, 101 × 35 — the price badge's
+   height, .27) in the price badge's place above the button, out of the row */
+/* [CUSTOM] (owner's report 2026-11-17: "the free text on refresh button should be centered") the plate's FREE sits left of
+   its centre (px 17–60 of 101: room for a count): drawn without 25 px of its empty right interior — the left cap and the
+   word (62 px), then the right cap (14 px) — so the word is centred on a 76 × 35 plate */
+.shopbar.is-game .toolbtn__free { position: absolute; left: 50%; top: -.155rem; transform: translateX(-50%); width: calc(.27rem * 76 / 35); height: .27rem; padding: 0;
+  box-sizing: border-box; border-style: solid; border-color: transparent; border-width: 0 calc(.27rem * 14 / 35) 0 calc(.27rem * 62 / 35);
+  border-image: var(--sp-cost-free) 0 14 0 62 fill / 0 calc(.27rem * 14 / 35) 0 calc(.27rem * 62 / 35) stretch;
+  background: none; color: var(--mint-500); z-index: 4; }
+.shopbar.is-game .toolbtn__free b { position: absolute; left: calc(100% + .27rem * 14 / 35); top: 50%; transform: translateY(-50%); margin-left: .03rem; font-size: .15rem; font-weight: 700;
+  color: #fff; text-shadow: 0 0 .03rem #000, 0 0 .03rem #000; }
+/* [CUSTOM 2026-11-26] (owner: "on refresh button, 'free' and xN is placed too high") the FREE plate (and its ×N) and the
+   price badge hang from the drawn plate, not from the button's box: on a short touch screen devices.css grows the box to
+   30 px (.73rem on the owner's phone, not .55) and the plate, drawn centred in it, went down .09rem while the badge stayed
+   at the box's top — a gap opened between them. Both now follow the box's middle, where the plate is drawn (its visible
+   top edge .175rem above it). FREE sits as a tab on that edge: its lower third over the plate, clear of the label (was:
+   just above the edge, touching it); the price badge keeps its old place on a .55 box */
+.shopbar.is-game .toolbtn__free { top: calc(50% - .35rem); }
+.shopbar.is-game .toolbtn .scard__cost { top: calc(50% - .4575rem); }
+/* [CUSTOM 2026-11-27] (owner: "The xN in free above refresh should have the black container with green text style in it,
+   not outside") the count goes into the plate: the plate grows by the count's width (its stretched middle slice — px 62–87
+   of cost_free, the black interior between the green edges — holds it; without a count the plate is the 76 × 35 one) and
+   ×N is drawn in the word's green (#79f7cf, the brightest of FREE's pixels) and weight, centred on it (FREE sits a hair
+   above the plate's middle: its shadow takes the bottom rows). The whole FREE ×N stays centred over the button */
+.shopbar.is-game .toolbtn__free { width: auto; min-width: calc(.27rem * 76 / 35); display: flex; align-items: center; }
+.shopbar.is-game .toolbtn__free b { position: relative; left: auto; top: -.015rem; transform: none; margin: 0; padding: 0 .03rem 0 .02rem;
+  font-size: .145rem; line-height: 1; color: #79f7cf; text-shadow: none; white-space: nowrap; }
+/* [CUSTOM 2026-11-27] (owner: "The free xN in refresh needs to look same text position size as free") ×N in FREE's own
+   letters: the word in cost_free is a plain heavy sans whose capitals run rows 8–19 of the plate's 35 (12 tall, their middle
+   4 rows above the plate's) — the count in the display face, bold, its capitals the same 12/35 of the plate (÷ .7, the cap
+   height of the face) and their middle on the word's (trimmed to its capitals where the browser can, else line-height 1) */
+.shopbar.is-game .toolbtn__free b { font-family: var(--font-display); font-weight: 700; font-size: calc(.27rem * 12 / 35 / .7);
+  top: calc(-.27rem * 4 / 35); padding: 0 .03rem 0 .015rem; letter-spacing: .01em; }
+@supports (text-box: trim-both cap alphabetic) {
+  .shopbar.is-game .toolbtn__free b { text-box: trim-both cap alphabetic; }
+}
+/* [CUSTOM] (owner's report 2026-11-10 "the freeze and refresh button should sit directly above the shop, there is
+   currently a space in between that says F and R") the buttons sit 15 above the card row as in the game (panel_ctrl_btn);
+   their keys go into the buttons' lower-right corner, like the LEVEL card's */
+.shopbar.is-game .toolbtn kbd { position: absolute; right: .04rem; bottom: .04rem; left: auto; transform: none; min-width: .16rem; height: .16rem; padding: 0 .02rem;
+  box-sizing: border-box; display: grid; place-items: center; font-size: .12rem; line-height: 1; color: rgba(0, 0, 0, .7); border: 1px solid rgba(0, 0, 0, .45); background: rgba(255, 255, 255, .25); }
+.shopbar.is-game .shopbar__tools { row-gap: .14rem; margin-bottom: .05rem; }
+/* [CUSTOM 2026-11-27] (owner: "Have deployable units move down just above freeze and refresh") "剩余可放置角色：N" sat
+   .48rem over the buttons (its .34rem margin + the .14rem row gap); it now hangs just above them, out of the flow, from
+   the buttons' middle (the tools are one row of buttons then): .04rem over the price badge's top (50% - .4575rem, the
+   highest thing on 刷新; the FREE plate's is lower), so it clears the badge / FREE (×N) on any box height a device gives
+   the buttons. Kept on one line, growing left from the right edge */
+.shopbar.is-game .shopbar__tools { position: relative; }
+.shopbar.is-game .shopbar__remain { position: absolute; right: 0; bottom: calc(50% + .4975rem); margin-bottom: 0; white-space: nowrap; }
+/* [CUSTOM 2026-11-27] (owner: "Freeze refresh deployable units left, move down a little") the buttons and the line over them
+   .12rem lower (× --shop-k), still clear of the price badges and the funds plate that rise above the card row */
+.shopbar.is-game .shopbar__tools { translate: 0 .12rem; }
+
+/* funds (group_money: bg_money 110 × 37, the coin number #ffba00 fs28) and Hide ✕ (close_text_shadow, icon_x) */
+.shopbar.is-game .funds { border-left: 0; justify-content: flex-end; gap: .1rem; padding-bottom: .1rem; }
+.shopbar.is-game .funds__hex { width: 1.1rem; height: .37rem; clip-path: none; flex-direction: row; justify-content: flex-end; padding-right: .18rem; box-sizing: border-box;
+  background: var(--sp-money-bg) center / 100% 100% no-repeat; }
+.shopbar.is-game .funds__hex::before, .shopbar.is-game .funds__coin, .shopbar.is-game .funds__label { display: none; }
+.shopbar.is-game .funds__num { font-size: .28rem; color: #ffba00; }
+.shopbar.is-game .funds__collapse { border: 0; color: #38e6c9; font-size: .2rem; padding: .1rem .2rem; background: var(--sp-close-shadow) center / 1.55rem .7rem no-repeat; }
+.shopbar.is-game .funds__collapse .icon { width: .2rem; height: .2rem; }
+.shopbar-tab.is-game { background: var(--sp-shadow-right) center / 100% 100% no-repeat; border: 0; }
+.shopbar-tab.is-game .shopbar-tab__funds { background: var(--sp-money-bg) center / 1.1rem .37rem no-repeat; min-width: 1.1rem; justify-content: flex-end; padding-right: .18rem; }
+.shopbar-tab.is-game .shopbar-tab__funds .coin-glyph { display: none; }
+.shopbar-tab.is-game .shopbar-tab__funds b { color: #ffba00; font-size: .28rem; }
+
+/* the folded shop (autochess_shop main_view/state_able: btn_open 168 × 184 at the bottom right — bg_open_shadow 167 × 183
+   at (−13, +12) and bg_open 1 182 × 195 at (−7, +5.5) from its centre, root_level (75 × 73 'level' + level_num fs38
+   #3bdebf) at (−69, −29); group_money above: bg_money 110 × 37 centred 87.5 from the right, 187.3 above the bottom) */
+.shopbar-tab.is-fold { right: 0; bottom: 0; width: 1.68rem; height: 2.06rem; padding: 0; background: none; display: block; }
+.shopbar-tab.is-fold .shopbar-tab__funds { position: absolute; left: .255rem; bottom: 1.688rem; width: 1.1rem; height: .37rem; min-width: 0; box-sizing: border-box; z-index: 2; }
+.shopbar-tab__open { position: absolute; right: 0; bottom: 0; width: 1.68rem; height: 1.84rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.shopbar-tab__open:hover { filter: brightness(1.12); }
+.shopbar-tab__shadow, .shopbar-tab__bg { position: absolute; pointer-events: none; }
+.shopbar-tab__shadow { left: -.125rem; top: -.115rem; width: 1.67rem; height: 1.83rem; background: var(--sp-open-shadow) center / 100% 100% no-repeat; }
+.shopbar-tab__bg { left: -.14rem; top: -.11rem; width: 1.82rem; height: 1.95rem; background: var(--sp-open-bg) center / 100% 100% no-repeat; }
+.shopbar-tab__lv { position: absolute; left: -.225rem; top: .845rem; width: .75rem; height: .73rem; display: grid; place-items: center; padding-top: .14rem; box-sizing: border-box;
+  background: var(--sp-level-word) center / 100% 100% no-repeat; }
+.shopbar-tab__lv b { font-size: .38rem; line-height: 1; color: #3bdebf; }
+/* the robot (fold_mask_spine 166 × 181.7, 5.8 from the right, 6.9 above the bottom; its canvas is clipped to it) and
+   spine_matte over its lower part (black, 147 × 79 centred (10.1, −52.2) from the mask's centre) */
+.shopbar-tab__robot { position: absolute; right: .058rem; bottom: .069rem; width: 1.66rem; height: 1.817rem; overflow: hidden; pointer-events: none; }
+.shopbar-tab__robot canvas { position: absolute; left: 0; top: 0; width: 100% !important; height: 100% !important; }
+.shopbar-tab__matte { position: absolute; left: .196rem; bottom: -.0085rem; width: 1.47rem; height: .79rem; background: #000;
+  -webkit-mask: var(--sp-spine-matte) center / 100% 100% no-repeat; mask: var(--sp-spine-matte) center / 100% 100% no-repeat; }
+/* [CUSTOM] (owner's report 2026-11-10 "in shop, the bottom right little guy isn't showing up in ours") the open shop's
+   funds panel as on the owner's PC recording: bg_close (181 × 197, its frame drawn over 165 × 181 — the panel 169 × 185
+   units there), the robot in it where the folded box puts it, the money badge across its top edge, the Hide key and
+   Hide over the robot */
+.shopbar.is-game .funds { position: relative; width: 1.65rem; height: 1.81rem; align-self: flex-end; box-sizing: border-box; overflow: visible;
+  background: var(--sp-bg-close) center / 1.81rem 1.97rem no-repeat; padding: 0 0 .06rem; justify-content: space-between; }
+.shopbar.is-game .funds .shopbar-tab__robot { right: .0rem; bottom: .0rem; width: 1.65rem; height: 1.81rem; z-index: 0; }
+.shopbar.is-game .funds__hex { position: relative; z-index: 2; margin-top: -.185rem; }
+.shopbar.is-game .funds__collapse { position: relative; z-index: 2; }
+
+/* ---- [CUSTOM] (owner's report 2026-11-10, screen recording) ------------------------------------------------------- */
+/* "the entire shop is bigger than ours, covers up the entire vertical space up to the bench slots": the recording's shop
+   card is 1.7 px per canvas unit on a 1216 px high screen (the phone UI's canvas ≈ 715 units high), ours 1 unit per
+   1080th of the height — the bar and the folded box scale by 1080 / 715 ≈ 1.5 from their bottom-right corner
+   (ui/fieldHost.js hudBands keeps the bench clear of the scaled card row) */
+.shopbar.is-game, .shopbar-tab.is-game { --shop-k: 1.17; scale: var(--shop-k); transform-origin: right bottom; }
+
+/* "when freeze is pressed and it turn into unfreeze, the button shifts position": both buttons keep the game's 128 × 55 */
+.shopbar.is-game .toolbtn { width: 1.28rem; min-width: 0; padding: 0 .04rem; justify-content: center; white-space: nowrap; isolation: isolate; }
+.shopbar.is-game .toolbtn > span:not(.toolbtn__fx):not(.scard__cost) { white-space: nowrap; }
+
+/* the special refresh (btn_refresh group_normal/root_fx, clip loop_btn_refresh_sweep, 5 s): bg_add — refresh_bg_normal
+   itself, additive, alpha .2 × (0 → 1 at 0.667 s → 0 at 2.5 s) — over the whole 147 × 77 back the button draws, and the
+   sweep (white_sprite 30 × 160, colour-dodge #665527, its 7 px additive edge) crossing the 126.8 × 53.7 root_fx */
+.shopbar.is-game .toolbtn--amber.is-special { overflow: visible; }
+.shopbar.is-game .toolbtn--amber.is-special::before, .shopbar.is-game .toolbtn--amber.is-special::after { display: none; }
+.toolbtn__fx { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.toolbtn__glow { position: absolute; left: calc(50% - .735rem); top: calc(50% + .09rem - .385rem); width: 1.47rem; height: .77rem;
+  background: var(--sp-refresh-bg) center / 100% 100% no-repeat; mix-blend-mode: plus-lighter; opacity: 0; animation: refresh-fx-glow 5s linear infinite; }
+.toolbtn__clip { position: absolute; left: calc(50% - .634rem); top: calc(50% - .2685rem); width: 1.268rem; height: .537rem; overflow: hidden; }
+.toolbtn__sweep { position: absolute; top: -.53rem; height: 1.6rem; width: .3rem; left: calc(50% - .884rem); transform: translateX(-100%) rotate(35deg); will-change: transform;
+  background: linear-gradient(90deg, transparent, #665527 30%, #665527 77%, rgba(255, 255, 255, .55) 77%, rgba(255, 255, 255, .55) 100%);
+  mix-blend-mode: color-dodge; animation: refresh-fx-sweep 5s linear infinite; }
+@keyframes refresh-fx-glow { 0% { opacity: 0; } 13.3% { opacity: .2; } 50%, 100% { opacity: 0; } }
+/* sweep x (its right edge from root_fx's centre): −88.4 (0.167 s) → −54.73 (0.55 s) → 40.05 (1.117 s) → 96.68 (1.783 s)
+   → 115.8 (2.667 s) */
+/* ([CUSTOM 2026-11-23] the same path as shifts from its start, calc(50% − .884rem), by `transform` instead of `left`) */
+@keyframes refresh-fx-sweep {
+  0%, 3.3% { transform: translateX(0) translateX(-100%) rotate(35deg); } 11% { transform: translateX(.337rem) translateX(-100%) rotate(35deg); }
+  22.3% { transform: translateX(1.284rem) translateX(-100%) rotate(35deg); } 35.7% { transform: translateX(1.851rem) translateX(-100%) rotate(35deg); }
+  53.3%, 100% { transform: translateX(2.042rem) translateX(-100%) rotate(35deg); }
+}
+@media (prefers-reduced-motion: reduce) { .toolbtn__glow, .toolbtn__sweep { animation: none; } .toolbtn__glow { opacity: .1; } }
+
+/* "there is a gold shimmering effect for operators … that can be promoted to elite if bought" (state_fx_triple) */
+.scard__triple { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.scard__triple-loop, .scard__triple-outline { position: absolute; inset: 0; overflow: hidden; mix-blend-mode: plus-lighter; opacity: 0; }
+.scard__triple-loop { animation: triple-alpha-loop 2.5s linear infinite; }
+.scard__triple-outline { -webkit-mask: var(--sp-fx-outline) 0 0 / 100% 100% no-repeat; mask: var(--sp-fx-outline) 0 0 / 100% 100% no-repeat; animation: triple-alpha-outline 2.5s linear infinite; }
+/* the texture at tiling 0.6: 1 / 0.6 of the card high, its top at 100% − (1 − offset) × 166.67% */
+/* [CUSTOM 2026-11-23] (owner: "it's only during prep phase that I notice non smoothness" — "Yes try them") the sweep moved by
+   `transform` (the compositor) instead of `top`, which laid the card out and repainted it on every frame of the endless
+   loop: the same positions — top −154.67 % of the card, then the keyframes' tops as shifts of the band's own 166.67 %
+   height (−86.3 % → 41.02 %, 15.8 % → 102.28 %, 100 % → 152.8 %) */
+.scard__triple i { position: absolute; left: 0; right: 0; height: 166.67%; top: -154.67%; background-blend-mode: multiply; will-change: transform; animation: triple-sweep 2.5s ease-in-out infinite; }
+.scard__triple-loop i { background: var(--sp-fx-sweep) 0 0 / 100% 100% no-repeat, #ff9400; background-blend-mode: multiply; }
+.scard__triple-outline i { background: var(--sp-fx-sweep) 0 0 / 100% 100% no-repeat, #ffd93d; background-blend-mode: multiply; }
+@keyframes triple-sweep { 0% { transform: translateY(0); } 26.67% { transform: translateY(41.02%); } 46.67% { transform: translateY(102.28%); } 80%, 100% { transform: translateY(152.8%); } }
+@keyframes triple-alpha-loop { 0% { opacity: 0; } 13.33%, 100% { opacity: .549; } }
+@keyframes triple-alpha-outline { 0% { opacity: 0; } 13.33%, 100% { opacity: .8; } }
+.shopbar.is-game .scard__mergetag.is-fx { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; }
+@media (prefers-reduced-motion: reduce) { .scard__triple i { animation: none; transform: translateY(68.8%); } }
+/* [CUSTOM] (owner's report 2026-11-10 "the animation for a card that will be elite when purchased, is incorrect") the
+   owner's recording (10 fps): the gold rises from the card's bottom edge to its top in about 0.6 s, the outline turns gold,
+   then it fades — ours came down from the top (Unity's uv y runs bottom → top, CSS top → bottom): the sweep is mirrored */
+.scard__triple-loop, .scard__triple-outline { transform: scaleY(-1); }
+
+/* "the level up has an animation and texture effects that we don't have" — the LEVEL card (group_upgrade):
+   idle — root_fx/grad (img_uifx_alphamask_01, additive white at .23, the lower 130), root_fx/loop_light (white, additive
+   .07 × clip loop_light 0 → 1 → 0 over 2.333 s), the scan line of the inner box (mask_loop_line 85.4 × 68.6, line 86 × 8
+   #0aab87 at ≈ .21, clip loop_line2: up from −39.5 to 39.7 over 3 s);
+   level up — fx_level_up (clip btn_upgrade_level_up, 0.333 s): matte (alphamask 112 × 316.2, #004d47, alpha → .8 → 0),
+   grad (alphamask 112 × 285, additive #adfff0, rising), root_arrow (two fx_arrow 106 × 72, additive #9cffe0 at .53,
+   flying up), outline (check_frame_fill, #deffFA, alpha .39) */
+.lvcard__fx, .lvcard__scan, .lvcard__burst { position: absolute; pointer-events: none; }
+.lvcard__fx { inset: 0; }
+.lvcard__grad { position: absolute; left: 0; right: 0; bottom: 0; height: 1.3rem; background: #fff; mix-blend-mode: plus-lighter; opacity: .23;
+  -webkit-mask: var(--sp-fx-alphamask) 0 0 / 100% 100% no-repeat; mask: var(--sp-fx-alphamask) 0 0 / 100% 100% no-repeat; }
+.lvcard__light { position: absolute; inset: 0; background: #fff; mix-blend-mode: plus-lighter; opacity: 0; animation: lv-light 2.333s ease-in-out infinite; }
+@keyframes lv-light { 0%, 100% { opacity: 0; } 50% { opacity: .07; } }
+.lvcard__scan { left: .124rem; top: .422rem; width: .854rem; height: .686rem; overflow: hidden; z-index: 1; }
+.lvcard__scan i { position: absolute; left: -.003rem; width: .86rem; height: .08rem; top: .698rem; background: #0aab87; opacity: .21; will-change: transform; animation: lv-scan 3s linear infinite; }
+/* ([CUSTOM 2026-11-23] the same rise as a `transform`, .698rem → −.094rem: no layout on every frame of the prep) */
+@keyframes lv-scan { 0% { transform: translateY(0); opacity: .23; } 25% { opacity: .19; } 50% { opacity: .25; } 75% { opacity: .2; } 100% { transform: translateY(-.792rem); opacity: .22; } }
+.lvcard__fx, .lvcard__scan, .lvcard__burst, .scard__triple, .toolbtn__fx { display: none; }
+.shopbar.is-game .lvcard__fx, .shopbar.is-game .lvcard__scan, .shopbar.is-game .lvcard__burst, .shopbar.is-game .scard__triple, .shopbar.is-game .toolbtn__fx { display: block; }
+.shopbar.is-game .lvcard.is-disabled .lvcard__fx, .shopbar.is-game .lvcard.is-disabled .lvcard__scan, .shopbar.is-game .lvcard.is-max .lvcard__fx, .shopbar.is-game .lvcard.is-max .lvcard__scan { display: none; }
+.lvcard__burst { inset: 0; overflow: hidden; z-index: 5; }
+.lvcard__burst > * { position: absolute; }
+.lvcard__burst-matte { left: -.005rem; top: -.017rem; width: 1.12rem; height: 3.162rem; background: #004d47; opacity: 0;
+  -webkit-mask: var(--sp-fx-alphamask) 0 0 / 100% 100% no-repeat; mask: var(--sp-fx-alphamask) 0 0 / 100% 100% no-repeat; animation: lv-burst-matte .333s linear forwards; }
+.lvcard__burst-grad { left: -.005rem; top: -.478rem; width: 1.12rem; height: 2.85rem; background: #adfff0; mix-blend-mode: plus-lighter; opacity: 0;
+  -webkit-mask: var(--sp-fx-alphamask) 0 0 / 100% 100% no-repeat; mask: var(--sp-fx-alphamask) 0 0 / 100% 100% no-repeat; animation: lv-burst-grad .333s linear forwards; }
+.lvcard__burst-outline { inset: 0; background: #defffa; mix-blend-mode: plus-lighter; opacity: 0;
+  -webkit-mask: var(--sp-check-frame-fill) 0 0 / 100% 100% no-repeat; mask: var(--sp-check-frame-fill) 0 0 / 100% 100% no-repeat; animation: lv-burst-outline .45s linear forwards; }
+.lvcard__burst-arrows { left: -.005rem; top: 1.81rem; width: 1.12rem; height: 1.358rem; animation: lv-burst-arrows .333s linear forwards; }
+.lvcard__burst-arrows i { position: absolute; left: .03rem; width: 1.06rem; height: .72rem; background: #9cffe0; mix-blend-mode: plus-lighter; opacity: .53;
+  -webkit-mask: var(--sp-fx-arrow) center / 100% 100% no-repeat; mask: var(--sp-fx-arrow) center / 100% 100% no-repeat; }
+.lvcard__burst-arrows i:first-child { top: .07rem; }
+.lvcard__burst-arrows i:last-child { top: .508rem; }
+@keyframes lv-burst-matte { 0% { opacity: 0; } 20% { opacity: .796; } 50%, 100% { opacity: 0; } }
+@keyframes lv-burst-grad { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; transform: translateY(0); } 50% { opacity: 1; }
+  70% { transform: translateY(-1.105rem); } 100% { opacity: 0; transform: translateY(-1.105rem); } }
+@keyframes lv-burst-arrows { 0% { transform: translateY(0); } 30% { transform: translateY(-2.052rem); } 70%, 100% { transform: translateY(-3.106rem); } }
+@keyframes lv-burst-outline { 0% { opacity: 0; } 15% { opacity: .392; } 66% { opacity: .392; } 100% { opacity: 0; } }
+
+/* the folded box's speech bubble (root_bubble 50 × 50, pivot (0.8, 0.1), 0.6 left of / 12.2 above the mask's centre;
+   icon_dialog 46 × 49; clip loop_bubble: z −2.2 … 6.3 … −4.5 … 4.2 … −2.1° over 1.1 s, still until 2 s) */
+.shopbar-tab__bubble { position: absolute; left: .424rem; top: .3365rem; width: .5rem; height: .5rem; transform-origin: 80% 90%;
+  background: var(--sp-icon-dialog) center / .46rem .49rem no-repeat; animation: shop-bubble 2s linear infinite; }
+@keyframes shop-bubble {
+  0% { transform: rotate(0deg); } 5% { transform: rotate(-2.2deg); } 10% { transform: rotate(-6.3deg); } 15% { transform: rotate(-2.7deg); }
+  20% { transform: rotate(2deg); } 25% { transform: rotate(4.5deg); } 30% { transform: rotate(-.2deg); } 35% { transform: rotate(-4.2deg); }
+  40% { transform: rotate(-.3deg); } 45% { transform: rotate(2.1deg); } 50% { transform: rotate(1.1deg); } 55%, 100% { transform: rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) { .shopbar-tab__bubble, .lvcard__light, .lvcard__scan i { animation: none; } }
+
+/* [CUSTOM] (owner's report 2026-11-12 "our upgrade button and cards still look kind of off, missing animation") — the
+   game's own clips (ui/autochess/[uc]autochessbattle.ab):
+   the LEVEL card's double check (group_normal, btn_upgrade_doublecheck_in / _out): stripe_line .231 → 1 (0.333 s; back
+   in 0.133 s); root_double_check — check_grad (111 × 136 on the bottom), check_frame, check_arrow (20 × 11, 32.5 under
+   the middle, sliding down from 21.2) — 0 → 1 (0.067 s); the level rolls up inside root_num's RectMask2D (64 × 50):
+   text_num_before 8 → 53.7 (to .5), text_num_after −39 → −2.1 (0.1 s) → 6.5 (0.267) → 8 (0.5), its alpha pulsing
+   1 → .4 → 1 over 1.5 s (loop_upgrade_txt); text_tip out (0.067 s), text_double_check (#d6fff5) in (0.033 → 0.2 s);
+   root_fx grad (alphamask, white .23) and outline (check_frame, additive .4) flash 0 → 1 → 0 by 0.533 s; out: 0.133 s */
+.lvcard__stripe, .lvcard__dc, .lvcard__flash, .lvcard__label--dc, .lvcard__num--after { display: none; }
+.shopbar.is-game .lvcard__stripe, .shopbar.is-game .lvcard__dc, .shopbar.is-game .lvcard__flash { display: block; position: absolute; inset: 0; pointer-events: none; }
+.shopbar.is-game .lvcard.is-disabled .lvcard__stripe, .shopbar.is-game .lvcard.is-max .lvcard__stripe,
+.shopbar.is-game .lvcard.is-disabled .lvcard__dc, .shopbar.is-game .lvcard.is-max .lvcard__dc,
+.shopbar.is-game .lvcard.is-disabled .lvcard__flash, .shopbar.is-game .lvcard.is-max .lvcard__flash { display: none; }
+.shopbar.is-game .lvcard__stripe { background: var(--sp-stripe-line) center / 100% 100% no-repeat; opacity: .231; transition: opacity .133s linear; }
+.shopbar.is-game .lvcard.is-armed .lvcard__stripe { opacity: 1; transition-duration: .333s; }
+.shopbar.is-game .lvcard__dc > i { position: absolute; opacity: 0; transition: opacity .133s linear; }
+.shopbar.is-game .lvcard__dc-grad { left: 0; right: 0; bottom: 0; height: 1.36rem; background: var(--sp-check-grad) center / 100% 100% no-repeat; }
+.shopbar.is-game .lvcard__dc-outline { inset: 0; background: var(--sp-check-frame) center / 100% 100% no-repeat; }
+.shopbar.is-game .lvcard__dc-arrow { left: .455rem; top: 1.032rem; width: .2rem; height: .11rem; background: var(--sp-check-arrow) center / 100% 100% no-repeat;
+  transition: opacity .133s linear, transform 0s linear .133s; }
+.shopbar.is-game .lvcard.is-armed .lvcard__dc > i { opacity: 1; transition: opacity .067s linear; }
+.shopbar.is-game .lvcard.is-armed .lvcard__dc-arrow { transform: translateY(.113rem); transition: opacity .033s linear, transform .433s cubic-bezier(.2, .7, .3, 1); }
+.shopbar.is-game .lvcard__flash > i { position: absolute; opacity: 0; mix-blend-mode: plus-lighter; }
+.shopbar.is-game .lvcard__flash-grad { left: 0; right: 0; bottom: 0; height: 1.3rem; background: rgba(255, 255, 255, .23);
+  -webkit-mask: var(--sp-fx-alphamask) 0 0 / 100% 100% no-repeat; mask: var(--sp-fx-alphamask) 0 0 / 100% 100% no-repeat; }
+.shopbar.is-game .lvcard__flash-outline { inset: 0; background: #fff;
+  -webkit-mask: var(--sp-check-frame) 0 0 / 100% 100% no-repeat; mask: var(--sp-check-frame) 0 0 / 100% 100% no-repeat; }
+.shopbar.is-game .lvcard.is-armed .lvcard__flash-grad { animation: lv-dc-flash .533s linear; }
+.shopbar.is-game .lvcard.is-armed .lvcard__flash-outline { animation: lv-dc-flash-outline .533s linear; }
+@keyframes lv-dc-flash { 0% { opacity: 0; } 6.2% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes lv-dc-flash-outline { 0% { opacity: 0; } 6.2% { opacity: .4; } 100% { opacity: 0; } }
+/* (the idle root_fx/grad: its CanvasGroup is 0 outside the double check's flash) */
+.shopbar.is-game .lvcard__grad { display: none; }
+.shopbar.is-game .lvcard__nums { position: relative; display: block; width: .64rem; height: .5rem; margin-top: .06rem; overflow: hidden; }
+.shopbar.is-game .lvcard__nums .lvcard__num { position: absolute; left: 0; right: 0; top: 0; height: .5rem; line-height: .5rem; text-align: center; margin: 0;
+  transition: transform .133s linear, opacity .133s linear; }
+/* [CUSTOM 2026-11-26] (owner: "center the level in shop ui") on the owner's phone the number sat ~.1rem low — its bottom
+   past the box's — while LEVEL and the box stayed put: LEVEL (.1rem ≈ 4 CSS px there) took its place in the column, so a
+   phone's minimum font size / text scaling grew its line and pushed the number down, and the number's own spot hung on
+   the font's ascent / descent. Now neither does: LEVEL is out of the flow at its old place (its letter-spacing balanced,
+   so the word is centred), and the number has a fixed slot — centred on the card, its middle .86rem from the card's top,
+   midway between LEVEL and the box's bottom in both the live frame and the upgrade_disable / upgrade_max sprites — with
+   the glyph trimmed to its cap height (text-box) and centred in it */
+.shopbar.is-game .lvcard__micro { position: absolute; left: 0; right: 0; top: .1rem; padding-left: .12em; text-align: center; white-space: nowrap; }
+.shopbar.is-game .lvcard__nums { position: absolute; left: 50%; top: .28rem; margin: 0 0 0 -.32rem; }
+.shopbar.is-game .lvcard__nums .lvcard__num { letter-spacing: 0; }
+@supports (text-box: trim-both cap alphabetic) {
+  .shopbar.is-game .lvcard__nums .lvcard__num { bottom: 0; height: fit-content; margin: auto 0; line-height: 1; text-box: trim-both cap alphabetic; }
+}
+.shopbar.is-game .lvcard__num--after { display: block; opacity: 0; transform: translateY(.4698rem); color: #57e8cc; }
+.shopbar.is-game .lvcard__num--after i { font-style: normal; }
+.shopbar.is-game .lvcard.is-armed .lvcard__num--before { opacity: .5; transform: translateY(-.457rem); transition-duration: .1s; }
+.shopbar.is-game .lvcard.is-armed .lvcard__num--after { opacity: 1; transform: translateY(0);
+  transition: transform .467s cubic-bezier(.15, .85, .3, 1) .033s, opacity .067s linear .033s; }
+.shopbar.is-game .lvcard.is-armed .lvcard__num--after i { animation: lv-num-pulse 1.5s linear infinite; }
+@keyframes lv-num-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+.shopbar.is-game .lvcard__label--dc { display: block; color: #d6fff5; opacity: 0; transition: opacity .133s linear; }
+.shopbar.is-game .lvcard__label--tip { transition: opacity .133s linear; }
+.shopbar.is-game .lvcard.is-armed .lvcard__label--tip { opacity: 0; transition-duration: .067s; }
+.shopbar.is-game .lvcard.is-armed .lvcard__label--dc { opacity: 1; transition: opacity .167s linear .033s; }
+/* (the generic skin's gold armed pulse is not the game's) */
+.shopbar.is-game .lvcard.is-armed { box-shadow: none; animation: none; }
+/* the plain skin: one label at a time */
+.shopbar:not(.is-game) .lvcard.is-armed .lvcard__label--tip { display: none; }
+.shopbar:not(.is-game) .lvcard.is-armed .lvcard__label--dc { display: inline; }
+
+/* a new set of cards (shopBar `gen`): card_item_refresh — the card comes up from 135 below (−135 → −25.9 at 0.067 s →
+   0 at 0.233 s) as the slots fade in (card_whole_refresh_normal: group_slots 0 → 1 over 0.1 s) */
+.shopbar.is-game .shopbar__cards > .scard:not(.scard--sold) { animation: scard-refresh .233s linear; }
+@keyframes scard-refresh { 0% { transform: translateY(1.35rem); opacity: 0; } 28.7% { transform: translateY(.259rem); }
+  42.9% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
+
+/* a frozen card's frost (shopBar Frost — state_fx_frozen, clip card_frozen, 0.833 s): outline (frame_outline, additive
+   #004d70) 0 → 1 at 0.067 → 0; smoke (m_card_frozen_smoke: uifx_dissolve_2 tiled 1 × .15, scrolling .87 a second,
+   #b5f3ff) 0 → 1 at 0.067, held to 0.333 → 0; fx_grad (img_uifx_alphamask_01 159 × 395.9, pivot at its foot, #b0e6ff
+   additive, through img_uifx_basicmask_03) sweeping down — its foot 90.4 over the middle → −129.3 (0.1) → −211.1 (0.167)
+   → −277.6 (0.4) — fading from 0.167; ice_matte 0 → .7 (0.133) → 1 (0.367); icon_ice scale 0 → .784 (0.133) → 1 (0.4),
+   its additive copy 1 → .3 (0.333) → 0. [ASSUMED: the dissolve thresholds (the smoke's vertex green) are not modelled —
+   the textures are drawn as plain masks, the smoke at half strength] */
+.scard__frost { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.scard__frost > i, .scard__ice-add { display: none; }
+.shopbar.is-game .scard__frost { z-index: 5; overflow: hidden; }
+.shopbar.is-game .scard__frost > i { display: block; position: absolute; }
+.shopbar.is-game .scard__frost-outline { inset: 0; background: #004d70; mix-blend-mode: plus-lighter; opacity: 0;
+  -webkit-mask: var(--sp-frame-outline) 0 0 / 100% 100% no-repeat; mask: var(--sp-frame-outline) 0 0 / 100% 100% no-repeat; animation: frost-outline .833s linear forwards; }
+.shopbar.is-game .scard__frost-smoke { inset: 0; background: #b5f3ff; opacity: 0;
+  -webkit-mask: var(--sp-fx-dissolve) 0 0 / 100% 11.73rem repeat; mask: var(--sp-fx-dissolve) 0 0 / 100% 11.73rem repeat; animation: frost-smoke .833s linear forwards; }
+.shopbar.is-game .scard__frost-grad { left: 0; right: 0; height: 3.959rem; bottom: 1.784rem; background: #b0e6ff; mix-blend-mode: plus-lighter; opacity: 0;
+  -webkit-mask: var(--sp-fx-alphamask) 0 0 / 100% 100% no-repeat, var(--sp-fx-basicmask) 0 5% / 100% 111% repeat;
+  mask: var(--sp-fx-alphamask) 0 0 / 100% 100% no-repeat, var(--sp-fx-basicmask) 0 5% / 100% 111% repeat;
+  -webkit-mask-composite: source-in; mask-composite: intersect; animation: frost-grad .833s linear forwards; }
+.shopbar.is-game .scard__frost-matte { left: 0; right: 0; bottom: 0; height: .67rem; background: var(--sp-ice-matte) center bottom / 100% 100% no-repeat;
+  animation: frost-matte .367s linear both; }
+.shopbar.is-game .scard__frost .scard__ice { animation: frost-ice .4s linear both; transform-origin: 50% 50%; }
+.shopbar.is-game .scard__ice-add { display: block; position: absolute; inset: 0; background: var(--sp-ice-icon) center / 100% 100% no-repeat;
+  mix-blend-mode: plus-lighter; opacity: 0; animation: frost-ice-add .833s linear forwards; }
+@keyframes frost-outline { 0% { opacity: 0; } 8% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes frost-smoke { 0% { opacity: 0; -webkit-mask-position: 0 0; mask-position: 0 0; } 4% { opacity: 0; } 8% { opacity: .5; } 40% { opacity: .5; }
+  100% { opacity: 0; -webkit-mask-position: 0 8.45rem; mask-position: 0 8.45rem; } }
+@keyframes frost-grad { 0% { opacity: 1; transform: translateY(0); } 12% { transform: translateY(2.197rem); } 20% { opacity: 1; transform: translateY(3.015rem); }
+  48% { transform: translateY(3.68rem); } 100% { opacity: 0; transform: translateY(3.68rem); } }
+@keyframes frost-matte { 0%, 9% { opacity: 0; } 36.2% { opacity: .7; } 100% { opacity: 1; } }
+@keyframes frost-ice { 0%, 16.7% { transform: translateX(-50%) scale(0); } 33.3% { transform: translateX(-50%) scale(.784); } 100% { transform: translateX(-50%) scale(1); } }
+@keyframes frost-ice-add { 0%, 8% { opacity: 1; } 40% { opacity: .3; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .shopbar.is-game .scard__frost *, .shopbar.is-game .shopbar__cards > .scard, .shopbar.is-game .lvcard * { animation-duration: .01s !important; } }
+
+/* [CUSTOM 2026-11-26] (owner: "can the animated avatars just be hud animations toggle?") 设置「画面预设」 界面动画 off
+   (ui/settings.js applyHudStill): the shop's decorative loops stop — the level card's light pulse and scan line, the
+   robot's speech-bubble wobble. The state cues (the special refresh's glow, the armed / merge-ready pulses) keep moving. */
+.sp-hud-still .lvcard__light, .sp-hud-still .lvcard__scan i, .sp-hud-still .shopbar-tab__bubble { animation: none; }

@@ -5,7 +5,7 @@ import { DMG_STYLE, HIT_TINT, dmgStyleKey } from '../style.js';
 import { camKey } from './camera.js';
 import { clamp, easeOut } from './limits.js';
 
-const MAX_NUMBERS = 90;
+const MAX_NUMBERS = Infinity;   // [CUSTOM 2026-12-05] (owner: "remove all fixed limits from the game that are listed in settings") was 90
 
 const NUM_RISE = 0.45;        // tiles a damage number rises over NUM_RISE_T (easeOut), then it stays
 
@@ -31,7 +31,6 @@ const NUM_MERGE_GAP = 0.3;    // s: same-style hits on one unit closer than this
 
 const NUM_PER_TARGET = 4;     // live numbers per unit (then hits join / the oldest fades)
 
-const NUM_CROWD = 6;          // more live numbers than this around a spot → shorter lives there
 
 const NUM_LANES = Object.freeze([0, -1, 1, -2, 2]);   // lane order (lane widths from the unit's head)
 
@@ -54,11 +53,23 @@ export class FxNumbers {
 
   /**
    * b.ev 'dmg' visual: glow + sparks in the hit colour; a melee blow (atk 'none' just before) adds its slash.
-   * `o.noSpark`: the official effects drew this hit (render/vfx/wiring.js) — only the number (and the splash ring) stay.
+   * `mark` 'r': the official red number. `o.noSpark`: the official effects drew this hit — only the number (and the splash
+   * ring) stay. [CUSTOM] `o.noHitFx`: an official hit effect is drawn instead (render/ofx/battle.js) — only the flash and
+   * the number.
    */
   damage(view, amount, type, srcView, mark, o) {
     if (!view) return;
     const style = dmgStyleKey(type);
+    // [CUSTOM] an official hit effect is drawn instead (render/ofx/battle.js): only the flash and the number
+    if (o && o.noHitFx) {
+      const big = view.maxHp > 0 && amount >= view.maxHp * 0.18;
+      view.onHit?.();
+      // [CUSTOM] (owner's request 2026-11-19) 官方伤害数字 shows its numbers whatever 显示伤害数字 says
+      if (this.ctx.settings?.officialDamageNumbers) { if (mark === 'r') this.officialNumber(view, amount, 'crit'); return; }
+      if (this.ctx.settings?.damageNumbers === false) return;
+      this.number(view, amount, style, big);
+      return;
+    }
     const p = this._chest(view);
     const px = p.x, py = p.y, s = p.s;
     const tint = HIT_TINT[style] || 0xffffff;
@@ -77,12 +88,13 @@ export class FxNumbers {
       }
     }
     view.onHit?.();
-    if (this.ctx.settings?.damageNumbers === false) return;
-    // Official mode (设置「官方伤害数字」): only a sim-marked red integer. Sparks and the slash stay.
+    // Official mode (设置「官方伤害数字」): only a sim-marked red integer. Sparks and the slash stay. [CUSTOM] (owner's request
+    // 2026-11-19) whatever 显示伤害数字 says
     if (this.ctx.settings?.officialDamageNumbers) {
       if (mark === 'r') this.officialNumber(view, amount, 'crit');
       return;
     }
+    if (this.ctx.settings?.damageNumbers === false) return;
     this.number(view, amount, style, big);
   }
 
@@ -129,16 +141,17 @@ export class FxNumbers {
     const now = this.time;
     const cam = this.ctx.cam();
     const base = (view.z || 0) + (view.hover || 0) + (view._headTiles || 1.2) * 0.8;
-    const a = cam.project(view.x, view.y, base, this._p);
+    const vx = view.x + (view.hoverX || 0), vy = view.y + (view.hoverY || 0);
+    const a = cam.project(vx, vy, base, this._p);
     const ax = a.x, ay = a.y, s = a.s > 0 ? a.s : 100;
-    const pxPerZ = ay - cam.project(view.x, view.y, base + 1, this._q).y;
+    const pxPerZ = ay - cam.project(vx, vy, base + 1, this._q).y;
     const tile = pxPerZ > 1e-3 ? pxPerZ : s;
     const cx = ax + (Math.random() - 0.5) * OFFICIAL_JITTER_X * tile;
     const cy = ay - (OFFICIAL_LIFT_MIN + Math.random() * OFFICIAL_LIFT_SPAN) * tile;
     const sc = numScale(s, false, style);
     const w = numChars(n, style) * NUM_DIGIT_EM * 24 * sc * NUM_POP + NUM_GAP_PX;
     const h = 24 * NUM_LINE_EM * sc * NUM_POP;
-    const maxNums = this.load >= 2 ? MAX_NUMBERS >> 1 : MAX_NUMBERS;
+    const maxNums = MAX_NUMBERS;
     while (this.nums.length >= maxNums) this._releaseNum(this.nums.shift());
     const t = this._takeNum(style);
     t.text.visible = true;
@@ -163,7 +176,7 @@ export class FxNumbers {
    *     lane widths), stacking upwards at most NUM_MAX_LINES lines; a slot is free when no live number of any unit
    *     overlaps it now or later (a younger number rises faster: below an older one it must keep that one's rise so
    *     far as a margin) with a gap wide enough that two numbers never read as one;
-   *   * crowded (> NUM_CROWD numbers near it): it lives shorter; a pair that still ends up overlapping (units walking
+   *   * crowded: (no shorter life since 2026-12-05, the owner's fixed limits removed) a pair that still ends up overlapping (units walking
    *     into each other) resolves by fading the older one quickly (_updateNums).
    */
   number(view, amount, style, big) {
@@ -172,9 +185,10 @@ export class FxNumbers {
     const now = this.time;
     const cam = this.ctx.cam();
     const base = (view.z || 0) + (view.hover || 0) + (view._headTiles || 1.2) * 0.8;
-    const a = cam.project(view.x, view.y, base, this._p);
+    const vx = view.x + (view.hoverX || 0), vy = view.y + (view.hoverY || 0);
+    const a = cam.project(vx, vy, base, this._p);
     const ax = a.x, ay = a.y, s = a.s > 0 ? a.s : 100;
-    const pxPerZ = ay - cam.project(view.x, view.y, base + 1, this._q).y;
+    const pxPerZ = ay - cam.project(vx, vy, base + 1, this._q).y;
     const risePx = NUM_RISE * (pxPerZ > 1e-3 ? pxPerZ : s * 0.5);
     // the live boxes only change between frames: laid out once per frame / camera, not once per hit (a heavy AoE
     // lands dozens of hits in one frame — re-projecting every live number for each was O(hits × numbers))
@@ -239,11 +253,10 @@ export class FxNumbers {
       }
       this.nums.length = keep;
     }
-    // 3. crowding: numbers around this spot → a shorter life for everyone new here
-    let near = 0;
-    for (const t of this.nums) if (!t.fading && Math.abs(t._x - cx) < 150 && Math.abs(t._y - cy) < 110) near++;
-    const life = near >= NUM_CROWD ? NUM_LIFE * 0.62 : NUM_LIFE;
-    const maxNums = this.load >= 2 ? MAX_NUMBERS >> 1 : MAX_NUMBERS;
+    // 3. [CUSTOM 2026-12-05] (owner: "remove all fixed limits from the game that are listed in settings") every number its full
+    // life: no shorter life where 6+ numbers crowd a spot
+    const life = NUM_LIFE;
+    const maxNums = MAX_NUMBERS;
     while (this.nums.length >= maxNums) this._releaseNum(this.nums.shift());
     const t = this._takeNum(style);
     t.text.visible = true;

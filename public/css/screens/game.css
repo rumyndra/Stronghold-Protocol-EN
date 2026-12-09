@@ -22,8 +22,8 @@
   --dock-team-gap: 0.14;
   --dock-team-rows: 4;
   --dock-bond-left: 1.56;
-  --dock-bond-top: 1.36;
-  --dock-bond-bottom: 2.16;
+  --dock-bond-top: 0.64;
+  --dock-bond-bottom: 1.48;
   --dock-bond-slot: 0.74;
   --dock-bond-gap: 0.1;
   --dock-top: 1.02;
@@ -115,10 +115,62 @@
 /* a match with gameplay plugins (DESIGN §32.6): the HUD corner's MOD mark */
 .gtop__mod { pointer-events: auto; }
 .gtop__rules { max-width: 3.4rem; font-size: calc(.11 * var(--t)); line-height: 1.4; color: var(--text-md); overflow-wrap: anywhere; }
-/* the latency pill and, beside it, the 观战席 capsule (ui/hud.js SpectatorPill: an eye + how many are watching; opens the roster) */
-.gtop__net { display: flex; align-items: center; gap: .08rem; }
-/* the ping pill as tall as its value at a big 文字大小 (§35.51: cut 1 px at 特大 on the phones), as in the room and the hub */
-.gtop__net .ping { height: auto; min-height: .32rem; padding-top: 1px; padding-bottom: 1px; }
+/* [CUSTOM 2026-11-26] (owner: "4 bubbles ping fps then row two ultimate part 2 … the bubbles are in a grid shape doesn't move
+   based on text length") the latency, fps, difficulty and version bubbles in a 2 × 2 grid of fixed cells (a longer name ends
+   in an ellipsis, never widens its cell); ⚙ / ⛶ and the 观战席 capsule (ui/hud.js SpectatorPill) right of the first row */
+.gtop__grid {
+  --gcell: 1.36rem;
+  display: grid; grid-template-columns: var(--gcell) var(--gcell) auto; grid-auto-rows: minmax(.32rem, auto);
+  align-items: stretch; gap: .06rem;
+}
+/* (rows as tall as a bubble's text at a big 文字大小; both cells of a row the same height) */
+.gtop__grid > .gtop__cell { box-sizing: border-box; width: 100%; height: auto; min-height: .32rem; min-width: 0; justify-content: center; padding-top: 1px; padding-bottom: 1px; }
+.gtop__grid > .ping { padding-left: .1rem; padding-right: .1rem; }
+/* (owner: "move settings and fullscreen to top left, to the right of fps") the tools and the 观战席 capsule */
+.gtop__net { display: flex; gap: .08rem; }
+/* [CUSTOM 2026-11-26] (owner: "Make settings and fullscreen buttons bigger, mention the current settings gear is off center";
+   then "Make the settings smaller, I'm going to add two more buttons there. Make it 2x2 grid of buttons and change aesthetic
+   to circle not square, align with the 4 bubbles to the left") the tool buttons (ui/hud.js .gtop__tools) in a 2 × 2 grid of
+   circles right of the four bubbles: the cell spans both bubble rows and its grid splits them in two, so each circle row
+   shares its bubble row's centre; a circle is a bubble's height across. ⚙ / ⛶ fill the top row, a 3rd / 4th `gtop__tool`
+   drops into the bottom row. `padding: 0`: the ⚙ <button> kept the browser's 1px 6px padding (⛶ is .fsbtn, which zeroes
+   it) and that pushed the glyph right — the off-centre gear. The 观战席 capsule stays right of the first row. */
+.gtop__net { grid-column: 3; grid-row: 1 / span 2; align-self: stretch; height: auto; align-items: stretch; }
+.gtop__net > .specpill { align-self: flex-start; }
+.gtop__tools {
+  --gdot: .32rem;
+  display: grid; grid-template-columns: repeat(2, var(--gdot)); grid-template-rows: 1fr 1fr; gap: .06rem; place-items: center;
+}
+.gtop__tools > .gtop__tool {
+  flex: none; box-sizing: border-box; width: var(--gdot); height: var(--gdot); padding: 0; border-radius: 50%; place-items: center;
+}
+.gtop__tools > .gtop__tool .icon { display: block; width: 60%; height: 60%; }
+/* (touch: the hit area is the button's own quarter of the grid — half the gap towards a neighbour — and grows outwards
+   only, up into the bar's top margin, left over the fps / version bubble's edge (text only, nothing to press), right into
+   the gap before the plate and down below the grid, never over another button; while the bottom row is empty the top
+   row's areas reach down through it. Selector above devices.css's generic centred 44 px area, which would cover the
+   neighbours.) */
+.sp-coarse .gtop__tools > .gtop__tool.gtop__tool::before {
+  inset: -.03rem; width: auto; height: auto; transform: none;
+}
+.sp-coarse .gtop__tools > .gtop__tool.gtop__tool:nth-child(-n+2)::before { top: -.18rem; }
+.sp-coarse .gtop__tools > .gtop__tool.gtop__tool:nth-child(2n+1)::before { left: -.12rem; }
+.sp-coarse .gtop__tools > .gtop__tool.gtop__tool:nth-child(2n)::before { right: -.16rem; }
+.sp-coarse .gtop__tools > .gtop__tool.gtop__tool:nth-child(n+3)::before { bottom: -.12rem; }
+.sp-coarse .gtop__tools:not(:has(> :nth-child(3))) > .gtop__tool.gtop__tool::before { bottom: calc(-1 * (100% + .06rem) - .12rem); }
+/* the room's pill bubbles (room.css .rs-pill__diff / .rs-pill__ver): glyph + bold name in the bubble's colour on a tint of it */
+.gtop__bub {
+  display: inline-flex; align-items: center; gap: .05rem; padding: 0 .1rem;
+  border-radius: 999px; font-size: calc(.14 * var(--t)); font-weight: 800; line-height: 1; white-space: nowrap; pointer-events: auto;
+}
+.gtop__bub .icon { flex: none; width: 1.2em; height: 1.2em; }
+.gtop__bubname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gtop__diff { color: var(--d-color); background: rgba(255, 255, 255, .06); background: color-mix(in srgb, var(--d-color) 22%, #151616); }
+.gtop__ver { color: var(--pm-color); background: rgba(120, 196, 255, .12); background: color-mix(in srgb, var(--pm-color) 18%, #151616); }
+/* [CUSTOM 2026-11-26] (owner: "have the exit button ping fps and simulation difficulty not get blocked by the black thing by
+   operator card") the top-left corner (exit, latency, fps, ⚙ / ⛶, difficulty, version) above the card (.obanner, z 9 in the
+   HUD) — as the game draws its buttons over the card's art (the owner's recording) */
+.gtop__left { position: relative; z-index: 10; }
 .specpill { --btn-bg: rgba(0, 0, 0, .5); --btn-bg-hover: rgba(0, 0, 0, .66); --btn-bd: var(--line); height: .32rem; min-width: 0; padding: 0 .12rem; gap: .05rem; border-radius: 99px; }
 .specpill .btn__icon { width: .18rem; height: .18rem; color: var(--mint-500); }
 .specpill__num { font-size: .18rem; font-weight: 700; color: var(--mint-400); }
@@ -178,7 +230,8 @@
 .gtop__half .lp--lg { font-size: .32rem; gap: .03rem; }
 /* a normal round's LP in white (the footage, video 8:01; [ASSUMED] the tint) — never over the pending-leak red
    (.lp.is-pending, GitHub #479), the low-LP red (.lp--danger) or the boss rounds' team colour (.lp--team) */
-.gtop__half .lp--lg:not(.lp--danger):not(.lp--team):not(.is-pending) .lp__val { color: #eef2f2; }
+/* [CUSTOM] …nor the red of the settled loss counting down (.lp.is-counting); a pending loss keeps the real LP white */
+.gtop__half .lp--lg:not(.lp--danger):not(.lp--team):not(.is-counting) .lp__val { color: #eef2f2; }
 .gtop__half .lp--lg .lp__icon { width: .34rem; height: .34rem; }
 @keyframes gtop-flip { from { transform: translateY(-55%); opacity: 0; } }
 /* a narrow screen (phone landscape 640×360 / 667×375: the root at its 40 px floor): the halves shrink to their content,
@@ -266,23 +319,35 @@
 .capsule__label { font-size: .21rem; font-weight: 700; letter-spacing: .12em; color: var(--text-hi); }
 .capsule__kills { font-size: .26rem; color: var(--text-lo); letter-spacing: .04em; }
 .capsule__kills b { color: #fff; font-size: .3rem; }
-.capsule__tag { font-size: .14rem; padding: .01rem .08rem; background: var(--orange); color: #1a0800; font-weight: 700; letter-spacing: .1em; }
+/* [CUSTOM 2026-11-26] (owner: "Remove the unite word in top during unite phase") the 联防 word tag's .capsule__tag rules
+   gone with the tag (ui/hud.js PhaseCapsule) */
 /* 联防: a leaker's enemies still standing (MissTag, user playtest #6 item 7) — the official bg_miss_enemy pill (runner ×
    on its left 3/5, the number on the rest) or an orange look-alike */
+/* [CUSTOM 2026-11-26] (owner: "the enemies leaked icon change it to the same style as pending lp loss, with the faded color
+   back, remove the border. Keep the current running man and color. For both top bar and player") the pending-LP plate's
+   look in the tag's own colour: no border, no pill art — bg_lose_hp's feathered shape (as a mask; a radial fade without the
+   art) filled with a deep orange (the tag's colour, dark enough for the runner on it; padding past the feathered edge),
+   the same height and font size as the −N plate beside it; the art's orange
+   runner × (cut out at run time into --miss-runner, ui/hud.js MissTag) then the white number */
 .misstag {
-  display: inline-flex; align-items: center; justify-content: flex-end; gap: .03rem; height: .26rem; min-width: .84rem;
-  padding: 0 .1rem 0 .08rem; border-radius: .13rem; background: #3b1a08; border: 1px solid var(--orange-hi);
+  --miss-bg: #b84a14;
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: .14em;
+  box-sizing: border-box; height: 1.53em; padding: 0 .72em; font-size: .2rem;
   color: #fff; font-weight: 700; line-height: 1; flex: none;
 }
-.misstag.has-art { border: 0; border-radius: 0; background: transparent no-repeat left center / 100% 100%; width: .84rem; padding-right: .12rem; }
-.misstag__icon { display: inline-flex; align-items: center; gap: .01rem; margin-right: auto; color: var(--orange-hi); font-size: .16rem; }
-.misstag__icon .icon { width: .16rem; height: .16rem; }
-.misstag__n { font-size: .2rem; }
+.misstag::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--miss-bg);
+  -webkit-mask: var(--s-bg-lose-hp, radial-gradient(closest-side, #000 55%, transparent)) center / 100% 100% no-repeat;
+  mask: var(--s-bg-lose-hp, radial-gradient(closest-side, #000 55%, transparent)) center / 100% 100% no-repeat;
+}
+.misstag__run { flex: none; height: .85em; width: calc(.85em * var(--miss-runner-ar, 1.39)); background: var(--miss-runner, none) center / contain no-repeat;
+  filter: drop-shadow(0 0 1px rgba(40, 10, 0, .9)); }   /* (a dark rim keeps the orange runner apart from the orange plate) */
+.misstag__icon { display: inline-flex; align-items: center; gap: .01em; color: var(--orange-hi); font-size: .8em; }
+.misstag__icon .icon { width: 1em; height: 1em; }
+.misstag__n { font-size: 1em; }
 .misstag.is-clear .misstag__n { color: var(--mint-400); }
-.team__line .misstag { height: .21rem; min-width: .68rem; padding-right: .08rem; }
-.team__line .misstag.has-art { width: .68rem; }
-.team__line .misstag__n { font-size: .16rem; }
-.team__line .misstag__icon { font-size: .13rem; }
+/* the team rows: the rows' −N plate's size (.lp--sm .19rem × its .95em) */
+.team__line .misstag { font-size: calc(.19rem * .95); }
 .capsule--combat { --cap: var(--orange-hi); }
 .capsule--boss { --cap: var(--orange-hi); min-width: 4.2rem; }
 /* phase capsule scenes (ui/hud.js CapsuleScene, capsuleFxKind): the official hudPanel/trans_* sprites at ×1.3 of their
@@ -382,9 +447,11 @@
   .capfx { display: none; }
   .gtop__cap .capsule > * { animation: none; visibility: visible; }
 }
-.bossbar { position: relative; flex: 1; min-width: 2.2rem; height: .2rem; background: rgba(0, 0, 0, .6); border: 1px solid rgba(255, 122, 51, .5); overflow: hidden; }
+/* [CUSTOM] no overflow clip (the fill never leaves the bar): Android's minimum font size drew the % taller than the
+   .2rem bar and the clip cut its bottom half off; a little taller too */
+.bossbar { position: relative; flex: 1; min-width: 2.2rem; height: .24rem; background: rgba(0, 0, 0, .6); border: 1px solid rgba(255, 122, 51, .5); overflow: visible; }
 .bossbar__fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #b8340d, var(--orange-hi)); box-shadow: 0 0 .1rem rgba(255, 110, 40, .8); transition: width 300ms var(--ease-out); }
-.bossbar__txt { position: absolute; inset: 0; display: grid; place-items: center; font-size: .14rem; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+.bossbar__txt { position: absolute; inset: 0; display: grid; place-items: center; font-size: .14rem; line-height: 1; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
 
 /* LP tower */
 .lp { display: inline-flex; align-items: center; gap: .05rem; color: var(--mint-400); white-space: nowrap; }
@@ -399,7 +466,9 @@
 .lp--team { color: var(--mint-glow); }
 /* the running battle's pending loss (LpTower `pending`, user playtest #3 item 2): the number turns red, a −N plate
    pops again on every new leak (keyed), 联防中 while teammates may still save part of it */
-.lp.is-pending .lp__val { color: var(--red-premium); text-shadow: 0 0 .08rem rgba(255, 60, 60, .45); }
+/* [CUSTOM] the number is the real LP while a loss is pending (it stays put); it turns red while the settled loss
+   counts it down 1 by 1 (LpTower `count`) */
+.lp.is-counting .lp__val { color: var(--red-premium); text-shadow: 0 0 .08rem rgba(255, 60, 60, .45); }
 .lp__pend {
   align-self: center; margin-left: .02em; padding: .06em .24em; font-size: .56em; font-weight: 700; line-height: 1.1;
   color: #fff; background: #d8262a; box-shadow: 0 0 .1rem rgba(255, 50, 50, .55);
@@ -411,6 +480,16 @@
   color: #1a0800; background: var(--orange);
 }
 .lp--sm .lp__note { font-size: .6em; }
+/* [CUSTOM 2026-11-25] (owner: "for the top bar the pending LP should be on right side. With pending enemies on left of lp")
+   the top bar's ×N escaped-enemy tag before the LP (LpTower `before`), its −N after it */
+.lp.is-pend-left .lp__pend { margin-left: 0; margin-right: .06em; }
+.lp > .misstag { align-self: center; margin-right: .06rem; }
+/* [CUSTOM 2026-11-25] (owner: "make the pending LP counter beside player names on the left of the screen live. And change the
+   style to the one on the top bar") the team rows' −N on the top bar's plate (bg_lose_hp 51 × 29 with the white −N 19
+   units, for the 20-unit LP number: the same proportions to the row's LP) */
+.team.has-lose-hp .lp__pend { display: inline-grid; place-items: center; align-self: center; box-sizing: border-box; margin: 0 0 0 .1em; padding: 0;
+  width: 2.68em; height: 1.53em; font-size: .95em; line-height: 1; color: #fff; box-shadow: none; clip-path: none;
+  background: var(--s-bg-lose-hp) center / 100% 100% no-repeat; transform-origin: 50% 50%; }
 @keyframes lp-pend { 0% { opacity: 0; transform: scale(1.9); } 45% { opacity: 1; transform: scale(.92); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .lp__pend { animation: none; } }
 .sp-reduced-motion .lp__pend { animation: none; }
@@ -468,13 +547,21 @@
 .readybtn.is-busy { opacity: .7; }
 
 /* ---- bond strip ---------------------------------------------------------------------------------------- */
-.gm__bonds { position: absolute; left: 1.56rem; top: 1.36rem; right: 5.2rem; pointer-events: none;
+/* [CUSTOM] (owner's report 2026-11-06: the bonds sat near the left of the screen, the game centres them) the list's box
+   is symmetric — --bonds-side from both screen edges, the right one clear of the right HUD — and centres its discs; the
+   44 px collapse arrow sits just left of it */
+/* [CUSTOM 2026-11-20] (owner's report with the official footage of the same map: units stood behind the alliance icons) the
+   strip right under the top bar as in the game — its discs at ~8 % of the screen height, the board's back row clear below */
+.gm__bonds { --bonds-side: 5.2rem; position: absolute; left: calc(var(--bonds-side) - 44px - max(.1rem, calc(8px * var(--sp-ui, 1)))); top: .64rem; right: var(--bonds-side); pointer-events: none;
   display: flex; align-items: flex-start; gap: max(.1rem, calc(8px * var(--sp-ui, 1))); }
 /* Only the bond discs (and the +N chip) take the pointer: the strip's box spans the width under the top bar, where the
    top board row's units stand (row 12 at 16:9 / 21:9 / 720p / phones, the boss field's row 5 in a boss prep) — it used
    to swallow the taps and drags on them (review of user playtest #2 item 8: every own unit reachable). */
 .gm__bonds > *, .gm__bonds .bstrip { pointer-events: none; }
 .gm__bonds .bslot, .gm__bonds .bstrip__more { pointer-events: auto; }
+/* [CUSTOM 2026-11-23] (owner: "the stack number below the alliance icon in the alliance bar is blocking the bottom gap between
+   segment, move it up a little so its visible") the number just inside the ring, clear of its bottom stroke */
+.gm__bonds .bond__count { bottom: calc(var(--disc) * -.02); }  /* (2026-11-23 "too high now" / "still too high": as low as the gap allows) */
 .gm__bond-list { min-width: 0; }
 /* The hidden list leaves no hit area over the board; only this compact tab can reopen it (GitHub #142). */
 /* A bare arrow (the owner's request after 0.2.0: the boxed 「收起」 tab looked heavy): transparent, half-visible until
@@ -508,6 +595,19 @@
 .bslot { position: relative; display: flex; flex-direction: column; align-items: center; width: .74rem; }
 .bslot .bond { --disc: .52rem; }
 .bslot .bond__name { font-size: .14rem; font-weight: 500; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+/* [CUSTOM] (owner's report 2026-11-17: the English names under the icons ran into each other — "ArcaAssist OperatMarvel" —
+   and the first was cut off at the strip's edge) a name keeps to its slot: it wraps at its spaces onto a second line,
+   centred, and only a single word longer than the slot breaks */
+.bslot .bond__name { max-width: 100%; white-space: normal; text-align: center; line-height: 1.1; overflow-wrap: break-word; word-break: normal; }
+/* [CUSTOM 2026-11-20] (owner's report: 「Kazimierz」 cut at the strip's left edge) a slot is as wide as its name needs, up to
+   1.3 rem: a single long word fits whole instead of spilling past the slot, and a longer name still wraps at its spaces */
+.bslot { width: auto; min-width: .74rem; max-width: 1.3rem; }
+/* [CUSTOM 2026-11-20] the in-match strip at the game's sizes (autochess_hud_panel bond_list_info_view: its top 55 canvas
+   units down; autochess_hud_bond_item 83 × 84 with the 58-unit icon 9 above centre and the 14-unit name 31 below), at
+   the HUD's .0117rem per unit (the ready button's, the shop's) */
+.gm__bonds .bslot { min-width: calc(var(--pu, .0117rem) * 83); max-width: calc(var(--pu, .0117rem) * 130); }
+.gm__bonds .bslot .bond { --disc: calc(var(--pu, .0117rem) * 58); }
+.gm__bonds .bslot .bond__name { font-size: calc(.188 * var(--t)); }
 .bslot__count {
   position: absolute; top: -.04rem; right: .02rem; font-size: .13rem; font-weight: 700; color: var(--text-hi);
   background: rgba(8, 11, 10, .92); border: 1px solid var(--line-2); padding: 0 .04rem; line-height: 1.35;
@@ -515,7 +615,11 @@
 .bslot__count small { color: var(--text-dim); font-size: .11rem; }
 .bslot__count.is-max { border-color: var(--mint-700); color: var(--mint-400); }
 .bslot.is-active .bslot__count { border-color: var(--mint-700); }
-.bslot.is-open .bond__core { box-shadow: 0 0 0 2px var(--mint-400), 0 0 .2rem rgba(23, 249, 183, .6); }
+/* [CUSTOM 2026-12-04] the strip owner's 主盟约 before a member is on the board (bondStrip.js `plan`): dim, nothing to open */
+.bslot.is-plan { opacity: .62; }
+.bslot.is-plan .bond { cursor: default; }
+/* [CUSTOM 2026-11-26] (owner: "on mobile the highlighting of alliance when you tap it makes the rings completely invisible.
+   just remove the highlight entirely") no glow on the open alliance's disc */
 /* a bond the mode never activates, with members (the server's `off` entry): the briefing's grey ✕ disc, the chips'
    struck name, 本局禁用 under it instead of the count */
 .bslot.is-off .bond__name { color: var(--text-dim); text-decoration: line-through; text-decoration-color: rgba(255, 84, 84, .6); }
@@ -526,6 +630,20 @@
 
 /* ---- team panel ------------------------------------------------------------------------------------------- */
 .team { position: absolute; left: .22rem; top: 2.36rem; display: flex; flex-direction: column; gap: .14rem; pointer-events: none; }
+/* [CUSTOM 2026-11-27] (owner: "Player portrait banner status icons all that. Move to top right down to deployable units left")
+   the player list on the right edge. [CUSTOM 2026-11-27] (owner: "There's a weird bug that shifts the player list, so just
+   make the list always sit at the location shown in the image … Make it not dependent on any other UI elements. Always
+   that location") a fixed place: its top 1.38rem down the HUD (under the 准备就绪 corner; 55 px on the owner's phone), its
+   rows .1rem apart — nothing measured (was ui/teamPanel.js placeTeam: between the countdown / ready block and the
+   "Deployable units left" line, which a shop bar still rising in could throw off) */
+.team { left: auto; right: max(.3rem, var(--sa-r, 0px)); top: 1.38rem; gap: .1rem; align-items: flex-end; }
+/* [CUSTOM 2026-11-30] (owner: "move the player list back to its original position") the list back where it started: the
+   left edge, 2.36rem down (the original .team above); its rows, gaps and contents as they are now */
+.team { left: max(.22rem, var(--sa-l, 0px)); right: auto; top: 2.36rem; align-items: flex-start; }
+/* [CUSTOM 2026-11-27] (owner: "How about moving ready and players ready to left of the timer instead of bottom") 准备就绪 (and
+   the ready players' strip under it) left of the countdown, their tops level — the list starts right under the countdown */
+.gtop__right { flex-direction: row-reverse; align-items: flex-start; }
+.gtop__right > .readywrap.is-official { position: static; }
 .team__row { position: relative; display: flex; align-items: center; gap: .1rem; pointer-events: auto; }
 .team__btn {
   position: relative; padding: 0; background: none; border: 0;
@@ -536,34 +654,135 @@
   position: absolute; left: -.02rem; top: -.04rem; font-size: .11rem; padding: 0 .04rem; line-height: 1.3;
   background: rgba(8, 11, 10, .9); color: var(--text-lo); border: 1px solid var(--line-2);
 }
-.team__ai { position: absolute; right: -.04rem; bottom: -.04rem; font-family: var(--font-num); font-size: .11rem; font-weight: 700; padding: 0 .04rem; background: #a9c3d8; color: #0b1520; }
+/* [CUSTOM 2026-11-26] (owner: "instead of the word ai on bottom right of portrait, put the icon to the right of the name.
+   change the icon to the little robot shape in lobby, with the same style") was: an "AI" tag on the portrait's corner
+   (.team__ai); now the lobby's AI 队友 badge (css/screens/room.css .rseat__bot: the robot dark on purple, small radius)
+   as a chip as high as the name's capitals, right after it */
+.team__nameline { display: flex; align-items: center; gap: .05rem; min-width: 0; }
+.team__bot { flex: none; display: inline-grid; place-items: center; height: .16rem; padding: 0 .04rem; border-radius: .03rem;
+  color: #1d1030; background: #c39bff; }
+.team__bot .icon { width: .13rem; height: .13rem; }
+/* [CUSTOM 2026-11-26] (owner: "The bot symbol needs to be bigger, the rounded corner should just be circle, beside name")
+   was: a .16rem-high rounded-square chip (radius .03rem) around a .13rem robot; now a .22rem disc (the name line's own
+   height, so the line doesn't grow), the robot .16rem inside it (a square glyph fits a circle at ~.7 of its width), centred
+   on the name by the flex line */
+.team__nameline { gap: .06rem; }
+.team__bot { width: .22rem; height: .22rem; padding: 0; border-radius: 50%; }
+.team__bot .icon { width: .16rem; height: .16rem; }
+/* [CUSTOM 2026-11-27] (owner: "the image you showed me also shows robot icon misaligned not middle, and make the robot a
+   square like shield") the chip is the boxed status icons' square (.team__box: .2rem, a 1px edge, the glyph 14 of its 20
+   units, drawn with the box in one svg on its exact middle — the robot's shape sits 1.5 units above its 24-unit box's
+   middle, which was the off-centre look in the disc) in the badge's purples: the lobby badge's lilac #c39bff for the edge
+   and the robot, its dark purple #1d1030 as the fill (where the shield's box is black) */
+.team__bot { width: auto; height: auto; padding: 0; border-radius: 0; color: #c39bff; background: none; }
+.team__bot .team__box .team__boxbg { fill: rgba(29, 16, 48, .85); }   /* (#1d1030) */
+/* [CUSTOM 2026-11-26] (owner: "in the place where the ai icon was but removed, show a icon for the player's strategy, bit
+   bigger than the ai icon was") the player's 策略 icon on the portrait's bottom-right corner (the old AI tag: ~.17 × .15rem) */
+.team__band { --bi: .26rem; position: absolute; right: -.05rem; bottom: -.05rem; z-index: 2; pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(8, 11, 10, .9), 0 0 .05rem rgba(0, 0, 0, .7); }
+/* [CUSTOM 2026-11-27] (owner: "For the strategy icon, zoom in on the face. It's okay if it crops a little. The goal is to be
+   able to tell the strategy, and on phone it renders just a bit too small to tell") the band art (180 × 180: the face in its
+   middle, a little above centre, inside a dark round vignette with the STRATEGY lettering) shown 1.7 × around the face — the
+   vignette and lettering are cropped away (the icon clips, .bandicon overflow: hidden) */
+.team__band img { transform: scale(1.7); transform-origin: 50% 46%; }
+/* [CUSTOM 2026-11-27] (owner: "make the strategy icon bototm right of portrait a bit bigger") .26rem → .31rem, still hung
+   off the portrait's bottom-right corner (its outer edges where they were) */
+.bandicon.team__band { --bi: .31rem; }
+/* [CUSTOM 2026-11-27] (owner: "for strategy icon bottom right of portrait in game, zoom out a little") the face zoom 1.7 → 1.45 */
+.team__band img { transform: scale(1.45); }   /* (two classes: game-panels.css .bandicon--xs, loaded later, sets .26rem) */
 .team__you { position: absolute; right: -.08rem; top: -.08rem; width: .22rem; height: .22rem; display: grid; place-items: center; background: var(--mint-500); color: var(--text-on-mint); clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
 .team__you .icon { width: .14rem; height: .14rem; }
 .team__info { display: flex; flex-direction: column; gap: .02rem; min-width: 0; padding: .04rem .12rem .04rem .06rem; background: linear-gradient(90deg, rgba(8, 11, 10, .82), rgba(8, 11, 10, 0)); }
-.team__name { font-size: .15rem; font-weight: 500; color: var(--text-md); max-width: 1.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+/* [CUSTOM 2026-11-23] (owner: "don't shorten names with ... if too long, display all of it, theres nothing to the right of that
+   space") the whole name on one line, however long */
+.team__name { font-size: .15rem; font-weight: 500; color: var(--text-md); white-space: nowrap; text-shadow: 0 1px 2px #000; }
 .team__line { display: flex; align-items: center; gap: .1rem; }
 .team__status { width: .26rem; height: .26rem; display: grid; place-items: center; border: 1px solid currentColor; background: rgba(0, 0, 0, .5); }
-/* the shared 机变 draft's pick order on the portrait (ui/choiceOverlay.js spMarks): ✓ picked, ••• deciding */
-.team__spmark { position: absolute; right: -.07rem; bottom: -.05rem; z-index: 2; display: grid; place-items: center; width: .24rem; height: .24rem; border-radius: 50%;
-  background: var(--mint-500); color: #05261e; box-shadow: 0 0 0 2px rgba(6, 9, 8, .9), 0 0 .08rem rgba(23, 249, 183, .5); }
-.team__spmark .icon { width: .17rem; height: .17rem; }
-.team__spmark.is-turn { display: flex; gap: 2px; width: auto; padding: 0 .05rem; border-radius: .12rem; background: rgba(8, 11, 10, .92); box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
-.team__spmark.is-turn i { width: 3px; height: 3px; border-radius: 50%; background: #f2f5f4; animation: spmark-dot 1s ease-in-out infinite; }
-.team__spmark.is-turn i:nth-child(2) { animation-delay: .16s; }
-.team__spmark.is-turn i:nth-child(3) { animation-delay: .32s; }
-@keyframes spmark-dot { 0%, 100% { opacity: .35; } 40% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .team__spmark.is-turn i { animation: none; } }
+/* [CUSTOM 2026-11-27] (owner: "properly align and space the lp numbers and ready state icons below the names on the left,
+   they") the LP line under the name, laid out as columns:
+   - one height for every row (the −N plate's 1.53em of its .95 × .19rem type, .276rem, fits): rows with and without a plate
+     sit the same under their names; everything on it centred on its middle (the digits by their cap height, below);
+   - the tower's box as wide as its art (icon_hp 12 × 19; was a 1.1em square with the art inset .04rem): its left edge is
+     the name text's left edge;
+   - the LP number at least two digits wide (2ch plus the .num letter spacing), so a 1-digit LP keeps the same column and
+     the −N plate / ×N tag start at the same x in every row;
+   - one gap between the groups (.08rem);
+   - ([CUSTOM 2026-11-27] owner: "C") the status cell moved up to the name line, in one column down the list just past the
+     widest name + bot badge (.team__namewrap's min-width, measured: ui/teamPanel.js nameCol); the LP line keeps only the
+     LP and its plates, and no row keeps empty room for a plate it doesn't show any more (was: .team__ph slots);
+   - the status a fixed .24rem cell: the boxed glyphs (… ⚔ shield door) a .2rem box with a .14rem glyph (was a .26rem
+     box, the biggest thing on the line), each official sprite scaled so its ink — not its padded canvas — is .2rem tall
+     and centred (the ready box 25 of 29 px, the hourglass 25 of 29, the done disc 17 of 21, the dead / lost-connection
+     marks 39 of 57, drawn 7 px above their canvas's middle) — about as tall as the tower's .21rem */
+.team__line { position: relative; height: .28rem; gap: .08rem; }
+.team__line img.lp__icon { width: calc(1.1em * 12 / 19); }
+.team__line .lp__val { min-width: calc(2ch + .04em); }
+/* [CUSTOM 2026-11-27] (owner: "space for the status: the -N and xN are unnecessarily wide") the rows' −N plate and ×N tag
+   cut to their text: .3em of plate each side of it (was the top bar's 51-unit plate around any −N, 2.68em, and .72em
+   each side of the ×N) — the text still on the art's solid middle (bg_lose_hp is stretched, its feathered edge ~18 % of
+   the width each side). Both 1.53em tall as before. (Each as wide as its own text: since the status cell went up to the
+   name line ("C") no column waits after them.) */
+.team.has-lose-hp .team__line .lp__pend { box-sizing: border-box; width: auto; padding: 0 .3em; }
+.team__line .misstag.has-art { box-sizing: border-box; padding: 0 .3em; }
+/* ([CUSTOM 2026-11-27] owner: "C") the name line: the name box (name + bot badge) at least the list's widest (min-width
+   set by ui/teamPanel.js), then the status cell, then the eye of a watched field — all centred on the name's middle */
+.team__nameline { gap: .08rem; }
+.team__namewrap { flex: none; display: flex; align-items: center; }
+.team__namebox { flex: none; display: inline-flex; align-items: center; gap: .06rem; }
+/* [CUSTOM 2026-11-27] (owner: "I want all banners same length. The status icon, robot icon have fixed positions, on the right
+   of name aligned right. For the names, the player nickname length is limited to 12, so make the maximum width fit 12") the
+   name box a fixed 12 English letters (below), then the robot's slot (a .2rem box; empty for a doctor) and the status cell: every row one width, the icons in
+   one column on every row. AI names are rolled at 12 English letters or fewer (server/botNames.js). */
+/* [CUSTOM 2026-11-27] (owner: "The fix about player list character length is completely wrong I assume you used Chinese
+   character length instead of English letters") the game is English-only: the box is 12 English letters wide (12ch plus
+   .4em: "DoctorBraves" 6.4em, "Mostima Lemu" 7em in the UI font; was 12em, twelve CJK characters — nearly twice as wide);
+   a name of wide capitals is scaled down to fit (--name-fit, ui/teamPanel.js) rather than cut. */
+.team__namewrap { width: calc(12ch + .4em); font-size: .15rem; overflow: hidden; }
+.team__namewrap .team__name { font-size: calc(1em * var(--name-fit, 1)); }
+.team__botslot { flex: none; display: flex; align-items: center; justify-content: center; width: .2rem; height: .2rem; }
+.team__status { position: relative; flex: none; box-sizing: border-box; width: .24rem; height: .24rem; display: flex; align-items: center; justify-content: center;
+  border: 0; background: none; }
+/* ([CUSTOM 2026-11-27] owner: "the shield is not center of square. try to center those too") the boxed glyphs' box and
+   glyph are one svg (ui/teamPanel.js StatusGlyph: the glyph on the box's exact middle); was an html border box (::before)
+   and a separate glyph svg, each snapped to the device pixels on its own — up to 2 px apart on a phone */
+.team__box { flex: none; display: block; width: .2rem; height: .2rem; overflow: hidden; }
+.team__box .team__boxbg { fill: rgba(0, 0, 0, .5); stroke: currentColor; stroke-width: 2px; vector-effect: non-scaling-stroke; }   /* (half of it clipped: a 1px edge inside) */
+/* [CUSTOM 2026-11-30] (owner: "make all the status icons and ai icon match the aesthetic of the checkmark, with a bolder
+   border and a slightly rounded corner") the official ready box (ui/battle icon_ready: a 3-unit edge round a 25-unit box,
+   corners rounded ~3 units, the glyph inside) at the 20-unit box: a 2.4-unit edge drawn whole inside it (ui/teamPanel.js
+   StatusGlyph: the rect inset by half the edge, rx 2.4), scaled with the box, over a lighter fill */
+.team__box .team__boxbg { fill: rgba(0, 0, 0, .3); stroke-width: 2.4px; vector-effect: none; }
+.team__box path { fill: currentColor; }
+/* [CUSTOM 2026-11-30] (owner: "for non complex shapes like the x or ... make them bolder") a simple glyph's outline in its own
+   colour, its width per glyph (teamPanel.js BOX_BOLD, in the glyph's 24 units); the complex ones (robot, hourglass, shield)
+   only grow — an outline fills their cut-outs */
+.team__box path[stroke-width] { stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; }
+@supports (text-box: trim-both cap alphabetic) {
+  /* (the top bar's way, .ghud .lp__val / .lp__pend: each number's box trimmed to its digits, so centring the box centres them) */
+  .team__line .lp__val, .team__line .misstag__n { line-height: 1; text-box: trim-both cap alphabetic; }
+  .team.has-lose-hp .team__line .lp__pend { display: block; text-align: center; padding-top: calc((1.53em - 1cap) / 2); padding-inline: .3em; text-box: trim-both cap alphabetic; }
+}
+/* [CUSTOM 2026-11-27] (owner: "during bounty pick, remove the checkmark circle that overlaps the strategy icon and the ...
+   use the status symbol ... and checkmark") the shared 机变 draft's ✓ disc / ••• pill on the portrait's corner (.team__spmark)
+   went: the row's status cell shows the pick order (ui/teamPanel.js spStatus) */
 .team__status .icon { width: .18rem; height: .18rem; }
 .team__status .lsprite { width: .2rem; height: .2rem; object-fit: contain; }
 .team__status.has-sprite { border-color: transparent; background: none; animation: none; }
 .team__status.has-sprite .lsprite { width: .26rem; height: .26rem; }
+/* [CUSTOM 2026-11-27] (owner: "properly align and space the lp numbers and ready state icons below the names on the left,
+   they") the status cell's contents at one ink height, .2rem (see .team__line above): the boxed glyph .14rem (was .18 in a
+   .26rem box); each sprite sized from its ink (canvas × .2rem / ink px) and nudged so the ink's middle is the cell's */
+.team__status.has-sprite .lsprite { flex: none; width: .2rem; height: .2rem; }
+.team__status.has-sprite .team__sprite--icon_ready, .team__status.has-sprite .team__sprite--icon_waiting { width: calc(.2rem * 29 / 25); height: calc(.2rem * 29 / 25); }
+.team__status.has-sprite .team__sprite--icon_complete { width: calc(.2rem * 21 / 17); height: calc(.2rem * 21 / 17); }
+/* (the dead / lost-connection marks: solid ink rows 2–41 of 57 with a soft shadow below it — 7 px above the canvas's middle) */
+.team__status.has-sprite .team__sprite--icon_dead { width: calc(.2rem * 57 / 39); height: calc(.2rem * 57 / 39); translate: 0 calc(.2rem * 7 / 39); }
+.team__status.has-sprite .team__sprite--icon_lost_connect { width: calc(.2rem * 58 / 39); height: calc(.2rem * 57 / 39); translate: 0 calc(.2rem * 7 / 39); }
 .team__status.is-lo { color: var(--text-lo); }
 .team__status.is-mint { color: var(--mint-400); }
 .team__status.is-gold { color: var(--gold); animation: blink 1.2s steps(2) infinite; }
 .team__status.is-orange { color: var(--orange-hi); }
 .team__status.is-red, .team__status.is-offline { color: var(--red-premium); }
-.team__eye { color: var(--amber); display: grid; }
-.team__eye .icon { width: .2rem; height: .2rem; }
 .team__row.is-self .pavatar { box-shadow: 0 0 0 2px var(--mint-500), 0 0 .18rem rgba(23, 249, 183, .35); }
 .team__row.is-watched .pavatar { box-shadow: 0 0 0 2px var(--amber), 0 0 .18rem rgba(246, 163, 41, .45); }
 .team__row.is-dead .team__name { color: var(--text-dim); text-decoration: line-through; }
@@ -577,12 +796,58 @@
 .team__frame--plain { inset: -.04rem; background: none; -webkit-mask: none; mask: none; border: 2px solid var(--mint-500); box-shadow: 0 0 .14rem rgba(78, 216, 175, .65); }
 .team__row.is-self.is-team .pavatar { box-shadow: none; }
 .team__bubble { position: absolute; left: calc(100% + .06rem); top: 50%; transform: translateY(-50%); width: max-content; max-width: 3.2rem; }
-/* 前往查看 / 返回战场 (research 09 §3.1: tapping a teammate's avatar expands a mint button under it) */
+/* an opened teammate's row (research 09 §3.1): the portrait ringed, the banner tinted */
 .team__row.is-open .pavatar { box-shadow: 0 0 0 2px var(--mint-400), 0 0 .2rem rgba(23, 249, 183, .45); }
 .team__row.is-open .team__info { background: linear-gradient(90deg, rgba(13, 44, 36, .92), rgba(8, 11, 10, 0)); }
-.team__ob, .team__back { align-self: flex-start; margin-top: .04rem; min-width: 1.1rem; animation: pop-in var(--t-fast) var(--ease-out); }
-.team__ob .btn__label, .team__back .btn__label { letter-spacing: .12em; }
-.team__back { border-color: rgba(255, 255, 255, .7); color: #fff; }
+/* [CUSTOM 2026-11-27] (owner: "Remove return to battlefield. Tapping your self on list will return") the 前往查看 / 返回战场
+   buttons that grew a row went (.team__ob / .team__back); the whole banner takes the row's tap, like the portrait */
+.team__info { cursor: pointer; pointer-events: auto; }
+/* [CUSTOM 2026-11-27] (owner: "For LP have the same fading color style as running man but the green color") the rows' LP —
+   tower and number — on the leak tag's plate (.misstag: bg_lose_hp's feathered shape as a mask, or a radial fade without
+   the art; the same 1.53em × .95 height and .3em sides as the ×N tag beside it), in a deep green; the green tower gets the
+   runner's dark rim to stand off it, the number white as on the ×N tag (red while it counts down, as before) */
+/* [CUSTOM 2026-11-27] (owner: "Chess piece beside it looks too blurry and too thick of green? … the green fade doesn't look
+   as contrasting as the running man or red one") as strong as the −N plate's red (#d52727) and the ×N's orange: a vivid
+   green, and a feather of a fixed width — bg_lose_hp's profile (solid middle, ~.7em to fade out at the sides, the top and
+   bottom fading from the middle) drawn as two gradients — instead of the 51 × 29 art stretched: stretched to the LP's
+   wider plate, its feathered ~20 % each side put the tower on the fade. The tower white and crisp like the numbers (no
+   rim: it blurred it). Was a mint tower with a dark rim on a #1a9466 plate. */
+.lp__plate {
+  --lp-plate-bg: #17b351;
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: .05rem; box-sizing: border-box;
+  height: calc(1.53em * .95); padding: 0 .6em;
+}
+.lp__plate::before, .team__view::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--lp-plate-bg, #17b351);
+  -webkit-mask: linear-gradient(90deg, transparent, #000 .7em, #000 calc(100% - .7em), transparent),
+    linear-gradient(transparent, rgba(0, 0, 0, .6) 28%, #000 48%, #000 52%, rgba(0, 0, 0, .6) 72%, transparent);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(90deg, transparent, #000 .7em, #000 calc(100% - .7em), transparent),
+    linear-gradient(transparent, rgba(0, 0, 0, .6) 28%, #000 48%, #000 52%, rgba(0, 0, 0, .6) 72%, transparent);
+  mask-composite: intersect;
+}
+/* (the traced vector tower, gameComponents.js LP_TOWER_PATH: white, no filter; its box the sprite's 12 × 19) */
+.lp__plate .lp__icon--vec, .lp--danger .lp__plate .lp__icon--vec { width: calc(1.1em * 12 / 19); height: 1.1em; fill: #fff; filter: none; }
+.lp:not(.is-counting) .lp__plate .lp__val { color: #fff; }
+/* [CUSTOM 2026-11-27] (owner: "Same green fade for top bar LP too please") the top bar's LP on the same plate: the −N plate's
+   height there (29 units, bg_lose_hp 51 × 29) and 12 units each side (.6em of its 20-unit number); the tower and number keep their gap (4 units), and the
+   LP box grows the same on both sides, so the ×N and −N stay centred on it */
+.ghud .lp--lg .lp__plate { gap: calc(var(--u) * 4); height: calc(var(--u) * 29); padding: 0 calc(var(--u) * 12); }
+.ghud .lp--lg:not(.lp--danger):not(.lp--team):not(.is-counting) .lp__plate .lp__val { color: #fff; }
+/* [CUSTOM 2026-11-27] (owner: "When clicking another player, have the LP and icon fadeout and the word view fadein, same
+   place and style") an opened teammate's LP line fades out and "View" fades in over it: the same green plate, at the LP
+   plate's left edge and height, white bold text at the number's size; a tap goes to that field (ui/teamPanel.js) */
+.team__lpgroup { display: flex; align-items: center; gap: .08rem; transition: opacity 180ms var(--ease-out); }
+.team__line.is-view .team__lpgroup { opacity: 0; pointer-events: none; }
+.team__view {
+  position: absolute; left: 0; top: 50%; translate: 0 -50%; isolation: isolate; display: inline-flex; align-items: center;
+  box-sizing: border-box; height: calc(.19rem * 1.53 * .95); padding: 0 .16rem; margin: 0; border: 0; background: none;
+  font: inherit; font-size: .19rem; font-weight: 700; line-height: 1; color: #fff; letter-spacing: .04em; cursor: pointer;
+  opacity: 0; pointer-events: none; transition: opacity 180ms var(--ease-out);
+}
+.team__line.is-view .team__view { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .team__lpgroup, .team__view { transition: none; } }
+.sp-reduced-motion .team__lpgroup, .sp-reduced-motion .team__view { transition: none; }
 
 /* player avatar (band icon / glyph) */
 .pavatar {
@@ -621,7 +886,14 @@
 .efftip p { font-size: .15rem; line-height: 1.55; color: var(--text-md); }
 
 /* ---- corner: emote + settings --------------------------------------------------------------------------------- */
-.gm__corner { position: absolute; left: .24rem; bottom: .24rem; display: flex; align-items: flex-end; gap: .1rem; }
+.gm__corner { position: absolute; left: .24rem; bottom: .24rem; display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; }
+/* [CUSTOM 2026-11-27] (owner: "Chat: when chat drop up opens, drawn above battle analytics, blocking the bottom a little")
+   while 交流 is open the corner (its panel opening upwards) is drawn over the 作战统计 panel (.combat-metrics z-index 12) */
+.gm__corner.is-chat-open { z-index: 13; }
+/* [CUSTOM 2026-11-20] (owner's request) the tool buttons in a row on top of 交流; hidden while the 交流 panel covers them */
+.gm__corner-tools { display: flex; align-items: flex-end; gap: .1rem; }
+.gm__corner-tools.is-hidden { visibility: hidden; pointer-events: none; }
+.gm__corner-row { display: flex; align-items: flex-end; gap: .1rem; }
 .gm__gear {
   width: .56rem; height: .56rem; display: grid; place-items: center; background: rgba(8, 11, 10, .85);
   border: 1px solid var(--line-2); color: var(--text-lo); transition: color var(--t-fast), border-color var(--t-fast);
@@ -631,105 +903,176 @@
 
 .gm__metrics[aria-expanded="true"] { color: var(--mint-400); border-color: var(--mint-700); background: var(--mint-900); }
 
-/* Local combat meter, docked above the corner's actual height (including mobile wrapped rows). */
+/* [CUSTOM 2026-11-27] (owner: "For battle analytics need major changes … right now we are using tabs … That takes up too much
+   screen space for a live battle … The battle analytics banner will open similar position to alliance banner, goes down to
+   chat, only scrollable if blocking") 作战统计 (ui/combatMetrics.js): docked where the alliance popup opens (.bpop--left:
+   under the top-left chrome, its left edge on the exit button's; ui/bondStrip.js dockPopup sets the exact left / top and caps
+   the height just above the shop parts / the 交流 corner under it, else the HUD's bottom). One header line — ‹ [category ·
+   stat ▾] › and 本战 | 本局 —, a chip row only for a stat with a split, then the list: the only part that scrolls, and only
+   when it is longer than the cap leaves room for. */
 .combat-metrics {
   --bk-c: var(--mint-500);
-  position: absolute; left: 0; bottom: calc(100% + max(.1rem, calc(8px * var(--sp-ui, 1)))); z-index: 12;
+  --cm-pad: max(.1rem, 8px);
+  --cm-tap: max(.3rem, 28px);
+  position: absolute; z-index: 12;
   width: min(max(5.2rem, 32px, calc(340px * var(--sp-ui, 1))), calc(100vw - var(--sa-l, 0px) - var(--sa-r, 0px) - .48rem));
-  max-height: min(max(6.6rem, calc(280px * var(--sp-ui, 1))), calc(100vh - var(--combat-corner-height, 110px) - max(.9rem, calc(48px * var(--sp-ui, 1))) - .34rem - var(--sa-t, 0px) - var(--sa-b, 0px)));
-  max-height: min(max(6.6rem, calc(280px * var(--sp-ui, 1))), calc(100dvh - var(--combat-corner-height, 110px) - max(.9rem, calc(48px * var(--sp-ui, 1))) - .34rem - var(--sa-t, 0px) - var(--sa-b, 0px)));
   display: flex; flex-direction: column; overflow: hidden;
-  background: linear-gradient(180deg, rgba(28, 35, 32, .98), rgba(17, 21, 19, .98));
+  background: linear-gradient(180deg, rgba(28, 35, 32, .96), rgba(17, 21, 19, .96));
   border: 1px solid var(--line-2); border-top: 2px solid var(--mint-700);
+  /* [CUSTOM 2026-11-30] (owner: "make the background a little something cool and techy, kind of like behind the robot in the
+     shop theres like a blueprint … but also has to relate to stats some way") a faint mint blueprint: a chart sheet (axes,
+     ticks, dashed guides, bar outlines, a trend line with a crosshair on its peak, a gauge) over a fine drafting grid */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 240' fill='none' stroke='%234ed8af' stroke-width='1'%3E %3Cg stroke-opacity='.16'%3E %3Cpath d='M24 20V212H190'/%3E %3Cpath d='M20 52h4M20 84h4M20 116h4M20 148h4M20 180h4M56 212v4M88 212v4M120 212v4M152 212v4M184 212v4'/%3E %3Cpath stroke-dasharray='2 3' d='M24 52H190M24 116H190M24 180H190'/%3E %3Crect x='40' y='150' width='18' height='62'/%3E%3Crect x='72' y='118' width='18' height='94'/%3E%3Crect x='104' y='134' width='18' height='78'/%3E%3Crect x='136' y='84' width='18' height='128'/%3E%3Crect x='168' y='60' width='14' height='152'/%3E %3C/g%3E %3Cg stroke-opacity='.28'%3E %3Cpath d='M30 176L64 146L96 112L128 124L160 76L186 50'/%3E %3Ccircle cx='64' cy='146' r='2.5'/%3E%3Ccircle cx='96' cy='112' r='2.5'/%3E%3Ccircle cx='128' cy='124' r='2.5'/%3E%3Ccircle cx='160' cy='76' r='2.5'/%3E %3Ccircle cx='160' cy='76' r='9' stroke-opacity='.5'/%3E%3Cpath d='M160 62v6M160 84v6M146 76h6M168 76h6'/%3E %3C/g%3E %3Cg stroke-opacity='.12'%3E%3Ccircle cx='60' cy='52' r='22'/%3E%3Cpath d='M60 30A22 22 0 0 1 81 58'/%3E%3Cpath d='M60 52L76 37'/%3E%3C/g%3E %3C/svg%3E") right -.1rem bottom -.05rem / 92% auto no-repeat,
+    repeating-linear-gradient(0deg, rgba(78, 216, 175, .045) 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(90deg, rgba(78, 216, 175, .045) 0 1px, transparent 1px 12px),
+    linear-gradient(180deg, rgba(28, 35, 32, .96), rgba(17, 21, 19, .96));
   box-shadow: 0 .12rem .4rem rgba(0, 0, 0, .6); color: var(--text-md);
   font-size: max(calc(.14 * var(--t)), 12px); line-height: 1.35; text-align: left;
+  animation: pop-in var(--t-med) var(--ease-out);
 }
-.combat-metrics__head { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; padding: max(.1rem, calc(8px * var(--sp-ui, 1))) max(.14rem, calc(10px * var(--sp-ui, 1))) 0; }
-.combat-metrics__micro { font-family: var(--font-display); font-size: max(calc(.1 * var(--t)), 10px); letter-spacing: .12em; color: var(--mint-500); }
-.combat-metrics__head h2 { margin: 0; font-size: max(calc(.2 * var(--t)), 16px); color: var(--text-hi); }
-.combat-metrics__body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
-.combat-metrics__close { display: grid; place-items: center; flex: none; width: max(.36rem, 32px); height: max(.36rem, 32px); color: var(--text-md); border: 1px solid var(--line-2); background: var(--bg-1); }
-.combat-metrics__close .icon { width: max(.18rem, 16px); height: max(.18rem, 16px); }
-.combat-metrics__tools { display: flex; flex: none; gap: 8px; padding: 8px max(.14rem, calc(10px * var(--sp-ui, 1))); }
-.combat-metrics__head > .combat-metrics__tools { flex-basis: 100%; padding-left: 0; padding-right: 0; }
-.combat-metrics__scopes { display: flex; flex: 1; min-width: 0; }
-.combat-metrics__scopes button { flex: 1; min-width: 0; padding: 4px 6px; min-height: 32px; color: var(--text-lo); background: var(--bg-1); border: 1px solid var(--line-2); white-space: nowrap; font-size: inherit; }
+.combat-metrics.combat-metrics--left { left: .26rem; top: 1.3rem; max-height: calc(100% - 1.6rem); }
+/* [CUSTOM 2026-11-30] (owner: "move battle analysis window to the right side, position mirrored") on the right: ui/combatMetrics.js
+   dockMetrics sets its exact left, top and height (mirrored from the left-hand dock, its bottom above the deployable tag) */
+.combat-metrics.combat-metrics--right { right: .26rem; top: 1.3rem; max-height: calc(100% - 1.6rem); }
+/* [CUSTOM 2026-11-27] (owner: "Make it so that only the button can close the banner") under an operator card / alliance
+   banner at its place: hidden, not closed (ui/combatMetrics.js `covered`) — back with its stat as that one goes */
+/* [CUSTOM 2026-11-30] (owner: "make it so that bringing up a banner doesn't hide it, and make it the same opacity as a operator
+   card during dragging operator") under a card / alliance banner it stays, at the dragged card's 40 % (.obanner.is-passive
+   .dbanner__art) — was: hidden */
+.combat-metrics.is-covered { opacity: .4; transition: opacity .3s cubic-bezier(.25, .46, .45, .94); }
+.combat-metrics__head { display: flex; flex: none; align-items: center; gap: 6px; padding: var(--cm-pad) var(--cm-pad) 6px; }
+.combat-metrics__switch { display: flex; flex: 1 1 auto; min-width: 0; align-items: stretch; }
+.combat-metrics__head button { min-height: var(--cm-tap); color: var(--text-lo); background: var(--bg-1); border: 1px solid var(--line-2); font-size: inherit; }
+.combat-metrics__pick {
+  --cm-tone: var(--mint-400);
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 8px;
+  color: var(--text-hi) !important; font-weight: 700; box-shadow: inset 3px 0 0 var(--cm-tone);
+}
+.combat-metrics__pick > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* [CUSTOM 2026-11-30] (owner: "change the dropdown list to the slimmer text for filters") the dropdown's label in the filter
+   chips' face (narrow Bender Light); the hidden copies of every stat name size the panel (ui/combatMetrics.js headWidth) */
+.combat-metrics__pick, .combat-metrics__head .combat-metrics__pick { font-family: var(--font-num); font-weight: 300; letter-spacing: 0; }
+.combat-metrics__measure--pick { position: absolute; left: 0; top: 0; display: flex; visibility: hidden; pointer-events: none; }
+.combat-metrics__measure--pick > span { display: block; flex: none; padding: 0; border: 0; box-shadow: none; white-space: nowrap; font-size: inherit; }
+.combat-metrics__pick > i { flex: none; font-style: normal; color: var(--text-lo); font-size: .8em; transition: transform var(--t-fast); }
+.combat-metrics__pick[aria-expanded="true"] { border-color: var(--mint-700) !important; background: var(--mint-900) !important; }
+.combat-metrics__pick[aria-expanded="true"] > i { transform: rotate(180deg); }
+.combat-metrics [data-tone="offense"] { --cm-tone: #f6a329; }
+.combat-metrics [data-tone="defense"] { --cm-tone: #9fd4ff; }
+.combat-metrics [data-tone="support"] { --cm-tone: var(--mint-400); }
+/* [CUSTOM 2026-11-27] (owner: "make battle and match two lines, aligned with the drop down lists one line") 本战 over 本局,
+   the pair exactly as tall as the stat picker beside it (each half of it), so the picker keeps the rest of the line */
+.combat-metrics__scopes { display: flex; flex: none; flex-direction: column; align-self: stretch; }
+.combat-metrics__head .combat-metrics__scopes button { flex: 1 1 0; min-height: 0; padding: 0 8px; line-height: 1; font-size: .86em; white-space: nowrap; }
+.combat-metrics__scopes button + button { border-top: 0; }
 .combat-metrics__scopes button[aria-pressed="true"] { background: var(--mint-900); color: var(--mint-400); border-color: var(--mint-700); }
-.combat-metrics__totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: none; gap: 8px; padding: 0 max(.14rem, calc(10px * var(--sp-ui, 1))) 8px; }
-.combat-metrics__totals span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--text-lo); }
-.combat-metrics__totals b { font-family: var(--font-num); color: var(--text-hi); font-size: max(calc(.18 * var(--t)), 14px); overflow-wrap: anywhere; }
-.combat-metrics__totals span:last-child b { color: var(--mint-400); }
-.combat-metrics__legend { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 max(.14rem, calc(10px * var(--sp-ui, 1))) 8px; font-size: max(calc(.12 * var(--t)), 11px); }
+/* the stat menu: over the list (the field stays where it is), every stat in its category's column */
+.combat-metrics__menu {
+  position: absolute; z-index: 2; left: var(--cm-pad); right: var(--cm-pad); top: calc(var(--cm-pad) + var(--cm-tap) + 4px);
+  max-height: calc(100% - var(--cm-pad) - var(--cm-tap) - 4px - var(--cm-pad)); overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px;   /* ([CUSTOM 2026-11-30] owner: "no need for second column") was a 2-column grid */
+  background: rgba(11, 15, 13, .98); border: 1px solid var(--mint-700); box-shadow: 0 .1rem .3rem rgba(0, 0, 0, .7);
+  scrollbar-width: thin; scrollbar-color: rgba(78, 216, 175, .45) transparent;
+}
+.combat-metrics__menu > button {
+  min-height: var(--cm-tap); padding: 2px 6px; text-align: left; color: var(--text-md); background: var(--bg-1); border: 1px solid var(--line-2);
+  font-size: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.combat-metrics__menu > button { box-shadow: inset 3px 0 0 var(--cm-tone); }
+/* [CUSTOM 2026-11-27] (owner: "For drop-down list in battle analytics, use the same text style as the filters for damage, so
+   that damage negated can be shown fully without ...") the stat menu's rows in the filter chips' face (the 名片干员 names'
+   narrow Bender Light, the panel's text size; .combat-metrics__chips button) — "Damage Negated" whole in its column */
+.combat-metrics__menu > button { font-family: var(--font-num); font-weight: 300; font-size: 1em; letter-spacing: 0; padding: 2px 5px 2px 8px; }
+/* the split chips: one line (scrolls sideways when the statuses / alliances do not fit), also the bar's legend */
+/* [CUSTOM 2026-11-27] (owner: "For the filters like physical, there's a lot of wasted space both vertical and horizontal.
+   Change to a skinny text like the names of operators when choosing assistant. Make sure the row fits in the lowered
+   width. Make the colored bar skinny like the tooltips green line") the chips in the 名片干员 picker's names' face — the
+   narrow Bender in its Light weight (room.css .cardpick__name) — at the panel's text size, 3 px above and below, 5 px each
+   side, 3 px apart, sharing the row (All · Physical · Arts · True · Elemental fit the 300 px phone panel without scrolling;
+   a longer list of statuses / alliances still scrolls sideways); the type's bar 2 px like the tooltip's green edge */
+.combat-metrics__chips {
+  display: flex; flex: none; gap: 3px; padding: 0 var(--cm-pad) 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  touch-action: pan-x; overscroll-behavior: contain;
+}
+.combat-metrics__chips::-webkit-scrollbar { display: none; }
+/* [CUSTOM 2026-11-30] (owner: "make it slim. as slim as possible without the filters spillover to second line") the damage-type
+   filters laid out once, unseen, at their natural width: ui/combatMetrics.js dockMetrics sizes the panel to it */
+.combat-metrics__chips.combat-metrics__measure { position: absolute; left: 0; top: 0; width: max-content; overflow: visible; visibility: hidden; pointer-events: none; }
+.combat-metrics__measure button { flex: none; }
+.combat-metrics__chips button {
+  flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 0; padding: 3px 5px; white-space: nowrap;
+  color: var(--text-lo); background: var(--bg-1); border: 1px solid var(--line-2);
+  font-family: var(--font-num); font-weight: 300; font-size: 1em; line-height: 1.15; letter-spacing: 0;
+}
+.combat-metrics__chips button[aria-pressed="true"] { background: var(--mint-900); color: var(--mint-400); border-color: var(--mint-700); }
+/* [CUSTOM 2026-11-27] (owner: "For the true physical magical filters for damage types, make the yellow dash a long bar instead,
+   same height, that places itself top of the filter button") a type's colour as a bar along the chip's whole top edge */
+.combat-metrics__chips button.combat-metrics__type { position: relative; overflow: hidden; }
+.combat-metrics__chips button.combat-metrics__type::before { position: absolute; left: 0; right: 0; top: 0; width: auto; height: 2px; }
 .combat-metrics__type { display: inline-flex; align-items: center; gap: 4px; }
-.combat-metrics__type::before { content: ''; width: 10px; height: 4px; background: var(--damage-color); }
+.combat-metrics__type::before { content: ''; flex: none; width: 10px; height: 4px; background: var(--damage-color); }
 .combat-metrics__type--phys, .combat-metrics__segment--phys { --damage-color: #f6a329; }
 .combat-metrics__type--arts, .combat-metrics__segment--arts { --damage-color: #9fd4ff; }
 .combat-metrics__type--true, .combat-metrics__segment--true { --damage-color: #ff7272; }
 .combat-metrics__type--elemental, .combat-metrics__segment--elemental { --damage-color: #cf9fff; }
-.combat-metrics__sort { margin-left: auto; color: var(--text-lo); }
-.combat-metrics__list { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0 max(.14rem, calc(10px * var(--sp-ui, 1))); list-style: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
-.combat-metrics__row { display: grid; grid-template-columns: max(.2rem, 18px) max(.42rem, 30px) minmax(0, 1fr); gap: max(.08rem, calc(6px * var(--sp-ui, 1))); align-items: center; padding: max(.09rem, calc(7px * var(--sp-ui, 1))) 0; border-top: 1px solid var(--line); }
-.combat-metrics__rank { align-self: start; color: var(--text-lo); font-family: var(--font-num); padding-top: 2px; }
-.combat-metrics__row > .uthumb { width: max(.42rem, 30px); height: max(.42rem, 30px); }
+.combat-metrics__segment--offense { --damage-color: #f6a329; }
+.combat-metrics__segment--defense { --damage-color: #9fd4ff; }
+.combat-metrics__segment--support { --damage-color: var(--mint-400); }
+.combat-metrics b.is-heal { color: var(--mint-400); }
+.combat-metrics__list {
+  flex: 1 1 auto; min-height: 0; margin: 0; padding: 0 var(--cm-pad) 4px; list-style: none;
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin; scrollbar-color: rgba(78, 216, 175, .45) transparent;
+}
+.combat-metrics__list::-webkit-scrollbar { width: 3px; }
+.combat-metrics__list::-webkit-scrollbar-thumb { background: rgba(78, 216, 175, .45); border-radius: 2px; }
+/* ([CUSTOM 2026-11-27] owner: "remove the ranking number. I want just the portrait, name, bars, and number": the rank column went) */
+.combat-metrics__row { display: grid; grid-template-columns: max(.42rem, 30px) minmax(0, 1fr); gap: max(.08rem, calc(6px * var(--sp-ui, 1))); align-items: center; padding: max(.07rem, calc(5px * var(--sp-ui, 1))) 0; border-top: 1px solid var(--line); }
+.combat-metrics__row > .combat-metrics__pic { position: relative; display: block; width: max(.42rem, 30px); height: max(.42rem, 30px); }
+.combat-metrics__pic > .uthumb { width: 100%; height: 100%; }
+/* [CUSTOM 2026-11-30] (owner: "make the operator have an icon on the bottom right that shows the player icon of its owner")
+   under All, the owner's player icon, 45 % of the portrait, on its bottom-right corner over a dark edge */
+.combat-metrics__row > .combat-metrics__pic { --cm-pic: max(.42rem, 30px); }
+/* [CUSTOM 2026-12-01] (owner: "remove the gap between the border of the icon and the icon itself") no avatar frame line
+   (.pavatar's 1px --line-2 border) inside the dark edge: the picture meets the edge */
+.combat-metrics__pic > .combat-metrics__owner { --pa: calc(var(--cm-pic) * .45); position: absolute; right: -2px; bottom: -2px;
+  border: 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, .85); pointer-events: none; }
 .combat-metrics__unit { min-width: 0; }
 .combat-metrics__name { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .combat-metrics__name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-hi); }
-.combat-metrics__bar { display: flex; width: 100%; height: max(.05rem, 5px); margin: 5px 0; background: var(--bg-4); overflow: hidden; }
+.combat-metrics__val { flex: none; display: inline-flex; align-items: baseline; gap: 6px; font-family: var(--font-num); font-variant-numeric: tabular-nums; color: var(--text-hi); }
+.combat-metrics__val small { color: var(--text-lo); font-size: max(calc(.11 * var(--t)), 10px); }
+.combat-metrics__bar { display: flex; width: 100%; height: max(.05rem, 4px); margin: 4px 0 2px; background: transparent; overflow: hidden; }
+/* ([CUSTOM 2026-11-27] owner: "For the bar, make it so that where there's nothing, the color matches it's surrounding. So the
+   empty part looks truly empty instead of a discolored bar") no track: only the filled part is drawn */
 .combat-metrics__segment { flex: none; height: 100%; background: var(--damage-color); }
-.combat-metrics__values { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-.combat-metrics__values span { min-width: 0; display: flex; flex-direction: column; }
-.combat-metrics__values small { color: var(--text-lo); font-size: max(calc(.1 * var(--t)), 10px); }
-.combat-metrics__values b { color: var(--text-hi); overflow-wrap: anywhere; font-size: max(calc(.14 * var(--t)), 12px); font-weight: 500; }
-.combat-metrics__values .combat-metrics__heal b { color: var(--mint-400); }
+.combat-metrics__mini { display: flex; gap: 12px; color: var(--text-lo); font-size: max(calc(.11 * var(--t)), 10px); }
+.combat-metrics__mini b { font-family: var(--font-num); font-weight: 500; color: var(--text-md); }
 .combat-metrics__empty { padding: 20px 8px; color: var(--text-md); text-align: center; }
 .combat-metrics__empty small { display: inline-block; margin-top: 6px; color: var(--text-lo); }
-.combat-metrics__note { flex: none; margin: 0; padding: 8px max(.14rem, calc(10px * var(--sp-ui, 1))); border-top: 1px solid var(--line); color: var(--text-lo); font-size: max(calc(.1 * var(--t)), 10px); }
 .combat-metrics button:hover { color: var(--mint-400); border-color: var(--mint-700); }
 .combat-metrics button:focus-visible { outline: 2px solid var(--mint-400); outline-offset: -2px; }
+.gm__effects.gm__effects--corner { position: static; align-self: flex-end; }
+.effects.effects--row { flex-direction: row; align-items: center; }
 @media (pointer: coarse), (any-pointer: coarse) {
-  .combat-metrics__close, .combat-metrics__scopes button { min-height: 44px; }
-  .combat-metrics__close { min-width: 44px; }
+  .combat-metrics { --cm-tap: 36px; }
 }
-@media (max-height: 460px) {
-  .combat-metrics__body { display: block; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
-  .combat-metrics__list { overflow: visible; }
-  .combat-metrics__micro { display: none; }
-  .combat-metrics__head { padding-top: 4px; }
-  .combat-metrics__tools { padding-top: 4px; padding-bottom: 4px; }
-  .combat-metrics__totals, .combat-metrics__legend { padding-bottom: 4px; }
-  .combat-metrics__note { padding-top: 4px; padding-bottom: 4px; }
-  .combat-metrics__note br { display: none; }
-}
-/* Phones in landscape (short touch screens: 1rem is clamped at 40 px by theme.css): the ported desktop card — 12–16 px
-   text, 340 px wide, 30 px thumbs — took 40 % of an 844 × 390 screen, about twice the HUD's own 6–7 px text, and hid
-   the battle behind it. Scale the card by the HUD's proportion instead of the desktop one: 9–12 px text, 24 px thumbs,
-   36 px touch rows, 300 px wide (文字大小 still lifts every size through --t). Desktop/tablet keep the original sizes. */
+/* Phones in landscape (short touch screens: 1rem is clamped at 40 px by theme.css): the HUD's proportion, not the desktop
+   one — 9–12 px text, 24 px thumbs, 26 px header buttons (the HUD's own circles are smaller), 300 px wide (文字大小 still lifts every size through --t). */
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
   .combat-metrics {
+    --cm-pad: max(.12rem, 6px);
+    --cm-tap: 26px;
     width: min(max(5rem, 32px, calc(300px * var(--sp-ui, 1))), calc(100vw - var(--sa-l, 0px) - var(--sa-r, 0px) - .48rem));
     font-size: max(calc(.2 * var(--t)), 9px);
     line-height: 1.3;
   }
-  .combat-metrics__head { padding: max(.06rem, calc(6px * var(--sp-ui, 1))) max(.12rem, calc(8px * var(--sp-ui, 1))) 0; gap: 0 6px; }
-  .combat-metrics__micro { font-size: max(calc(.12 * var(--t)), 8px); }
-  .combat-metrics__head h2 { font-size: max(calc(.3 * var(--t)), 12px); }
-  .combat-metrics__close { width: max(.3rem, 32px, calc(36px * var(--sp-ui, 1))); height: max(.3rem, 32px, calc(36px * var(--sp-ui, 1))); min-width: 36px; min-height: 36px; }
-  .combat-metrics__close .icon { width: max(.16rem, 15px); height: max(.16rem, 15px); }
-  .combat-metrics__tools { padding: max(.06rem, calc(6px * var(--sp-ui, 1))) max(.12rem, calc(8px * var(--sp-ui, 1))); gap: 6px; }
-  .combat-metrics__scopes button { min-height: 36px; padding: 2px 5px; }
-  .combat-metrics__totals { gap: 6px; padding: 0 max(.12rem, calc(8px * var(--sp-ui, 1))) max(.06rem, calc(6px * var(--sp-ui, 1))); }
-  .combat-metrics__totals b { font-size: max(calc(.26 * var(--t)), 11px); }
-  .combat-metrics__legend { gap: 4px 10px; padding: 0 max(.12rem, calc(8px * var(--sp-ui, 1))) max(.06rem, calc(6px * var(--sp-ui, 1))); font-size: max(calc(.16 * var(--t)), 8px); }
   .combat-metrics__type::before { width: 8px; height: 3px; }
-  .combat-metrics__list { padding: 0 max(.12rem, calc(8px * var(--sp-ui, 1))); }
-  .combat-metrics__row { grid-template-columns: max(.24rem, 14px) max(.5rem, 24px) minmax(0, 1fr); gap: 5px; padding: max(.05rem, calc(4px * var(--sp-ui, 1))) 0; }
-  .combat-metrics__row > .uthumb { width: max(.5rem, 24px); height: max(.5rem, 24px); }
-  .combat-metrics__rank { padding-top: 1px; }
-  .combat-metrics__bar { height: max(.04rem, 4px); margin: 3px 0; }
-  .combat-metrics__values { gap: 4px; }
-  .combat-metrics__values small { font-size: max(calc(.14 * var(--t)), 8px); }
-  .combat-metrics__values b { font-size: max(calc(.18 * var(--t)), 9px); }
-  .combat-metrics__note { padding: max(.06rem, calc(6px * var(--sp-ui, 1))) max(.12rem, calc(8px * var(--sp-ui, 1))); font-size: max(calc(.14 * var(--t)), 8px); }
+  .combat-metrics__row { grid-template-columns: max(.5rem, 24px) minmax(0, 1fr); gap: 5px; padding: max(.05rem, calc(3px * var(--sp-ui, 1))) 0; }
+  .combat-metrics__row > .combat-metrics__pic { --cm-pic: max(.5rem, 24px); width: var(--cm-pic); height: var(--cm-pic); }
+  .combat-metrics__bar { height: max(.04rem, 3px); margin: 3px 0 1px; }
+  .combat-metrics__val small, .combat-metrics__mini { font-size: max(calc(.15 * var(--t)), 8px); }
 }
 
 .ewheel { position: relative; }
@@ -783,16 +1126,19 @@
 
 /* ---- ticker -------------------------------------------------------------------------------------------- */
 /* a slim strip hugging the bottom of the top bar; the bond strip starts right below it (.gm__bonds top) */
-.ticker { position: absolute; top: 1.0rem; left: 50%; transform: translateX(-50%); width: 7.6rem; height: .3rem; overflow: hidden; pointer-events: none; z-index: 4; }
+/* [CUSTOM 2026-11-20] (owner's report: a long name — 「耀骑士临光…」 — wrapped the line in a one-line strip, both halves cut)
+   wider, and a line that still does not fit takes a second line: the strip grows to it instead of cutting it */
+.ticker { position: absolute; top: 1.0rem; left: 50%; transform: translateX(-50%); width: min(10.4rem, calc(100vw - .4rem)); min-height: .3rem; overflow: hidden; pointer-events: none; z-index: 4; display: grid; }
 .ticker__line {
-  position: absolute; right: 0; top: 0; height: 100%; display: flex; align-items: center; gap: .1rem; white-space: nowrap;
-  padding: 0 .24rem; font-size: .16rem; color: var(--text-hi);
+  position: relative; grid-area: 1 / 1; min-height: .3rem; display: flex; align-items: center; gap: .1rem; white-space: nowrap;
+  padding: .03rem .4rem; font-size: .16rem; line-height: 1.25; color: var(--text-hi); text-align: center;
   background: linear-gradient(90deg, transparent, rgba(10, 14, 12, .97) 10%, rgba(10, 14, 12, .97) 90%, transparent);
   border-top: 1px solid rgba(255, 198, 0, .35); border-bottom: 1px solid rgba(255, 198, 0, .35);
   animation: ticker-in 420ms var(--ease-out), ticker-out 380ms var(--ease-in-out) 4.8s forwards;
   left: 0; justify-content: center;
 }
 .ticker__icon { width: .22rem; height: .22rem; color: var(--gold); flex: none; }
+.ticker__line > .rt { min-width: 0; overflow-wrap: anywhere; }
 @keyframes ticker-in { from { transform: translateX(80%); opacity: 0; } }
 @keyframes ticker-out { to { transform: translateX(-40%); opacity: 0; } }
 
@@ -815,8 +1161,11 @@
 
 .chud { position: absolute; inset: 0; pointer-events: none; }
 .chud > * { pointer-events: auto; }
+/* ([CUSTOM 2026-11-27] the player list is on the right edge above it now) [CUSTOM 2026-11-27] (owner: "when in battle the
+   cost pushes the list up, move this cost to bottom right corner") the DP counter in the bottom-right corner, .3rem in —
+   nothing about it depends on the player list any more (was: middle right, or .1rem under the list) */
 .dpbox {
-  position: absolute; right: .3rem; top: 50%; transform: translateY(-50%);
+  position: absolute; right: .3rem; bottom: .3rem;
   display: flex; flex-direction: column; align-items: center; gap: .02rem; padding: .1rem .12rem;
   background: rgba(8, 11, 10, .85); border: 1px solid var(--line-2); border-right: 3px solid var(--mint-500);
 }
@@ -870,7 +1219,17 @@
 .settings-btn.btn--square .btn__label { display: contents; }
 .settings-btn.btn--square .btn__icon { width: 62%; height: 62%; } /* the gear glyph is drawn smaller in its box than the book */
 .set-list { display: flex; flex-direction: column; gap: .16rem; padding-top: .06rem; }
-.set-row { display: grid; grid-template-columns: minmax(0, 3.3rem) minmax(0, 1fr) auto; align-items: center; gap: .18rem; min-height: .44rem; }
+/* [CUSTOM] (owner's settings overhaul 2026-11-19; reorganised 2026-12-06) the groups: 通用 / 显示 / 音频 / 操作 / 高级 — a mint
+   heading over its rows */
+.set-group { display: flex; flex-direction: column; gap: .16rem; }
+.set-group + .set-group, .set-list > section + .set-group { margin-top: .14rem; }
+/* the group heading's own rule stands for the first section's top line */
+.set-group__title + section { border-top: 0; padding-top: 0; }
+.set-group__title { margin: 0; padding-bottom: .06rem; border-bottom: 1px solid rgba(78, 214, 170, .35); font-size: calc(.15 * var(--t)); font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--mint-400); }
+/* [CUSTOM 2026-11-26] (owner: "make the menu much wider, its too restrictive") 11rem wide (ui/settings.js), the names' column
+   with it */
+.set-row { display: grid; grid-template-columns: minmax(0, 4.6rem) minmax(0, 1fr) auto; align-items: center; gap: .18rem; min-height: .44rem; }
 /* The label column may shrink (the label wraps) instead of pushing its control out of the modal: at 设置 →「文字大小」
    大 / 特大 a phone's label (a Chinese name plus its Latin micro label) is wider than 3.3rem at 1rem = 40 px. */
 .set-row__label { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem; font-size: calc(.18 * var(--t)); color: var(--text-hi); }
@@ -890,6 +1249,22 @@
 .set-toggle.is-on { color: var(--mint-400); border-color: var(--mint-700); }
 .set-toggle.is-on i { background: var(--mint-800); }
 .set-toggle.is-on i::after { transform: translateX(.22rem); background: var(--mint-400); }
+/* [CUSTOM 2026-12-06] (owner: "all three options use an extended version of that switch with a left middle right option")
+   the three-place switch (ui/settings.js Tri: 渲染分辨率, 帧率上限, 文字大小): a track half as long again with the knob left,
+   in the middle or right (is-at-0 / 1 / 2) and a faint mark at each place; every place is a choice, none is "off", so
+   it is drawn lit throughout. The step's name keeps a floor so the rows' switches line up as it changes. */
+.set-toggle--tri { color: var(--mint-400); border-color: var(--mint-700); }
+.set-toggle--tri i { width: .7rem; background: var(--mint-800) radial-gradient(circle, rgba(255, 255, 255, .28) 0 .02rem, transparent .025rem) center / .23rem 100% repeat-x; }
+.set-toggle--tri i::after { background: var(--mint-400); }
+.set-toggle--tri.is-at-1 i::after { transform: translateX(.23rem); }
+.set-toggle--tri.is-at-2 i::after { transform: translateX(.46rem); }
+.set-toggle--tri span { min-width: 3.2em; text-align: left; }
+/* [CUSTOM 2026-12-06] (owner: "add a question mark that shows the details after its name") the 「?」 after a packaged
+   switch's name (ui/settings.js Help): a small round button; its details show in the project's tooltip (hover, focus, tap) */
+.set-help { display: inline-flex; align-items: center; justify-content: center; width: .22rem; height: .22rem; padding: 0; border: 1px solid var(--line-2); border-radius: 50%;
+  background: #0a0d0c; color: var(--text-lo); font-size: calc(.13 * var(--t)); font-weight: 700; line-height: 1; cursor: help; }
+.set-help:hover, .set-help:focus-visible, .tt-anchor:focus-within > .set-help { color: var(--mint-400); border-color: var(--mint-700); }
+.set-help__tip { max-width: min(4.6rem, calc(100vw - 16px)); }
 .set-seg { grid-column: 2 / 4; justify-self: start; display: flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--line-2); }
 /* 语音语言: the four endonyms plus the 本土语言 switch. A flex wrap left 한국어 on a row of its own (four .8rem
    minima squeezed by the switch). The group wraps its four buttons four across or two by two, never 3 + 1: each
@@ -902,13 +1277,13 @@
 .set-voice { grid-column: 2 / 4; justify-self: stretch; display: flex; flex-wrap: nowrap; align-items: stretch; gap: .08rem; max-width: 100%; min-width: 0; }
 .set-voice .set-seg { grid-column: auto; flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 1px; min-width: 0; background: var(--line-2); }
 .set-voice .set-seg button { min-width: 0; padding: 0 .04rem; overflow-wrap: anywhere; border-right: 0; flex: 1 1 clamp(calc(25% - 1px), (2.4rem - 100%) * 999, calc(50% - 1px)); }
-.set-native { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: .38rem; padding: 0 .12rem; background: #0a0d0c; border: 1px solid var(--line-2); color: var(--text-lo); font-size: calc(.16 * var(--t)); cursor: pointer; }
-.set-native.is-on { background: var(--mint-500); color: var(--text-on-mint); font-weight: 700; }
 .set-seg button { flex: 1 1 auto; min-width: .8rem; min-height: .38rem; height: auto; white-space: normal; background: #0a0d0c; border: 0; border-right: 1px solid var(--line-2); color: var(--text-lo); font-size: calc(.16 * var(--t)); }
-/* 文字大小 (ui/settings.js): four steps, so its buttons are narrower than the two- and three-step groups' — at .8rem each
-   the group would be wider than the row's 1fr column on a phone (1rem = 40 px) */
-.set-seg.set-textsize button { min-width: .62rem; }
 .set-seg button:last-child { border-right: 0; }
+/* [CUSTOM 2026-11-26] a choice with a tooltip (渲染分辨率) sits in the tooltip's anchor: the anchor takes the button's place in
+   the row, and its divider follows the anchor, not the button */
+.set-seg > .tt-anchor { display: flex; flex: 1 1 auto; }
+.set-seg > .tt-anchor > button { flex: 1 1 auto; }
+.set-seg > .tt-anchor:not(:last-child) > button { border-right: 1px solid var(--line-2); }
 .set-seg button.is-on { background: var(--mint-500); color: var(--text-on-mint); font-weight: 700; }
 .set-hint { margin-top: .06rem; font-size: calc(.14 * var(--t)); color: var(--text-dim); line-height: 1.8; }
 .set-hint__help { display: inline-flex; align-items: center; gap: .03rem; padding: 0; border: 0; background: none; color: var(--text-lo); font: inherit; cursor: help; text-decoration: underline dotted; text-underline-offset: .03rem; }
@@ -967,6 +1342,12 @@
 
 /* ---- exit / away ------------------------------------------------------------------------------------------------------ */
 .exitm { display: flex; flex-direction: column; gap: .1rem; font-size: calc(.17 * var(--t)); line-height: 1.7; }
+/* [CUSTOM 2026-11-23] (owner: "increase the button width, and banner width if needed, so that words aren't cut off") the
+   buttons keep one line each, clear of their hatch strip (.34rem on the right end), and the box widens to hold them */
+.modal__box.exitm-dlg { width: min(max(9.4rem, 32px, calc(600px * var(--sp-ui, 1))), calc(100vw - .6rem - var(--sa-l, 0px) - var(--sa-r, 0px))); }
+.exitm-dlg .modal__actions { flex-wrap: wrap; }
+.exitm-dlg .modal__actions .btn { flex: none; white-space: nowrap; }
+.exitm-dlg .modal__actions .btn--ice, .exitm-dlg .modal__actions .btn--danger { padding-right: .44rem; }
 .awayov { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(4, 7, 6, .78); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: screen-in var(--t-slow) var(--ease-out); }
 .awayov__box { display: flex; flex-direction: column; align-items: center; gap: .12rem; padding: .44rem .7rem; background: rgba(12, 16, 14, .96); border: 1px solid var(--line-2); }
 .awayov__icon { width: .8rem; height: .8rem; color: var(--ice); filter: drop-shadow(0 0 .2rem rgba(159, 212, 255, .5)); }
@@ -1013,6 +1394,7 @@
 .ff-piece--item .ff-piece__art { background: radial-gradient(circle, #2a3430, #141917); }
 .ff-piece--item .ff-piece__art img { object-fit: contain; width: 80%; height: 80%; }
 .ff-piece.is-golden .ff-piece__art { border-color: var(--gold); box-shadow: 0 0 calc(var(--tile) * .18) rgba(255, 198, 0, .6); }
+.ff-piece--item.is-golden .ff-piece__art { border-color: var(--elite-item); box-shadow: none; }   /* [CUSTOM 2026-12-01] an elite item: magenta only */
 .ff-piece.is-temp .ff-piece__art { border-color: var(--orange-hi); }
 .ff-piece__tier { position: absolute; left: 0; top: 0; transform: scale(.9); transform-origin: top left; }
 .ff-piece__items { position: absolute; right: 8%; bottom: 8%; display: flex; gap: 2px; }
@@ -1057,7 +1439,7 @@
 
 /* ---- small screens (1280×720 → root ≈ 66px) ------------------------------------------------------------------------ */
 @media (max-aspect-ratio: 16/10) {
-  .gm__bonds { right: 4.6rem; }
+  .gm__bonds { --bonds-side: 4.6rem; }
 }
 
 /* fallback view: enemy preview pen (setCamera('pen')) */
@@ -1069,6 +1451,10 @@
 /* enemy preview pen view (research 09 §2): the bond strip and the effects column step aside for the pen */
 .gm__bonds, .gm__effects { transition: opacity var(--t-med) var(--ease-out); }
 .gm.is-pen .gm__bonds, .gm.is-pen .gm__effects { opacity: 0; pointer-events: none; }
+/* [CUSTOM 2026-11-26] (owner: "When I view enemies upcoming, the alliance bar is hidden, but I can still open the alliance banner
+   clicking where they are") the hidden strip leaves hit testing outright once it has faded (visibility: no descendant can
+   opt back in with pointer-events), and comes back at once when the pen closes */
+.gm.is-pen .gm__bonds { visibility: hidden; transition: opacity var(--t-med) var(--ease-out), visibility 0s linear var(--t-med); }
 .gm.is-pen .gm__bonds > *, .gm.is-pen .gm__effects > *, .gm.is-pen .gm__bonds .bslot, .gm.is-pen .gm__bonds .bstrip__more { pointer-events: none; }
 
 /* solo pause overlay (screens/game.js PausedOverlay; m.public.paused): the field dims under an official matte plate */
@@ -1086,6 +1472,241 @@
 .pauseov__plate h2 { font-size: calc(.5 * var(--t)); font-weight: 900; letter-spacing: .3em; color: #fff; text-shadow: 0 0 .2rem rgba(0, 0, 0, .8); }
 .pauseov__note { font-size: calc(.17 * var(--t)); color: var(--text-md); text-shadow: 0 1px 2px #000; }
 .pauseov__btns { display: flex; gap: .2rem; }
+
+/* ---- [CUSTOM 2026-11-20] the official top plate (ui/hud.js TopBar officialCenter; owner: "You didn't import the alliance
+   bar and top bar from game?") — autochess_hud_panel player_info_view / group_hud from the client's art (ui/battle), each
+   piece at its prefab rect: group_hud's centre 34 canvas units below the screen top, the 🔍 buttons' bg_check_btn at
+   x ∓305 / ±306, at the HUD's .0117rem per unit (the ready button's, the shop's). The box spans the two buttons
+   (693 units: x −346…+347); a piece at prefab centre (x, y) with size w × h sits at left 346 + x − w/2, top 34 − y − h/2.
+   [ASSUMED] a boss round: group_boss's frames and its boss bar (boss_bg) in place of 回合, as the prefab lays them out. */
+.ghud { --u: calc(var(--pu, .0117rem) * 1.15); position: relative; display: block; flex: none; width: calc(var(--u) * 693); height: calc(var(--u) * 85);
+  margin-top: -.2rem; pointer-events: none; }
+.ghud > * { position: absolute; }
+/* [CUSTOM 2026-11-22] (owner: "make the top bar a little bit bigger. make the letters and numbers for round and lp a
+   little bit bolder. make sure they look centered") the plate at 1.15 × its prefab size (--u above), 回合 N and the LP
+   number in bold, each centred on its box (the alliance bar below starts lower to match: .gm__bonds.is-official) */
+.ghud__bg, .ghud__frame { inset: 0; pointer-events: none; }
+.ghud__bg > i, .ghud__frame > i { position: absolute; display: block; background: center / 100% 100% no-repeat; }
+.ghud__circle { top: calc(var(--u) * -.5); width: calc(var(--u) * 103); height: calc(var(--u) * 85); }
+.ghud__circle--l { left: calc(var(--u) * 44.5); background-image: var(--s-bg-circle-left) !important; }
+.ghud__circle--r { left: calc(var(--u) * 544.5); background-image: var(--s-bg-right) !important; }
+/* bg_board: 9-sliced 5 | 5 at the sides */
+.ghud__board { left: calc(var(--u) * 109.5); top: calc(var(--u) * 14); width: calc(var(--u) * 473); height: calc(var(--u) * 40);
+  background: none !important; border-style: solid; border-width: 0 calc(var(--u) * 5); border-image: var(--s-bg-board) 0 12.5% fill / 0 calc(var(--u) * 5) stretch; box-sizing: border-box; }
+.ghud__dbox { top: calc(var(--u) * 28); width: calc(var(--u) * 120); height: calc(var(--u) * 11); background-image: var(--s-frame-deco-box) !important; }
+.ghud__dbox--l { left: calc(var(--u) * 123.5); }
+.ghud__dbox--r { left: calc(var(--u) * 448.5); transform: scaleX(-1); }
+/* root_frame (4 units up): group_normal's bracket ends (frame_left, 9-sliced 10 1 8 5) and its mid frame (frame_mid_normal,
+   sliced 18 at the top, 12 at the bottom; mirrored as in the prefab) */
+/* [CUSTOM 2026-11-27] (owner: "i also see theres like a gap and a vertical offset for the top bar, it should look seamless
+   for both left and right sides" … "for the thin gray line i meant") the thin grey lines run on from the bracket ends into
+   the mid frame (x 254.5 / 437.5) level and unbroken: each piece is laid out at 8 × its size (--uk) and scaled back down
+   from the frame's corner by its transform, at its prefab rect (--fx, --fy, --fw, --fh; --fs −1 mirrored). Chromium
+   rounds a box's left/top to whole (CSS or device) pixels and its border-image widths down to whole pixels, each piece by
+   its own amount — the mid frame's line landed a pixel or two above the ends' with a gap at the joint —, while a
+   transform's translate and scale stay exact, so the three pieces now share one origin and meet where the prefab puts them */
+.ghud__fl, .ghud__fr, .ghud__fmid { --uk: calc(var(--u) * 8); --fs: 1; left: 0; top: 0; width: calc(var(--uk) * var(--fw)); height: calc(var(--uk) * var(--fh));
+  transform-origin: 0 0; transform: translate(calc(var(--u) * (var(--fx) + var(--fw) * (1 - var(--fs)) / 2)), calc(var(--u) * var(--fy))) scale(calc(var(--fs) / 8), .125);
+  background: none !important; box-sizing: border-box; border-style: solid; }
+.ghud__fl, .ghud__fr { --fy: 18.5; --fw: 149.5; --fh: 30;
+  border-width: calc(var(--uk) * 10) calc(var(--uk) * 1) calc(var(--uk) * 8) calc(var(--uk) * 5);
+  border-image: var(--s-frame-left) 52.632% 14.286% 42.105% 71.429% fill / calc(var(--uk) * 10) calc(var(--uk) * 1) calc(var(--uk) * 8) calc(var(--uk) * 5) stretch; }
+.ghud__fl { --fx: 105; }
+.ghud__fr { --fx: 437.5; --fs: -1; }
+.ghud__fmid { --fx: 254.5; --fy: 4.5; --fw: 183; --fh: 51; --fs: -1; border-width: calc(var(--uk) * 18) 0 calc(var(--uk) * 12);
+  border-image: var(--s-frame-mid-normal) 52.941% 0 35.294% fill / calc(var(--uk) * 18) 0 calc(var(--uk) * 12) stretch; }
+.ghud__deco { background-size: 100% 100%; }
+.ghud__deco--1 { left: calc(var(--u) * 112); top: calc(var(--u) * 11.5); width: calc(var(--u) * 103); height: calc(var(--u) * 6); background-image: var(--s-frame-deco-txt1) !important; }
+.ghud__deco--2 { left: calc(var(--u) * 319.5); top: calc(var(--u) * 3.9); width: calc(var(--u) * 53); height: calc(var(--u) * 5); background-image: var(--s-frame-deco-txt2) !important; }
+.ghud__deco--3 { left: calc(var(--u) * 478.5); top: calc(var(--u) * 11.5); width: calc(var(--u) * 103); height: calc(var(--u) * 6); background-image: var(--s-frame-deco-txt3) !important; }
+/* a boss round: group_boss — the left end (6.7 wide), the long right end (94.2) and frame_mid_boss (381 × 48, sliced 12 26 11 26) */
+/* [CUSTOM 2026-11-27] (owner: "it should look seamless for both left and right sides") the ends 16.7 down, 34 tall (were 17,
+   33) so their lines (frame_left rows 1 and 17) sit on frame_mid_boss's (rows 8 and 15: y 17.7 and 48.7), and their inner
+   edges on the mid frame's (111.65 / 492.75; were 111.7 / 492.8 — a 0.05 overlap and a 0.05 gap), the outer edges kept */
+.ghud.is-boss .ghud__fl { --fw: 6.65; --fy: 16.7; --fh: 34; }
+.ghud.is-boss .ghud__fr { --fx: 492.75; --fw: 94.25; --fy: 16.7; --fh: 34; }
+.ghud.is-boss .ghud__fmid { --fx: 111.65; --fy: 9.7; --fw: 381.1; --fh: 48;
+  border-width: calc(var(--uk) * 12) calc(var(--uk) * 26) calc(var(--uk) * 11);
+  border-image: var(--s-frame-mid-boss) 50% 48.148% 45.833% fill / calc(var(--uk) * 12) calc(var(--uk) * 26) calc(var(--uk) * 11) stretch; }
+/* 回合 N (root_round at x −159.6: the title 14 units #a8a8a8, the number 20 units #171717 on bg_round 35 × 18, 4 apart) */
+.ghud__round { left: calc(var(--u) * 186.4); top: calc(var(--u) * 33); transform: translate(-50%, -50%); display: flex; align-items: center; gap: calc(var(--u) * 4); white-space: nowrap; }
+.ghud .ghud__rtitle { font-size: calc(var(--u) * 14 * var(--t, 1)); font-weight: 700; color: #a8a8a8; letter-spacing: 0; line-height: 1; }
+.ghud .ghud__rnum { display: inline-grid; place-items: center; min-width: calc(var(--u) * 35); height: calc(var(--u) * 18); padding: 0 calc(var(--u) * 3);
+  background: var(--s-bg-round) center / 100% 100% no-repeat; clip-path: none; color: #171717; font-family: var(--font-num);
+  font-size: calc(var(--u) * 20); font-weight: 700; line-height: calc(var(--u) * 18); animation: gtop-flip 260ms var(--ease-out) both; }
+/* 生命值 (root_hp at x +158: icon_hp 12 × 19, the number 20 units #a8a8a8, 4 apart; root_lost_hp: bg_lose_hp 51 × 29 with the
+   white −N, centred 26 units past the group's right edge) */
+/* [CUSTOM 2026-11-26] (owner: "center the lp on the right segment of the top banner, and have running man centered between
+   left border of the right segment and the lp center, same with pending LP loss to the right") the right segment, read off
+   the drawn art: from where the capsule frame's slanted edge meets the segment's two lines (x 426 top / 422 bottom, so 424)
+   to the "]" end's upright (x 586) — the LP group's centre on its middle, 505 (was 504); the ×N tag's centre and the −N
+   plate's sit 40.5 units either side of it, halfway to each border (the rules below) */
+.ghud__hp { left: calc(var(--u) * 505); top: calc(var(--u) * 33); transform: translate(-50%, -50%); display: flex; align-items: center; }
+/* [CUSTOM 2026-11-23] (owner: "make LP centered vertically between the two lines") a flex box: the inline LP's line box (its
+   descender room) no longer made the box taller below it, which put the LP above the frame's middle */
+.ghud .lp--lg { position: relative; gap: calc(var(--u) * 4); font-size: calc(var(--u) * 20); }
+.ghud .lp--lg .lp__icon { width: calc(var(--u) * 12); height: calc(var(--u) * 19); object-fit: contain; }
+.ghud .lp--lg:not(.lp--danger):not(.lp--team):not(.is-counting) .lp__val { color: #a8a8a8; }
+.ghud .lp__val { position: relative; top: calc(var(--u) * -.8); font-family: var(--font-num); font-weight: 700; line-height: 1; }
+/* (the number font sits its digits low in their line box: the round number's line as tall as its box and the LP number's .8 units up
+   centre them on bg_round / beside icon_hp) */
+/* (centred by its top, not a transform: the −N pop, lp-pend, scales it — a translate there was wiped while it played) */
+/* ([CUSTOM 2026-11-26] owner: "…same with pending LP loss to the right") its centre halfway from the LP's centre (the box's
+   50 %) to the segment's right border: 50 % + 40.5 − 25.5 (half the plate) units; was just past the LP's right edge */
+.ghud .lp__pend { position: absolute; left: calc(50% + var(--u) * 15); top: calc(50% - var(--u) * 14.5); display: grid; place-items: center; width: calc(var(--u) * 51); height: calc(var(--u) * 29);
+  margin: 0; transform-origin: 50% 50%; padding: 0; border: 0; box-shadow: none; clip-path: none; background: var(--s-bg-lose-hp) center / 100% 100% no-repeat;
+  color: #fff; font-size: calc(var(--u) * 19); line-height: 1; }
+.ghud .lp__note { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); white-space: nowrap; }
+/* [CUSTOM 2026-11-26] (owner: "properly center the top bar numbers for both pc and mobile, they look off") each number's line
+   trimmed to its digits (text-box: cap height to baseline), so the boxes centre the digits themselves on PC and phone alike
+   — no hand-set offsets for one font's line box (the −.8 above, the round number's line height) */
+@supports (text-box: trim-both cap alphabetic) {
+  .ghud .lp__val { top: 0; text-box: trim-both cap alphabetic; }
+  .ghud .ghud__rnum { display: inline-block; box-sizing: content-box; height: auto; line-height: 1; text-align: center;
+    padding-block: calc((var(--u) * 18 - 1cap) / 2); text-box: trim-both cap alphabetic; }
+  .ghud .ghud__rtitle { text-box: trim-both cap alphabetic; }
+  .ghud .lp__pend { display: block; box-sizing: border-box; text-align: center; padding-top: calc((var(--u) * 29 - 1cap) / 2); text-box: trim-both cap alphabetic; }
+  .ghud__mid .capsule__kills, .ghud .lp .misstag__n { line-height: 1; text-box: trim-both cap alphabetic; }
+  .ghud__mid .capsule__label { text-box: trim-both cap alphabetic; }   /* (the two-line en label: its ink centred too) */
+}
+/* [CUSTOM 2026-11-26] (owner: "try bolding everything on the top bar because they look too thin. like take a break looks okay
+   thickness but everything else is too thin") the Han labels at the capsule's 900; the numbers' face (Bender) has no bold
+   cut — only its regular, drawn faux-bold — so a stroke of their own colour thickens them */
+.ghud .ghud__rtitle, .ghud .lp .misstag { font-weight: 900; }
+.ghud .ghud__rnum, .ghud .lp__val, .ghud .lp__pend, .ghud .misstag__n, .ghud__mid .capsule__kills, .ghud__mid .bossbar__txt {
+  -webkit-text-stroke: .045em currentColor; paint-order: stroke fill; }
+/* [CUSTOM 2026-11-26] (owner: "round numbers are too thick now, lower the thickness a bit") the round number's dark digits on
+   their light plate read heavier: a thinner stroke */
+/* ([CUSTOM 2026-11-26] owner: "make the lp number same thickness as round number") the LP number too */
+.ghud .ghud__rnum, .ghud .lp__val { -webkit-text-stroke-width: .022em; }
+/* [CUSTOM 2026-11-26] (owner: "Running man x N and -N in top bar, the numbers are too thick, and center them against the
+   middle lp") the ×N and −N numbers at the LP number's thickness and size (20 units, was the plates' 19): each number box is
+   trimmed to its cap height and centred on the LP's middle, and at the same size the three digit rows line up exactly at
+   every screen scale — at 19 units the rounding left them up to 1.5 px high on PC. The plates keep their size. */
+.ghud .lp__pend, .ghud .misstag__n { -webkit-text-stroke-width: .022em; }
+.ghud .lp .lp__pend, .ghud .lp .misstag__n { font-size: calc(var(--u) * 20); }
+.ghud__mid .capsule__kills b { font-weight: 700; }
+/* [CUSTOM 2026-11-25] (owner: "for the top bar the pending LP should be on right side. With pending enemies on left of lp")
+   联防's ×N escaped-enemy tag left of the LP (LpTower `before`; was: under the phase capsule), the −N plate right of it */
+/* ([CUSTOM 2026-11-26] owner: "running man centered between left border of the right segment and the lp center") the left
+   −N (unused by the plate today) mirrored: centred halfway to the left border, 50 % − 40.5 − 25.5 units */
+.ghud .lp.is-pend-left .lp__pend { left: calc(50% - var(--u) * 66); right: auto; }
+/* [CUSTOM 2026-11-26] (owner: "the enemies leaked icon ... same style as pending lp loss") the −N plate's height and type
+   (29 units, the number 19): the tag's base rule scales with its font size, centred on the LP like the −N plate */
+/* ([CUSTOM 2026-11-26] owner: "have running man centered between left border of the right segment and the lp center") the
+   tag's centre halfway from the segment's left border to the LP's centre: 40.5 units left of the LP box's middle, centred
+   by `translate` (its own width varies with N; not `transform`, so nothing animating it can wipe it); was 4 units left of
+   the LP's left edge. The halfway point leaves room for one digit only (a "0" ends 2.7 units short of a two-digit LP's
+   icon): a wider tag (×10 …) keeps its right edge where the one-digit tag's is (32.5 units past the halfway point) and
+   grows to the left, so its number never runs into the LP */
+.ghud .lp .misstag { position: absolute; left: calc(50% - var(--u) * 40.5); right: auto; translate: min(-50%, var(--u) * 32.5 - 100%) 0; top: calc(50% - var(--u) * 14.5); font-size: calc(var(--u) * 19); }
+/* [CUSTOM 2026-11-27] (owner: "option 1 the one that looks evenly spaced on both sides") each tag's ink centred in the empty
+   gap on its side instead of halfway to the LP's centre: the ×N between the segment's left border (424 u, where the two
+   lines stop being parallel) and the LP icon's left edge (≈486 u) → centre ≈455 u; the −N between the LP number's right
+   edge (≈523 u) and the bracket (586 u) → centre ≈554.5 u — measured on the ink (a 1-digit ×N, a 2-digit LP, a 1-digit
+   −N). Offsets from the LP box's middle (≈504.5 u); the ×N keeps its wider-tag rule above (grows to the left). */
+.ghud .lp .misstag { left: calc(50% - var(--u) * 49.5); }
+.ghud .lp__pend { left: calc(50% + var(--u) * 24.5); }
+/* the phase capsule (group_mid_screen, 4 units up): bg_rest 157 × 45 / bg_battle, bg_coop 155 × 43 / bg_boss 159 × 47 behind
+   the official content box (144 × 36): the icon left of centre, the text #40b196 17 units (休整期) or #cecece 20 (x/y) */
+.ghud__mid.gtop__cap { left: calc(var(--u) * 267.5); top: calc(var(--u) * 7.5); width: calc(var(--u) * 157); height: calc(var(--u) * 45); padding: 0;
+  display: grid; place-items: center; background: var(--s-bg-rest) center / 100% 100% no-repeat; pointer-events: auto; }
+.ghud__mid.gtop__cap::before, .ghud__mid.gtop__cap::after { display: none; }
+.ghud__mid.is-battle { left: calc(var(--u) * 268.5); top: calc(var(--u) * 8.5); width: calc(var(--u) * 155); height: calc(var(--u) * 43); background-image: var(--s-bg-battle); }
+.ghud__mid.is-coop { left: calc(var(--u) * 268.5); top: calc(var(--u) * 8.5); width: calc(var(--u) * 155); height: calc(var(--u) * 43); background-image: var(--s-bg-coop); }
+.ghud__mid > .capsule { width: calc(var(--u) * 144); min-width: 0; height: calc(var(--u) * 36); padding: 0; gap: calc(var(--u) * 6); justify-content: center;
+  border: 0; border-radius: 0; background: none; box-shadow: none; }
+.ghud__mid .capsule__icon { width: calc(var(--u) * 31); height: calc(var(--u) * 37); }
+.ghud__mid .capsule__label { font-size: calc(var(--u) * 17 * var(--t, 1)); font-weight: 900; letter-spacing: 0; color: #40b196; }
+/* [CUSTOM 2026-11-26] (owner: "make take a break into two lines. so 'take a' then 'break'") a label's own line break (the en
+   pack's "Take a\nBreak") kept; (owner: "zoom in on the little guy on left of that so it only shows the top of him up to the
+   paper hes holding. and the bottom torso that has nothing else gets cut out") icon_rest (35 × 56) cut below the paper */
+.ghud__mid .capsule__label { white-space: pre-line; line-height: 1; text-align: center; }
+/* [CUSTOM 2026-11-26] (owner: "the little person is pretty blurry now. check for higher quality image, zoom out a little bit")
+   the game has this one 35 × 56 picture only (hudPanel / ui/battle icon_rest): drawn a little smaller (26 units wide, was
+   31) down to just under the paper (its top 44 rows) */
+.ghud__mid .capsule--prep .capsule__icon { width: calc(var(--u) * 26); height: calc(var(--u) * 26 * 44 / 35); object-fit: cover; object-position: 50% 0; }
+.ghud__mid .capsule__kills { font-family: var(--font-num); font-size: calc(var(--u) * 20); color: #cecece; }
+.ghud__mid .capsule__kills b { font-size: inherit; color: inherit; font-weight: inherit; }
+/* [CUSTOM 2026-11-26] (owner: "enemy number in both unite and normal need to be same thickness as all the other numbers on
+   that row") the kills count drawn like the round and LP numbers: Bender faux-bold 700 with the thin .022em stroke (was:
+   the count at 400, its first number at 500, under the .045em stroke) — battle, 联防 and boss rounds alike */
+.ghud__mid .capsule__kills { font-weight: 700; -webkit-text-stroke-width: .022em; }
+.ghud__mid .misstag { position: absolute; left: calc(50% + var(--u) * 16.5); top: calc(50% + var(--u) * 20.5); transform: translate(-50%, -50%); }
+/* a boss round: group_boss group_normal — boss_bg (sliced 18 27 17 27) 359 × 45 from x −242 */
+.ghud__mid.is-boss { left: calc(var(--u) * 103.9); top: calc(var(--u) * 11.5); width: calc(var(--u) * 359); height: calc(var(--u) * 45); background: none;
+  box-sizing: border-box; border-style: solid; border-width: calc(var(--u) * 18) calc(var(--u) * 27) calc(var(--u) * 17);
+  border-image: var(--s-boss-bg) 50% 48.214% 47.222% fill / calc(var(--u) * 18) calc(var(--u) * 27) calc(var(--u) * 17) stretch; }
+.ghud__mid.is-boss > .capsule { position: absolute; inset: calc(var(--u) * -18) calc(var(--u) * -27) calc(var(--u) * -17); width: auto; height: auto; padding: 0 calc(var(--u) * 14); justify-content: flex-start; }
+.ghud__mid.is-boss .bossbar { flex: 1 1 auto; }
+/* [CUSTOM 2026-11-27] (owner: "Boss top HP bar: make sure it fits and doesn't overflow the top bar. Round number is currently
+   blocked") the boss capsule inside the plate's two lines (frame_mid_boss rows 8 / 15: y 17.7 – 48.7) and between the
+   round (回合 N, centred at 186.4: its right edge ≈ 228 with a two-digit round) and the LP group (its ×N tag from ≈ 455, the tower ≈ 486): from
+   x 231 to 446, 30 units tall from y 18.2, boss_bg's slices at .8 so they fit that height (was 359 × 45 from x 103.9,
+   over the round — hidden in a boss round — and 6 units past each line) */
+.ghud__mid.is-boss { left: calc(var(--u) * 231); top: calc(var(--u) * 18.2); width: calc(var(--u) * 215); height: calc(var(--u) * 30);
+  border-width: calc(var(--u) * 14.4) calc(var(--u) * 21.6) calc(var(--u) * 13.6);
+  border-image: var(--s-boss-bg) 50% 48.214% 47.222% fill / calc(var(--u) * 14.4) calc(var(--u) * 21.6) calc(var(--u) * 13.6) stretch; }
+.ghud__mid.is-boss > .capsule { inset: calc(var(--u) * -14.4) calc(var(--u) * -21.6) calc(var(--u) * -13.6); padding: 0 calc(var(--u) * 10); gap: calc(var(--u) * 5); }
+.ghud__mid.is-boss .capsule__kills { font-size: calc(var(--u) * 17); }
+.ghud__mid.is-boss .capsule__icon { width: calc(var(--u) * 18); height: calc(var(--u) * 18); }
+.ghud__mid.is-boss .bossbar { min-width: 0; height: calc(var(--u) * 14); }
+.ghud__mid.is-boss .bossbar__txt { font-size: calc(var(--u) * 11); }
+/* the 🔍 buttons: bg_check_btn 81 × 44 under the button's sprite (35 / 61 × 29), its hotspot 128 × 55 six units above them */
+.ghud__chk { top: 0; width: calc(var(--u) * 128); height: calc(var(--u) * 55); pointer-events: auto;
+  background: var(--s-bg-check-btn) center calc(50% + var(--u) * 6) / calc(var(--u) * 81) calc(var(--u) * 44) no-repeat; }
+.ghud__chk--l { left: calc(var(--u) * -23); }
+.ghud__chk--r { left: calc(var(--u) * 588); }
+.ghud__chk > *, .ghud__chk .tip-anchor { display: block; width: 100%; height: 100%; }
+.ghud .ghud__chk .has-sprite { display: block; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none;
+  background: var(--chk-sprite) center calc(50% + var(--u) * 6) / calc(var(--u) * 35) calc(var(--u) * 29) no-repeat; }
+.ghud .ghud__chk .has-sprite.is-wide { width: 100%; background-size: calc(var(--u) * 61) calc(var(--u) * 29); }
+.ghud .ghud__chk .has-sprite:hover:not(.is-grey), .ghud .ghud__chk .has-sprite.is-on { background-color: transparent; filter: brightness(1.2); }
+/* [CUSTOM 2026-11-23] (owner: "The enemy preview button becomes offset after looking and coming back") the plain bar's hover
+   (.enemybtn.has-sprite:hover: centred, 100 % of the button) reached the plate's buttons too — and a touch screen keeps
+   the hover on the button last tapped, so back from the enemy view the ▶▶ sprite sat 6 units high, at the button's
+   size, until the next tap elsewhere: hovered, it keeps its place and size */
+.ghud .ghud__chk .has-sprite:hover { background-position: center calc(50% + var(--u) * 6); background-size: calc(var(--u) * 35) calc(var(--u) * 29); }
+.ghud .ghud__chk .has-sprite.is-wide:hover { background-size: calc(var(--u) * 61) calc(var(--u) * 29); }
+/* comes in with the HUD (协议启动！) as the look-alike did */
+.gm__hud.is-enter .ghud__bg, .gm__hud.is-enter .ghud__frame { animation: gtop-open 380ms cubic-bezier(.16, .84, .3, 1) 150ms both; }
+.gm__hud.is-enter .ghud__round, .gm__hud.is-enter .ghud__hp { animation: gtop-fade 360ms ease-out 480ms both; }
+.gm__hud.is-enter .ghud__chk { animation: gtop-fade 320ms ease-out 440ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .ghud .ghud__rnum, .gm__hud.is-enter .ghud__bg, .gm__hud.is-enter .ghud__frame, .gm__hud.is-enter .ghud__round, .gm__hud.is-enter .ghud__hp,
+  .gm__hud.is-enter .ghud__chk { animation: none; }
+}
+
+/* ---- [CUSTOM 2026-11-20] the official alliance bar (screens/game.js .gm__bonds.is-official) — autochess_hud_panel
+   bond_list_info_view (its top 55 canvas units down, centred): matte_bg (matte, 9-sliced 178 | 178) 420 × 96 at its top
+   behind the discs, widening with them past 420 [ASSUMED]; btn_synergy 93 units down its centre line — group_close
+   (btn_close 37 × 17) while the list shows, group_open (btn_open 102 × 37 and two btn_open_arrow 14 × 8 tinted
+   (.58, 1, .886) at .5 / 1 alpha) while it is folded, at the top of the bar [ASSUMED: the folded bar slides up]; the
+   44 px hit area stays. */
+.gm__bonds.is-official { top: .86rem; left: var(--bonds-side); right: var(--bonds-side); flex-direction: column; align-items: center; gap: 0; }
+.gm__bonds.is-official .gm__bond-list { position: relative; z-index: 0; display: flex; justify-content: center; max-width: 100%;
+  min-width: calc(var(--pu, .0117rem) * 420); min-height: calc(var(--pu, .0117rem) * 96); padding: 0 calc(var(--pu, .0117rem) * 40); box-sizing: border-box; }
+.gm__bonds.is-official .gm__bond-list::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: calc(var(--pu, .0117rem) * 96); pointer-events: none;
+  border-style: solid; border-width: 0 calc(var(--pu, .0117rem) * 178); box-sizing: border-box;
+  border-image: var(--s-matte) 0 178 fill / 0 calc(var(--pu, .0117rem) * 178) stretch; }
+.gm__bonds.is-official .gm__bond-list[hidden] { display: none; }
+/* the game's bond items show no count / next-threshold chip (autochess_hud_bond_item: the icon, the stack number, the name) */
+.gm__bonds.is-official .bslot__count { display: none; }
+/* the empty bar's hint sits on the matte without a box of its own */
+.gm__bonds.is-official .bstrip--empty { align-self: center; border: 0; background: none; }
+.gm__bonds.is-official .bonds-toggle { position: absolute; left: 50%; top: calc(var(--pu, .0117rem) * 93 - 22px); transform: translateX(-50%); opacity: 1; }
+.gm__bonds.is-official .bonds-toggle[aria-expanded="false"] { top: 0; }
+.bsyn { position: relative; display: block; pointer-events: none; }
+.bsyn > i { position: absolute; left: 50%; display: block; transform: translateX(-50%); background-position: center; background-size: 100% 100%; background-repeat: no-repeat; }
+.bsyn.is-close { width: calc(var(--pu, .0117rem) * 37); height: calc(var(--pu, .0117rem) * 17); }
+.bsyn__close { top: 0; width: 100%; height: 100%; background-image: var(--s-btn-close); }
+.bsyn.is-open { width: calc(var(--pu, .0117rem) * 102); height: calc(var(--pu, .0117rem) * 37); }
+.bsyn__open { top: 0; width: 100%; height: 100%; background-image: var(--s-btn-open); }
+.bsyn__arrow { width: calc(var(--pu, .0117rem) * 14); height: calc(var(--pu, .0117rem) * 8); background: rgb(148, 255, 226);
+  -webkit-mask: var(--s-btn-open-arrow) center / 100% 100% no-repeat; mask: var(--s-btn-open-arrow) center / 100% 100% no-repeat; }
+.bsyn__arrow--1 { top: calc(var(--pu, .0117rem) * 6.5); opacity: .5; }
+.bsyn__arrow--2 { top: calc(var(--pu, .0117rem) * 12.5); }
+.bonds-toggle:hover .bsyn, .bonds-toggle:focus-visible .bsyn { filter: brightness(1.25); }
 
 /* 协议已失效 (ui/downedPlate.js): the project's Modal restyled as the event's panel (video 10:56–10:58) — the official map
    behind, the knocked-out face, the title, and the two buttons under the panel; design px ÷ 100 [ASSUMED: measured from
@@ -1137,7 +1758,7 @@
 .gm__hud.is-enter .gtop__frame--r { animation: gtop-out-r 320ms cubic-bezier(.16, .84, .3, 1) 440ms both; }
 .gm__hud.is-enter .gtop__left { animation: gtop-from-l 420ms cubic-bezier(.16, .84, .3, 1) 260ms both; }
 .gm__hud.is-enter .gtop__right { animation: gtop-from-r 420ms cubic-bezier(.16, .84, .3, 1) 260ms both; }
-.gm__hud.is-enter .team { animation: gtop-from-l 460ms cubic-bezier(.16, .84, .3, 1) 380ms both; }
+.gm__hud.is-enter .team { animation: gtop-from-r 460ms cubic-bezier(.16, .84, .3, 1) 380ms both; }   /* (from the right now: above) */
 /* the shop keeps its own shop-up in the list, so it does not start again when .is-enter goes */
 .gm__hud.is-enter .shopbar { animation: shop-up var(--t-slow) var(--ease-out), gtop-rise 460ms cubic-bezier(.16, .84, .3, 1) 460ms both; }
 @keyframes gtop-cap-in { 0% { opacity: 0; transform: translateY(-.5rem) scale(.92); filter: brightness(2.2); } 60% { opacity: 1; } 100% { filter: none; } }
@@ -1158,16 +1779,79 @@
 /* Keep every bond reachable without shrinking its disc or extending over the right HUD. */
 .gm__bond-list { flex: 1; }
 .bstrip-scroll { display: flex; align-items: center; min-width: 0; gap: .04rem; }
+/* (owner's report 2026-11-06) centred in the strip's box; the strip shrinks and scrolls when it overflows */
+.gm__bonds .bstrip-scroll { justify-content: center; }
 /* Let the padding protect rings/counts from clipping without lowering the discs and names into the board. */
-.gm__bonds .bstrip-scroll .bstrip { min-width: 0; overflow-x: auto; overflow-y: hidden; padding: .08rem 0; margin: -.08rem 0;
+.gm__bonds .bstrip-scroll .bstrip { min-width: 0; overflow-x: auto; overflow-y: hidden; padding: .14rem 0; margin: -.14rem 0;
   pointer-events: auto; touch-action: pan-x; scrollbar-width: thin; }
+/* [CUSTOM 2026-11-25] (owner: a second ring just outside the first for operators over the max, ui/components.js BondDisc
+   segOver) the room above and below the discs (.14rem, was .08rem) keeps that outer ring clear of the scroll box's clip */
 .bstrip-scroll .bslot { flex: none; }
-.gm__bonds .bstrip-scroll__arrow { flex: none; width: 44px; height: 44px; padding: 0;
-  background: rgba(8, 11, 10, .7); color: var(--mint); border: 1px solid var(--line-2); cursor: pointer; pointer-events: auto; }
-.bstrip-scroll__arrow:disabled { opacity: .3; cursor: default; }
+/* [CUSTOM] (user request 2026-10-30) no arrow buttons: dragged sideways (bondStrip.js BondScroller), no scrollbar */
+.gm__bonds .bstrip-scroll .bstrip { scrollbar-width: none; cursor: grab; }
+.gm__bonds .bstrip-scroll .bstrip::-webkit-scrollbar { display: none; }
 .gm.is-pen .gm__bonds .bstrip-scroll *, .gm.has-sp .gm__bonds .bstrip-scroll * { pointer-events: none; }
 
 .gm__bond-list > .tt-anchor { display: block; max-width: 100%; }
 
 .ai-vote { display:flex; flex-wrap:wrap; gap:.12rem; align-items:center; margin:.15rem 0; padding:.1rem; border:1px solid #426055; }
 .ai-participation-entry { flex:none; }
+
+/* ---- [CUSTOM 2026-11-20] the official prep ready button (owner's request: the game's own top HUD) ------------------- */
+/* autochess panel_prep_ready, anchored to the screen's top right: btn_ready's centre 97.9 × 107.7 canvas units in from
+   the corner (multi_ref; the solo match's single_ref 52), its bg 152 × 49 (9-sliced 23), the ready_frame outline
+   161 × 57 at (+3.1, +1.3), the content 17.6 right of centre (the 25-unit icon 19.7 left of the 18-unit heavy text), the
+   key hint 36.5 below; group_cancel's panel_player 47 below the button: player_bg 163 × 41 (sliced 33 left / right),
+   the two player_frame brackets 7 × 29 at −42.1 / +53.2, the 13 × 33 figures in 19.5-unit slots. One canvas unit =
+   .0117rem: the scale the shop bar's game-sized cards use (game-shop.css --shop-k 1.17 over the 158-unit card). */
+.gm { --pu: .0117rem; }
+.readywrap.is-official {
+  position: absolute; top: calc(var(--pu) * (107.7 - 24.5)); right: calc(var(--pu) * (97.9 - 3 - 76)); z-index: 3;
+  display: flex; flex-direction: column; align-items: center; gap: calc(var(--pu) * 6);
+}
+.prepready {
+  position: relative; width: calc(var(--pu) * 152); height: calc(var(--pu) * 49); padding: 0; border: 0; background: none;
+  font-family: var(--font-cn-heavy, inherit); color: #000; cursor: pointer;
+}
+.prepready__bg { position: absolute; inset: 0; border-style: solid; border-width: calc(var(--pu) * 23);
+  border-image: var(--pr-bg) 46.939% 47.917% fill / calc(var(--pu) * 23) stretch; }
+.prepready__frame { position: absolute; left: calc(50% + var(--pu) * 3.1 - var(--pu) * 80.5); top: calc(50% - var(--pu) * 1.3 - var(--pu) * 28.5);
+  width: calc(var(--pu) * 161); height: calc(var(--pu) * 57); pointer-events: none; border-style: solid;
+  border-width: calc(var(--pu) * 7) calc(var(--pu) * 10) calc(var(--pu) * 8) calc(var(--pu) * 9);
+  border-image: var(--pr-frame) 35% 43.478% 40% 39.13% / calc(var(--pu) * 7) calc(var(--pu) * 10) calc(var(--pu) * 8) calc(var(--pu) * 9) stretch; }
+/* panel_content sits 1.9 units above the button's centre (the bg's green box is its sprite's top 5…38 of 49; owner
+   2026-11-21: "the checkmark and ready word are positioned lower than expected") */
+.prepready__content { position: absolute; top: calc(50% - var(--pu) * 1.9); left: calc(50% + var(--pu) * 17.6); transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: calc(var(--pu) * 7); white-space: nowrap; margin-left: calc(var(--pu) * -16); }
+.prepready__icon { flex: none; width: calc(var(--pu) * 25); height: calc(var(--pu) * 25); background: var(--pr-icon) center / contain no-repeat; }
+.prepready.is-cancel .prepready__icon { width: calc(var(--pu) * 23); height: calc(var(--pu) * 23); }
+.prepready__text { font-size: calc(.242 * var(--t)); font-weight: 900; line-height: 1; }
+.prepready.is-cancel { color: #2f2f2f; }
+/* [CUSTOM 2026-12-06] (owner: "sharpen the ui a bit … they look a bit soft in 2k monitor") the nine-slice sprites are cut in
+   percentages of the picture — the same cut on the 4 × sharp copies ui/hdSprites.js hands out (cancel_bg is 51 px wide,
+   ready_bg 48: its 23-px sides are 45.098 %) */
+.prepready.is-cancel .prepready__bg { border-image-slice: 46.939% 45.098% fill; }
+.prepready__key { position: absolute; left: 50%; top: calc(100% + var(--pu) * 6); transform: translateX(-50%);
+  font-family: var(--font-num); font-size: calc(.152 * var(--t)); color: var(--text-dim); border: 1px solid var(--line-2); padding: 0 calc(var(--pu) * 4); background: rgba(0, 0, 0, .45); }
+.prepready.is-cancel .prepready__key { display: none; }
+.prepready:hover:not(:disabled) { filter: brightness(1.12); }
+.prepready:disabled { filter: grayscale(.85) brightness(.75); cursor: not-allowed; }
+.prepready.is-busy { opacity: .7; }
+.prepready__players {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: calc(var(--pu) * 6);
+  width: calc(var(--pu) * 163); height: calc(var(--pu) * 41); margin-left: calc(var(--pu) * 2.8);
+  background: var(--pr-pbg) center / 100% 100% no-repeat;
+}
+.prepready__pframe { flex: none; width: calc(var(--pu) * 7); height: calc(var(--pu) * 29); background: var(--pr-pframe) center / 100% 100% no-repeat; }
+.prepready__pframe.is-r { transform: scaleX(-1); }
+.prepready__people { display: flex; align-items: center; }
+.prepready__person { width: calc(var(--pu) * 19.5); height: calc(var(--pu) * 33); background: var(--pr-person) center / calc(var(--pu) * 13) 100% no-repeat; opacity: .149; }
+.prepready__person.is-ready { opacity: .722; background-color: transparent;
+  -webkit-mask: var(--pr-person) center / calc(var(--pu) * 13) 100% no-repeat; mask: var(--pr-person) center / calc(var(--pu) * 13) 100% no-repeat;
+  background: #00ffc4; }
+
+
+/* [CUSTOM 2026-11-26] (owner: "rendering full then blurring it seems silly") while a dialog covers the match field, the field
+   draws at a quarter of its resolution (render/app.js setCovered): stretched, it is soft already — the veil keeps its dark
+   tint without a live blur over a moving field (the GPU cost the owner saw with 设置 open) */
+.sp-field-covered .modal { -webkit-backdrop-filter: none; backdrop-filter: none; }

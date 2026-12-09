@@ -6,14 +6,32 @@ import { cultivationOf, cultivateMul, cultivatedStats, isPotential, isCultivate 
 import { isObj } from './shared.js';
 import { t } from '../../../../shared/i18n.js';
 
-/** The summon owner's variant: exact chess id, normal sibling, then the first available variant. */
-export function tokenVariantFor(token, ownerId = null) {
+/**
+ * The summon owner's variant: exact chess id, normal sibling, then the first available variant.
+ * [CUSTOM 2026-12-06] (owner: "i'm testing wang right now, with s2, his tokens only have one grid range? … check all custom
+ * operator's tokens") `pick` — the owner's choice: `diyOwner` (a 自选 owner's variant key, shared/diy.js diyTokenOwner —
+ * its variants are not keyed by the slot's chess id), `skillIndex` (the owner's selected skill) or `skillId` (the token
+ * skill the battle gave the summon: its UnitInfo `skillPrefab`). The variant then carries that skill's part
+ * (`bySkill[i]`: the token skill — its range — count and sources), as the battle's own token def does (server/sim/simdata.js
+ * getToken / getDiyToken). Without it the card and the field range showed the owner's first skill's token skill (望 S3's
+ * 天下劫 x-6 drew one tile).
+ */
+export function tokenVariantFor(token, ownerId = null, pick = null) {
   const vs = token?.variants || {};
-  if (typeof ownerId === 'string') {
-    const v = vs[ownerId] || vs[ownerId.replace(/_b$/, '_a')];
-    if (v) return v;
+  let v = null;
+  if (pick && typeof pick.diyOwner === 'string') v = vs[pick.diyOwner] || null;
+  if (!v && typeof ownerId === 'string') v = vs[ownerId] || vs[ownerId.replace(/_b$/, '_a')] || null;
+  if (!v) v = Object.values(vs)[0] || null;
+  if (!v || !pick) return v;
+  const has = (e) => e && e.skill && e.skill.skillId === pick.skillId;
+  if (typeof pick.skillId === 'string') {
+    if (v.skill?.skillId === pick.skillId) return v;
+    const e = Object.values(v.bySkill || {}).find(has)
+      || Object.values(vs).flatMap((x) => Object.values(x?.bySkill || {})).find(has);
+    return e ? { ...v, ...e } : v;
   }
-  return Object.values(vs)[0] || null;
+  const e = Number.isInteger(pick.skillIndex) ? v.bySkill?.[pick.skillIndex] : null;
+  return e ? { ...v, ...e } : v;
 }
 
 // ---- operator loadout (DESIGN §16) ----------------------------------------------------------------------------------

@@ -47,10 +47,17 @@ export default withDefaults({
             const list = enemiesOnRange(battle, unit).filter(frozen);
             for (const id of H) { const e = battle.unitById(id); if (e && e.alive && frozen(e) && !list.includes(e)) list.push(e); }
             for (const e of list) {
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's FinalAttack hit (skchr_gnosis_3 ability
+              // FinalAttack, bindings hit gnosis_skill_03_end_hit) on each frozen enemy it shatters
+              battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'gnosis_skill_03_end_hit' });
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 3), type: 'arts', isSkill: true, tags: ['skill', 'shatter'] });
               if (e.alive) battle.removeStatus(e, 'freeze');
             }
-            battle.fx('iceSpike', { x: unit.x, y: unit.y, id: unit.id, n: list.length });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the burst at her is the game's own: FinalAttack's cast
+            // gnosis_skill_03_end (bindings skchr_gnosis_3 cast, start event 4: as the skill ends) — the iceSpike fx stays,
+            // drawing nothing
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'gnosis_skill_03_end' });
+            battle.fx('iceSpike', { x: unit.x, y: unit.y, id: unit.id, n: list.length, nofx: true });
           },
         }),
       }),
@@ -67,6 +74,17 @@ export default withDefaults({
             c.targets = [...cands.filter((e) => !frozen(e)), ...cands.filter(frozen)].slice(0, n);
           }, { owner: unit, priority: 5 });
         }
+        // [CUSTOM] (owner's report 2026-11-03: S2's charge sounds did not play) gnosis_s_2[eff_cond]: a first stored charge
+        // starts gnosis_s_2[effect1] (its audioSignal gnosis_s_2[audio1] → p_skill_iceprickbuff2), the second effect2
+        // (gnosis_s_2[audio2] → p_skill_iceprickbuff1) — the client's sounds as the count rises
+        if (unit.skill?.kind === 'charges' && (unit.skill.maxCharges ?? 1) > 1) {
+          let last = unit.skill.charges | 0;
+          whileDeployed(battle, unit, 0.1, () => {
+            const c = unit.skill.charges | 0;
+            if (c > last) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfx: c >= 2 ? 'battle.ON_BUFF_START.gnosis_s_2[audio2]' : 'battle.ON_BUFF_START.gnosis_s_2[audio1]' });
+            last = c;
+          });
+        }
         const sp = num(tb.sp_recovery_per_sec, 0); // module UMD-Y
         if (sp > 0) whileDeployed(battle, unit, 0.1, () => toggleBuff(battle, unit, 'gnosis:module', enemiesOnRange(battle, unit).some(isEliteEnemy), { spRecoveryFlat: sp }));
       },
@@ -74,6 +92,16 @@ export default withDefaults({
         kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
         onStart({ battle, unit, skill }) {
           const charged = skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges; // cast with every charge stored
+          // [CUSTOM 2026-11-27] (owner: "gnosis and viviana: audit the ambiguity against his code in game install, verify
+          // whether they are exceptions or the charged effect actually consumes the minimum sp") every cast empties the SP,
+          // charged or not — verified in the EN client: skchr_gnosis_2 ([uc]skills.ab) carries the during-skill buff
+          // gnosis_s_2_enhance_judge, whose ON_BUFF_START (config/buff_template_holder.ab) is
+          //   IfElse(CompareCharSkillAvailableCnt GE 2 → gnosis_s_2_enhance_mask + SwitchMode 2; else SwitchMode 1),
+          //   ClearCharacterSp (BUFF_OWNER), FinishBuffsById gnosis_s_2[effect1] / [effect2]
+          // — ClearCharacterSp sits after the IfElse, on both branches (Nodes.ClearCharacterSp._ReduceSpToZero applies
+          // Modifier.NewSp(−Entity.sp)); the engine's own CastSkill.DoCast only takes ReduceSp(SkillData.spCost)
+          skill.charges = 0;
+          skill.sp = 0;
           for (const e of targetsInRange(battle, unit)) {
             battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.3), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
             if (!e.alive) continue;

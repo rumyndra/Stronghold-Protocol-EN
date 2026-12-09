@@ -18,7 +18,9 @@ export default withDefaults({
           kind: 'duration',
           mods: { atkPct: num(bb.atk), defPct: num(bb.def), blockCnt: num(bb.block_cnt, 1), batPct: batFlat(def, bb.base_attack_time) },
           attack: { hits: 3 },
-          onStart({ battle, unit }) { battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id }); },
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's own buff effects play — bindings
+          // skchr_bpipe_3 bpipe_s_3 → bpipe_skill_03_buff, bpipe_s_3[eff] → bpipe_skill_03_buff_02 (ofx skill())
+          onStart({ battle, unit }) { battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
         }),
       }),
       install(battle, unit) {
@@ -31,7 +33,9 @@ export default withDefaults({
       skill: {
         kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
         attack: { atkScale: num(bb.atk_scale, 1.45), hits: 2 },
-        onStart({ battle, unit }) { battle.fx('charge', { x: unit.x, y: unit.y, id: unit.id }); },
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's own casts play — bindings skchr_bpipe_2 cast
+        // bpipe_skill_02_start / bpipe_skill_02_start_02_right|left (ofx skill()) and its ability's hits on the target
+        onStart({ battle, unit }) { battle.fx('charge', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
       },
       talents: [
         { install(battle, unit) { // 精密填弹: 25 % → ×1.3 and one extra target

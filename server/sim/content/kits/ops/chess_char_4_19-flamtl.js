@@ -60,7 +60,10 @@ export default withDefaults({
         onStart({ battle, unit, skill }) {
           const raw = skill.duration / Math.max(1, total);
           unit.mem.flame = { acc: 0, given: 0, step: stepOf('interval', raw, raw) };
-          battle.fx('flame', { x: unit.x, y: unit.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S3 effects stand for the generic flame: her
+          // skill buffs flamtl_s_3[switch_mode] → flamtl_skill_03_buff_01, flamtl_s_3[cost] → flamtl_skill_03_buff_02
+          // (bindings skchr_flamtl_3, played by ofx skill())
+          battle.fx('flame', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
         },
         onTick({ battle, unit, dt }) {
           const F = unit.mem.flame;

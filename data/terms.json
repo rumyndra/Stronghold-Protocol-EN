@@ -1,0 +1,1160 @@
+{
+ "version": 1,
+ "source": "gamedata_const.json termDescriptionDict (zh_CN: Kengxxiao/ArknightsGameData; en / ja / ko / zh-TW: ArknightsAssets/ArknightsGamedata)",
+ "terms": {
+  "ba.addash": {
+   "name": "移动",
+   "desc": "不退场，以当前血量在目标位置部署",
+   "i18n": {
+    "en": {
+     "name": "Move",
+     "desc": "Cannot leave the field; will deploy at the target location with the current HP"
+    },
+    "ja": {
+     "name": "移動",
+     "desc": "撤退せず、現在のHPのままで対象となるマスに再配置される"
+    },
+    "ko": {
+     "name": "이동",
+     "desc": "퇴각하지 않고 현재 HP 상태로 목표 위치에 배치"
+    },
+    "zh-TW": {
+     "name": "移動",
+     "desc": "不退場，以目前血量在目標位置部署"
+    }
+   }
+  },
+  "ba.addbullet": {
+   "name": "补弹",
+   "desc": "为其他人的弹药类技能补充弹药。单次弹药类技能的持续时间内，最多被补充该次技能所装有弹药数量上限的弹药",
+   "i18n": {
+    "en": {
+     "name": "Replenish",
+     "desc": "Replenishes ammo for other Operators' ammo-type skills; an ammo-type skill can only be replenished up to its max ammo capacity during a single activation of that skill"
+    },
+    "ja": {
+     "name": "補弾",
+     "desc": "他オペレーターの弾薬消費系スキルの弾薬を補充する。対象が一度の弾薬消費系スキル発動中に受けられる給弾数は、累計でそのスキルの弾薬上限と同数まで"
+    },
+    "ko": {
+     "name": "재장전",
+     "desc": "타인의 탄약류 스킬에 탄약 보충, 탄약류 스킬의 1회 지속 시간 동안 장전할 수 있는 최대 탄약 수량만큼 재장전"
+    },
+    "zh-TW": {
+     "name": "補彈",
+     "desc": "為其他人的彈藥類技能補充彈藥。單次彈藥類技能的持續時間內，最多被補充該次技能所裝有彈藥數量上限的彈藥"
+    }
+   }
+  },
+  "ba.airprotect": {
+   "name": "对空庇护",
+   "desc": "受到来自空中的物理和法术伤害降低相应比例（同名效果取最高）",
+   "i18n": {}
+  },
+  "ba.attract": {
+   "name": "诱导",
+   "desc": "无法被阻挡并向目标位置移动",
+   "i18n": {
+    "en": {
+     "name": "Lure",
+     "desc": "Cannot be blocked and moves towards the target's position"
+    },
+    "ja": {
+     "name": "誘導",
+     "desc": "ブロック不可となり、目標となる対象のいる方向へ移動"
+    },
+    "ko": {
+     "name": "유도",
+     "desc": "저지 불가, 목표의 위치로 이동"
+    },
+    "zh-TW": {
+     "name": "誘導",
+     "desc": "無法被阻擋並向目標位置移動"
+    }
+   }
+  },
+  "ba.barrier": {
+   "name": "屏障",
+   "desc": "可以吸收一定数值的伤害",
+   "i18n": {
+    "en": {
+     "name": "Barrier",
+     "desc": "Absorbs a certain amount of damage."
+    },
+    "ja": {
+     "name": "バリア",
+     "desc": "被ダメージを一定値まで無効化できる"
+    },
+    "ko": {
+     "name": "보호막",
+     "desc": "일정량의 대미지 흡수"
+    },
+    "zh-TW": {
+     "name": "屏障",
+     "desc": "可以吸收一定數值的傷害"
+    }
+   }
+  },
+  "ba.berserk": {
+   "name": "坚忍",
+   "desc": "根据已损失的生命值获得相应比例的属性加成，损失一定比例时达最大加成（同类属性取最高）",
+   "i18n": {
+    "en": {
+     "name": "Tenacity",
+     "desc": "Increases stats proportionally based on lost HP, reaching the maximum bonus once a certain percentage has been lost (only the strongest effect of this type applies)"
+    },
+    "ja": {
+     "name": "不屈",
+     "desc": "失ったHP量に応じて、異なる割合のステータス上昇効果を得る。HPが一定割合まで低下すると、最大値に達する（同類のステータス上昇効果は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "인내",
+     "desc": "감소한 HP에 비례해 강화 효과 획득, 일정 비율 감소 시 최대 효과 도달 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "堅忍",
+     "desc": "根據已損失的生命值獲得相應比例的屬性加成，損失一定比例時達最大加成（同類屬性取最高）"
+    }
+   }
+  },
+  "ba.binding": {
+   "name": "绑定",
+   "desc": "绑定对象不在场时技能强制结束，清空所有技力且无法回复技力",
+   "i18n": {
+    "en": {
+     "name": "Tied",
+     "desc": "When the corresponding Tied unit is no longer on the battlefield, this unit's skill immediately ends, SP is set to 0, and SP can no longer be gained"
+    },
+    "ja": {
+     "name": "連動",
+     "desc": "連動対象が場にいない状態ではスキルが強制終了し、SPが０になり増加しなくなる"
+    },
+    "ko": {
+     "name": "연동",
+     "desc": "연동된 상대가 전장에 없을 경우 스킬 강제 종료, 동시에 모든 SP 제거 및 SP 회복 불가"
+    },
+    "zh-TW": {
+     "name": "綁定",
+     "desc": "綁定對象不在場時技能強制結束，清空所有技力且無法回復技力"
+    }
+   }
+  },
+  "ba.buffres": {
+   "name": "抵抗",
+   "desc": "<$ba.stun>晕眩</>、<$ba.cold>寒冷</>、<$ba.frozen>冻结</>、<$ba.fear>恐惧</>、<$ba.attract>诱导</>等异常状态的持续时间减半；<$ba.palsy>麻痹</>等状态每5秒流失1层（同名效果不叠加）",
+   "i18n": {
+    "en": {
+     "name": "Status Resistance",
+     "desc": "<$ba.stun>Stun</>, <$ba.cold>Cold</>, and <$ba.frozen>Frozen</> durations halved; <$ba.palsy>Paralysis</> loses 1 stack every 5s (does not stack with the same effect)"
+    },
+    "ja": {
+     "name": "レジスト",
+     "desc": "<$ba.stun>スタン</>、<$ba.cold>寒冷</>、<$ba.frozen>凍結</>などの状態異常の継続時間が50%減少。<$ba.palsy>麻痺</>などの効果回数が5秒ごとに1回分減少（同名の状態は重複不可）"
+    },
+    "ko": {
+     "name": "저항",
+     "desc": "<$ba.stun>기절</>, <$ba.cold>냉기</>, <$ba.frozen>빙결</> 등 상태 이상의 지속 시간 50% 단축, <$ba.palsy>마비</> 등 효과가 5초마다 1중첩 감소 (동일 효과 중첩 불가)"
+    },
+    "zh-TW": {
+     "name": "抵抗",
+     "desc": "<$ba.stun>暈眩</>、<$ba.cold>寒冷</>、<$ba.frozen>凍結</>等異常狀態的持續時間減半，<$ba.palsy>麻痺</>等效果每5秒流失1層（同名效果不疊加）"
+    }
+   }
+  },
+  "ba.camou": {
+   "name": "迷彩",
+   "desc": "不阻挡时不成为敌方普通攻击的目标（无法躲避溅射类攻击）",
+   "i18n": {
+    "en": {
+     "name": "Camouflage",
+     "desc": "Prevents being targeted by normal enemy attacks if the unit is not blocking (but will still take Splash damage)"
+    },
+    "ja": {
+     "name": "迷彩",
+     "desc": "未ブロック時、通常攻撃の対象にならない（範囲攻撃のダメージは無効化できない）"
+    },
+    "ko": {
+     "name": "위장",
+     "desc": "저지하지 않을 시 적의 일반 공격 목표가 되지 않음 (스플래시 공격 회피 불가)"
+    },
+    "zh-TW": {
+     "name": "迷彩",
+     "desc": "不阻擋時不成為敵方普通攻擊的目標（無法躲避濺射類攻擊）"
+    }
+   }
+  },
+  "ba.charged": {
+   "name": "蓄力",
+   "desc": "技力达到上限可继续回复，回复至上限2倍时进入蓄力状态，此时开启技能会触发额外效果（任何时候开启均消耗全部技力）",
+   "i18n": {
+    "en": {
+     "name": "Charged",
+     "desc": "Can continue recovering SP after reaching the maximum. When SP reaches double the maximum, enters Charged state. Skills have additional effects when activated in Charged state (All SP will be consumed whenever the skill is activated)"
+    },
+    "ja": {
+     "name": "オーバーチャージ",
+     "desc": "SPが最大値の2倍まで増加し続け、上限に達するとオーバーチャージ状態となる。オーバーチャージ状態中でスキルを発動すると追加効果が付与される（状態を問わず、スキル発動時はSPが全て消費される）"
+    },
+    "ko": {
+     "name": "차지",
+     "desc": "최대 SP 달성 후에도 계속 회복 가능, SP가 최대치의 2배까지 회복 시 차지 상태에 진입하며, 스킬 시전 시 추가 효과 발동 (스킬 시전 시 모든 SP 소모)"
+    },
+    "zh-TW": {
+     "name": "蓄力",
+     "desc": "技力達到上限可繼續回復，回復至上限2倍時進入蓄力狀態，此時開啟技能會觸發額外效果（任何時候開啟均消耗全部技力）"
+    }
+   }
+  },
+  "ba.cold": {
+   "name": "寒冷",
+   "desc": "攻击速度下降30，如果在持续时间内再次受到寒冷效果则会变为<$ba.frozen>冻结</>",
+   "i18n": {
+    "en": {
+     "name": "Cold",
+     "desc": "Reduces ASPD by 30 and causes subsequent applications of the Cold status during the debuff duration to inflict <$ba.frozen>Frozen</>"
+    },
+    "ja": {
+     "name": "寒冷",
+     "desc": "攻撃速度-30、スキル発動中にもう一度寒冷状態を付与されると<$ba.frozen>凍結</>状態になる"
+    },
+    "ko": {
+     "name": "냉기",
+     "desc": "공격 속도 30 감소, 지속 시간 동안 냉기 효과를 추가로 받을 경우 <$ba.frozen>빙결</> 상태로 변경"
+    },
+    "zh-TW": {
+     "name": "寒冷",
+     "desc": "攻擊速度下降30，如果在持續時間內再次受到寒冷效果則會變為<$ba.frozen>凍結</>"
+    }
+   }
+  },
+  "ba.costlowerbound": {
+   "name": "部署费用下限",
+   "desc": "部署费用可降低至部署费用下限；部署费用小于0时部署费用自然回复速度-50%",
+   "i18n": {
+    "en": {
+     "name": "DP Lower Limit",
+     "desc": "DP can drop below the DP Lower Limit; when DP is below 0, natural DP regeneration rate -50%"
+    },
+    "ja": {
+     "name": "所持コスト下限",
+     "desc": "コストが0未満になる場合でも、所持コスト下限までコストを消費可能。コストが0未満の時、コストの自然回復速度-50%"
+    },
+    "ko": {
+     "name": "배치 코스트 하한",
+     "desc": "배치 코스트가 하한보다 낮게 감소 가능, 배치 코스트가 0보다 적을 경우 배치 코스트의 자연 회복 속도 -50%"
+    },
+    "zh-TW": {
+     "name": "部署費用下限",
+     "desc": "部署費用可降低至部署費用下限；部署費用小於0時部署費用自然回復速度-50%"
+    }
+   }
+  },
+  "ba.debuff": {
+   "name": "异常状态",
+   "desc": "包括<$ba.stun>晕眩</>、<$ba.cold>寒冷</>、<$ba.frozen>冻结</>等",
+   "i18n": {
+    "en": {
+     "name": "Negative Status",
+     "desc": "Includes <$ba.stun>Stun</>, <$ba.cold>Cold</>, <$ba.frozen>Freeze</>, etc."
+    },
+    "ja": {
+     "name": "状態異常",
+     "desc": "以下の状態異常種類を含む：<$ba.stun>スタン</>、<$ba.cold>寒冷</>、<$ba.frozen>凍結</>など"
+    },
+    "ko": {
+     "name": "상태 이상",
+     "desc": "<$ba.stun>기절</>, <$ba.cold>냉기</>, <$ba.frozen>빙결</> 포함"
+    },
+    "zh-TW": {
+     "name": "異常狀態",
+     "desc": "包括<$ba.stun>暈眩</>、<$ba.cold>寒冷</>、<$ba.frozen>凍結</>等"
+    }
+   }
+  },
+  "ba.dmgresistance": {
+   "name": "伤害减免",
+   "desc": "受到的伤害降低一定数值（同名效果取最高）",
+   "i18n": {
+    "en": {
+     "name": "Damage Reduction",
+     "desc": "Reduces incoming damage by a fixed amount (only the strongest effect of this type applies)"
+    },
+    "ja": {
+     "name": "被ダメージ軽減",
+     "desc": "被ダメージが効果値分減少（同名の状態は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "대미지 감소",
+     "desc": "받는 대미지가 일정량 감소 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "傷害減免",
+     "desc": "受到的傷害降低一定數值（同名效果取最高）"
+    }
+   }
+  },
+  "ba.dt.apoptosis": {
+   "name": "凋亡损伤",
+   "desc": "凋亡损伤累计至1000时，15秒内无法开启技能，每秒损失1点技力并受到100点法术伤害",
+   "i18n": {
+    "en": {
+     "name": "Necrosis",
+     "desc": "After Necrosis reaches 1000, the affected unit cannot use skills for 15 seconds and every second loses 1 SP and takes 100 Arts damage"
+    },
+    "ja": {
+     "name": "壊死損傷",
+     "desc": "壊死損傷の蓄積値が1000になると、15秒間スキルが発動できなくなり、1秒ごとにSPを1失い、100の術ダメージを受ける"
+    },
+    "ko": {
+     "name": "쇠약 손상",
+     "desc": "쇠약 손상이 1000까지 누적될 경우 15초 동안 스킬 발동 불가, 초당 SP -1 및 100 마법 대미지를 입힘"
+    },
+    "zh-TW": {
+     "name": "凋亡損傷",
+     "desc": "凋亡損傷累計至1000時，15秒內無法開啟技能，每秒損失1點技力並受到100點法術傷害"
+    }
+   }
+  },
+  "ba.dt.apoptosis2": {
+   "name": "凋亡损伤·我方",
+   "desc": "累计满时爆发（普通、精英敌人1000点、领袖2000点累计值），使敌人附加50%<$ba.weaken>虚弱</>但期间逐渐恢复，每秒受到800点元素伤害。15秒冷却",
+   "i18n": {
+    "en": {
+     "name": "Necrosis - Ally",
+     "desc": "Explodes when at max (1000 for Normal and Elite, 2000 for Leaders), inflicting 50%<$ba.weaken>Enfeeble</> that gradually recovers, and dealing 800 Elemental Damage per second. 15s cooldown."
+    },
+    "ja": {
+     "name": "壊死損傷・味方",
+     "desc": "損傷が一定値（通常の敵及び【エリート】は1000、敵【ボス】は2000）蓄積すると爆発し、対象が50%の<$ba.weaken>虚弱</>状態（効果値は時間経過で徐々に低下）になり、1秒ごとに800の元素ダメージを受ける。効果発動後、15秒後再発動可能になる"
+    },
+    "ko": {
+     "name": "쇠약 손상 (아군)",
+     "desc": "최대치 도달 시 폭발(일반, 정예의 경우 1000, 리더의 경우 2000), 적에게 50%의 <$ba.weaken>약화</> 효과를 부여하지만 점차 회복하며, 초당 800 원소 대미지를 입힘, 쿨타임 15초"
+    },
+    "zh-TW": {
+     "name": "凋亡損傷·我方",
+     "desc": "累計滿時爆發（普通、精英敵人1000點、領袖2000點累計值），使敵人附加50%<$ba.weaken>虛弱</>但期間逐漸恢復，每秒受到800點元素傷害。15秒冷卻"
+    }
+   }
+  },
+  "ba.dt.burning": {
+   "name": "灼燃损伤",
+   "desc": "灼燃损伤累计至1000时，10秒内降低20法术抗性并受到1200点法术伤害",
+   "i18n": {
+    "en": {
+     "name": "Burn",
+     "desc": "After Burn reaches 1000, the affected unit has its RES reduced by 20 for 10 seconds and takes 1200 Arts damage"
+    },
+    "ja": {
+     "name": "灼熱損傷",
+     "desc": "灼熱損傷の蓄積値が1000になると、1200の術ダメージを受けて10秒間術耐性-20"
+    },
+    "ko": {
+     "name": "소각 손상",
+     "desc": "소각 손상이 1000까지 누적될 경우 1200 마법 대미지를 받고, 10초간 마법 저항력 20 감소"
+    },
+    "zh-TW": {
+     "name": "灼燃損傷",
+     "desc": "灼燃損傷累計至1000時，10秒內降低20法術抗性並受到1200點法術傷害"
+    }
+   }
+  },
+  "ba.dt.burning2": {
+   "name": "灼燃损伤·我方",
+   "desc": "累计满时爆发（普通、精英敌人1000点、领袖2000点累计值），敌人立即受到7000点元素伤害且期间法术抗性-20。10秒冷却",
+   "i18n": {
+    "en": {
+     "name": "Burn - Ally",
+     "desc": "Explodes when at max (1000 for Normal and Elite, 2000 for Leaders), dealing 7000 Elemental Damage and temporarily inflicting -20 RES. 10s cooldown."
+    },
+    "ja": {
+     "name": "灼熱損傷・味方",
+     "desc": "損傷が一定値（通常の敵及び【エリート】は1000、敵【ボス】は2000）蓄積すると爆発し、対象は即時に7000の元素ダメージを受け、かつ爆発効果期間中は術耐性-20。効果発動後、10秒後再発動可能になる"
+    },
+    "ko": {
+     "name": "소각 손상 (아군)",
+     "desc": "최대치 도달 시 폭발(일반, 정예의 경우 1000, 리더의 경우 2000), 적에게 7000 원소 대미지를 입히며 상대의 마법 저항 -20, 쿨타임 10초"
+    },
+    "zh-TW": {
+     "name": "灼燃損傷·我方",
+     "desc": "累計滿時爆發（普通、精英敵人1000點、領袖2000點累計值），敵人立即受到7000點元素傷害且期間法術抗性-20。10秒冷卻"
+    }
+   }
+  },
+  "ba.dt.element": {
+   "name": "元素损伤",
+   "desc": "包括<$ba.dt.neural>神经损伤</>、<$ba.dt.erosion>侵蚀损伤</>、<$ba.dt.burning>灼燃损伤</>、<$ba.dt.apoptosis>凋亡损伤</>、<$ba.dt.rampage>狂躁损伤</>",
+   "i18n": {
+    "en": {
+     "name": "Elemental Injury",
+     "desc": "Includes <$ba.dt.neural>Nervous Impairment</>, <$ba.dt.erosion>Corrosion</>, <$ba.dt.burning>Burn</>, and <$ba.dt.apoptosis>Necrosis</>"
+    },
+    "ja": {
+     "name": "元素損傷",
+     "desc": "以下のダメージ種類を含む：<$ba.dt.neural>神経損傷</>、<$ba.dt.erosion>侵蝕損傷</>、<$ba.dt.burning>灼熱損傷</>、<$ba.dt.apoptosis>壊死損傷</>"
+    },
+    "ko": {
+     "name": "원소 손상",
+     "desc": "<$ba.dt.neural>신경 손상</>, <$ba.dt.erosion>침식 손상</>, <$ba.dt.burning>소각 손상</>, <$ba.dt.apoptosis>쇠약 손상</> 포함"
+    },
+    "zh-TW": {
+     "name": "元素損傷",
+     "desc": "包括<$ba.dt.neural>神經損傷</>、<$ba.dt.erosion>侵蝕損傷</>、<$ba.dt.burning>灼燃損傷</>、<$ba.dt.apoptosis>凋亡損傷</>"
+    }
+   }
+  },
+  "ba.dt.erosion": {
+   "name": "侵蚀损伤",
+   "desc": "侵蚀损伤累计至1000时，永久降低100点防御力并受到800点物理伤害",
+   "i18n": {
+    "en": {
+     "name": "Corrosion",
+     "desc": "After Corrosion reaches 1000, the affected unit has its DEF permanently reduced by 100 and takes 800 Physical damage"
+    },
+    "ja": {
+     "name": "侵蝕損傷",
+     "desc": "侵蝕損傷の蓄積値が1000になると、800の物理ダメージを受けて、退場まで防御力-100"
+    },
+    "ko": {
+     "name": "침식 손상",
+     "desc": "침식 손상이 1000까지 누적될 경우 800 물리 대미지를 받고, 방어력 100 영구 감소"
+    },
+    "zh-TW": {
+     "name": "侵蝕損傷",
+     "desc": "侵蝕損傷累計至1000時，永久降低100點防禦力並受到800點物理傷害"
+    }
+   }
+  },
+  "ba.dt.erosion2": {
+   "name": "侵蚀损伤·我方",
+   "desc": "累计满时爆发（普通、精英敌人1000点、领袖2000点累计值），敌人立即受到5000点元素伤害且永久降低120点防御力（可叠加）。8秒冷却",
+   "i18n": {
+    "en": {
+     "name": "Corrosion - Ally",
+     "desc": "Explodes when at max (1000 for Normal and Elite, 2000 for Leaders), dealing 5000 Elemental Damage and permanently reducing DEF by 120 (stacks). 8s cooldown."
+    },
+    "ja": {
+     "name": "侵蝕損傷・味方",
+     "desc": "損傷が一定値（通常の敵及び【エリート】は1000、敵【ボス】は2000）蓄積すると爆発し、対象は即時に5000の元素ダメージを受け、かつ防御力が永続的に120減少する（重複可能）。効果発動後、8秒後再発動可能になる"
+    },
+    "ko": {
+     "name": "침식 손상 (아군)",
+     "desc": "최대치 도달 시 폭발(일반, 정예 경우 1000, 리더 경우 2000), 적에게 5000 원소 대미지를 입히며 상대의 방어력 120 영구 감소(중첩 가능), 쿨타임 8초"
+    },
+    "zh-TW": {
+     "name": "侵蝕損傷·我方",
+     "desc": "累計滿時爆發（普通、精英敵人1000點，領袖2000點累計值），敵人立即受到5000點元素傷害且永久降低120點防禦力（可疊加）。8秒冷卻"
+    }
+   }
+  },
+  "ba.dt.neural": {
+   "name": "神经损伤",
+   "desc": "神经损伤累计至1000时，受到1000点真实伤害并<$ba.stun>晕眩</>10秒",
+   "i18n": {
+    "en": {
+     "name": "Nervous Impairment",
+     "desc": "After Nervous Impairment reaches 1000, the affected unit takes 1000 True damage and is <$ba.stun>Stunned</> for 10s"
+    },
+    "ja": {
+     "name": "神経損傷",
+     "desc": "神経損傷の蓄積値が1000になると、1000の確定ダメージを受けて10秒間<$ba.stun>スタン</>状態になる"
+    },
+    "ko": {
+     "name": "신경 손상",
+     "desc": "신경 손상이 1000까지 누적될 경우 1000 트루 대미지를 받고, 10초 동안 <$ba.stun>기절</>"
+    },
+    "zh-TW": {
+     "name": "神經損傷",
+     "desc": "神經損傷累計至1000時，受到1000點真實傷害並<$ba.stun>暈眩</>10秒"
+    }
+   }
+  },
+  "ba.dt.neural2": {
+   "name": "神经损伤·我方",
+   "desc": "累计满时爆发（普通、精英敌人1000点、领袖2000点累计值），敌人立即受到6000点元素伤害且获得3层<$ba.palsy>麻痹</>。10秒冷却",
+   "i18n": {
+    "en": {
+     "name": "Nervous Impairment - Ally",
+     "desc": "Explodes when at max (1000 for Normal and Elite, 2000 for Leaders), dealing 6000 Elemental Damage and inflicting 3 stacks of <$ba.palsy>Paralysis</>. 10s cooldown."
+    },
+    "ja": {
+     "name": "神経損傷・味方",
+     "desc": "損傷が一定値（通常の敵及び【エリート】は1000、敵【ボス】は2000）蓄積すると爆発し、対象は即時に6000の元素ダメージを受け、かつ<$ba.palsy>麻痺</>効果が3回分付与される。効果発動後、10秒後再発動可能になる"
+    },
+    "ko": {
+     "name": "신경 손상·아군",
+     "desc": "최대치 도달 시 폭발(일반, 정예의 경우 1000, 리더의 경우 2000), 적에게 6000 원소 대미지를 입히며 <$ba.palsy>마비</> 효과 3회 중첩, 쿨타임 10초"
+    },
+    "zh-TW": {
+     "name": "神經損傷·我方",
+     "desc": "累計滿時爆發（普通、精英敵人1000點、領袖2000點累計值），敵人立即受到6000點元素傷害且獲得3層<$ba.palsy>麻痺</>。10秒冷卻"
+    }
+   }
+  },
+  "ba.dying": {
+   "name": "重伤",
+   "desc": "移速下降且无法被阻挡，10秒后自然死亡，被击杀后使击杀者回复数点技力",
+   "i18n": {
+    "en": {
+     "name": "Critically Wounded",
+     "desc": "Movement Speed reduced, cannot be blocked, dies after 10s, restores SP to the attacker when defeated."
+    },
+    "ja": {
+     "name": "重傷",
+     "desc": "移動速度が低下、ブロックされなくなり、10秒後そのまま消滅する。倒すと攻撃者に一定のSPを回復させる"
+    },
+    "ko": {
+     "name": "중상",
+     "desc": "이동 속도 감소 및 저지 불가, 10초 후 자연 사망, 처치 시 SP 회복"
+    },
+    "zh-TW": {
+     "name": "重傷",
+     "desc": "移速下降且無法被阻擋，10秒後自然死亡，被擊殺後使擊殺者回復數點技力"
+    }
+   }
+  },
+  "ba.elementfragile": {
+   "name": "元素脆弱",
+   "desc": "受到的元素伤害提升相应比例（同名效果取最高）",
+   "i18n": {
+    "en": {
+     "name": "Elemental Fragility",
+     "desc": "Amplifies all Elemental Damage taken by the corresponding amount (only the strongest effect of this type applies)"
+    },
+    "ja": {
+     "name": "対元素脆弱",
+     "desc": "元素の被ダメージが効果値分上昇（同名の状態は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "원소 취약",
+     "desc": "받는 원소 대미지가 해당 비율만큼 증가 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "元素脆弱",
+     "desc": "受到的元素傷害提升相應比例（同名效果取最高）"
+    }
+   }
+  },
+  "ba.epbarrier": {
+   "name": "损伤屏障",
+   "desc": "可以吸收一定数值的<$ba.dt.element>元素损伤</>",
+   "i18n": {
+    "en": {
+     "name": "Protective Barrier",
+     "desc": "Absorbs a certain amount of <$ba.dt.element>Elemental Injury</>."
+    },
+    "ja": {
+     "name": "損傷バリア",
+     "desc": "自身が受ける<$ba.dt.element>元素損傷</>を一定値まで無効化可能"
+    },
+    "ko": {
+     "name": "손상 보호막",
+     "desc": "일정량의 <$ba.dt.element>원소 손상</> 흡수"
+    },
+    "zh-TW": {
+     "name": "損傷屏障",
+     "desc": "可以吸收一定數值的<$ba.dt.element>元素損傷</>"
+    }
+   }
+  },
+  "ba.fear": {
+   "name": "恐惧",
+   "desc": "无法被阻挡并四散逃跑",
+   "i18n": {
+    "en": {
+     "name": "Fear",
+     "desc": "Cannot be blocked and runs off uncontrollably"
+    },
+    "ja": {
+     "name": "恐怖",
+     "desc": "ブロック不可となり、付与者のいる方向と逆方向へ逃げる"
+    },
+    "ko": {
+     "name": "공포",
+     "desc": "저지 불가, 사방으로 도망"
+    },
+    "zh-TW": {
+     "name": "恐懼",
+     "desc": "無法被阻擋並四散逃跑"
+    }
+   }
+  },
+  "ba.float": {
+   "name": "近地悬浮",
+   "desc": "无法被阻挡或近战攻击",
+   "i18n": {
+    "en": {
+     "name": "Low-Altitude Hovering",
+     "desc": "Cannot be blocked or attacked by melee attacks"
+    },
+    "ja": {
+     "name": "低空浮揚",
+     "desc": "ブロック不可、近距離攻撃の対象にされない"
+    },
+    "ko": {
+     "name": "공중 부양",
+     "desc": "저지 불가, 근거리 공격 불가"
+    },
+    "zh-TW": {
+     "name": "近地懸浮",
+     "desc": "無法被阻擋或近戰攻擊"
+    }
+   }
+  },
+  "ba.fragile": {
+   "name": "脆弱",
+   "desc": "受到的物理、法术、真实伤害提升相应比例（同名效果取最高）",
+   "i18n": {
+    "en": {
+     "name": "Fragile",
+     "desc": "Amplifies all Physical, Arts, and True damage taken by the corresponding amount (only the strongest effect of this type applies)"
+    },
+    "ja": {
+     "name": "脆弱",
+     "desc": "物理・術・確定の被ダメージが効果値分上昇する（同名の状態は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "취약",
+     "desc": "받는 물리, 마법, 트루 대미지가 해당 비율만큼 증가 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "脆弱",
+     "desc": "受到的物理、法術、真實傷害提升相應比例（同名效果取最高）"
+    }
+   }
+  },
+  "ba.frozen": {
+   "name": "冻结",
+   "desc": "无法移动、攻击及使用技能（通过<$ba.cold>寒冷</>触发）；敌方被冻结时，法术抗性-15",
+   "i18n": {
+    "en": {
+     "name": "Frozen",
+     "desc": "Unable to move, attack, or use skills (inflicted through the <$ba.cold>Cold</> status); When enemies are frozen, RES -15"
+    },
+    "ja": {
+     "name": "凍結",
+     "desc": "移動、攻撃およびスキル発動不可（<$ba.cold>寒冷</>状態から派生）。凍結状態の敵の術耐性-15"
+    },
+    "ko": {
+     "name": "빙결",
+     "desc": "이동, 공격 및 스킬 사용 불가(<$ba.cold>냉기</>를 통해 발동), 적이 빙결될 때 마법 저항 -15"
+    },
+    "zh-TW": {
+     "name": "凍結",
+     "desc": "無法移動、攻擊及使用技能（透過<$ba.cold>寒冷</>觸發）；敵方被凍結時，法術抗性-15"
+    }
+   }
+  },
+  "ba.groundbind": {
+   "name": "缚地",
+   "desc": "目标变为地面单位，无法移动；使部分近地悬浮敌人掉落；对重量大于3的单位持续时间减半",
+   "i18n": {}
+  },
+  "ba.inspire": {
+   "name": "鼓舞",
+   "desc": "获得额外附加的基础属性加成（同类属性取最高）",
+   "i18n": {
+    "en": {
+     "name": "Inspiration",
+     "desc": "Increases base stats (only the strongest effect of this type applies for each stat)"
+    },
+    "ja": {
+     "name": "鼓舞",
+     "desc": "対応するステータス値が上昇（同類のステータス上昇効果は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "격려",
+     "desc": "기본 스탯 버프 추가 획득 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "鼓舞",
+     "desc": "獲得額外附加的基礎屬性加成（同類屬性取最高）"
+    }
+   }
+  },
+  "ba.invisible": {
+   "name": "隐匿",
+   "desc": "不阻挡时不成为敌方攻击的目标",
+   "i18n": {
+    "en": {
+     "name": "Invisible",
+     "desc": "Prevents being targeted by enemy attacks if the unit is not blocking"
+    },
+    "ja": {
+     "name": "ステルス",
+     "desc": "未ブロック時、攻撃の対象にならない"
+    },
+    "ko": {
+     "name": "은신",
+     "desc": "저지하지 않을 시 적의 공격 목표가 되지 않음"
+    },
+    "zh-TW": {
+     "name": "隱匿",
+     "desc": "不阻擋時不成為敵方攻擊的目標"
+    }
+   }
+  },
+  "ba.levitate": {
+   "name": "浮空",
+   "desc": "变为空中单位，无法移动、攻击及使用技能；对重量大于3的单位持续时间减半",
+   "i18n": {
+    "en": {
+     "name": "Levitate",
+     "desc": "Target becomes aerial and cannot move, attack, or use skills. Duration halved if Weight is greater than 3."
+    },
+    "ja": {
+     "name": "浮遊",
+     "desc": "飛行ユニットとなり、移動、攻撃、スキル発動不能となる。重量ランクが4以上のユニットに対しては効果時間が50%減少"
+    },
+    "ko": {
+     "name": "공중 부양",
+     "desc": "공중 유닛으로 간주되며, 공격 및 이동 불가, 스킬 사용 불가, 무게 등급이 3보다 클 경우 지속 시간 50% 단축"
+    },
+    "zh-TW": {
+     "name": "浮空",
+     "desc": "變為空中單位，無法移動、攻擊及使用技能；對重量大於3的單位持續時間減半"
+    }
+   }
+  },
+  "ba.liftoff": {
+   "name": "起飞",
+   "desc": "不阻挡地面敌人且不会被地面敌人攻击，可以阻挡飞行敌人",
+   "i18n": {
+    "en": {
+     "name": "Take Off",
+     "desc": "Cannot block ground enemies and will not be attacked by them; can block flying enemies"
+    },
+    "ja": {
+     "name": "離陸",
+     "desc": "地面上にいる敵の攻撃対象にならない、空中にいる敵のみをブロックできる"
+    },
+    "ko": {
+     "name": "이륙",
+     "desc": "지상의 적 저지 불가, 지상 적의 공격을 받지 않음, 비행 상태의 적 저지 가능"
+    },
+    "zh-TW": {
+     "name": "起飛",
+     "desc": "不阻擋地面敵人且不會被地面敵人攻擊，可以阻擋飛行敵人"
+    }
+   }
+  },
+  "ba.magicfragile": {
+   "name": "法术脆弱",
+   "desc": "受到的法术伤害提升相应比例（同名效果取最高）",
+   "i18n": {
+    "en": {
+     "name": "Arts Fragility",
+     "desc": "Amplifies all Arts damage taken by the corresponding amount (only the strongest effect of this type applies)"
+    },
+    "ja": {
+     "name": "対術脆弱",
+     "desc": "術の被ダメージが効果値分上昇（同名の状態は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "마법 취약",
+     "desc": "받는 마법 대미지가 해당 비율만큼 증가 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "法術脆弱",
+     "desc": "受到的法術傷害提升相應比例（同名效果取最高）"
+    }
+   }
+  },
+  "ba.overdrive": {
+   "name": "过载",
+   "desc": "技能持续拥有两段计量槽，技能进行到一半时触发额外效果",
+   "i18n": {
+    "en": {
+     "name": "Overload",
+     "desc": "Skill duration has two gauges. Extra effect is triggered when skill duration is halfway complete."
+    },
+    "ja": {
+     "name": "オーバードライブ",
+     "desc": "スキル発動中は二段階のスキルゲージが存在し、スキルが後半にさしかかると追加効果を発動する"
+    },
+    "ko": {
+     "name": "과부하",
+     "desc": "스킬 게이지가 2개의 단계로 구분되며, 스킬이 절반 진행 시 추가 효과 발동"
+    },
+    "zh-TW": {
+     "name": "超載",
+     "desc": "技能持續擁有兩段計量槽，技能進行到一半時觸發額外效果"
+    }
+   }
+  },
+  "ba.palsy": {
+   "name": "麻痹",
+   "desc": "每层麻痹可以使敌人在普通攻击时打断本次攻击，上限3层；麻痹未被消耗时持续时间无限，拥有抵抗的单位每5秒流失1层",
+   "i18n": {
+    "en": {
+     "name": "Paralysis",
+     "desc": "Each stack of Paralysis can interrupt an enemy when it attempts to perform a normal attack, max 3 stacks; Paralysis has unlimited duration when not consumed, but units with status resistance lose 1 stack every 5s"
+    },
+    "ja": {
+     "name": "麻痺",
+     "desc": "通常攻撃時に1回分消費され、その攻撃をキャンセルする。最大3回分まで重複可能で、消費されない限り消えない。レジストを持つユニットは5秒ごとに1回分減少"
+    },
+    "ko": {
+     "name": "마비",
+     "desc": "중첩된 마비 효과 1회당 적의 일반 공격을 1회 중단시킴, 최대 3회 중첩. 마비 효과는 소모되지 않는 한 무한 지속, 저항 보유 시 5초마다 1중첩 감소"
+    },
+    "zh-TW": {
+     "name": "麻痺",
+     "desc": "每層麻痺可以使敵人在普通攻擊時打斷本次攻擊，上限3層；麻痺未被消耗時持續時間無限，擁有抵抗的單位每5秒流失1層"
+    }
+   }
+  },
+  "ba.permanentatk": {
+   "name": "持续攻击",
+   "desc": "无论攻击范围内是否有攻击目标，都会持续进行攻击",
+   "i18n": {
+    "en": {
+     "name": "Continuously Attack",
+     "desc": "Continuously attacks, regardless of whether there is a target within Attack Range"
+    },
+    "ja": {
+     "name": "常時攻撃",
+     "desc": "攻撃範囲内に攻撃可能な対象がいるかどうかに関わらず、持続的に攻撃し続ける"
+    },
+    "ko": {
+     "name": "지속 공격",
+     "desc": "공격 범위에 목표 존재 여부와 관계없이 계속해서 공격 진행"
+    },
+    "zh-TW": {
+     "name": "持續攻擊",
+     "desc": "無論攻擊範圍內是否有攻擊目標，都會持續進行攻擊"
+    }
+   }
+  },
+  "ba.physicfragile": {
+   "name": "物理脆弱",
+   "desc": "受到的物理伤害提升相应比例（同名效果取最高）",
+   "i18n": {
+    "en": {
+     "name": "Physical Fragility",
+     "desc": "Amplifies all Physical damage taken by the corresponding amount (only the strongest effect of this type applies)"
+    },
+    "ja": {
+     "name": "対物理脆弱",
+     "desc": "物理の被ダメージが効果値分上昇（同名の状態は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "물리 취약",
+     "desc": "받는 물리 대미지가 해당 비율만큼 증가 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "物理脆弱",
+     "desc": "受到的物理傷害提升相應比例（同名效果取最高）"
+    }
+   }
+  },
+  "ba.protect": {
+   "name": "庇护",
+   "desc": "受到的物理和法术伤害降低相应比例（同名效果取最高）",
+   "i18n": {
+    "en": {
+     "name": "Sanctuary",
+     "desc": "Reduces incoming Physical and Arts damage by the corresponding amount (only the strongest effect of this type applies)"
+    },
+    "ja": {
+     "name": "加護",
+     "desc": "物理、術の被ダメージが効果値分減少（同名の状態は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "가호",
+     "desc": "받는 물리, 마법 대미지가 해당 비율만큼 감소 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "庇護",
+     "desc": "受到的物理和法術傷害降低相應比例（同名效果取最高）"
+    }
+   }
+  },
+  "ba.refraction": {
+   "name": "折射",
+   "desc": "生效时，法术抗性+70",
+   "i18n": {
+    "en": {
+     "name": "Refraction",
+     "desc": "When in effect, RES +70"
+    },
+    "ja": {
+     "name": "屈折",
+     "desc": "効果中、術耐性+70"
+    },
+    "ko": {
+     "name": "굴절",
+     "desc": "적용 시 마법 저항력 +70"
+    },
+    "zh-TW": {
+     "name": "折射",
+     "desc": "生效時，法術抗性+70"
+    }
+   }
+  },
+  "ba.root": {
+   "name": "束缚",
+   "desc": "无法移动",
+   "i18n": {
+    "en": {
+     "name": "Bind",
+     "desc": "Unable to move"
+    },
+    "ja": {
+     "name": "バインド",
+     "desc": "移動不可"
+    },
+    "ko": {
+     "name": "속박",
+     "desc": "이동 불가"
+    },
+    "zh-TW": {
+     "name": "束縛",
+     "desc": "無法移動"
+    }
+   }
+  },
+  "ba.shield": {
+   "name": "护盾",
+   "desc": "每层护盾可以抵挡一次伤害",
+   "i18n": {
+    "en": {
+     "name": "Shield",
+     "desc": "Blocks 1 instance of damage per layer of Shield"
+    },
+    "ja": {
+     "name": "シールド",
+     "desc": "ダメージを受けるとき、シールドを1枚消費することによって被ダメージを1回無効化できる"
+    },
+    "ko": {
+     "name": "실드",
+     "desc": "실드 1회당 대미지 1회 무효화"
+    },
+    "zh-TW": {
+     "name": "護盾",
+     "desc": "每層護盾可以抵擋一次傷害"
+    }
+   }
+  },
+  "ba.sleep": {
+   "name": "沉睡",
+   "desc": "无敌且无法行动",
+   "i18n": {
+    "en": {
+     "name": "Sleep",
+     "desc": "Invulnerable and unable to take any actions"
+    },
+    "ja": {
+     "name": "睡眠",
+     "desc": "無敵、行動不能"
+    },
+    "ko": {
+     "name": "수면",
+     "desc": "무적, 단 행동 불가"
+    },
+    "zh-TW": {
+     "name": "沉睡",
+     "desc": "無敵且無法行動"
+    }
+   }
+  },
+  "ba.slowdown": {
+   "name": "迟钝",
+   "desc": "移动速度、攻击速度、部分技能施放速度和冷却速度、部分异常状态的恢复速度降低相应比例（同名效果取最高）",
+   "i18n": {
+    "en": {
+     "name": "Sluggish",
+     "desc": "Movement Speed, ASPD, activation and cooldown speed of certain skills, and recovery speed from certain negative statuses are reduced by the corresponding amount (only the strongest effect of this type applies)"
+    },
+    "ja": {
+     "name": "鈍化",
+     "desc": "移動速度、攻撃速度、一部スキルの発動速度と再発動までの時間、一部状態異常の回復速度が効果値分低下（同名の状態は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "둔화",
+     "desc": "이동 속도, 공격 속도, 일부 스킬의 시전 속도 및 쿨타임, 일부 상태 이상의 회복 속도가 해당 비율만큼 감소 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "遲鈍",
+     "desc": "移動速度、攻擊速度、部分技能施放速度和冷卻速度、部分異常狀態的恢復速度降低相應比例（同名效果取最高）"
+    }
+   }
+  },
+  "ba.sluggish": {
+   "name": "停顿",
+   "desc": "移动速度降低80%",
+   "i18n": {
+    "en": {
+     "name": "Slow",
+     "desc": "-80% Movement Speed"
+    },
+    "ja": {
+     "name": "足止め",
+     "desc": "移動速度-80％"
+    },
+    "ko": {
+     "name": "정지",
+     "desc": "이동 속도 80% 감소"
+    },
+    "zh-TW": {
+     "name": "停頓",
+     "desc": "移動速度降低80%"
+    }
+   }
+  },
+  "ba.steal": {
+   "name": "偷取",
+   "desc": "减少目标的基础属性作为自身加成，目标减少和自身加成的属性不超过指定上限（同类属性取最高）",
+   "i18n": {
+    "en": {
+     "name": "Steal",
+     "desc": "Reduces the target's base stats while increasing own. The reduction and increase in stats cannot exceed the specified upper limit (only the strongest effect of this type applies)"
+    },
+    "ja": {
+     "name": "奪取",
+     "desc": "対象のステータスを低下させ、自身のステータスを上昇させる。対象のステータス低下、および自身のステータス上昇には上限がある（同類のステータス上昇効果は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "탈취",
+     "desc": "목표의 기본 스탯을 감소시키고 자신에게 추가, 일정량 감소 시 최대 효과 도달 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "偷取",
+     "desc": "減少目標的基礎屬性作為自身加成，目標減少和自身加成的屬性不超過指定上限（同類屬性取最高）"
+    }
+   }
+  },
+  "ba.strong": {
+   "name": "精力充沛",
+   "desc": "生命值高于一定比例时获得一定属性加成（同类属性取最高）",
+   "i18n": {
+    "en": {
+     "name": "Vigor",
+     "desc": "Increases stats when HP is above a certain percentage (only the strongest effect of this type applies)"
+    },
+    "ja": {
+     "name": "勇猛",
+     "desc": "HPが最大値の一定割合以上である時、ステータスが効果値分増加（同名の状態は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "기운 충만",
+     "desc": "HP가 일정 비율보다 높을 시 버프 효과 획득 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "精力充沛",
+     "desc": "生命值高於一定比例時獲得一定屬性加成（同類屬性取最高）"
+    }
+   }
+  },
+  "ba.stun": {
+   "name": "晕眩",
+   "desc": "无法移动、阻挡、攻击及使用技能",
+   "i18n": {
+    "en": {
+     "name": "Stun",
+     "desc": "Unable to move, block, attack, or use skills"
+    },
+    "ja": {
+     "name": "スタン",
+     "desc": "移動、ブロック、攻撃およびスキル発動不可"
+    },
+    "ko": {
+     "name": "기절",
+     "desc": "이동, 저지, 공격 및 스킬 사용 불가"
+    },
+    "zh-TW": {
+     "name": "暈眩",
+     "desc": "無法移動、阻擋、攻擊及使用技能"
+    }
+   }
+  },
+  "ba.tremble": {
+   "name": "战栗",
+   "desc": "被阻挡后无法进行普通攻击",
+   "i18n": {
+    "en": {
+     "name": "Frighten",
+     "desc": "Cannot perform normal attacks when blocked"
+    },
+    "ja": {
+     "name": "戦慄",
+     "desc": "ブロックされると通常攻撃が行えなくなる"
+    },
+    "ko": {
+     "name": "전율",
+     "desc": "저지될 경우 일반 공격 불가"
+    },
+    "zh-TW": {
+     "name": "戰慄",
+     "desc": "被阻擋後無法進行普通攻擊"
+    }
+   }
+  },
+  "ba.weaken": {
+   "name": "虚弱",
+   "desc": "使目标攻击力降低相应比例（同名效果取最高）",
+   "i18n": {
+    "en": {
+     "name": "Enfeeble",
+     "desc": "Reduces the target's ATK by the corresponding amount (only the strongest effect with this name applies)"
+    },
+    "ja": {
+     "name": "虚弱",
+     "desc": "対象の攻撃力が効果値分低下（同名の状態は効果値が高いほうのみ適用）"
+    },
+    "ko": {
+     "name": "약화",
+     "desc": "목표의 공격력이 일정 비율 감소 (동종 효과 중 최대 수치만 적용)"
+    },
+    "zh-TW": {
+     "name": "虛弱",
+     "desc": "使目標攻擊力降低相應比例（同名效果取最高）"
+    }
+   }
+  },
+  "ba.weaknessatk": {
+   "name": "弱点伤害",
+   "desc": "造成物理或法术伤害时，根据目标防御力和法术抗性变更伤害类型",
+   "i18n": {
+    "en": {
+     "name": "Weakness damage",
+     "desc": "When dealing Physical or Arts damage, changes damage type depending on the target's DEF and RES"
+    },
+    "ja": {
+     "name": "弱点ダメージ",
+     "desc": "物理または術ダメージを与える際、敵の防御力と術耐性の値に応じてダメージのタイプが変化する"
+    },
+    "ko": {
+     "name": "약점 대미지",
+     "desc": "물리 또는 마법 대미지를 입힐 경우, 목표의 방어력과 마법 저항에 따라 대미지 유형이 변경"
+    },
+    "zh-TW": {
+     "name": "弱點傷害",
+     "desc": "造成物理或法術傷害時，根據目標防禦力和法術抗性變更傷害類型"
+    }
+   }
+  },
+  "ba.weightless": {
+   "name": "失重",
+   "desc": "重量下降一个等级（同名效果不可叠加）",
+   "i18n": {
+    "en": {
+     "name": "Weightless",
+     "desc": "Weight reduced by 1 level (effects of the same name do not stack)"
+    },
+    "ja": {
+     "name": "反重力",
+     "desc": "重量が1ランクダウン（重複不可）"
+    },
+    "ko": {
+     "name": "무중력",
+     "desc": "무게 등급 1랭크 하락 (동종 효과 중첩 불가)"
+    },
+    "zh-TW": {
+     "name": "失重",
+     "desc": "重量下降一個等級（同名效果不可疊加）"
+    }
+   }
+  }
+ }
+}

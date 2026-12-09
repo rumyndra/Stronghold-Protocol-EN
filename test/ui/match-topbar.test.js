@@ -65,8 +65,9 @@ test('css/screens/game.css: the centre and its 进场 — fixed HUD sizes, the p
   assert.match(centre, /\.gtop__decotxt \{[^}]*font-size: \.085rem;/);
   for (const m of (centre + entry).matchAll(/font-size:\s*([^;}]+)/g)) assert.doesNotMatch(m[1], /var\(--t\)/, `a fixed HUD size: ${m[1]}`);
   // the white LP never overrides the pending-leak red (GitHub #479, PLAYING.md), the low-LP red or the team colour
-  assert.match(centre, /\.gtop__half \.lp--lg:not\(\.lp--danger\):not\(\.lp--team\):not\(\.is-pending\) \.lp__val \{ color: #eef2f2; \}/);
-  assert.match(css, /\.lp\.is-pending \.lp__val \{ color: var\(--red-premium\);/);
+  // ([CUSTOM] the number stays the real LP while a loss is pending; red while the settled loss counts down)
+  assert.match(centre, /\.gtop__half \.lp--lg:not\(\.lp--danger\):not\(\.lp--team\):not\(\.is-counting\) \.lp__val \{ color: #eef2f2; \}/);
+  assert.match(css, /\.lp\.is-counting \.lp__val \{ color: var\(--red-premium\);/);
   // the capsule scenes inside the plate's padding (.gtop__cap padding .08rem .13rem)
   assert.match(css, /\.gtop__cap \{[^}]*padding: \.08rem \.13rem;/);
   assert.match(css, /\.gtop__cap > \.capfx \{ inset: calc\(\.08rem \+ 2px\) calc\(\.13rem \+ 2px\); \}/);
@@ -105,5 +106,5 @@ test('ui/hud.js useCapsuleFx: a phase change while the HUD is held waits and pla
   assert.match(hud, /function useCapsuleFx\(phase, round, held = false\) \{/);
   assert.match(hud, /if \(s\.key !== key && !\(held && s\.key !== null\)\) \{/);
   assert.match(hud, /const fx = useCapsuleFx\(phase, pub\?\.round, held\);/);
-  assert.match(hud, /onRemoveSpectator = null, room = null, held = false \}\) \{/);
+  assert.match(hud, /onRemoveSpectator = null, room = null, held = false(, lpOf = null)? \}\) \{/);
 });

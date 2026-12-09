@@ -199,7 +199,7 @@ function unguardSpineCounts() {
  * @returns {SkelInfo}
  * @throws on malformed data
  */
-export function parseSkel(bytes, atlasRegions) {
+export function parseSkel(bytes, atlasRegions, opts = null) {
   const r = loadRuntime();
   const missing = new Set();
   const bin = new r.SkeletonBinary(makeLoader(r, atlasRegions, missing));
@@ -237,7 +237,7 @@ export function parseSkel(bytes, atlasRegions) {
   const bounds = Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0
     ? { x: round3(data.x), y: round3(data.y), width: round3(w), height: round3(h) }
     : null;
-  return {
+  const out = {
     version: String(data.version ?? ''),
     animations,
     durations,
@@ -246,4 +246,33 @@ export function parseSkel(bytes, atlasRegions) {
     bounds,
     missingRegions: [...missing].sort(),
   };
+  // [CUSTOM 2026-11-28] `opts.detail` (tools/local-extract/skins-meta.mjs: an outfit's model compared with the operator's
+  // own): also the bone, slot and skin names and every event of every clip with its time
+  if (opts && opts.detail) {
+    out.bones = data.bones.map((b) => b.name);
+    out.slots = data.slots.map((sl) => sl.name);
+    out.skins = data.skins.map((sk) => sk.name);
+    out.eventTimes = {};
+    for (const a of data.animations) {
+      const list = [];
+      for (const t of a.timelines) if (t && Array.isArray(t.events)) for (const e of t.events) list.push([String(e?.data?.name ?? ''), round3(e.time)]);
+      if (list.length) out.eventTimes[a.name] = list.sort((x, y) => x[1] - y[1]);
+    }
+    // [CUSTOM 2026-11-28] (owner: "Continue with voice and sound effects that accompany the outfits") the clip's own
+    // sound cues: its OnPlayAudio events with their string — the name of the game's battle.ON_SPINE_EVENT_TRIGGER bank
+    out.audioEvents = {};
+    for (const a of data.animations) {
+      const list = [];
+      for (const t of a.timelines) {
+        if (!t || !Array.isArray(t.events)) continue;
+        for (const e of t.events) {
+          if (e?.data?.name !== 'OnPlayAudio') continue;
+          const str = e.stringValue || e.data.stringValue || '';
+          if (str) list.push([String(str), round3(e.time)]);
+        }
+      }
+      if (list.length) out.audioEvents[a.name] = list.sort((x, y) => x[1] - y[1]);
+    }
+  }
+  return out;
 }

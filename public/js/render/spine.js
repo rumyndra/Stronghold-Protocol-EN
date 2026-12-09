@@ -50,10 +50,34 @@
 // skill with its own idle clip (those attacks go straight back to that idle). The skill's end clip closes the skill,
 // not each attack while it runs.
 
+import { officialClipSpeed, clipLimits } from '../../../shared/animScale.js';
+import { attachGpuSkin } from './gpuSkin.js';   // [CUSTOM 2026-11-29] the GPU draws the pose
+import { poseRemote } from './poseRemote.js';   // [CUSTOM 2026-12-02] the units' posing worker
+import { OP_SKIN, OP_SLOTS, OP_ATT } from './poseShared.js';
+
+/** [CUSTOM 2026-11-27] The model id of a manifest Spine entry (its skeleton's folder: /assets/spine/op/char_4139_papyrs/…), or null. */
+const modelOfEntry = (entry) => {
+  const m = /\/((?:char|token)_[0-9a-z]+_[0-9a-z]+)/i.exec(String(entry?.skel || ''));
+  return m ? m[1] : null;
+};
 const clampN = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /** Longest wind-up compression (× the rhythm speed) when the look-ahead is shorter than the natural wind-up. */
 export const MAX_WIND_SPEEDUP = 2.5;
+
+/**
+ * [CUSTOM] (user report 2026-10-14) Skills whose loop clip runs non-stop at its own speed for the whole skill — the
+ * attacks keep their own rhythm in the sim but do not restart or slow the clip: 星熊 S3 力之锯 spins her shield from
+ * Skill_Begin to Skill_End (the official look), instead of one slow spin per attack. Model id → skill slots (0-based).
+ */
+export const CONTINUOUS_SKILL_LOOP = Object.freeze({ char_136_hsguma: Object.freeze([2]) });
+
+/**
+ * [CUSTOM] (user request 2026-10-14) Resting clip while the equipped skill is not running, by model and skill slot
+ * (0-based): 安洁莉娜 holds her staff level (Idle_Charge) between her S2 / S3, whose trait lets her attack only during
+ * the skill; her S1 build attacks normally and keeps the plain Idle.
+ */
+export const IDLE_BY_SKILL = Object.freeze({ char_291_aglina: Object.freeze({ 1: 'Idle_Charge', 2: 'Idle_Charge' }) });
 
 /** Floor for the one-shot window of a skill clip with no Begin / own Idle (a very short clip still gets frames). */
 const SKILL_CLIP_MIN = 0.2;
@@ -65,8 +89,9 @@ const SKILL_CLIP_MIN = 0.2;
  * otherwise from (nearly) the beginning at up to MAX_WIND_SPEEDUP × ts (`tsWind`).
  * @returns {{ ts: number, tsWind: number, start: number }}
  */
-export function windUpPlan(loopDur, hit, interval, lead) {
-  const ts = clampN(loopDur / Math.max(0.08, interval), 0.35, 4);
+export function windUpPlan(loopDur, hit, interval, lead, official = null) {
+  // [CUSTOM] (owner's request 2026-11-19) the game's own speed of the clip when its prefab gives limits (shared/animScale.js)
+  const ts = official > 0 ? official : clampN(loopDur / Math.max(0.08, interval), 0.35, 4);
   const L = Math.max(0, lead);
   let start = Math.max(0, hit - L * ts), tsWind = ts;
   if (start > hit * 0.15 && L > 0) {
@@ -262,8 +287,12 @@ const nowMs = () => (globalThis.performance ? globalThis.performance.now() : Dat
 const emptyRect = () => [Infinity, Infinity, -Infinity, -Infinity];
 const rectOk = (r) => !!r && Number.isFinite(r[0]) && Number.isFinite(r[1]) && Number.isFinite(r[2]) && Number.isFinite(r[3]) && r[0] <= r[2] && r[1] <= r[3];
 
-/** Grow `r` by everything `skel` draws in its current pose (see "clip bounds"); `buf.v` is a scratch vertex buffer. */
-function poseRect(skel, r, buf) {
+/**
+ * Grow `r` by everything `skel` draws in its current pose (see "clip bounds"); `buf.v` is a scratch vertex buffer.
+ * `wv` ([CUSTOM 2026-12-01]): a mesh's world vertices from somewhere else than the runtime (render/gpuSkin.js
+ * GpuSkin.worldVertices: its deform straight from the noted keyframes).
+ */
+function poseRect(skel, r, buf, wv = null) {
   const grow = (x, y) => { if (x < r[0]) r[0] = x; if (x > r[2]) r[2] = x; if (y < r[1]) r[1] = y; if (y > r[3]) r[3] = y; };
   for (const slot of skel.drawOrder) {
     const bone = slot.bone;
@@ -275,7 +304,7 @@ function poseRect(skel, r, buf) {
       if (n < 2) continue;
       if (buf.v.length < n) buf.v = new Float32Array(n);
       const v = buf.v;
-      att.computeWorldVertices(slot, 0, n, v, 0, 2);
+      if (wv) wv(slot, att, v); else att.computeWorldVertices(slot, 0, n, v, 0, 2);
       for (let k = 0; k < n; k += 2) grow(v[k], v[k + 1]);
     } else if (att.type === ATT_REGION && bone.matrix) {
       // the attachment rectangle (width × height × scale, rotated, at x / y) through the bone (a PIXI matrix)
@@ -410,6 +439,164 @@ export function stepClipBounds(budgetMs = CLIP_BOUNDS_BUDGET_MS) {
 /** Clips still waiting to be sampled, the one in progress included (dev / tests). */
 export function pendingClipBounds() { return boundsQueue.reduce((s, r) => s + r.todo.length + (r.job ? 1 : 0), 0); }
 
+/**
+ * [CUSTOM] Clip choices the manifest got the wrong way round. 缪尔赛思's 流形 (token_10030_mlyss_wtrman; its skin model
+ * has a bubble clip set — Idle_1, Attack, Start, Die, Stun — and two figure sets A_* / B_*): the manifest stood it as a
+ * figure (A_Idle) and attacked with the bubble (Attack). It now rests as the bubble and attacks as the figure.
+ */
+const ROLE_FIX = [
+  // [CUSTOM] 安洁莉娜: the manifest pairs her clips by number, but her S1 (速充) attacks with the plain Attack clip and her
+  // S3 (反重力) with the Skill1 set (user test on the bench) — swap skill slots 0 and 2
+  {
+    match: /char_291_aglina/,
+    need: ['Skill1_Begin', 'Skill1_Loop', 'Attack'],
+    // (user report 2026-10-30, again) set, not swapped: a later manifest build gave both slots the plain Attack, and the
+    // swap of two equal slots changed nothing — S3 attacked with her S1 clip
+    roles: (a) => {
+      const sk = a.skills || {};
+      const skills = { ...sk,
+        0: { begin: null, loop: 'Attack', end: null, via: 'attack', index: 0, idle: null },
+        2: { begin: 'Skill1_Begin', loop: 'Skill1_Loop', end: 'Skill1_End', index: 2, idle: null } };
+      return { ...a, skills, skill: a.skill && a.skill.index === 0 ? skills['0'] : a.skill && a.skill.index === 2 ? skills['2'] : a.skill };
+    },
+  },
+  // [CUSTOM] (owner's reference video 2026-11-14) 歌蕾蒂娅 S3: she opens with Skill_3_Startup, holds her hand out in
+  // Skill_3_Chant for the whole skill (the bindings' S3 mode: Idle → Skill_3_Chant, and no attack of its own) and ends
+  // with Skill_3_Begin, the sword raised as the whirlpool closes (its OnAttack: the 捕网), then Skill_3_Loop once before
+  // she is back to normal — not Begin → Loop → End
+  {
+    match: /char_474_glady/,
+    need: ['Skill_3_Startup', 'Skill_3_Chant', 'Skill_3_Begin'],
+    roles: (a) => {
+      const skills = { ...(a.skills || {}), 2: { begin: 'Skill_3_Startup', loop: 'Skill_3_Chant', end: 'Skill_3_Begin', after: 'Skill_3_Loop', index: 2, idle: null } };
+      return { ...a, skills, skill: a.skill && a.skill.index === 2 ? skills['2'] : a.skill };
+    },
+  },
+  // [CUSTOM] (owner's report 2026-11-14) 灰毫 S1 attacks with her normal clips: only S2's mode (charpack S2(LR)/(U)/(D)
+  // _replaceAnimPairs) swaps Idle / Attack for Skill_Idle / Skill_Loop — the manifest gave both slots the S2 stance
+  {
+    match: /char_431_ashlok/,
+    need: ['Attack01'],
+    roles: (a) => {
+      const skills = { ...(a.skills || {}), 0: { begin: null, loop: 'Attack01', end: null, via: 'attack', index: 0, idle: null } };
+      return { ...a, skills, skill: a.skill && a.skill.index === 0 ? skills['0'] : a.skill };
+    },
+  },
+  // [CUSTOM 2026-11-27] (owner: "audit snow hunter, her s2 plays wrong sound") 雪猎 S2 风雪连弩 is an instant cast
+  // (durationType NONE) whose clips are the whole of it: Skill_2_Begin (the 裂云兽 sent), Skill_2_Loop once (its two
+  // OnAttack: the special bullets — sim kit SNHUNT_S2), Skill_2_End. As a stance (withStances) the sim's same-tick
+  // 'skill' 1 / 0 cut it to its End at once: `once` plays the three in turn
+  {
+    match: /char_4211_snhunt/,
+    need: ['Skill_2_Begin', 'Skill_2_Loop', 'Skill_2_End'],
+    roles: (a) => {
+      const s2 = { begin: 'Skill_2_Begin', loop: 'Skill_2_Loop', end: 'Skill_2_End', index: 1, idle: null, once: true };
+      const skills = { ...(a.skills || {}), 1: s2 };
+      return { ...a, skills, skill: a.skill && a.skill.index === 1 ? s2 : a.skill };
+    },
+  },
+  // [CUSTOM 2026-11-28] (owner: "executor s2 loops his attack animation instead of on attack") 送葬人 S2 最终旅程: his
+  // Skill_Right_Begin / _Loop / _End (Skill_Down_* facing down, Skill_Up_* on the Back model) have no idle of their own,
+  // so the stance rule (withStances) held the loop for the whole skill — but the loop IS his attack: its two OnAttack
+  // (0.1 s, 0.267 s) are the two shots, and the game fits it to each attack (prefab limits [-1, -1]: it fills the
+  // interval). The loop plays once per attack; between attacks he holds its first frame, the gun up before the shot
+  // (`restHold`) [ASSUMED: the resting pose — the clip has none of its own]. His outfit (boc#1) has the same clips.
+  {
+    match: /char_279_excu(?!2)/,
+    need: [],
+    roles: (a) => {
+      const hold = (c) => (c && c.begin && /^Skill_(?:Right|Down|Up)_Loop$/.test(String(c.loop)) ? { ...c, idle: null, restHold: true } : c);
+      const skills = a.skills ? Object.fromEntries(Object.entries(a.skills).map(([k, c]) => [k, hold(c)])) : a.skills;
+      return { ...a, skills, skill: hold(a.skill) };
+    },
+  },
+  {
+    match: /token_10030_mlyss_wtrman/,
+    need: ['Idle_1', 'A_Attack'],
+    roles: (a) => {
+      const atk = { begin: null, loop: 'A_Attack', end: null };
+      return { ...a, idle: 'Idle_1', attack: atk, skill: a.skill ? { ...a.skill, loop: a.skill.via === 'attack' ? 'A_Attack' : a.skill.loop } : a.skill };
+    },
+  },
+];
+/**
+ * [CUSTOM] Skill stances. A skill clip set Begin → …Loop (→ End) with no Idle of its own: the loop is the skill's
+ * stance and plays for the whole skill — between attacks too —, its attacks not restarting it (`stance`: the actor
+ * plays no attack clip while it is on). When the model has a separate attack clip for that skill (<prefix>_Attack:
+ * 焰影苇草 S3) the loop is the stance and that clip the attack, as 荒芜拉普兰德's Idle / Loop. Models listed in
+ * STANCE_EXCEPTIONS keep the manifest's roles.
+ */
+export const STANCE_EXCEPTIONS = new Set([]);
+function stanceClip(s, durs) {
+  // (`official`: tools/assets/skillclips.mjs took the clip from the game's own skill → attack-clip mapping — 风笛 S3's
+  // Skill_2_Loop is her 3-strike attack, not a stance)
+  // ([CUSTOM 2026-11-27] `once`: an instant cast's Begin → Loop → End, no stance — ROLE_FIX 雪猎 S2)
+  // ([CUSTOM 2026-11-28] `restHold`: the loop is the attack, held still between attacks — ROLE_FIX 送葬人 S2)
+  if (!s || s.official || s.once || s.restHold || s.idle || s.via === 'attack' || !s.begin || !/loop$/i.test(String(s.loop || ''))) return s;
+  const prefix = String(s.loop).replace(/_?loop$/i, '');
+  const atk = [`${prefix}_Attack`, `${prefix}Attack`].find((n) => Object.hasOwn(durs, n));
+  return atk ? { ...s, idle: s.loop, loop: atk } : { ...s, idle: s.loop, stance: true };
+}
+function withStances(entry) {
+
+  const a = entry?.anims;
+  const src = String(entry?.skel || entry?.atlas || '');
+  if (!a || (!a.skill && !a.skills)) return entry;
+  for (const id of STANCE_EXCEPTIONS) if (src.includes(id)) return entry;
+  const durs = entry.animations || {};
+  let changed = false;
+  const fix = (c) => { const n = stanceClip(c, durs); if (n !== c) changed = true; return n; };
+  const skill = fix(a.skill);
+  const skills = a.skills ? Object.fromEntries(Object.entries(a.skills).map(([k, c]) => [k, fix(c)])) : a.skills;
+  return changed ? { ...entry, anims: { ...a, skill, skills } } : entry;   // (unchanged models keep their manifest entry)
+}
+export function withRoleFix(entry) {
+  const src = String(entry?.skel || entry?.atlas || '');
+  const durs = entry?.animations || {};
+  for (const f of ROLE_FIX) {
+    if (!f.match.test(src) || !f.need.every((n) => Object.hasOwn(durs, n))) continue;
+    return withStances({ ...entry, anims: f.roles(entry.anims || {}) });
+  }
+  return withStances(entry);
+}
+
+/**
+ * [CUSTOM 2026-11-27] (owner: "Bubble kept looping her stun/down animation when the green elemental damage icon was
+ * recovering") whether clip `name` of skeleton data `data` loops seamlessly: its last pose is its first (every bone's world
+ * position within SEAM_FRAC of the model's height). Some operators' "Stun" clip is a collapse, not a loop — 泡泡 (her Stun
+ * is her Die, ending 129 units from where it starts), 维什戴尔, 引星棘刺, W, 刻俄柏 —; looped through a 10 s 神经损伤
+ * stun it fell over and over. A clip that does not close is played once and held on its last frame (the downed pose),
+ * as a model without a stun clip holds its Die. Measured once per skeleton data and clip on a scratch skeleton; unknown
+ * (no runtime, no clip) = loops, as before.
+ */
+export const SEAM_FRAC = 0.05;
+const seamOf = new WeakMap();   // skeleton data → Map<clip, boolean>
+export function clipLoopsSeamlessly(data, Skeleton, name, height = 0) {
+  if (!data || typeof name !== 'string') return true;
+  let m = seamOf.get(data);
+  if (!m) { m = new Map(); seamOf.set(data, m); }
+  if (m.has(name)) return m.get(name);
+  let loops = true;
+  try {
+    const anim = typeof data.findAnimation === 'function' ? data.findAnimation(name) : null;
+    if (anim && anim.duration > 0 && typeof Skeleton === 'function') {
+      const sk = new Skeleton(data);
+      const pose = (t) => {
+        sk.setToSetupPose();
+        anim.apply(sk, t, t, false, null, 1, 0, 0);   // MixBlend.setup, MixDirection.mixIn: the clip's own pose at t
+        sk.updateWorldTransform();
+        return sk.bones.map((b) => [b.worldX, b.worldY]);
+      };
+      const a = pose(0), b = pose(anim.duration);
+      const gap = Math.max(0, ...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1])));
+      const h = height > 0 ? height : Math.max(1, data.height || 0);
+      loops = !(gap > SEAM_FRAC * h);
+    }
+  } catch { loops = true; }
+  m.set(name, loops);
+  return loops;
+}
+
 export class SpineActor {
   /**
    * @param {any} spineData PIXI.spine skeleton data
@@ -417,8 +604,11 @@ export class SpineActor {
    */
   constructor(spineData, entry) {
     const P = globalThis.PIXI;
+    // [CUSTOM] the roles after the client's fixes (withRoleFix: 流形's clips, skill stances); `entry` stays the
+    // manifest's own object
+    this._anims = withRoleFix(entry).anims || {};
     this.entry = entry;
-    this.roles = entry.anims || {};
+    this.roles = this._anims;
     this.durations = entry.animations || {};
     this.spine = new P.spine.Spine(spineData);
     this.spine.autoUpdate = false;
@@ -431,12 +621,35 @@ export class SpineActor {
     this.clipped = hasClipping(spineData);
     this.clipOn = true;
     this._clipHidden = new Set(); // slot indexes the eyelid fallback hid in its last pass (_eyeMaskFallback)
+    // [CUSTOM 2026-11-29] (owner: "moving model rendering to GPU") the GPU draws the pose (render/gpuSkin.js); with its masks
+    // on, a clipped skeleton stays pixi-spine's
+    // [CUSTOM 2026-12-02] (owner: "the plan is for battle effects, posing, move to separate cores") … and the clips are
+    // applied and the bones posed in a worker (render/poseWorker.js; `remote`, `skel`: the skeleton's file, which the
+    // worker reads itself): the pose is written back into this skeleton between frames — `after` (what follows a pose
+    // here: the eyelid fallback), `event` (the clips' events come back with it)
+    this.gpu = attachGpuSkin(P, this.spine, {
+      hidden: this._clipHidden, clipOn: () => this.clipped && this.clipOn, rect: () => this.poseRect(),
+      remote: poseRemote(), skel: typeof entry?.skel === 'string' ? entry.skel : '', atlas: typeof entry?.atlas === 'string' ? entry.atlas : '',
+      after: () => { if (this.clipped && !this.clipOn) this._eyeMaskFallback(); },
+      event: (name, str, clip) => this._clipEvent(name, str, clip),
+    });
     if (this.clipped) {
       const sp = this.spine;
       const orig = typeof sp.createGraphics === 'function' ? sp.createGraphics.bind(sp) : null;
       if (orig) sp.createGraphics = (slot, att) => { const g = orig(slot, att); if (!this.clipOn && slot.clippingContainer) { slot.clippingContainer.mask = null; g.renderable = false; } return g; };
     }
     try { this.spine.stateData.defaultMix = 0.12; } catch { /* ignore */ }
+    /**
+     * [CUSTOM] (owner's report 2026-11-14: 杰斯顿·威廉姆斯's revive was silent) the clip's own Spine events (his Revive:
+     * C1_Die's OnPlayAudio events, their string stone_gather, sword_in, reborn_bomb) → onEvent(string, clip) —
+     * render/units.js rings the game's sound bank for them
+     */
+    this.onEvent = null;
+    try {
+      this.spine.state.addListener({
+        event: (tr, ev) => this._clipEvent(ev?.data?.name, ev?.stringValue || ev?.data?.stringValue, tr?.animation?.name || ''),
+      });
+    } catch { /* a runtime without listeners: no event sounds */ }
     this.base = 'idle';
     this.mode = 'base';           // base | attack | skillBegin | deploy | die | stun | change
     this.endClip = null;          // setForm's closing clip, played as a change clip once the clock reaches endAt,
@@ -444,6 +657,7 @@ export class SpineActor {
     this.endRoles = null;
     this.skillIndex = null;       // the skill slot whose clip `skill` plays (setSkillIndex), null = the manifest's primary
     this.strike = null;           // the attack-class skill clip the next / current attack plays (castStrike)
+    this.heldEnd = null;          // [CUSTOM] the strike end clip held in base mode (castStrike `holds`: Attack_Idle)
     this.runMode = false;         // move on the model's own Run cycle (setRunMode)
     this.formRoles = null;        // the clip set of the form in force (setForm), over the unit's own roles
     this.skillOn = false;
@@ -464,9 +678,36 @@ export class SpineActor {
     this.clipPerAttack = false;
     this.wound = false;           // wound up for the coming attack (windUp → attack)
     this._applied = false;        // an update has posed the skeleton since its clip last changed (poseHeld)
+    this._needSeq = 0;            // [CUSTOM 2026-12-02] … with the posing worker: the snapshot whose pose that takes (_unposed)
     this._posed = false;          // the skeleton was ever posed (a model frozen before that shows its clip's first frame)
     this._appliedTint = undefined; // the tint that update put on the slots (pixi-spine applies `tint` in update)
+    const mid = /\/(char_[a-z0-9_]+)\//i.exec(String(entry?.skel || ''));
+    this._continuousSlots = mid && CONTINUOUS_SKILL_LOOP[mid[1]] ? new Set(CONTINUOUS_SKILL_LOOP[mid[1]]) : null;
+    this._idleBySkill = mid ? IDLE_BY_SKILL[mid[1]] || null : null;
     this._play(this._idleName(), true);
+  }
+
+  /** A clip's Spine event (the state's listener here; the posing worker's — render/poseRemote.js — when it applies the clips). */
+  _clipEvent(name, str, clip) {
+    if (name !== 'OnPlayAudio') return;
+    if (str && this.onEvent) { try { this.onEvent(str, clip || ''); } catch { /* the sound never stops the clip */ } }
+  }
+
+  /**
+   * [CUSTOM 2026-12-02] The clip on the track changed: no update has posed it yet (`_applied`). With the posing worker
+   * that is until a pose of a snapshot made from now on has arrived (`_needSeq`: render/gpuSkin.js nextSeq / shown).
+   */
+  _unposed() {
+    this._applied = false;
+    this._needSeq = this.gpu ? this.gpu.nextSeq() : 0;
+  }
+
+  /** [CUSTOM] The running skill's loop plays non-stop (CONTINUOUS_SKILL_LOOP). */
+  _continuousSkill() {
+    if (!this.skillOn || !this._continuousSlots) return false;
+    const sk = this.roles.skill;
+    const idx = Number.isInteger(this.skillIndex) ? this.skillIndex : sk?.index;
+    return this._continuousSlots.has(idx) && !!sk && this.has(sk.loop);
   }
 
   /** Enable / disable the skeleton's clipping masks. */
@@ -491,6 +732,8 @@ export class SpineActor {
   setSkillIndex(index) {
     this.skillIndex = Number.isInteger(index) ? index : null;
     this._applyRoles();
+    // [CUSTOM] a resting clip that depends on the skill (IDLE_BY_SKILL): resting now → switch to it
+    if (this._idleBySkill && this.mode === 'base' && !this.dead && this.current !== this._baseName() && this.has(this._baseName())) this._play(this._baseName(), true);
   }
 
   /**
@@ -504,7 +747,7 @@ export class SpineActor {
 
   /** The unit's own roles (the manifest's, its skill slot's clip and the Run cycle applied) under the form in force. */
   _applyRoles() {
-    const anims = this.entry?.anims || {};
+    const anims = this._anims || this.entry?.anims || {};
     const clip = Number.isInteger(this.skillIndex) && anims.skills ? anims.skills[String(this.skillIndex)] : null;
     const run = this.runMode && anims.run ? anims.run : null;
     const base = clip || run ? { ...anims } : anims;
@@ -515,7 +758,7 @@ export class SpineActor {
   }
 
   /** The unit's own roles: the manifest's with its skill slot's clip (setSkillIndex) and Run cycle — what a form ends in. */
-  _baseRoles() { return this.baseRoles || this.entry?.anims || {}; }
+  _baseRoles() { return this.baseRoles || this._anims || this.entry?.anims || {}; }
 
   /**
    * Another clip set of the same skeleton — an enemy's mode (render/units.js FORMS: 掠海漂移体's 爬行模式 plays its *_02
@@ -526,6 +769,8 @@ export class SpineActor {
    * starts on its own clips.
    */
   setForm(roles, change = null, end = null) {
+    // [CUSTOM] the attack clip of the set in force before the switch (a swing in progress carries over, below)
+    const swingClip = this.mode === 'attack' ? this._attackClip()?.loop : null;
     const anims = this._baseRoles();
     this.formRoles = roles || null;   // kept over a later skill slot (_applyRoles)
     this.roles = roles ? { ...anims, ...roles } : anims;
@@ -536,9 +781,25 @@ export class SpineActor {
       this.endAt = this.clock + Math.max(0, end.in - this.dur(end.clip));
       this.endRoles = end.roles || null;
     }
-    if (change && this.has(change)) this._change(change);
+    // ([CUSTOM 2026-12-06] a change of several clips, one after the other: 深池逐火战士's 重生 Die, then its ember's Start)
+    const changes = (Array.isArray(change) ? change : [change]).filter((c) => this.has(c));
+    if (changes.length) this._change(changes);
+    else if (this.mode === 'attack' && swingClip && this.current === swingClip && this._attackClip()?.loop !== swingClip) {
+      // [CUSTOM] a form switch landing during a swing (the 孤岛风云 prisoners turn 'warning' / 'liberty' just before an
+      // attack's strike): the swing goes on in the new set's attack clip at the same point — before, the clip was left
+      // behind, the strike's attack() found no swing in progress and restarted the new clip from its first frame, so the
+      // damage showed with the fist raised and the slam came ~0.5 s later (user report 2026-10-13, 强壮囚犯)
+      this.syncFormPose();
+    }
     else if (this.mode === 'base') this._play(this._baseName(), true);
-    else if (this.mode === 'stun' && this.has(this.roles.stun?.loop)) this._play(this.roles.stun.loop, true);
+    else if (this.mode === 'stun' && this.has(this.roles.stun?.loop)) this._replayStun(this.roles.stun.loop);
+  }
+
+  /** [CUSTOM 2026-11-27] the stun clip again on a new clip set: a loop restarts; a collapse (clipLoopsSeamlessly) shows its
+   * held last pose at once — no second fall */
+  _replayStun(name, opts = {}) {
+    if (this._stunLoops(name)) this._play(name, true, opts);
+    else this._play(name, false, { ...opts, start: this.dur(name) });
   }
 
   /**
@@ -565,8 +826,8 @@ export class SpineActor {
       this.attackUntil = this.clock + lead +
         Math.max(0, dur - (lead > 0 ? hit : start)) / tailTs;
     } else if (this.mode === 'stun') {
-      const name = this.has(this.roles.stun?.loop) ? this.roles.stun.loop : this._baseName();
-      this._play(name, true, { mix: 0 });
+      if (this.has(this.roles.stun?.loop)) this._replayStun(this.roles.stun.loop, { mix: 0 });
+      else this._play(this._baseName(), true, { mix: 0 });
     } else if (this.mode === 'base') {
       this._play(this._baseName(), true, { mix: 0 });
     } else {
@@ -582,8 +843,11 @@ export class SpineActor {
     if (this.mode !== 'change') this.stunWanted = this.mode === 'stun';
     this.frozen = false;
     this.mode = 'change';
-    this._play(clip, false, { mix: 0.08 });
-    this.changeUntil = this.clock + this.dur(clip);
+    // ([CUSTOM 2026-12-06] a list: the first now, the others in turn as each ends — update())
+    const list = Array.isArray(clip) ? clip : [clip];
+    this.changeQueue = list.slice(1);
+    this._play(list[0], false, { mix: 0.08 });
+    this.changeUntil = this.clock + this.dur(list[0]);
   }
 
   has(name) { return !!name && this.names.has(name); }
@@ -593,12 +857,46 @@ export class SpineActor {
     try { const a = this.spine.spineData.findAnimation(name); return a && a.duration > 0 ? a.duration : 1; } catch { return 1; }
   }
 
+  /**
+   * [CUSTOM] (owner's report 2026-11-04) a 猎手 reloading (sim snapshot `mag` 3rd field: a reload turn of its attack loop
+   * under way — [CUSTOM 2026-11-27] server/sim/professions.js hunterTurn): its skeleton's Reload_Begin, then Reload_Loop as
+   * its resting clip (one loop is one reload: both last its base attack time); when it stops, Reload_End once the magazine
+   * is full, else Reload_Break (a skill cut it — the shot after a reload plays its own Reload_Break: swing). Only for a
+   * skeleton that has the clips, at rest.
+   */
+  setReload(on, full = false) {
+    if (!this.has('Reload_Loop')) return;
+    if (on) {
+      if (this.reloading || this.dead) return;
+      this.reloading = true;
+      if (this.mode !== 'base' || this.skillOn || this.base === 'stun') return;
+      if (this.has('Reload_Begin')) { this._play('Reload_Begin', false, { mix: 0.12 }); this._queue('Reload_Loop', true); }
+      else this._play('Reload_Loop', true, { mix: 0.12 });
+      return;
+    }
+    if (!this.reloading) return;
+    this.reloading = false;
+    // [CUSTOM] (owner's report 2026-11-05: 雪猎 kept looping her reload at a full magazine) the Reload_Loop on the track
+    // may be one QUEUED as the resting clip after an attack's end clip (`current` names what was played, the end clip):
+    // read the track itself — what plays now and what is queued after it
+    const tr = this.spine?.state?.tracks?.[0];
+    const onTrack = [this.current, tr?.animation?.name, tr?.next?.animation?.name].some((n) => /^Reload_/.test(n || ''));
+    if (this.mode !== 'base' || this.dead || !onTrack) return;
+    const close = full ? 'Reload_End' : 'Reload_Break';
+    if (this.has(close)) { this._play(close, false, { mix: 0.08 }); this._queue(this._baseName(), true); }
+    else this._play(this._baseName(), true, { mix: 0.15 });
+  }
+
   _idleName() {
     const sk = this.roles.skill;
+    if (this.reloading && !this.skillOn && this.has('Reload_Loop')) return 'Reload_Loop';
     // [ASSUMED] DESIGN §34.4.1: the resting clip of a held skill is its loop. Idle here is the stand-up a stun
     // used to leave behind for the rest of the skill (白面鸮 S2).
     if (this._skillLoopHeld()) return sk.loop;
+    if (this._continuousSkill()) return sk.loop;   // [CUSTOM] the spin is the resting state while the skill runs
     if (this.skillOn && sk && this.has(sk.idle)) return sk.idle;
+    const own = !this.skillOn && this._idleBySkill && Number.isInteger(this.skillIndex) ? this._idleBySkill[this.skillIndex] : null;
+    if (this.has(own)) return own;
     return this.has(this.roles.idle) ? this.roles.idle : (this.has('Idle') ? 'Idle' : [...this.names][0]);
   }
 
@@ -610,51 +908,115 @@ export class SpineActor {
     return this._idleName();
   }
 
+  /**
+   * [CUSTOM 2026-11-28] A skill loop that is not its resting clip (`restHold`: 送葬人 S2): played as an attack (once) it
+   * runs; asked for as the resting clip (looping) —
+   * [CUSTOM 2026-12-05] (owner: "in executor's s2, his pose when not attacking is still? not moving at all, fix") his
+   * breathing Idle plays instead (`_restName`), not the loop's first frame held still [ASSUMED: the game's resting pose
+   * in that skill was not read; the loop itself would fire its two shots every 2 s with nothing to shoot]. Without an
+   * Idle clip the first frame is still held.
+   */
+  _restHeld(name, loop) {
+    const sk = this.roles.skill;
+    return !!loop && this.skillOn && !!sk && !!sk.restHold && name === sk.loop;
+  }
+
+  _restName() {
+    const idle = this.roles.idle && this.has(this.roles.idle) ? this.roles.idle : (this.has('Idle') ? 'Idle' : null);
+    return idle;
+  }
+
   _play(name, loop, { timeScale = 1, mix, track = 0, start = 0 } = {}) {
     if (!this.has(name)) return false;
+    if (this._restHeld(name, loop) && this._restName()) { name = this._restName(); start = 0; timeScale = 1; }
     const st = this.spine.state;
     const e = st.setAnimation(track, name, loop);
+    if (this._restHeld(name, loop)) { timeScale = 0; start = 0; }
     if (e) {
       e.timeScale = timeScale;
       if (mix != null) e.mixDuration = mix;
       if (start) e.trackTime = start;
     }
     this.current = name;
-    this._applied = false;
+    this._unposed();
     return true;
   }
 
   _queue(name, loop, timeScale = 1) {
     if (!this.has(name)) return false;
+    if (this._restHeld(name, loop) && this._restName()) { name = this._restName(); timeScale = 1; }
     const e = this.spine.state.addAnimation(0, name, loop, 0);
-    if (e) e.timeScale = timeScale;
-    this._applied = false;
+    if (e) e.timeScale = this._restHeld(name, loop) ? 0 : timeScale;
+    this._unposed();
     return true;
   }
 
   /** Resting state from the snapshot. */
-  setBase(base) {
+  setBase(base, { snap = false } = {}) {
     if (this.dead) return;
-    const b = base === 'move' || base === 'stun' ? base : 'idle';
+    // 'frozen' (冻结): a stun whose pose stands still whatever clips the model has
+    const hold = base === 'frozen';
+    const b = base === 'move' || base === 'stun' || hold ? (hold ? 'stun' : base) : 'idle';
     // a mode change clip plays out first; the resting state it lands in is remembered
-    if (this.mode === 'change') { this.stunWanted = b === 'stun'; if (b !== 'stun') this.base = b; return; }
-    if (b === 'stun') { this._enterStun(); return; }
+    if (this.mode === 'change') { this.stunWanted = b === 'stun'; this.stunHold = hold; if (b !== 'stun') this.base = b; return; }
+    if (b === 'stun') {
+      if (this.mode === 'stun' && this.stunHold !== hold) { this.frozen = false; this.mode = 'base'; }
+      this.stunHold = hold;
+      this._enterStun();
+      return;
+    }
     if (this.mode === 'stun') this._leaveStun();
-    if (b === this.base && this.mode !== 'stun') return;
+    // ([CUSTOM] 2026-11-20) a held strike end (Attack_Idle) gives way to a walk even when the base did not change
+    const held = this.mode === 'base' && this.heldEnd != null && this.current === this.heldEnd;
+    if (b === this.base && this.mode !== 'stun' && !(held && b === 'move')) return;
     this.base = b;
-    if (this.mode === 'base') this._play(this._baseName(), true);
+    this.heldEnd = null;
+    if (this.mode === 'base') this._play(this._baseName(), true, snap ? { mix: 0 } : undefined);
   }
 
   _enterStun() {
     if (this.mode === 'stun') return;
     this.mode = 'stun';
-    const s = this.roles.stun;
-    if (s && this.has(s.loop)) {
-      if (this.has(s.begin)) { this._play(s.begin, false); this._queue(s.loop, true); }
-      else this._play(s.loop, true);
+    const s = this._stunClips();
+    if (!this.stunHold && s && this.has(s.loop)) {
+      // (a "Stun" that is a collapse — its last pose not its first: clipLoopsSeamlessly — plays once and holds)
+      const loops = this._stunLoops(s.loop);
+      if (this.has(s.begin)) { this._play(s.begin, false); this._queue(s.loop, loops); }
+      else this._play(s.loop, loops);
+    } else if (!this.stunHold && this.stunIdle && this.dieClip()) {
+      // [CUSTOM] (owner's report 2026-11-02, twice: stunned operators stood frozen, then "they shouldn't use idle — without
+      // a stun animation it's the downed animation") an operator's model without a stun clip falls as a knocked-out one
+      // does under a stun / sleep: its Die clip, held on its last frame until the stun ends (`stunIdle`: render/units.js,
+      // not an enemy's — those keep freezing their clip, anim-roles resolveStun); a freeze (冻结) holds the pose
+      this._play(this.dieClip(), false, { mix: 0.05 });
+    } else if (!this.stunHold && this.stunIdle && this.has(this.roles.idle)) {
+      // (a model with neither — most Back models have no Die clip: its idle)
+      this._play(this.roles.idle, true);
     } else {
       this.frozen = true;
     }
+  }
+
+  /** [CUSTOM 2026-11-27] whether stun clip `name` loops seamlessly (clipLoopsSeamlessly), else it is held once played */
+  _stunLoops(name) {
+    const sp = this.spine;
+    const data = sp && sp.spineData;
+    const Skel = sp && sp.skeleton && sp.skeleton.constructor;
+    const b = this.entry && this.entry.bounds;
+    return clipLoopsSeamlessly(data, Skel, name, b && b.height > 0 ? b.height : 0);
+  }
+
+  /**
+   * [CUSTOM] The stun clips in force: a running skill's own (罗德岛 迷迭香's Stun_Skill_3 during her S3, 星熊 alter's
+   * Skill_2_Stun during her S2 — `Stun_Skill_<n>` / `Skill_<n>_Stun`, n the skill's number), else the model's stun role.
+   */
+  _stunClips() {
+    const n = Number.isInteger(this.skillIndex) ? this.skillIndex + 1 : null;
+    if (this.skillOn && n) {
+      const own = [`Stun_Skill_${n}`, `Skill_${n}_Stun`].find((x) => this.has(x));
+      if (own) return { begin: null, loop: own, end: null };
+    }
+    return this.roles.stun;
   }
 
   _leaveStun() {
@@ -681,7 +1043,10 @@ export class SpineActor {
    * false when it is still too early (call again next frame) or there is nothing to wind up.
    */
   windUp(interval, lead, once = false) {
+    if (this._continuousSkill()) return true;   // [CUSTOM] nothing to wind up: the skill's loop keeps running
+    if (this._swingDriven()) return false;   // [CUSTOM] its 'swing' events start the clip
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || !(lead >= 0)) return false;
+    if (this._inSkillEnd()) return true;   // [CUSTOM] the skill's End clip plays out (attack())
     const clip = this._attackClip();
     if (!clip) return false;
     // One queued attack owns one wind-up. A later attack may begin while the previous recovery is still playing.
@@ -691,7 +1056,7 @@ export class SpineActor {
     const iv = once ? loopDur : clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
     const hit = this._hitTime(clip.loop, loopDur);
     // clip per attack: its own speed, sped up only when the attacks come quicker than the clip
-    const plan = windUpPlan(loopDur, hit, this.clipPerAttack && !once ? Math.min(iv, loopDur) : iv, lead);
+    const plan = windUpPlan(loopDur, hit, this.clipPerAttack && !once ? Math.min(iv, loopDur) : iv, lead, once || this.clipPerAttack ? null : this._officialTs(clip.loop, loopDur, iv));
     if (!(hit > 0) || lead * plan.ts > hit + 1e-6) return false;
     if (!once) this.interval = iv;
     this.mode = 'attack';
@@ -710,18 +1075,151 @@ export class SpineActor {
   }
 
   /**
+   * [CUSTOM] Play clip `name` once at its own speed (a passive skill's action the sim marks with an fx — 琳琅诗怀雅's
+   * coin heal, her champagne throw: render/app.js CLIP_ON_FX), then the resting state. False when the model has no such
+   * clip or cannot play one now.
+   */
+  playOnce(name, speed = 1) {
+    if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || !this.has(name)) return false;
+    const d = this.dur(name);
+    if (!(d > 0)) return false;
+    // ([CUSTOM 2026-12-05] `speed`: the clip fitted to an interval — 琳琅诗怀雅's S2 throw, render/app.js CLIP_ON_FX)
+    const sp = speed > 0 && Number.isFinite(speed) ? speed : 1;
+    this.mode = 'attack';
+    this.wound = false;
+    this.windUntil = null;
+    this.attackUntil = this.clock + d / sp;
+    this._play(name, false, { mix: 0.06, timeScale: sp });
+    return true;
+  }
+
+  /**
+   * [CUSTOM] A committed attack started (sim 'swing'): the attack clip plays once, from its first frame, at the speed
+   * that puts its strike frame `wind` s from now, and the actor stays in attack mode until the clip is over — never
+   * cut short (the target dying or leaving the range changes nothing), never looped into a swing that is not coming.
+   * The actor is swing-driven from then on: its 'atk' events only mark the strike, windUp / disengage stand aside.
+   */
+  swing(wind) {
+    if (this._continuousSkill()) return true;   // [CUSTOM] the skill's loop keeps running: no per-attack swing
+    if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || !(wind > 0)) return false;
+    if (this._inSkillEnd()) return true;   // [CUSTOM] the skill's End clip plays out (attack())
+    const clip = this._attackClip();
+    if (!clip) return false;
+    const loopDur = this.dur(clip.loop);
+    if (!(loopDur > 0)) return false;
+    const hit = this._hitTime(clip.loop, loopDur);
+    // [CUSTOM 2026-11-27] (owner: "Audit Snow hunter reload animation timing … Animation Getting canceled by the next attack")
+    // a 猎手's shot right after a reload is the game's ReloadAttack (char_4211_snhunt prefab: _beginAnim Reload_Break, then
+    // Attack_Loop): the reload is closed with Reload_Break inside the wind-up, the attack clip then wound to the strike
+    const brk = this.reloading && !this.skillOn && this.has('Reload_Break') ? 'Reload_Break' : null;
+    const bd = brk ? this.dur(brk) : 0;
+    const useBrk = !!brk && wind - bd > Math.max(0.05, hit * 0.25);
+    const w = useBrk ? wind - bd : wind;
+    const ts = clampN(hit > 0 ? hit / w : loopDur / Math.max(0.08, w), 0.2, 6);
+    this.swingDriven = true;
+    this.swingClip = clip.loop;
+    this.mode = 'attack';
+    this.wound = true;
+    this.windUntil = this.clock + wind;
+    this.windTs = ts;
+    this.attackUntil = this.clock + (useBrk ? bd : 0) + loopDur / ts;
+    if (useBrk) {
+      this._play(brk, false, { mix: 0.06 });
+      // (queued at the break's full length — addAnimation's delay 0 would cut it short by the mix)
+      const e = this.spine.state.addAnimation(0, clip.loop, false, bd);
+      if (e) e.timeScale = ts;
+      this._unposed();
+      this.current = clip.loop;   // (the swing's clip — attack() finds its own swing by it once the break has played)
+      this.reloading = false;
+    } else this._play(clip.loop, false, { timeScale: ts, start: 0, mix: 0.06 });
+    return true;
+  }
+
+  /**
+   * [CUSTOM 2026-12-06] The attack in progress lasts `k` × as long from now (sim Unit.markDirty: the attack interval moved
+   * and the cooldown kept its progress — the game's AbstractAnimatedAbility.OnAttackTimeChanged, which re-fits the clip
+   * playing at once): the time to its strike frame and to its end scale by k, the clip's speed by 1 / k. → whether a
+   * clip was re-timed.
+   */
+  retime(k) {
+    if (!(k > 0) || Math.abs(k - 1) < 1e-6 || this.dead || this.mode !== 'attack') return false;
+    if (this._continuousSkill()) return false;   // (a skill's own loop keeps its speed)
+    const e = this.spine.state.tracks[0];
+    if (this.windUntil != null && this.windUntil > this.clock) this.windUntil = this.clock + (this.windUntil - this.clock) * k;
+    if (this.attackUntil > this.clock) this.attackUntil = this.clock + (this.attackUntil - this.clock) * k;
+    if (this.windTs > 0) this.windTs = clampN(this.windTs / k, 0.2, 6);
+    if (e && e.timeScale > 0) e.timeScale = clampN(e.timeScale / k, 0.2, 6);
+    return true;
+  }
+
+  /**
+   * [CUSTOM] (owner's report 2026-11-15) A push / pull (失衡) takes the unit out of its attack at once (sim
+   * battle/displacement.js: _cutAttackStand — PRTS 状态机, UNBALANCE then DEFAULT → MOVE): the attack clip stops where it
+   * is, wind-up or follow-through, and the resting clip takes over while it slides; the next swing starts a new one.
+   * → whether an attack clip was cut.
+   */
+  cutAttack() {
+    if (this.dead || this.mode !== 'attack') return false;
+    this.mode = 'base';
+    this.wound = false;
+    this.windUntil = null;
+    this.attackUntil = this.clock;
+    this.strike = null;
+    this._play(this._baseName(), true, { mix: 0.08 });
+    return true;
+  }
+
+  /**
+   * [CUSTOM] The unit has nothing left to attack (snapshot UF.NOTARGET): the attack loop ends with the swing in
+   * progress — at the end of the loop cycle when its strike frame has passed, at once when only the next swing's
+   * wind-up is showing — instead of ~1.4 attack intervals after the last attack. A wind-up for an attack the renderer
+   * already sees coming and a clip-per-attack actor keep the old timing; a skill's attacks end the same way (back to the
+   * skill's own idle when it has one, as before).
+   */
+  disengage() {
+    if (this._swingDriven() || this.mode !== 'attack' || this.clipPerAttack || this.windUntil != null) return;
+    const clip = this._attackClip();
+    if (!clip || this.current !== clip.loop) return;
+    const e = this.spine.state.tracks[0];
+    if (!e) return;
+    const loopDur = this.dur(clip.loop);
+    if (!(loopDur > 0)) return;
+    const ts = e.timeScale > 0 ? e.timeScale : 1;
+    const pos = e.trackTime % loopDur;
+    const hit = this._hitTime(clip.loop, loopDur);
+    const left = pos + 1e-6 >= hit ? (loopDur - pos) / ts : 0;
+    this.attackUntil = Math.min(this.attackUntil, this.clock + left);
+  }
+
+  /**
    * An attack happened now. `interval` = seconds between attacks (game time already scaled to real); `once` = a one-off
    * cast (no rhythm): the clip plays once at its own speed from its strike frame, then the resting state.
    */
   attack(interval, once = false) {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change') return;   // a form change plays out
+    // [CUSTOM] (user request 2026-10-14) the skill's End clip plays out: an attack landing during it (安洁莉娜's last S2
+    // shot, committed before the skill ended, arrives ~0.1 s into Skill2_End) fires its projectile but does not cut the
+    // stance change with a rushed normal attack clip
+    if (this._inSkillEnd()) { if (!once) this.interval = clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8); return; }
+    if (this._continuousSkill()) return;   // [CUSTOM] the skill's loop keeps running at its own speed
     if (!once) this.interval = clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
     const clip = this._attackClip();
     if (!clip) return;
     const loopDur = this.dur(clip.loop);
+    // [CUSTOM] the strike of the committed swing in progress: the clip plays on to its end (swing) — [CUSTOM 2026-11-22]
+    // (owner's report: 古米 threw her ration twice — S1 turned on during a frying-pan swing, and that swing's strike then
+    // played the skill clip) the clip that swing started, even when a skill switched on since changes the attack clip
+    const ownSwing = this.swingDriven && !once && this.mode === 'attack' && this.wound && this.current === this.swingClip;
+    if (ownSwing || (this._swingDriven() && !once && this.mode === 'attack' && this.current === clip.loop)) {
+      this.windUntil = null;
+      this.wound = false;
+      const e = this.spine.state.tracks[0];
+      if (e && this.windTs > 0) e.timeScale = this.windTs;
+      return;
+    }
     const per = this.clipPerAttack && !once;
     // clip per attack: its own speed (ts 1), faster only when the attacks come quicker than the clip
-    const ts = once ? 1 : per ? clampN(loopDur / Math.min(this.interval, loopDur), 1, 4) : clampN(loopDur / this.interval, 0.35, 4);
+    const ts = once ? 1 : per ? clampN(loopDur / Math.min(this.interval, loopDur), 1, 4) : (this._officialTs(clip.loop, loopDur, this.interval) ?? clampN(loopDur / this.interval, 0.35, 4));
     const hit = this._hitTime(clip.loop, loopDur);
     // (a clip-per-attack actor still playing the previous attack's clip was not wound up for this one)
     const wasAttacking = this.mode === 'attack' && this.current === clip.loop && this.wound;
@@ -761,9 +1259,22 @@ export class SpineActor {
   _skillLoopHeld() {
     const sk = this.roles.skill;
     if (!this.skillOn || !sk || sk.via === 'attack') return false;
+    if (this._skillAttackTriple()) return false;
     if (!this.has(sk.begin) || !this.has(sk.loop) || !this.has(sk.end)) return false;
     if (sk.idle && sk.idle !== sk.loop && this.has(sk.idle)) return false;
     return true;
+  }
+
+  /**
+   * [CUSTOM] (owner's report 2026-11-02: 风笛 S3's attack clip looped through the whole skill) a skill clip set taken
+   * from the game's own attack mapping (`official`: tools/assets/skillclips.mjs — the skill mode's attack ability
+   * plays it) with no idle of its own is that ability's attack triple, played Begin → Loop → End for each attack as
+   * Attack_Begin / _Loop / _End are (风笛 S3: Skill_2_Begin 0.1 s, Skill_2_Loop 1.7 s with its 3 strikes,
+   * Skill_2_End 0.1 s), not a stance held for the whole skill.
+   */
+  _skillAttackTriple() {
+    const sk = this.roles.skill;
+    return !!sk && !!sk.official && !sk.idle && sk.via !== 'attack' && this.has(sk.begin) && this.has(sk.loop) && this.has(sk.end);
   }
 
   /** Skill_3_Begin → Skill_3, Skill_Start → Skill, Skill1_Loop → Skill1. */
@@ -813,9 +1324,62 @@ export class SpineActor {
     this.strike = clip && this.has(clip.loop) ? clip : null;
   }
 
+  /**
+   * [CUSTOM 2026-12-04] (owner: "when she uses s1 and attacking, sometimes s1 animation has two animations") The clip an
+   * attack plays with the equipped skill on — a swing that carries an instant skill's attack (render/app.js 'swing' e[5]:
+   * 古米 备用军粮's Skill) pins it with castStrike, whatever skill state the snapshots have shown so far. Null: none.
+   */
+  skillStrikeClip() {
+    const was = this.skillOn, st = this.strike;
+    this.skillOn = true;
+    this.strike = null;
+    try { return this._attackClip(); } finally { this.skillOn = was; this.strike = st; }
+  }
+
+  /**
+   * [CUSTOM] A 秘术师 stored an attack energy now (b.ev 'chg'): the game's charge action (ChargeRangedAttack, its
+   * `_animKey` = `anim`: 深靛's Attack_Charge) plays that clip once from its start at the attack rhythm (`interval` s, as
+   * attack()), then the resting state. → game s from now to its strike frame (OnAttack: the energy shows then), or null
+   * when no clip of its own plays — no anim key (the skill modes' charge actions), the skill's loop running, a stun.
+   */
+  charge(interval, anim) {
+    if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change') return null;
+    this.interval = clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
+    if (!anim || !this.has(anim) || this.skillOn || this._inSkillEnd()) return null;
+    const dur = this.dur(anim);
+    if (!(dur > 0)) return null;
+    const hit = this._hitTime(anim, dur);
+    const ts = this._officialTs(anim, dur, this.interval) ?? clampN(dur / this.interval, 0.35, 4);
+    this.mode = 'attack';
+    this.wound = false;
+    this.windUntil = null;
+    this.attackUntil = this.clock + dur / ts;
+    this._play(anim, false, { timeScale: ts, start: 0, mix: 0.06 });
+    return hit / ts;
+  }
+
+  /** [CUSTOM] Resting on a skill-dependent charge pose (IDLE_BY_SKILL, 安洁莉娜's Idle_Charge): render/ofx shows its weapon charge effect. */
+  chargedRest() {
+    if (!this._idleBySkill || this.skillOn || this.dead || this.mode !== 'base' || this.base === 'move' || this.base === 'stun') return false;
+    const own = Number.isInteger(this.skillIndex) ? this._idleBySkill[this.skillIndex] : null;
+    return !!own && this.current === own;
+  }
+
+  /**
+   * [CUSTOM] (user report 2026-10-23: 隐现 raised and lowered his gun out of time with his shots after his skill) the
+   * actor is driven by 'swing' events only while it attacks with the clip they came for: the sim sends them only for a
+   * clip with a strike frame after its start (server ai.js allyWindup), so a skill's Skill_x_Loop (strike 0.367 s) gets
+   * them and the Attack_Loop after it (strike at 0) does not — it attacks in rhythm again (windUp / attack()).
+   */
+  _swingDriven() { return !!this.swingDriven && this.swingClip === this._attackClip()?.loop; }
+
+  /** [CUSTOM] The skill's End clip is playing (setSkill off): attacks leave it alone. */
+  _inSkillEnd() { return this.mode === 'skillEnd' && this.skillEndUntil != null && this.clock < this.skillEndUntil; }
+
   _attackClip() {
     if (this.strike) return this.strike;
     const sk = this.roles.skill;
+    if (this.skillOn && sk && sk.stance) return null;   // [CUSTOM] the stance plays on, attacks change nothing
     const mode = this.skillOn ? this.skillAttackMode?.() : null;
     if (this.skillOn && !this._skillLoopHeld()) {
       if (mode?.animKey === 'Attack') {
@@ -878,6 +1442,22 @@ export class SpineActor {
     return { anim, time: this._hitTime(anim.name, this.dur(anim.name)) };
   }
 
+  /** [CUSTOM] Clip seconds from the start of the current attack clip to its strike frame (null: no attack clip). */
+  strikeTime() {
+    const clip = this._attackClip();
+    if (!clip || !this.has(clip.loop)) return null;
+    return this._hitTime(clip.loop, this.dur(clip.loop));
+  }
+
+  /** [CUSTOM] The game's speed of an attack clip from its prefab limits (data/assets.json `scales`), else null. */
+  _officialTs(anim, dur, interval) {
+    // [CUSTOM 2026-11-27] (owner: "her s1 movement looks very slow on base atk spd, maybe the minimum speed is skipped on
+    // her by mistake somehow") a skill-prefab clip with no limits of its own takes those shared/animScale.js
+    // CLIP_LIMITS_AS names (莎草's Skill_1: her Attack's, as the sim's wind-up — shared/allyAttackClips.js k.s)
+    const sp = officialClipSpeed(clipLimits(this.entry?.scales, modelOfEntry(this.entry), anim), dur, interval);
+    return sp > 0 ? clampN(sp, 0.05, 10) : null;
+  }
+
   _hitTime(anim, dur) {
     const hits = this.entry.hits && this.entry.hits[anim];
     if (Array.isArray(hits) && hits.length && Number.isFinite(hits[0])) return clampN(hits[0], 0, dur);
@@ -890,6 +1470,13 @@ export class SpineActor {
     if (on === this.skillOn || this.dead) return;
     this.skillOn = on;
     const sk = this.roles.skill;
+    // [CUSTOM] (user report 2026-10-17) a skill that attacks with the normal attack (anims.skill via 'attack': 雷蛇 S1)
+    // ends with no clip of its own — its End was the attack's (she lowered her shield, then raised it to attack again)
+    if (!on && sk && sk.via === 'attack') {
+      // (a resting one goes back to its resting pose — 安洁莉娜's Idle_Charge between her skills)
+      if (this.mode === 'base' && !this.dead && this.mode !== 'stun' && this.current !== this._baseName() && this.has(this._baseName())) this._play(this._baseName(), true);
+      return;
+    }
     if (this.mode === 'stun' || this.mode === 'die') {
       // [ASSUMED] DESIGN §34.4.1: Begin waits out a stun. A skill that is already on keeps its loop via _idleName.
       if (on && this.mode === 'stun' && this._skillLoopHeld()) this.skillBeginPending = true;
@@ -900,17 +1487,34 @@ export class SpineActor {
     // a skill that ends as the unit (re)deploys — 乌尔比安's 【返回】 is a 【移动】 (sim Battle.moveRedeploy) right before
     // his S3's 'skill' off event — lets the deploy clip play out (then the plain idle) instead of cutting it with the End
     if (!on && this.mode === 'deploy') return;
+    // an attack triple (_skillAttackTriple): its clips are the attacks' — nothing plays as the skill starts or ends
+    if (sk && this._skillAttackTriple()) {
+      this.skillEndPending = false;
+      this.skillClipOnce = false;
+      return;
+    }
     if (on && sk) {
       this.skillEndPending = false;
       this.skillClipOnce = false;
-      if (this.has(sk.begin)) {
+      if (sk.once && this.has(sk.begin) && this.has(sk.loop)) {
+        // [CUSTOM 2026-11-27] (owner: "audit snow hunter, her s2 plays wrong sound") an instant cast of three clips (ROLE_FIX
+        // `once`: 雪猎 S2): Begin, the Loop once, then — the flag having gone off inside them — its End (skillBegin below)
+        this.mode = 'skillBegin';
+        this.skillClipOnce = true;
+        this._play(sk.begin, false, { mix: 0.08 });
+        this._queue(sk.loop, false);
+        this.skillBeginUntil = this.clock + this.dur(sk.begin) + this.dur(sk.loop);
+      } else if (this.has(sk.begin) && sk.via !== 'attack') {   // (the attack's Begin is no skill start: 雷蛇 S1)
         this.mode = 'skillBegin';
         this._play(sk.begin, false, { mix: 0.08 });
         this.skillBeginUntil = this.clock + this.dur(sk.begin);
         // then the skill's own idle until an attack plays its loop (community report #23); without one, the loop
         const next = this._skillIdle() || (this.has(sk.loop) ? sk.loop : null);
         if (next) this._queue(next, true);
-      } else if (!this.has(sk.idle) && this.has(sk.loop) && sk.via !== 'attack' && sk.loop !== this.roles.attack?.loop && !this._skillIsBuffOnly()) {
+      } else if (!this.has(sk.idle) && this.has(sk.loop) && sk.via !== 'attack' && sk.loop !== this.roles.attack?.loop && !this._skillIsBuffOnly()
+        // [CUSTOM] (owner's report 2026-11-19: 古米 S1 threw her ration twice while blocking — once as the skill started, again
+        // with the heal attack it waits for) a skill carried by its next attack plays its clip with that attack only
+        && !this.skillOnAttack) {
         // No Begin and no own Idle: the skill's clip IS its animation (德克萨斯 剑雨 — anims.skill {begin:null,
         // loop:'Skill', end:null}, the 2.17 s clip; 58 instant skills in all). Play it once for its own length. An
         // instant skill turns the flag off inside the same tick (sim skills.js fires 'skill' 1 and 0 together and only
@@ -928,11 +1532,22 @@ export class SpineActor {
         this.skillEndPending = true;
         return;
       }
+      // [CUSTOM 2026-11-23] (owner's report: "gummy's s1 throw animation gets cut short now sometimes") a skill carried by
+      // its attack (古米 S1: the heal attack plays Skill, then the sim switches the skill off at once) ends while that attack's
+      // clip runs: the clip plays out — the attack's own end (attackUntil) returns to the base — instead of the base cutting
+      // the throw off right after its strike frame. A skill with an End clip of its own still plays it now.
+      if (this.skillOnAttack && !this.has(sk.end) && this.mode === 'attack' && this.current === sk.loop && this.clock < this.attackUntil) {
+        this.skillClipOnce = false;
+        return;
+      }
       this.skillClipOnce = false;
       if (this.has(sk.end)) {
         this.mode = 'skillEnd';
         this._play(sk.end, false, { mix: 0.08 });
         this.skillEndUntil = this.clock + this.dur(sk.end);
+        // [CUSTOM] (owner's reference video 2026-11-14) a role's `after`: the clip held once after its End before the
+        // base (歌蕾蒂娅 S3: the sword raised in Skill_3_Begin, then Skill_3_Loop, still in her stance)
+        if (sk.after && this.has(sk.after)) { this._queue(sk.after, false); this.skillEndUntil += this.dur(sk.after); }
       } else {
         this.mode = 'base';
         this._play(this._baseName(), true);
@@ -940,9 +1555,13 @@ export class SpineActor {
     }
   }
 
-  deploy() {
+  /**
+   * The deploy clip. `clip`: [CUSTOM] (owner's report 2026-11-10) a skill that starts with the deployment plays its own
+   * Start clip (render/ofx battle.js deployClip: 缄默德克萨斯 S3 → Start_3) when the model has it.
+   */
+  deploy(clip = null) {
     if (this.dead) return;
-    const d = this.roles.deploy;
+    const d = clip && this.has(clip) ? clip : this.roles.deploy;
     if (this.has(d) && d !== this.roles.idle) {
       this.mode = 'deploy';
       this._play(d, false, { mix: 0 });
@@ -954,6 +1573,98 @@ export class SpineActor {
   /** Seconds into the deploy clip while it plays, else null (a model swapped mid-deploy carries it over: units.js). */
   deployElapsed() {
     return this.mode === 'deploy' ? Math.max(0, this.clock - (this.deployAt || 0)) : null;
+  }
+
+  /**
+   * [CUSTOM] The art's "held weapon" skin (a 回环射手's boomerang in hand — its trait's _skinKey, the art's _spineSkins:
+   * 跃跃's "Bullet"): added on top of the skeleton's own skin. → false when the skeleton has none of those skins.
+   */
+  useHeldSkin(names) {
+    const skel = this.spine?.skeleton, data = skel?.data;
+    if (!skel || !data || this._held) return !!this._held;
+    const extra = (names || []).map((n) => data.findSkin(n)).filter(Boolean);
+    if (!extra.length) return false;
+    const base = skel.skin || data.defaultSkin || null;
+    const Skin = (base || extra[0]).constructor;
+    const all = new Skin('held');
+    if (base) all.addSkin(base);
+    for (const s of extra) all.addSkin(s);
+    const entries = extra.flatMap((s) => s.getAttachments());
+    this._setSkin(skel, all);
+    for (const e of entries) {
+      const slot = skel.slots[e.slotIndex];
+      if (slot && slot.data.attachmentName === e.name) this._setAtt(slot, e.attachment);
+    }
+    this._held = { entries, shown: true, all, base };
+    return true;
+  }
+
+  /**
+   * [CUSTOM] (owner's report 2026-11-18: 伊利昂的木驮兽's look never changed with its passengers) a skin of the skeleton worn
+   * over its own (render/units.js FORMS `skin`: the camel's Half / Full loads) — composed with the base skin, so parts the
+   * named skin leaves out keep the base's; null: back to the base skin. Slots whose setup attachment the named skin
+   * supplies show it at once (the clips key them by name).
+   */
+  setFormSkin(name) {
+    const skel = this.spine?.skeleton, data = skel?.data;
+    if (!skel || !data) return false;
+    if (this._formSkinName === (name || null)) return true;
+    if (this._formSkinBase === undefined) this._formSkinBase = skel.skin || data.defaultSkin || null;
+    const base = this._formSkinBase;
+    const extra = name ? data.findSkin(name) : null;
+    if (name && !extra) return false;
+    if (!extra) {
+      if (base) this._setSkin(skel, base);
+      skel.setSlotsToSetupPose();
+    } else {
+      const all = new (base || extra).constructor(`form:${name}`);
+      if (base) all.addSkin(base);
+      all.addSkin(extra);
+      this._setSkin(skel, all);
+      skel.setSlotsToSetupPose();
+    }
+    if (this.gpu) this.gpu.op(OP_SLOTS);
+    this._formSkinName = name || null;
+    this._unposed();
+    return true;
+  }
+
+  /** [CUSTOM] Show / hide the held weapon (hidden while the throw is out). */
+  setHeld(on) {
+    const h = this._held;
+    if (!h || h.shown === !!on) return;
+    h.shown = !!on;
+    const skel = this.spine.skeleton;
+    // (by skin: the clips key the weapon's attachment by name, which only the held skin has)
+    if (h.base) this._setSkin(skel, on ? h.all : h.base);
+    if (!on) { this._hideHeld(); return; }
+    for (const e of h.entries) {
+      const slot = skel.slots[e.slotIndex];
+      if (slot && !slot.attachment && slot.data.attachmentName === e.name) this._setAtt(slot, e.attachment);
+    }
+  }
+
+  /**
+   * [CUSTOM 2026-12-02] A skin set / a slot's attachment set on the skeleton here — and on its twin in the posing
+   * worker when that poses the model (render/gpuSkin.js op).
+   */
+  _setSkin(skel, skin) {
+    skel.setSkin(skin);
+    if (this.gpu) this.gpu.op(OP_SKIN, skin);
+  }
+
+  _setAtt(slot, att) {
+    slot.setAttachment(att);
+    if (this.gpu) this.gpu.op(OP_ATT, slot.data.index, att);
+  }
+
+  _hideHeld() {
+    const skel = this.spine?.skeleton;
+    if (!skel) return;
+    for (const e of this._held.entries) {
+      const slot = skel.slots[e.slotIndex];
+      if (slot && slot.attachment === e.attachment) this._setAtt(slot, null);
+    }
   }
 
   /** The skeleton's death clip, or null. */
@@ -1000,6 +1711,53 @@ export class SpineActor {
     return e.timeScale === 0 || e.trackTime >= e.animationEnd - e.animationStart;
   }
 
+  /**
+   * [CUSTOM 2026-11-27] (owner: "enemy tap hitbox is a little bit bigger than their drawings … Decrease to 1x") the box
+   * the model draws in the pose it shows now — skeleton space (pixi-spine's y-down world: y < 0 above the feet), the
+   * same measure as the clip bounds above (every drawn slot: a region's attachment rectangle, a mesh's world vertices) —
+   * as [x0, y0, x1, y1], or null when nothing is drawn / it cannot be read. render/units.js UnitView.drawnBox puts it on
+   * the screen (an enemy's tap box, render/pick.js).
+   * @returns {[number, number, number, number] | null}
+   */
+  poseRect() {
+    const skel = this.spine && this.spine.skeleton;
+    if (!skel || !Array.isArray(skel.drawOrder)) return null;
+    try {
+      // ([CUSTOM 2026-12-01] a deform the GPU skin only noted is read from its two keyframes — exact, nothing replayed)
+      const g = this.gpu;
+      const wv = g && g.dTl ? (this._wv || (this._wv = (slot, att, out) => g.worldVertices(slot, att, out))) : null;
+      const r = poseRect(skel, emptyRect(), this._poseBuf || (this._poseBuf = { v: new Float32Array(64) }), wv);
+      return rectOk(r) ? r : null;
+    } catch { return null; }
+  }
+
+  /**
+   * [CUSTOM 2026-12-01] (owner: "Why does hitboxes fallback to cpu") a box sure to hold the pose without walking it: the
+   * union of the sampled boxes ("clip bounds") of every clip the animation state plays now — each track's and those it
+   * crossfades from —, or null when one of them is not measured yet (the caller then measures the pose: poseRect).
+   * Looser than the pose (the whole clip's motion); a pose between two samples may reach a little past it.
+   */
+  looseRect() {
+    const st = this.spine && this.spine.state;
+    const tracks = st && st.tracks;
+    if (!Array.isArray(tracks)) return null;
+    const names = this._looseNames || (this._looseNames = []);
+    names.length = 0;
+    for (const e of tracks) for (let x = e; x; x = x.mixingFrom) if (x.animation && x.animation.name) names.push(x.animation.name);
+    if (!names.length) return null;
+    let clips;
+    try { clips = this.clipBounds(names); } catch { return null; }
+    if (!clips) return null;
+    const r = emptyRect();
+    for (const n of names) {
+      const c = clips.get(n);
+      if (c === false || c === undefined) return null;
+      if (!c) continue;
+      if (c[0] < r[0]) r[0] = c[0]; if (c[1] < r[1]) r[1] = c[1]; if (c[2] > r[2]) r[2] = c[2]; if (c[3] > r[3]) r[3] = c[3];
+    }
+    return rectOk(r) ? r : null;
+  }
+
   /** Revive (redeploy after death). */
   revive() {
     this.dead = false;
@@ -1039,7 +1797,12 @@ export class SpineActor {
           this.strike = null;   // a strike attack is over (castStrike)
           // a skill with its own idle: back to that idle (its end clip is for the end of the skill, setSkill(false))
           const toSkillIdle = clip === this.roles.skill && !!this._skillIdle();
-          if (clip && this.has(clip.end) && !toSkillIdle) { this._play(clip.end, false); this._queue(this._baseName(), true); }
+          // ([CUSTOM] 2026-11-14) a strike clip that `holds` its end (an enemy's Combat _endAnim: 萨卡兹大剑手's Attack_Idle,
+          // the sword kept out between its attacks): that clip stays on its last frame until the next attack or a walk
+          // [CUSTOM] (owner's report 2026-11-20: 萨卡兹大剑手 slid along in Attack_Idle) not when it walks already — the base
+          // was set to 'move' while the swing played, and setBase leaves an unchanged base alone
+          if (clip && clip.holds && this.has(clip.end) && this.base !== 'move') { this._play(clip.end, false, { mix: 0.08 }); this.heldEnd = clip.end; }
+          else if (clip && !clip.holds && this.has(clip.end) && !toSkillIdle) { this._play(clip.end, false); this._queue(this._baseName(), true); }
           else this._play(this._baseName(), true, { mix: 0.15 });
         }
         break;
@@ -1070,7 +1833,11 @@ export class SpineActor {
         if (this.clock >= this.deployUntil) { this.mode = 'base'; this._play(this._baseName(), true); }
         break;
       case 'change':
-        if (this.clock >= this.changeUntil) {
+        if (this.clock >= this.changeUntil && this.changeQueue?.length) {
+          const next = this.changeQueue.shift();
+          this._play(next, false, { mix: 0.08 });
+          this.changeUntil = this.clock + this.dur(next);
+        } else if (this.clock >= this.changeUntil) {
           this.mode = 'base';
           if (this.stunWanted) { this.stunWanted = false; this._enterStun(); } else this._play(this._baseName(), true);
         }
@@ -1081,14 +1848,21 @@ export class SpineActor {
     // it was ever posed (built while its unit is stunned or dead) is posed once at the current clip's first frame, never
     // left in its setup pose, which no clip shows and the impostor box does not cover (GitHub #542: 隐现's Back model
     // stands 900 units to the right of its feet in the setup pose)
+    let posed = false;
     if (!this.frozen || !this._posed) {
       try {
         this.spine.update(this.frozen ? 0 : dt);
         this._posed = true;               // (a first update that threw is tried again: no setup pose left on screen)
+        posed = true;
       } catch { /* a broken skeleton must not stop the frame */ }
     }
-    if (this.clipped && !this.clipOn) this._eyeMaskFallback();
-    this._applied = true;
+    if (this._held && !this._held.shown) this._hideHeld();
+    // ([CUSTOM 2026-12-02] posed in the worker: the pose arrives between frames, and the eyelid pass follows it there —
+    // the GPU skin's `after`; the clip counts as posed once that pose is in)
+    const remote = !!(this.gpu && this.gpu.remoteOn);
+    if (this.clipped && !this.clipOn && !(remote && !this.gpu.here)) this._eyeMaskFallback();
+    // (a frozen model takes no snapshot: as before, its clip counts as posed)
+    this._applied = !remote || (this.gpu.made(this._needSeq) ? this.gpu.shown(this._needSeq) : !posed);
     this._appliedTint = this.spine.tint;
   }
 
@@ -1123,6 +1897,8 @@ export class SpineActor {
         }
         if (pn < 0) continue;
         const box = boxes[slot.data.index];
+        // ([CUSTOM 2026-12-01] clipHides measures the slot's mesh from Slot.deform — render/gpuSkin.js cpuDeform)
+        if (pn >= 3 && att && box && this.gpu) this.gpu.cpuDeform(slot.data.index);
         if (pn >= 3 && att && box && clipHides(slot, att, buf, buf.poly, pn)) {
           box.visible = false;
           this._clipHidden.add(slot.data.index);
@@ -1187,15 +1963,23 @@ export class SpineActor {
     return out;
   }
 
-  /** Model height in skeleton units (setup-pose bounds, else a chibi default). */
+  /**
+   * Model height in skeleton units: how far the setup pose's top lies above its root (the feet) — not the bounds' whole
+   * height, which also counts what is drawn below the feet (逐腐兽's 405 units under the ground pushed its HP bar far
+   * above its head; user report 2026-10-23) — else a chibi default.
+   */
   get height() {
     const b = this.entry.bounds;
-    if (b && Number.isFinite(b.height) && b.height > 20) return Math.min(b.height, 900);
+    if (b && Number.isFinite(b.height) && b.height > 20) {
+      const top = Number.isFinite(b.y) ? b.y + b.height : b.height;
+      return Math.min(top > 20 ? top : b.height, 900);
+    }
     return 380;
   }
 
   destroy() {
     if (this._bounds) { useBounds(this._bounds, -1); this._bounds = null; }   // the last user gone: its queue entry goes
+    if (this.gpu) { try { this.gpu.destroy(); } catch { /* ignore */ } this.gpu = null; }
     try { this.spine.destroy({ children: true, texture: false, baseTexture: false }); } catch { /* ignore */ }
     this.spine = null;
   }

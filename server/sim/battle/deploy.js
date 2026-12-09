@@ -6,6 +6,7 @@
 import { COLS } from '../constants.js';
 import { unitInfo } from '../snapshot.js';
 import { fin } from './util.js';
+import { ALLY_DEPLOY_CLIPS } from '../../../shared/allyDeployClips.js';
 
 export class BattleDeploy {
   /**
@@ -42,6 +43,17 @@ export class BattleDeploy {
     u.aggroSeq = preBattleAggroSeq ?? u.deploySeq;
     u.deployedAt = this.time;
     u.atkCd = 0;
+    u.attackMode = 0; u.atkTimers = null;   // [CUSTOM 2026-12-06] each deployment's attacks start fresh (Unit.switchAttackMode)
+    // [CUSTOM] (owner's report 2026-11-14, gameplay video 2026-11-15: 砾 dropped onto an enemy lands, holds her pose, then
+    // attacks) an operator attacks only once its deploy clip is over (PRTS 作战机制: the entrance is a state of its own,
+    // bound to the entrance animation); a summon has no entrance (none). [ASSUMED] the length: the clip's
+    // (shared/allyDeployClips.js), not the game's born time, which no file read here gives
+    const d = u.def || {};
+    // [CUSTOM 2026-11-20] (owner: "Battle start should wait for deploy animation too") the board's own deployment at the
+    // battle start lands the same way (it used to be left out)
+    // (flags.startLanding === false: the battle-start board lands at once — the test harness's default, like its
+    // deployInterval 0 / allyWindup false, so a kit's own timing is tested apart)
+    u.bornUntil = u.kind === 'op' && (!initial || this.flags.startLanding !== false) ? this.time + (ALLY_DEPLOY_CLIPS[d.spine ?? d.charId ?? u.defId] || 0) : 0;
     u.lastAttackAt = -Infinity;
     u.elem.burn = u.elem.neural = u.elem.necrosis = u.elem.apoptosis = u.elem.erosion = 0;
     u.ground = this.grid.isLow(R0, C0) && !this._elevated?.has(k);
@@ -68,6 +80,11 @@ export class BattleDeploy {
       sk.charges = Math.max(0, Math.min(sk.maxCharges, Math.floor(fin(keepSp.charges, 0))));
       sk.sp = Math.max(0, Math.min(sk.spCost, fin(keepSp.sp, 0)));
       if (sk.charges >= sk.maxCharges) sk.sp = sk.spCost;
+      // [CUSTOM] (user report 2026-10-14, official footage: 耀骑士临光 lands from a 突袭 jump with the SP she had — the
+      // "SP 25" popup — ON TOP of a deployment's initial SP: her bar went ~47 % → ~73 % of 55 = 26 + 15 initial) a 突袭
+      // redeploy is a deployment: it starts from the skill's initial SP and the kept SP is added to it. So 瑕光 (initial 15,
+      // cost 29) jumping with her untouched initial 15 lands with 30 = a ready skill; once she has spent it, 15 + what she kept.
+      if (fin(sk.initSp, 0) > 0) sk.gainSp(sk.initSp, 'init', true);
     }
     if (first) this._ev(['spawn', unitInfo(u)]);
     this._ev(['deploy', u.id]);
@@ -124,11 +141,20 @@ export class BattleDeploy {
       if (this._occ[k] === unit) this._occ[k] = null;
       // keep persistent buffs only
       const kept = [];
+      const gone = [];
       for (const b of unit.buffs) {
         if (b.persist) kept.push(b);
-        else if (b.visible || b.status) this._ev(['status', unit.id, b.status ?? b.key, 0]);
+        else { if (b.visible || b.status) this._ev(['status', unit.id, b.status ?? b.key, 0]); if (b.official) gone.push(b); }
       }
       unit.buffs = kept;
+      // [CUSTOM] (owner's report 2026-11-15: 史尔特尔's 余烬 effect stayed on when 不屈 redeployed her at once) an official
+      // buff's effects end with it (its 'tfx' at 0 stacks, as Battle.removeBuff sends) — the view never lay down between
+      const sent = new Set();
+      for (const b of gone) {
+        if (sent.has(b.official) || kept.some((x) => x.official === b.official)) continue;
+        sent.add(b.official);
+        this._ev(['tfx', unit.id, b.official, 0, b.maxStacks, ...(b.source && b.source !== unit && b.source.id != null ? [b.source.id] : [])]);
+      }
       unit.markDirty();
       if (unit.kind === 'op' && !permanent) {
         if (reason === 'killed') { const pp = this._pp(unit.ownerId); if (pp) pp.deaths++; }
@@ -160,7 +186,9 @@ export class BattleDeploy {
       }
     }
     // the reason ('killed' | 'retreat' | 'expired' | …) lets the client keep the knock-down sound for real knock-outs
-    if (reason !== 'leak') this._ev(['die', unit.id, reason]);
+    // ([CUSTOM] 2026-11-15) e[3] 1: it leaves with its death animation (`dying`: 史尔特尔's 余烬 — PRTS counts it as a knock-out),
+    // so the client keeps its knock-down sound for it too
+    if (reason !== 'leak') this._ev(dying ? ['die', unit.id, reason, 1] : ['die', unit.id, reason]);
     if (this._hooks.death) this.emit('death', { unit, reason, killer, dying: !!dying });
     if (unit.removed) this._toRelease.push(unit);
   }

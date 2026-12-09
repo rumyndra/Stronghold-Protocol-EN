@@ -229,10 +229,11 @@ test('3_04 琳琅诗怀雅 S1 仗义疏财: 2 coins; an attack spends one to hea
   }
 });
 
-// Owner's decision 2026-10-04 (community report #5 「琳琅诗怀雅1技能不会主动奶身边受伤的干员」), a deliberate deviation from the official
-// 「下一次攻击会为…」: S1 heals an injured ally beside her without an attack or an enemy — at most once per attack cycle
-// (her attack interval, ASPD included) [ASSUMED cadence]; with an enemy the heal stays on her attack.
-test('3_04 琳琅诗怀雅 S1 仗义疏财 (owner\'s decision): an injured ally beside her is healed with no enemy on the field, once per attack cycle; with an enemy, once per attack', () => {
+// Owner's decision 2026-10-04 (community report #5 「琳琅诗怀雅1技能不会主动奶身边受伤的干员」): S1 heals an injured ally beside her
+// without an enemy. [CUSTOM 2026-12-05] (owner: "what about s1 timings") the client charpack's S1 attack is a composite —
+// HealAlly (Skill_1) when a coin and an injured ally of x-4, else Attack: a heal is one of her attacks, in place of a
+// shot, its whole cooldown, landing 0.2 × interval after it starts (Skill_1's OnAttack, the clip fitted to the interval).
+test('3_04 琳琅诗怀雅 S1 仗义疏财: a heal is one of her attacks — no enemy needed, 0.2 × interval after it starts, one per attack interval, in place of a shot', () => {
   const id = 'chess_char_3_04_a';
   const b = SB(id, 'skchr_swire2_1');
   const mk = (enemies = []) => makeBattle({ defs: { enemies: { enemy_d: dummy('enemy_d') } }, timeLimit: 60, autoFinish: false, hooks: ['heal', 'attack'], captureNoisy: true,
@@ -247,29 +248,36 @@ test('3_04 琳琅诗怀雅 S1 仗义疏财 (owner\'s decision): an injured ally 
   assert.equal(h.hooksOf('heal').filter((c) => c.source === u).length, 0, '80 %: not below 70 %');
   assert.equal(u.mem.coins, 2, 'the coin is kept');
   ally.hp = ally.s.maxHp * 0.5;
-  h.step();
+  const tStart = h.b.time;
+  assert.ok(h.runUntil(() => h.hooksOf('heal').some((c) => c.source === u), 3), 'healed, no enemy needed');
   const heals = h.hooksOf('heal').filter((c) => c.source === u);
-  assert.equal(heals.length, 1, 'healed at once, no enemy needed');
+  assert.equal(heals.length, 1);
   assert.equal(heals[0].target, ally);
   approx(heals[0].amount, u.s.atk * b['attack@heal_scale']);
+  assert.ok(Math.abs((h.b.time - tStart) - 0.2 * u.s.interval) < 0.06, `at Skill_1's OnAttack: ${h.b.time - tStart} s`);
   assert.equal(u.mem.coins, 1, 'one coin spent');
   assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u).length, 0, 'without an attack');
   // kept injured with coins to spare: one heal per attack interval, never more
   const n0 = h.hooksOf('heal').length, t0 = h.b.time;
   for (let i = 0; i < 300; i++) { ally.hp = ally.s.maxHp * 0.3; u.mem.coins = 2; h.step(); }
   const per = h.hooksOf('heal').slice(n0).filter((c) => c.source === u).length;
-  assert.equal(per, Math.floor((h.b.time - t0) / u.s.interval + 1e-6), `one heal per ${u.s.interval} s`);
+  const want = (h.b.time - t0) / u.s.interval;
+  assert.ok(per >= Math.floor(want) - 1 && per <= Math.ceil(want), `one heal per ${u.s.interval} s: ${per} in ${h.b.time - t0} s`);
   done(h);
-  // with an enemy in her range: the heal rides on each attack, never a second one in the cycle
+  // with an enemy in her range: while a heal is due it takes her attack's turn — heals, no shots
   h = mk([{ key: 'enemy_d', pos: [9, 6] }]);
   u = h.unit(id); ally = h.unit('chess_char_3_16_a');
   h.step();
-  const a0 = h.hooksOf('attack').length, h0 = h.hooksOf('heal').length;   // (its first attack, at deployment, found the ally unhurt)
+  const a0 = h.hooksOf('attack').length, h0 = h.hooksOf('heal').length;
   for (let i = 0; i < 300; i++) { ally.hp = ally.s.maxHp * 0.3; u.mem.coins = 2; h.step(); }
   const atk = h.hooksOf('attack').slice(a0).filter((c) => c.attacker === u).length;
   const hl = h.hooksOf('heal').slice(h0).filter((c) => c.source === u).length;
-  assert.ok(atk >= 5, `attacks (${atk})`);
-  assert.equal(hl, atk, 'one heal per attack');
+  assert.ok(hl >= 5, `heals (${hl})`);
+  assert.ok(atk <= 1, `no shots while a heal is due (${atk})`);
+  // no coins: she shoots again
+  const a1 = h.hooksOf('attack').length;
+  for (let i = 0; i < 150; i++) { ally.hp = ally.s.maxHp * 0.3; u.mem.coins = 0; h.step(); }
+  assert.ok(h.hooksOf('attack').slice(a1).filter((c) => c.attacker === u).length >= 2, 'out of coins: her attacks');
   done(h);
 });
 
@@ -400,20 +408,18 @@ test('3_05 斯卡蒂 S1 迅捷打击·γ型 ATK/ASPD; S2 跃浪击 ATK + for `du
   done(h);
 });
 
-test('3_06 菲莱 S1 灵河护佑 (TAKE_DAMAGE): HP +, clears her element gauges, 损伤屏障 absorbs element damage; no S2 counters', () => {
+test('3_06 菲莱 S1 灵河护佑 (重装: enemy in range): HP +, clears her element gauges, 损伤屏障 absorbs element damage; no S2 counters', () => {
   for (const id of BOTH('chess_char_3_06_a')) {
     const b = SB(id, 'skchr_philae_1'), t0 = TB(id, 0);
     const h = makeBattle({ defs: { enemies: { enemy_d: dummy('enemy_d', { atk: 50 }) } }, timeLimit: 60, hooks: ['damaged'], captureNoisy: true,
       units: [U(id, 'skchr_philae_1', 10, 4)], enemies: [{ key: 'enemy_d', pos: [10, 4] }] });
     const u = h.unit(id);
-    assert.equal(u.skill.rule, 'TAKE_DAMAGE');
+    assert.equal(u.skill.rule, 'DEFAULT');
     h.step();
     const e = h.enemy('enemy_d');
     u.elem.burn = 300;
     fill(u);
-    assert.equal(u.skill.active, false, 'waits for a hit');
-    h.b.dealDamage(e, u, { type: 'phys', amount: 10 });
-    assert.equal(u.skill.active, true);
+    assert.ok(h.runUntil(() => u.skill.active, 5), 'casts with an enemy in range (the 重装 rule: no hit needed)');
     approx(u.s.maxHp, u.base.maxHp * (1 + b.max_hp));
     assert.equal(u.elem.burn, 0, 'element cleared');
     approx(u.mem.philaeBarrier, b.shield_value);
@@ -500,8 +506,11 @@ test('3_10 松果 S1 RMA长钉 (charges): an immediate extra shot ×atk_scale ig
     fill(u);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
     const at = h.hooksOf('attack').slice(n0).filter((c) => c.attacker === u);
-    assert.ok(at.some((c) => c.isSkill) && at.some((c) => !c.isSkill), 'skill shot + the normal attack');
-    assert.equal(new Set(at.map((c) => c.t)).size, 1, 'at the same moment');
+    // [CUSTOM] (owner's report 2026-11-18) the spike is the skill's own attack (ability skchr_pinecn_1, its Skill_1 swing):
+    // it takes that attack's place — no normal attack beside it
+    assert.ok(at.some((c) => c.isSkill), 'the skill shot');
+    const tSk = at.find((c) => c.isSkill).t;
+    assert.ok(!at.some((c) => !c.isSkill && Math.abs(c.t - tSk) < 1e-9), 'no normal attack at the same moment');
     h.run(0.5);
     const sk = atkHits(h, u, true);
     const main = sk.find((c) => c.target.defId === 'enemy_d');
@@ -582,7 +591,7 @@ test('3_12 瑕光 S2 慑敌辉光: ATK +, ground enemies on her tile sleep for t
     ally.hp = ally.s.maxHp * 0.3;
     fill(u);
     assert.ok(h.runUntil(() => u.skill.active, 3));
-    assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'TAKE_DAMAGE');
+    assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'DEFAULT');
     h.step();
     approx(u.s.atk, u.base.atk * (1 + b.atk));
     assert.ok(e.s.flags.sleep, 'her tile: asleep');
@@ -1001,6 +1010,9 @@ test('3_19 伺夜 S2 领袖的馈赠: +DP, the pack recovers HP, its next attack
     assert.equal(first.length, w.mem.wolves);
     for (const c of first) approx(c.amount, w.s.atk * b['vigil_wolf_s_2.atk_scale'], 1e-6, 'empowered bite');
     for (const c of second) approx(c.amount, w.s.atk, 1e-6, 'one attack only');
+    // [CUSTOM] (owner's report 2026-11-03) the gifted bite rings its own banks (token_10028_vigil_wolf.attack.1), once each
+    const sfx = h.eventsOf('fx').filter((x) => x[1] === 'ofx' && /vigil_wolf\.attack\.1$/.test(x[4]?.sfx || '')).map((x) => x[4].sfx);
+    assert.deepEqual(sfx, ['battle.ON_ABILITY_START.token_10028_vigil_wolf.attack.1', 'battle.ON_ABILITY_HIT.token_10028_vigil_wolf.attack.1']);
     done(h);
 
     // kill by the empowered attack ⇒ +cost DP
@@ -1185,4 +1197,52 @@ test('忍冬 精锐 module SOL-Y: stats only (the initial deployment is free), n
   assert.equal(u.findBuff('trait:vulpis_block'), null);
   assert.ok(h.b.getPlayer('p1').dp >= dp0, 'no DP spent or refunded');
   done(h);
+});
+
+test('3_15 巫恋 S1 病入膏肓 (skchr_vodfox_1, hidden): infinite — ATK +atk; 溃败暗示 fragile 1 + (damage_scale − 1) × scale_delta_to_one', () => {
+  for (const id of BOTH('chess_char_3_15_a')) {
+    const sb = SB(id, 'skchr_vodfox_1'), tb = TB(id, 0);
+    const h = makeBattle({ seed: 7, autoFinish: false, timeLimit: 400,
+      defs: { enemies: { enemy_d: dummy('enemy_d') }, chess: noGarrison(id) },
+      units: [U(id, 'skchr_vodfox_1', 9, 3)], enemies: [{ key: 'enemy_d', pos: [9, 4] }] });
+    h.run(0.05);
+    const u = h.unit(id), e = h.enemy('enemy_d');
+    assert.equal(u.skill.id, 'skchr_vodfox_1');
+    e.hp = e.maxHp * (tb.hp_ratio - 0.1);
+    h.run(0.3);
+    approx(e.findBuff('talent:weak_fragile').mods.dmgTakenMul, tb.damage_scale, 1e-6, `${id} base fragile`);
+    fill(u); h.run(0.3);
+    assert.ok(u.skill.active);
+    approx(u.s.atk, u.base.atk * (1 + sb.atk), 1e-6, `${id} ATK`);
+    approx(e.findBuff('talent:weak_fragile').mods.dmgTakenMul, 1 + (tb.damage_scale - 1) * sb.scale_delta_to_one, 1e-6, `${id} S1 fragile`);
+    h.run(30); assert.ok(u.skill.active, 'infinite');
+    done(h);
+  }
+});
+
+// [CUSTOM 2026-11-27] (owner: "Audit Snow hunter reload animation timing … her reload animation feels like starting late.
+// Animation Getting canceled by the next attack") the 猎手 reload is a turn of the attack loop (professions.js hunterTurn):
+// at once when the magazine is empty or not full with nobody in range, one round per base attack time (no attack speed),
+// the round in at the end of the reload — not 1 s after the last shot, then a round a second
+test('3_11 雪猎 猎手: an empty magazine reloads at once, a round per base attack time; the next shot comes after that reload', async () => {
+  const { hunterReloadTime } = await import('../../server/sim/professions.js');
+  for (const id of BOTH('chess_char_3_11_a')) {
+    const h = makeBattle({ defs: { enemies: { enemy_d: dummy('enemy_d') }, chess: noGarrison(id) }, timeLimit: 60, hooks: ['damaged'], captureNoisy: true,
+      units: [U(id, 'skchr_snhunt_1', 10, 4)], enemies: [{ key: 'enemy_d', pos: [10, 6] }] });
+    const u = h.unit(id);
+    const bat = u.base.bat;
+    approx(hunterReloadTime(u), bat);
+    assert.ok(h.runUntil(() => (u.trait.ammo ?? 8) === 0, 40), 'empties the magazine');
+    h.runUntil(() => u.trait.reloading, 5);
+    const t0 = h.b.time, last = u.lastAttackAt;
+    assert.ok(t0 - last <= bat + 0.05, 'the reload starts with the next attack turn, not a second after it');
+    assert.equal(u.trait.ammo, 0);
+    // a round in only at the reload's end, no shot meanwhile; then the shot
+    h.run(bat * 0.9);
+    assert.equal(u.trait.ammo, 0);
+    assert.equal(u.lastAttackAt, last);
+    assert.ok(h.runUntil(() => u.lastAttackAt > last, bat * 0.5 + 0.5), 'shoots once the reload is done');
+    assert.ok(u.lastAttackAt - t0 >= bat - 0.1);
+    done(h);
+  }
 });

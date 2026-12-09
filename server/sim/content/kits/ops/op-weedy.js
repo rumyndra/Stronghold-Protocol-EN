@@ -130,7 +130,18 @@ export function liquidNitrogen(battle, { shooter, src, atk, sbb, grid, force, pi
     if (v < best - 1e-9 || (Math.abs(v - best) <= 1e-9 && target && e.spawnSeq < target.spawnSeq)) { best = v; target = e; }
   }
   const x = target.x, y = target.y;
-  battle.fx('frostNova', { x, y, r: NITRO_SPLASH, id: shooter.id, src: shooter.id, target: target.id, dmgType: 'arts', skill: 'weedy_3' });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 温蒂's own shot is S3's projectile_chr_weedy_s3 (bindings
+  // skills.skchr_weedy_3; _proj.json: weedy_skill_03_trail, its hit weedy_skill_01_hit on the target and its reached
+  // weedy_skill_03_hit there) — not the generic burst. Her cannon's: its own shot (doc token_weedy, bindings
+  // chars.token_10009_weedy_cannon — its only projectile, projRefs [projectile_weedy_cannon]: cast token_weedy_attack_01_start,
+  // trail token_weedy_attack_01_trail, reached token_weedy_attack_01_hit; the document holds nothing else)
+  const own = shooter === src;
+  battle.fx('frostNova', { x, y, r: NITRO_SPLASH, id: shooter.id, src: shooter.id, target: target.id, dmgType: 'arts', skill: 'weedy_3', nofx: true });
+  if (own) battle.fx('shot', { x, y, id: shooter.id, proj: 'projectile_weedy_s3', to: target.id });
+  else {
+    battle.fx('ofx', { x: shooter.x, y: shooter.y, id: shooter.id, name: 'token_weedy_attack_01_start' });
+    battle.fx('shot', { x, y, id: shooter.id, proj: 'projectile_weedy_cannon', to: target.id });
+  }
   const amount = atk * num(sbb.atk_scale, 1);
   const rup = { duration: num(sbb.duration), perTile: num(sbb.value) * num(sbb.dist, 1), interval: num(sbb.interval, 0.066) };
   const dir = along(shooter);
@@ -183,6 +194,13 @@ function cannonKit(t, owner) {
         startCountdown(battle, unit, life);
         const seq = unit.deploySeq;
         battle.after(life, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true }); }, { owner: unit });
+      }, { owner: unit });
+      // [CUSTOM 2026-12-04] (owner: "If you found a rule that didn't read before, apply to all") her passive weedy_c
+      // (die_to_kill_token, charpack char_400_weedy: KillTokens when she leaves): a standing cannon leaves with her — the
+      // piece waits for her return, as below
+      battle.on('death', (ctx) => {
+        if (ctx.unit !== owner || !unit.alive || battle.finished) return;
+        battle.retreat(unit, { reason: 'expired', permanent: true });
       }, { owner: unit });
       // back on its tile after its redeploy time, paying its cost, while 温蒂 is on the field (the piece is kept)
       battle.on('death', (ctx) => {

@@ -150,7 +150,9 @@ export default {
       const e = m.target;
       m.n++;
       m.at = [Math.round(e.y), Math.round(e.x)];           // record_position (each slash)
-      battle.fx('slash', { x: e.x, y: e.y, id: unit.id, n: 1, skill: 'chen3:slash' });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing generic on the enemy (`nofx`): the 'dmg' below names her and
+      // her S2 ability's own hit (bindings skchr_chen3_2 hitGroups chen3_skill_02_hit_01…06) plays on it (ofx damage)
+      battle.fx('slash', { x: e.x, y: e.y, id: unit.id, n: 1, skill: 'chen3:slash', nofx: true });
       battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'chen3:slash'] });
     };
     /** S2: the current target left — retarget (+1 slash, +0.4 s) or end the slashing (it was lost). */
@@ -240,11 +242,21 @@ export default {
         } },
         { install(battle, unit) { // 寒暑觉知: every stack_time s without damage: a random self-heal and one held dodge
           const st = Math.max(1, Math.floor(num(t1.stack_time, 7))), lo = num(t1.heal_atk_scale_min), hi = num(t1.heal_atk_scale_max, lo + 1);
-          const grantDodge = () => battle.addBuff(unit, { key: EVADE_KEY, source: unit, refresh: 'keep', injuryPriority: -1000,
-            injury(c) {
-              if ((c.type === 'phys' || c.type === 'arts') && c.dodge()) battle.removeBuff(unit, c.buff);
-            },
-          });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the held dodge shows the game's own effect of
+          // chen3_t2[evade] (bindings talentFx: chen3_shield_buff_01, looping) while it is held — sent from here, as the
+          // client's talent path does not take its 'n0' condition
+          const evadeFx = `chen3:evade:${unit.id}`;
+          const grantDodge = () => {
+            const had = unit.findBuff(EVADE_KEY);
+            const b = battle.addBuff(unit, { key: EVADE_KEY, source: unit, refresh: 'keep', injuryPriority: -1000,
+              injury(c) {
+                if ((c.type === 'phys' || c.type === 'arts') && c.dodge()) battle.removeBuff(unit, c.buff);
+              },
+              onRemove: () => battle.fx('ofx', { id: unit.id, key: evadeFx, stop: true }),
+            });
+            if (b && !had) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'chen3_shield_buff_01', key: evadeFx });
+            return b;
+          };
           const fresh = () => ({ count: 0, acc: 0, get evade() { return !!unit.findBuff(EVADE_KEY); } });
           unit.mem.chen3T2 = fresh();
           // a 【移动】 (S2) keeps it — the dodge by PRTS, the counter as the engine's 【移动】 keeps the rest
@@ -266,7 +278,9 @@ export default {
               grantDodge();
               const pct = lo + battle.rng.int(Math.max(1, Math.floor(hi - lo)));
               battle.heal(unit, unit, unit.s.atk * pct / 100, { self: true });
-              battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, skill: 'chen3:evade' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the timer's own effects (buff_template_holder
+              // chen3_t2[timer]: CreateEffect chen3_shield_buff_02 and chen3_buff_start_01 on her), not the generic shield
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: ['chen3_shield_buff_02', 'chen3_buff_start_01'], skill: 'chen3:evade' });
             }
           }, { owner: unit });
           battle.on('damageApplied', (c) => {
@@ -319,7 +333,9 @@ export default {
             if (w.hit.has(e) || !canTargetEnemy(unit, e, AIR)) continue;
             w.hit.add(e);
             const amount = Math.max(ratio * e.hp, minScale * unit.s.atk);
-            battle.fx('slash', { x: e.x, y: e.y, id: unit.id, n: 1, skill: 'chen3:wave' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) kept for the client's dragon-head flare on the enemy
+            // (render/app.js: ofx flyerHit — projectile_chr_chen3_s3's hit chen3_skill_03_hit_04); no generic slash (`nofx`)
+            battle.fx('slash', { x: e.x, y: e.y, id: unit.id, n: 1, skill: 'chen3:wave', nofx: true });
             battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', 'chen3:wave'] });
             if (!unit.alive || unit.mem.chen3Wave !== w) return;
           }

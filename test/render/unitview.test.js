@@ -260,7 +260,7 @@ describe('bounds (view.pieceScreenRect)', () => {
 
 describe('enemy preview pen figures (lod idle)', () => {
   /** A UnitView of a pen figure with a Spine model, an impostor atlas (full or not) and a counting renderer. */
-  async function penFigure(full) {
+  async function penFigure(full, extra = {}) {
     let frame = 0;
     const renders = [];
     const atlas = {
@@ -270,6 +270,7 @@ describe('enemy preview pen figures (lod idle)', () => {
     const ctx = fakeViewCtx(fake.P, {
       assets: store({ spine: true }), cam, frameNo: () => frame, impostors: atlas,
       renderer: { resolution: 1, render: (obj, o) => renders.push(o?.renderTexture || null) },
+      ...extra,
     });
     const v = new UnitView(ctx, { id: 'e:0', side: 'enemy', kind: 'enemy', defId: 'enemy_1007_slime', tier: 1, x: 9, y: 15, maxHp: 1, facing: -1 }, { prep: true, lod: 'idle' });
     await tick(); await tick();
@@ -281,12 +282,27 @@ describe('enemy preview pen figures (lod idle)', () => {
     return { v, step, renders, steps: () => steps };
   }
 
-  test('with room in the shared atlas: an impostor refreshed every 3rd frame, never a private render target', async () => {
+  // [CUSTOM 2026-11-26] (owner: "I want enemies animating half rate in prep, but when the enemy preview button is clicked, that
+  // limit is lifted") 待战敌人半速 (gfx penHalfRate, on unless false): a pen figure refreshes every 2nd frame through the shared
+  // atlas; while the enemy preview camera looks at the pen (ctx.penFocus) it animates every frame
+  test('with room in the shared atlas: an impostor refreshed every 2nd frame, never a private render target', async () => {
     const { v, step, renders, steps } = await penFigure(false);
     for (let i = 0; i < 30; i++) step();
     assert.ok(v.imp && v.imp.slot, 'atlas slot');
     assert.equal(renders.length, 0, 'drawn by the atlas flush, no per-figure render call');
-    assert.ok(steps() <= 12, `idle loop stepped ≈ every 3rd frame (${steps()} of 30)`);
+    assert.ok(steps() >= 14 && steps() <= 17, `idle loop stepped ≈ every 2nd frame (${steps()} of 30)`);
+  });
+
+  // ([CUSTOM 2026-11-30] owner: "remove … waiting enemies half rate": no option any more — an old gfx.penHalfRate false is ignored)
+  test('in focus (the enemy preview camera): every frame', async () => {
+    for (const extra of [{ penFocus: () => true }]) {
+      const { step, steps } = await penFigure(false, extra);
+      for (let i = 0; i < 30; i++) step();
+      assert.ok(steps() >= 29, `stepped every frame (${steps()} of 30) with ${Object.keys(extra)[0]}`);
+    }
+    const { step, steps } = await penFigure(false, { settings: { gfx: { penHalfRate: false } } });
+    for (let i = 0; i < 30; i++) step();
+    assert.ok(steps() <= 17, `the old option no longer lifts it (${steps()} of 30)`);
   });
 });
 
@@ -295,7 +311,7 @@ describe('enemy preview pen figures (lod idle)', () => {
 // unit, the busiest frame did 20–66% more refreshes than that (16–48 units, intervals 2–6) — the frame-time peaks of a
 // crowded battle on a slow device.
 describe('impostor refresh slots', () => {
-  /** n pen figures (lod idle: interval 3) in one context; `slotOf(frame, i)` gives view i its slot, or null: no slots. */
+  /** n pen figures (a snapshot interval of 3) in one context; `slotOf(frame, i)` gives view i its slot, or null: no slots. */
   async function crowd(n, slotOf) {
     let frame = 0;
     let i = 0;
@@ -306,6 +322,8 @@ describe('impostor refresh slots', () => {
     const ctx = fakeViewCtx(fake.P, {
       assets: store({ spine: true }), cam, frameNo: () => frame, impostors: atlas,
       renderer: { resolution: 1, render() {} },
+      // ([CUSTOM 2026-11-26] the pen figures' own interval is now 2: a snapshot interval of 3 sets it here)
+      impostorInterval: () => 3,
       ...(slotOf ? { impostorSlot: () => slotOf(frame, i) } : {}),
     });
     const views = [];
@@ -399,6 +417,17 @@ describe('flying units hover FLY_HOVER above the ground, whatever their model', 
     assert.ok(FLY_HOVER > 1.2, 'the sub-tile 0.35 left every flyer about one tile low');
   });
 
+  test('[CUSTOM] an enemy flyer enters already airborne: FLY_HOVER from its first sample, no rise from the ground', async () => {
+    const { FLY_HOVER } = await import('../../public/js/render/units.js');
+    const assets = { picture: () => null, image: async () => null, spineEntry: () => null, spine: { acquire: async () => null, release() {} } };
+    const ctx = fakeViewCtx(fake.P, { assets, cam: cam, lookupDef: () => ({}) });
+    const fly = new UnitView(ctx, { id: 7, side: 'enemy', kind: 'enemy', defId: 'enemy_1005_yokai', x: 9, y: 9, maxHp: 100, motion: 'FLY' }, {});
+    fly.sync({ x: 9, y: 9, hp: 100, maxHp: 100, flags: 0, anim: 1 }, 0);
+    assert.equal(fly.hoverH, FLY_HOVER);
+    fly.update(1 / 60, cam(), 0);
+    assert.ok(Math.abs(fly.hoverH - FLY_HOVER) < 1e-9, 'stays up');
+  });
+
   test('a flying UnitView lifts by FLY_HOVER — its body and HP bar ride it, its shadow stays on the ground; a ground view keeps its feet on the tile', async () => {
     const { FLY_HOVER } = await import('../../public/js/render/units.js');
     const bounds = boundsOf('enemy_1005_yokai');
@@ -411,15 +440,17 @@ describe('flying units hover FLY_HOVER above the ground, whatever their model', 
     const fly = new UnitView(ctx, { id: 1, side: 'enemy', kind: 'enemy', defId: 'enemy_1005_yokai', x: 5, y: 12, maxHp: 100, motion: 'FLY' }, {});
     await tick(); await tick();
     for (let i = 0; i < 180; i++) fly.update(1 / 60, cam(), i / 60);
-    assert.ok(Math.abs(fly.hover - FLY_HOVER) < 1e-3, `hover ${fly.hover.toFixed(3)} ≈ FLY_HOVER ${FLY_HOVER}`);
+    assert.ok(Math.abs(fly.hoverH - FLY_HOVER) < 1e-3, `hover ${fly.hoverH.toFixed(3)} ≈ FLY_HOVER ${FLY_HOVER}`);
     const ground = new UnitView(ctx, { id: 2, side: 'enemy', kind: 'enemy', defId: 'enemy_1005_yokai', x: 5, y: 12, maxHp: 100 }, {});
     await tick(); await tick();
     for (let i = 0; i < 60; i++) ground.update(1 / 60, cam(), i / 60);
     assert.equal(ground.hover, 0, 'a ground unit is not lifted');
     // the same tile: the flyer's body (and the bar above it) is FLY_HOVER higher on screen, the shadows coincide
     const c = cam();
-    const lift = c.project(5, 12, 0).y - c.project(5, 12, fly.hover).y;
+    // [CUSTOM] (owner's report 2026-11-17) the lift runs along the camera's up (liftVector): straight above the shadow
+    const lift = c.project(5, 12, 0).y - c.project(5 + fly.hoverX, 12 + fly.hoverY, fly.hover).y;
     assert.ok(lift > 0);
+    assert.ok(Math.abs(fly.screen.x - ground.screen.x) < 1e-6, 'the body is straight above the shadow');
     assert.ok(Math.abs((ground.screen.y - fly.screen.y) - lift) < 1e-6, `body lifted by the projected FLY_HOVER (${ground.screen.y - fly.screen.y} vs ${lift})`);
     // the bar sits the head height above the body (the projected scale at the body's height, so not exactly `lift`)
     assert.ok(fly.screen.top < fly.screen.y && Math.abs((fly.screen.y - fly.screen.top) - (ground.screen.y - ground.screen.top)) < 0.1 * (ground.screen.y - ground.screen.top), 'the HP bar keeps its head height over the body');
@@ -447,14 +478,14 @@ describe('an enemy flyer crossing a raised tile keeps its height (GitHub #277)',
     const step = (x) => { fly.sync(sample(x, 512), t); fly.update(1 / 60, cam(), t); t += 1 / 60; };
     for (let i = 0; i < 180; i++) step(4);                       // settle the lift on the road
     const heights = [];
-    for (let i = 0; i <= 80; i++) { step(4 + i * 0.05); heights.push(fly.z + fly.hover); }   // x 4 → 8 across col 6
+    for (let i = 0; i <= 80; i++) { step(4 + i * 0.05); heights.push(fly.z + fly.hoverH); }   // x 4 → 8 across col 6
     const rise = Math.max(...heights) - Math.min(...heights);
     assert.ok(rise < 1e-6, `the body height never changes over the block (rose ${rise.toFixed(3)} tiles; before: +${RAISED.h})`);
     assert.ok(Math.abs(heights[0] - FLY_HOVER) < 1e-3, `FLY_HOVER above the road (${heights[0].toFixed(3)})`);
     for (let i = 0; i < 60; i++) step(6);                        // hold over the block
     assert.equal(fly.z, 0, 'the flyer hovers from the road plane');
     const c = cam();
-    assert.ok(Math.abs(fly.screen.y - c.project(6, 12, FLY_HOVER).y) < 1e-6, 'drawn FLY_HOVER above the road, not above the block');
+    assert.ok(Math.abs(fly.screen.y - c.project(6 + fly.hoverX, 12 + fly.hoverY, fly.hover).y) < 1e-6, 'drawn FLY_HOVER above the road, not above the block');
     assert.ok(Math.abs(fly.shadow.position.y - c.project(6, 12, RAISED.h).y) < 0.05, 'its shadow lies on the block top under it');
     for (let i = 0; i < 60; i++) step(8);                        // back over the road
     assert.ok(Math.abs(fly.shadow.position.y - c.project(8, 12, 0).y) < 0.05, 'and on the road again past it');
@@ -551,6 +582,37 @@ describe('a push / pull slide (推拉: the official impulse under friction)', ()
     assert.equal(v.x, 7.7, 'it arrives exactly on the authoritative destination');
     assert.equal(v.y, 12, 'the cross axis holds');
     assert.equal(v.slide, null);
+  });
+
+  // [CUSTOM] (owner's report 2026-11-03: pushed into a wall, the slide slowed down while keeping its length)
+  test('a slide a wall cut short (`full`) runs at the full push\'s speed and stops early on the wall', async () => {
+    const v = await view(30);
+    v.slideTo(6, 12, { dur: 0.9, full: 2.14 });   // 1 tile of a 2.14-tile push
+    const sl = v.slide;
+    const plain = 2 * 1 / sl.dur;
+    assert.ok(Math.abs(sl.v - 2 * 2.14 / sl.dur) < 1e-9, 'the open-ground push\'s starting speed');
+    assert.ok(sl.v > plain, 'faster than a 1-tile slide filling the same time');
+    // the time a constant deceleration from v0 covers 1 tile: t = T(1 - √(1 - D/full))
+    const tStop = sl.dur * (1 - Math.sqrt(1 - 1 / 2.14));
+    let t = 0;
+    while (v.slide && t < sl.dur) { v.update(sl.dur / 200, cam(), 0); t += sl.dur / 200; }
+    assert.equal(v.slide, null, 'it stopped');
+    assert.ok(Math.abs(t - tStop) < sl.dur / 50, `it stops on the wall at ${t.toFixed(3)} s (${tStop.toFixed(3)} expected), not at ${sl.dur.toFixed(3)} s`);
+    assert.equal(v.x, 6, 'on the destination');
+  });
+
+  // [CUSTOM] (owner's report 2026-11-03: pushed into a wall twice running, the enemy teleported and turned) a new push
+  // (another `n`) to the same stopping point is a new slide; the same push seen twice (look-ahead, then its event) is not
+  test('a second push to the same wall point while the first slide runs is a new slide', async () => {
+    const v = await view(31);
+    v.slideTo(7, 12, { dur: 0.9, n: 1, keepFacing: true });
+    const first = v.slide;
+    for (let i = 0; i < 10; i++) v.update(first.dur / 40, cam(), 0);
+    v.slideTo(7, 12, { dur: 0.9, n: 1, keepFacing: true });
+    assert.equal(v.slide, first, 'the same push asked again: kept');
+    v.slideTo(7, 12, { dur: 0.9, n: 2, keepFacing: true });
+    assert.notEqual(v.slide, first, 'another push: its own slide');
+    assert.equal(v.slide.n, 2);
   });
 
   test('starting a slide from the destination is a no-op (why app.js pre-scans the frame)', async () => {
@@ -857,12 +919,12 @@ describe('death timing (PR #380): a dying flyer drops inside the fade, a long Di
     const fly = new UnitView(ctx, { id: 21, side: 'enemy', kind: 'enemy', defId: 'enemy_fly', motion: 'FLY', x: 5, y: 12, maxHp: 100 }, {});
     fly.sync({ x: 5, y: 12, hp: 100, maxHp: 100, sp: 0, spMax: 0, flags: UF.FLYING, anim: 1 }, 1);
     for (let i = 0; i < 120; i++) fly.update(1 / 60, cam(), 0);
-    assert.ok(Math.abs(fly.hover - FLY_HOVER) < 1e-3, 'aloft while alive');
+    assert.ok(Math.abs(fly.hoverH - FLY_HOVER) < 1e-3, 'aloft while alive');
     fly.die();                                   // no clip known: 0.35 s of clip, then the 0.55 s fade
     for (let i = 0; i < 18; i++) fly.update(1 / 60, cam(), 0);
-    assert.ok(Math.abs(fly.hover - FLY_HOVER) < 1e-3, `still aloft in the Die clip (${fly.hover.toFixed(3)})`);
+    assert.ok(Math.abs(fly.hoverH - FLY_HOVER) < 1e-3, `still aloft in the Die clip (${fly.hoverH.toFixed(3)})`);
     for (let i = 0; i < 30; i++) fly.update(1 / 60, cam(), 0);
-    assert.ok(fly.hover < FLY_HOVER * 0.25, `sinking in the fade (${fly.hover.toFixed(3)})`);
+    assert.ok(fly.hoverH < FLY_HOVER * 0.25, `sinking in the fade (${fly.hoverH.toFixed(3)})`);
     const walker = new UnitView(ctx, { id: 22, side: 'enemy', kind: 'enemy', defId: 'enemy_walk', x: 5, y: 12, maxHp: 100 }, {});
     walker.die();
     walker.update(1 / 60, cam(), 0);

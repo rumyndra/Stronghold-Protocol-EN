@@ -86,7 +86,9 @@ test('item 57: a prisoner freed in its own combat leaks and re-enters 联防 con
   assert.ok(u.runUntil(() => q.stats.attacks >= 1, 40), 'blocked, it attacks');
   assert.equal(q.form ?? null, null, 'still confined after its first 联防 attack');
   assert.ok(u.runUntil(() => q.form === 'liberty', 60), 'freed again only by its own attacks there');
-  assert.equal(q.stats.attacks, 4, 'at its 4th attack in 联防 (confinement.times), as in a fresh spawn');
+  // (owner's report 2026-11-05) freed as its 4th attack's swing starts: three attacks done, the 4th in its wind-up
+  assert.equal(q.stats.attacks, 3, 'at its 4th attack in 联防 (confinement.times), as in a fresh spawn');
+  assert.ok(q.swing, 'during the 4th attack\'s wind-up');
   checkInvariants(u.b);
 });
 

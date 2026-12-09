@@ -125,10 +125,30 @@ test('1_01 隐现 S1 “不惹麻烦”: attack@trigger_time rounds of attack@at
   }
 });
 
+test('1_11 地灵 S2 流沙化 (skchr_skgoat_2): stops attacking; enemies in range get 停顿 sluggish s every interval s', () => {
+  for (const id of pair('11')) {
+    const s = rec(id, 'skchr_skgoat_2'), bb = s.bb;
+    const h = run({
+      defs: { enemies: { e: dummy('e') }, chess: noGarrison(id) },
+      units: [entry(id, s.skillId, { row: 9, col: 3, carryState: READY })],
+      enemies: [{ key: 'e', pos: [9, 5] }],
+    });
+    const u = sel(h, id, s.skillId);
+    assert.ok(h.runUntil(() => u.skill.active, 10));
+    const a0 = u.stats.attacks;
+    const n0 = h.hooksOf('statusApplied').filter((c) => c.status === 'sluggish' && c.source === u).length;
+    h.run(bb.interval * 3 + 0.05);
+    assert.equal(u.stats.attacks, a0, 'no attack while it runs');
+    const n = h.hooksOf('statusApplied').filter((c) => c.status === 'sluggish' && c.source === u).length - n0;
+    assert.ok(n >= 3, `three pulses (${n})`);
+    done(h);
+  }
+});
+
 test('1_02 角峰 S1 体能强化: TAKE_DAMAGE (TANK S1) — HP +max_hp, +hp_recovery_per_sec HP per second', () => {
   for (const id of pair('02')) {
     const s = rec(id, 'skchr_yak_1'), bb = s.bb;
-    assert.equal(s.trigger.rule, 'TAKE_DAMAGE');
+    assert.equal(s.trigger.rule, 'DEFAULT');
     const h = run({
       defs: { enemies: { e: dummy('e', { atk: 400, bat: 1.5 }) }, chess: noGarrison(id) },
       units: [entry(id, s.skillId, { row: 9, col: 5, carryState: READY })],
@@ -136,7 +156,7 @@ test('1_02 角峰 S1 体能强化: TAKE_DAMAGE (TANK S1) — HP +max_hp, +hp_rec
     });
     const u = sel(h, id, s.skillId);
     assert.ok(h.runUntil(() => u.skill.active, 10));
-    assert.equal(started(h, u)[0].reason, 'TAKE_DAMAGE');
+    assert.equal(started(h, u)[0].reason, 'DEFAULT');
     approx(u.s.maxHp, u.base.maxHp * (1 + bb.max_hp), `${id} HP`);
     approx(u.s.def, u.base.def, 'DEF unchanged (抗寒体质 only)');
     approx(u.s.hpRegen, u.base.hpRecoveryPerSec + bb.hp_recovery_per_sec, 'regen');
@@ -176,7 +196,7 @@ test('1_03 惊蛰 S1 攻击力强化·γ型: ATK +atk and the chain keeps its fa
 test('1_04 深巡 S1 侵袭破坏应对: TAKE_DAMAGE — ATK/DEF +x, normal single-target attacks in the normal range', () => {
   for (const id of pair('04')) {
     const s = rec(id, 'skchr_udflow_1');
-    assert.equal(s.trigger.rule, 'TAKE_DAMAGE');
+    assert.equal(s.trigger.rule, 'DEFAULT');
     const h = run({
       defs: { enemies: { e: dummy('e'), a: dummy('a', { atk: 300 }) }, chess: noGarrison(id) },
       units: [entry(id, s.skillId, { row: 9, col: 4, carryState: READY })],
@@ -184,7 +204,7 @@ test('1_04 深巡 S1 侵袭破坏应对: TAKE_DAMAGE — ATK/DEF +x, normal sing
     });
     const u = sel(h, id, s.skillId);
     assert.ok(h.runUntil(() => u.skill.active, 10));
-    assert.equal(started(h, u)[0].reason, 'TAKE_DAMAGE');
+    assert.equal(started(h, u)[0].reason, 'DEFAULT');
     approx(u.s.atk, u.base.atk * (1 + s.bb.atk), 'ATK');
     approx(u.s.def, u.base.def * (1 + s.bb.def), 'DEF');
     assert.deepEqual([...u.rangeKeys].sort(), [...u.baseRangeKeys].sort(), 'range unchanged');
@@ -319,7 +339,7 @@ test('1_10 古米 S2 食粮烹制: disarm s cooking (no attacks, DEF +def), then
     a.hp = a.s.maxHp * 0.3;
     assert.ok(h.runUntil(() => u.skill.active, 5));
     const st = started(h, u)[0].t;
-    assert.equal(started(h, u)[0].reason, 'TAKE_DAMAGE');
+    assert.equal(started(h, u)[0].reason, 'DEFAULT');
     approx(u.s.def, u.base.def * (1 + bb.def), `${id} cooking DEF`);
     approx(u.s.atk, u.base.atk, 'no ATK while cooking');
     h.runUntil(() => h.b.time >= st + bb.disarm - 0.2, 20);

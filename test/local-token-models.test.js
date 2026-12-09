@@ -53,9 +53,12 @@ function localManifest(ids, drop = null) {
   return { version: 1, source: 'local-client', groups };
 }
 
+/** The overlaid tokens that keep a web model as their fallback (an outfit variant): 香槟's trap, 斯卡蒂的海嗣. */
+const WEB_FALLBACK = new Set(['token_10031_swire2_gdtrap', 'token_10017_skadi2_dedant']);
+
 describe('the 自选 summon models from the local client are an optional overlay', () => {
   test('the committed metadata: the TOKEN_SPINES of extract.py, each a skeleton + same-stem atlas + pages, its roles on its own clips', () => {
-    assert.equal(IDS.length, 40);
+    assert.equal(IDS.length, 41); // [CUSTOM 2026-12-04] +斯卡蒂的海嗣 (token_10017_skadi2_dedant: the dump has only its outfit)
     if (TOKEN_SPINES) assert.deepEqual(IDS, [...TOKEN_SPINES].sort(), 'one entry per extract.py TOKEN_SPINES id');
     for (const id of IDS) {
       const m = COMMITTED[id];
@@ -117,12 +120,13 @@ describe('the 自选 summon models from the local client are an optional overlay
     for (const id of IDS) {
       assert.deepEqual(MANIFEST.tokens[id].spineLocal, { group: `spine/token/${id}`, ...COMMITTED[id] }, `${id}: the committed metadata`);
       const web = MANIFEST.tokens[id].spine;
-      if (id === 'token_10031_swire2_gdtrap') assert.ok(validSpine(web), 'champagne keeps its web skin fallback');
+      // ([CUSTOM 2026-12-04] 斯卡蒂的海嗣 too: its web model is its boc#4 outfit)
+      if (WEB_FALLBACK.has(id)) assert.ok(validSpine(web), `${id} keeps its web skin fallback`);
       else assert.equal(web, undefined, `${id}: no web model`);
       assert.deepEqual(spineEntry(MANIFEST, id), web || null, `${id}: without local art keep the existing fallback`);
     }
     // the tokens that always had a web model keep it, without an overlay
-    for (const [id, t] of Object.entries(MANIFEST.tokens)) if (t.spine) { assert.ok(validSpine(t.spine), id); if (id !== 'token_10031_swire2_gdtrap') assert.equal(t.spineLocal, undefined, id); }
+    for (const [id, t] of Object.entries(MANIFEST.tokens)) if (t.spine) { assert.ok(validSpine(t.spine), id); if (!WEB_FALLBACK.has(id)) assert.equal(t.spineLocal, undefined, id); }
   });
 
   test('the committed metadata is what the extracted models parse to', { skip: !IDS.every((id) => existsSync(path.join(ASSETS, 'local/spine/token', id))) && 'token models not extracted (tools/local-extract)' }, async () => {

@@ -56,6 +56,43 @@ export function PlateIcon({ sprite, glyph, tone }) {
 }
 
 /**
+ * [CUSTOM] (owner's request 2026-11-02) The skill-range toggle — the official underframe's toggle_skill_range
+ * (arts/ui/[uc]battlecommon.ab underframe_panel/root/group_skill: image_off, image_on — the grey / lit grid square;
+ * tools/local-extract JOBS → local group ui/battlecommon): shown for an operator whose skill changes its range, it
+ * switches the range tiles on the field between the attack range and the skill's.
+ * [CUSTOM 2026-11-26] (owner: "I want three slots in a row. First 2 are item slots. Third slot is skill range icon. All are
+ * same size") no longer a button of the diamond: the third slot of the selected operator's slot row on the field
+ * (render/units.js _layoutSlots, 'skillRangeClick'), drawn by the renderer from these sprites (its own grid without them).
+ * @returns {{ on: string|null, off: string|null }}
+ */
+export function skillRangeIcons() {
+  return { on: localAsset('ui/battlecommon', 'sprite_skill_range_on'), off: localAsset('ui/battlecommon', 'sprite_skill_range_off') };
+}
+
+/**
+ * [CUSTOM 2026-11-26] (owner: "For items equipped by operator, make them non tappable. When the operator is tapped, that's
+ * when the item is tappable") the operator whose equipped-item plates take presses (render/app.js setItemFocus): the
+ * one the latest tap opened — its card (`detail`: an own piece { uid }, a read-only map character { uid, mapChar }, a
+ * battle / teammate unit { unitId }), the wearer of the item banner its plate opened (`detail.focus`), else the selected
+ * own piece (`sel`, its underframe up). Null: no operator tapped — every plate lets presses through.
+ * @param {{ uid?: number }|null} sel @param {any} detail the resolved detail target (game.js detailTarget)
+ * @returns {{ uid?: number, unitId?: any, mapChar?: boolean }|null}
+ */
+export function itemFocusOf(sel, detail) {
+  const d = detail || null;
+  if (d?.kind === 'piece' && Number.isInteger(d.uid)) return { uid: d.uid };
+  if (d?.kind === 'unit') {
+    if (d.prepMapChar && Number.isInteger(d.uid)) return { uid: d.uid, mapChar: true };
+    if (d.unitId != null) return { unitId: d.unitId };
+  }
+  if (d?.kind === 'worn') {
+    if (d.focus && (d.focus.unitId != null || Number.isInteger(d.focus.uid))) return d.focus;
+    if (Number.isInteger(d.holderUid)) return { uid: d.holderUid };
+  }
+  return Number.isInteger(sel?.uid) ? { uid: sel.uid } : null;
+}
+
+/**
  * Client-px rect the underframe of a tile covers: the diamond plus its buttons (plates, labels, the +N price) — the
  * geometry of the css below (.uframe__btn--retreat / --sell: .56rem plates at 25 % / 75 % across, 25 % down, shifted
  * −80 % / −20 % horizontally and −90 % vertically). Used for the detail panel placement.
@@ -76,6 +113,10 @@ export function underframeRect(g, rem = 100) {
   return { left, right, top: Math.min(g.y - half, btnTop - rem * 0.08), bottom: g.y + half };
 }
 
+/** [CUSTOM 2026-12-02] The underframe plate a press began on ({ k, uid, t }), and how long that press may take (ms). */
+let armUf = null;
+const UF_ARM_MS = 5000;
+
 /**
  * @param {{ view: any, uid?: number|null, row: number, col: number, actions: { retreat: boolean, sell: number|null, destroy: boolean },
  *   name?: string, busy?: boolean, onRetreat?: () => void, onSell?: () => void, onDestroy?: () => void }} props
@@ -86,25 +127,38 @@ export function Underframe({ view, uid = null, row, col, actions, name = '', bus
   const s = g.s > 0 ? g.s : 64;
   const half = s * 1.05;
   const stop = (e) => e.stopPropagation();
+  // [CUSTOM 2026-12-02] (owner: "sometimes I tap an operator on the board, it instantly retreats") the tap that selects a
+  // piece opens this frame under the finger — its 撤退 plate sits over the operator's body — and that same tap's click
+  // then landed on the plate: retreated at once. A plate acts only on a click whose press began on it (armUf); a
+  // keyboard activation (detail 0) always does.
+  const press = (k) => (e) => { stop(e); armUf = { k, uid, t: Date.now() }; };
+  const act = (k, fn) => (e) => {
+    stop(e);
+    const ok = e.detail === 0 || (armUf && armUf.k === k && armUf.uid === uid && Date.now() - armUf.t < UF_ARM_MS);
+    armUf = null;
+    if (ok) fn?.();
+  };
   const keys = { retreat: hotkeyLabelOf('retreat'), sell: hotkeyLabelOf('sell') }; // the player's keys (设置 → 快捷键)
-  return html`<div class="uframe" data-uid=${uid} style=${`left:${g.x}px;top:${g.y}px;width:${half * 2}px;height:${half * 2}px`} role="group"
+  // [CUSTOM 2026-11-26] (owner: "remove all hotkey indicators on screen not needed") the 撤退 / 出售 labels lost their
+  // bracketed key letters: the keys still work (game.js shortcutFor) and stay in the buttons' titles and aria-keyshortcuts
+  return html`<div class="uframe" data-uid=${uid} style=${`left:${g.x}px;top:${g.y}px;width:${half * 2}px;height:${half * 2}px;--uf-s:${s}px`} role="group"
       aria-label=${t('{name} 操作', { name: name || t('单位') })}>
     <svg class="uframe__dia" viewBox="-110 -110 220 220" aria-hidden="true">
       <path class="uframe__outer" d="M0 -100 L100 0 L0 100 L-100 0 Z" />
       <path class="uframe__corner" d="M-100 0 L-86 -14 M-100 0 L-86 14 M100 0 L86 -14 M100 0 L86 14 M0 -100 L-14 -86 M0 -100 L14 -86 M0 100 L-14 86 M0 100 L14 86" />
     </svg>
-    ${actions.retreat ? html`<button type="button" class="uframe__btn uframe__btn--retreat" disabled=${busy} onPointerDown=${stop}
-        onClick=${(e) => { stop(e); onRetreat?.(); }} title=${actions.sell != null ? t('撤退至整备区（{key}）', { key: keys.retreat }) : t('撤退至整备区')} aria-label=${t('撤退')} aria-keyshortcuts=${actions.sell != null ? keys.retreat : undefined}>
-      <${RetreatGlyph} /><span class="uframe__label">${actions.sell != null ? t('撤退[{key}]', { key: keys.retreat }) : t('撤退')}</span>
+    ${actions.retreat ? html`<button type="button" class="uframe__btn uframe__btn--retreat" disabled=${busy} onPointerDown=${press('retreat')}
+        onClick=${act('retreat', onRetreat)} title=${actions.sell != null ? t('撤退至整备区（{key}）', { key: keys.retreat }) : t('撤退至整备区')} aria-label=${t('撤退')} aria-keyshortcuts=${actions.sell != null ? keys.retreat : undefined}>
+      <${RetreatGlyph} /><span class="uframe__label">${t('撤退')}</span>
     </button>` : null}
-    ${actions.sell != null ? html`<button type="button" class="uframe__btn uframe__btn--sell" disabled=${busy} onPointerDown=${stop}
-        onClick=${(e) => { stop(e); onSell?.(); }} title=${t('出售（+{sell} 资金，{key}）', { sell: actions.sell, key: keys.sell })} aria-label=${t('出售，获得 {sell} 资金', { sell: actions.sell })} aria-keyshortcuts=${keys.sell}>
+    ${actions.sell != null ? html`<button type="button" class="uframe__btn uframe__btn--sell" disabled=${busy} onPointerDown=${press('sell')}
+        onClick=${act('sell', onSell)} title=${t('出售（+{sell} 资金，{key}）', { sell: actions.sell, key: keys.sell })} aria-label=${t('出售，获得 {sell} 资金', { sell: actions.sell })} aria-keyshortcuts=${keys.sell}>
       <${PlateIcon} sprite="icon_sell" glyph="sell" tone="sell" />
-      <span class="uframe__label">${t('出售[{key}]', { key: keys.sell })}</span>
+      <span class="uframe__label">${t('出售')}</span>
       <${HexBadge} value=${`+${actions.sell}`} tone="gold" size="sm" class="uframe__price" />
     </button>` : null}
-    ${actions.destroy ? html`<button type="button" class=${cx('uframe__btn', 'uframe__btn--destroy')} disabled=${busy} onPointerDown=${stop}
-        onClick=${(e) => { stop(e); onDestroy?.(); }} title=${t('销毁道具')} aria-label=${t('销毁')}>
+    ${actions.destroy ? html`<button type="button" class=${cx('uframe__btn', 'uframe__btn--destroy')} disabled=${busy} onPointerDown=${press('destroy')}
+        onClick=${act('destroy', onDestroy)} title=${t('销毁道具')} aria-label=${t('销毁')}>
       <${PlateIcon} sprite="icon_destory" glyph="trash" tone="destroy" />
       <span class="uframe__label">${t('销毁')}</span>
     </button>` : null}
@@ -158,21 +212,33 @@ export function tempRowRule(ready) {
 export function TempRowNotice({ view, count, items = 0, label = true, ready = false }) {
   const a = useTileScreen(view, GEO.TEMP_ROW, GEO.TEMP_C0);
   const b = useTileScreen(view, GEO.TEMP_ROW, GEO.TEMP_C0 + GEO.TEMP_SIZE - 1);
-  let rem = 100;
-  try { rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100; } catch { /* default */ }
-  const vw = globalThis.innerWidth || 1920;
-  const f = count > 0 ? tempRowFrame(a, b, { labelW: rem * 2.9, gap: rem * 0.1, vw }) : null;
+  const f = count > 0 ? tempRowFrame(a, b) : null;
   if (!f) return null;
   const pts = f.quad.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-  const pad = rem * 0.1;
-  const style = f.side === 'left' ? `left:${(f.left - pad).toFixed(1)}px;top:${f.y.toFixed(1)}px` : `left:${(f.right + pad).toFixed(1)}px;top:${f.y.toFixed(1)}px`;
+  // [CUSTOM] (owner's request 2026-11-04: the label covered the bench slots) the label sits in the bottom-left corner,
+  // just above the chat (交流) button, smaller; the dashed frame stays on the row
+  const style = tempLabelAt();
   return html`<div class="tempnote" aria-hidden="false" data-testid="temp-notice">
     <svg class="tempnote__frame" aria-hidden="true"><polygon points=${pts} /></svg>
-    ${label ? html`<div class=${`tempnote__label is-${f.side}`} style=${style} role="status">
+    ${label ? html`<div class="tempnote__label is-corner" style=${style} role="status">
       <b class="tempnote__title"><${Icon} name="warn" />${items > 0 && items === count
         ? tParts('临时整备区 {n} 件道具待处理', { n: html`<span class="num">${count}</span>`, count })
         : tParts('临时整备区 {n} 个单位待处理', { n: html`<span class="num">${count}</span>`, count })}</b>
       <span class="tempnote__rule">${tempRowRule(ready)}</span>
     </div>` : null}
   </div>`;
+}
+
+/**
+ * [CUSTOM] Where the temp row's label goes: its bottom-left corner a little above the chat button (the bottom-left corner
+ * buttons when it is absent — a spectator), as `left` / `bottom` px; null (the CSS fallback) when neither is on the page.
+ */
+export function tempLabelAt(doc = globalThis.document, vh = globalThis.innerHeight) {
+  try {
+    const el = doc?.querySelector?.('.gm__corner .ewheel__btn') || doc?.querySelector?.('.gm__corner');
+    const r = el?.getBoundingClientRect?.();
+    if (!r || !(r.width > 0) || !(vh > 0)) return null;
+    const gap = 8;
+    return `left:${Math.max(0, r.left).toFixed(1)}px;bottom:${Math.max(0, vh - r.top + gap).toFixed(1)}px`;
+  } catch { return null; }
 }

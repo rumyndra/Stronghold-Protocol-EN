@@ -1,58 +1,21 @@
-// The 干员调配 detail's building blocks (DESIGN §16), shared by two screens: the roster's detail (screens/loadout.js) and
-// the 自选编队 picker (screens/diy.js). A 自选 pick is a normal chess record — shared/standIn.js composeUnitRecord composes
-// the slot's identity with the operator's form, its statsBase / traitBase / modules[] / skills[] — so `chessOptions()`,
-// `ModuleInfo` and these sections take it as they take a chess. They live here rather than in a screen because
-// screens/loadout.js already imports screens/diy.js for its third tab: neither may import the other. Hook-free views (the
-// tests draw them); the caller passes the current choice and its own onChange (the roster writes the stored loadout, the
-// picker writes its draft). Both rows also share the click guard `rowControlHit`: a click on the row's own area picks its
-// operator, a click inside one of its controls keeps that control's action.
+// The 干员调配 detail's building blocks (DESIGN §16): the skill and module sections of the detailed information menu
+// (screens/loadoutDetail.js) and the icons the cards draw (screens/loadout.js, screens/diy.js). A 自选 pick is a normal
+// chess record — shared/standIn.js composeUnitRecord composes the slot's identity with the operator's form, its statsBase /
+// traitBase / modules[] / skills[] — so `chessOptions()`, `ModuleInfo` and these sections take it as they take a chess.
+// They live here rather than in a screen because screens/loadout.js imports screens/diy.js and screens/loadoutDetail.js.
+// Hook-free views (the tests draw them); the caller passes the current choice and its own onChange (the roster writes the
+// stored loadout, a 自选 pick its draft). [CUSTOM 2026-11-28] (owner: "remove the loadout leftovers") the list rows' click
+// guard (rowControlHit) and the 职业 filter chips (ProfFilter) went with the list.
 
-import { html, Icon, MicroLabel } from '../ui/components.js';
+import { html, Icon } from '../ui/components.js';
 import { Img, RichText } from '../ui/gameComponents.js';
-import { moduleTypeIconUrl, profGlyphUrl } from '../ui/assetUrls.js';
+import { moduleTypeIconUrl } from '../ui/assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
-import { MODULE_NONE, PROF_ORDER, PROF_NAME, skillLabel, moduleBadge, attrRows, skillTags, traitLines, moduleRecord } from '../ui/loadoutModel.js';
+import { MODULE_NONE, skillLabel, moduleBadge, attrRows, skillTags, traitLines, moduleRecord } from '../ui/loadoutModel.js';
 import { atPotential } from '../../../shared/potential.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
-
-/**
- * The controls a roster row holds: a 技能 / 模组 quick choice (a button) and a 潜能 / 练度 select (inside a `.lo-select`
- * wrapper). A click that lands inside one of them keeps that control's own action — the row's skill / module button
- * selects the row through its own handler and a phone stays on the list (PR #301), a select opens its own list
- * (`screens/loadout.js RosterRow` and `screens/diy.js DiyRow`, which share `rowControlHit`).
- */
-export const ROW_CONTROL_SELECTOR = 'button, select, .lo-select, input, textarea, a';
-
-/**
- * Whether a click on a row hit one of the row's own controls rather than the row itself. Anchored to the row: the match
- * must be inside the click's own `.lo-card`, so an ancestor that merely matches the selector (the list wrapped in a
- * button or a link) does not swallow the row's clicks. No usable target (a synthetic call) counts as a row click.
- * @param {any} e the click event
- * @returns {boolean}
- */
-export function rowControlHit(e) {
-  const target = e?.target;
-  const hit = target?.closest?.(ROW_CONTROL_SELECTOR) ?? null;
-  if (!hit) return false;
-  const row = target.closest('.lo-card') ?? null;
-  return !!row && row.contains(hit);
-}
-
-/**
- * The 职业 filter chips of the 干员调配 roster (screens/loadout.js `Filters`), drawn from here because the 自选编队 picker
- * filters its list by profession too: one markup, so the two rows cannot drift apart. Hook-free — the caller passes the
- * current profession and its setter. A chip toggles: the active one clears the filter.
- * @param {{ m: any, prof: string|null, onProf: (prof: string|null) => void }} props
- */
-export function ProfFilter({ m, prof, onProf }) {
-  return html`<div class="lo-chips lo-chips--prof" role="group" aria-label=${t('职业')}>
-    ${PROF_ORDER.map((p) => html`<button key=${p} type="button" class=${cx('lo-chip', 'lo-chip--prof', prof === p && 'is-on')}
-      aria-pressed=${prof === p ? 'true' : 'false'} title=${t(PROF_NAME[p])} onClick=${() => onProf(prof === p ? null : p)}>
-      <${Img} src=${profGlyphUrl(m, p)} class="lo-chip__icon lo-profglyph" fallback=${html`<span>${t(PROF_NAME[p])[0]}</span>`} /><span class="lo-chip__lbl">${t(PROF_NAME[p])}</span></button>`)}
-  </div>`;
-}
 
 /** Skill icon URL for a SkillRecord (assets manifest `skills[iconId]` / `skillsById`), null when absent. */
 function skillIconOf(m, rec) {
@@ -175,15 +138,18 @@ export function ModuleInfo({ m, golden, opt, potential = null }) {
  * @param {{ m: any, chess: any, golden: any, skillOptions: any[], skill: number|null, level: 'normal'|'elite',
  *   onLevel: (level: 'normal'|'elite') => void, onPick: (index: number) => void, locked?: boolean }} props
  */
-export function SkillSection({ m, chess, golden, skillOptions, skill, level, onLevel, onPick, locked = false }) {
+// [CUSTOM 2026-11-23] (owner: "remove the redundant smaller stats text beside it, and for all other like module"; "have one
+// normal/elite slider … remove the redundant normal lv.4 and elite lv.7 buttons") no SKILL caption; `toggle` false (the
+// 干员调配 detail: its one 普通 / 精锐 switch sits in 数值's head) drops this section's own pair
+export function SkillSection({ m, chess, golden, skillOptions, skill, level, onLevel, onPick, locked = false, toggle = true }) {
   const lv = (c) => c?.status?.skillLevel ?? '—';
-  return html`<section class="lo-sec">
+  return html`<section class="lo-sec lo-sec--skills">
     <header class="lo-sec__head">
-      <h3>${t('技能')}<${MicroLabel}>SKILL<//></h3>
-      <div class="lo-seg" role="tablist" aria-label=${t('技能等级')}>
+      <h3>${t('技能')}</h3>
+      ${toggle ? html`<div class="lo-seg" role="tablist" aria-label=${t('技能等级')}>
         <button type="button" role="tab" aria-selected=${level === 'normal' ? 'true' : 'false'} class=${cx(level === 'normal' && 'is-on')} onClick=${() => onLevel('normal')}>${t('普通')} <span class="num">Lv.${lv(chess)}</span></button>
         <button type="button" role="tab" aria-selected=${level === 'elite' ? 'true' : 'false'} class=${cx(level === 'elite' && 'is-on')} disabled=${!golden} onClick=${() => onLevel('elite')}>${t('精锐')} <span class="num">Lv.${lv(golden)}</span></button>
-      </div>
+      </div>` : null}
     </header>
     <div class="lo-skills" role="radiogroup" aria-label=${t('选择技能')}>
       ${skillOptions.map((s) => html`<${SkillOption} key=${s.index} m=${m} opt=${s} level=${level} on=${s.index === skill} onPick=${onPick} locked=${locked} />`)}
@@ -203,8 +169,8 @@ export function ModuleSection({ m, golden, moduleOptions, module, onPick, potent
   const modOpt = moduleOptions.find((x) => x.id === module) || null;
   return html`<section class="lo-sec lo-sec--mod">
     <header class="lo-sec__head">
-      <h3>${t('模组')}<${MicroLabel}>MODULE<//></h3>
-      <span class="lo-sec__note">${t('仅精锐干员装备 · 模组等级')} <b class="num">${golden.status?.equipLevel ?? 1}</b></span>
+      ${/* [CUSTOM 2026-11-23] (owner: no MODULE caption, "remove elite operators only module level 1") */ null}
+      <h3>${t('模组')}</h3>
     </header>
     <div class="lo-mods" role="radiogroup" aria-label=${t('选择模组')}>
       ${moduleOptions.map((mo) => html`<button key=${mo.id} type="button" role="radio" aria-checked=${mo.id === module ? 'true' : 'false'}

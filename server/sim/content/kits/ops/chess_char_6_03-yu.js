@@ -23,10 +23,15 @@ function teleportEnemy(battle, unit, e) {
   if (!battle.grid.groundPassable(r, c)) return false;
   const er = Math.round(e.y), ec = Math.round(e.x);
   if ((er !== r || ec !== c) && !battle.grid.findPath(er, ec, r, c)) return false;
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's teleport: the S2 Tel ability's hit
+  // yu_skill2_teleport_01 where the enemy stood (bindings skills.skchr_yu_2.abilities), then, set onto his tile
+  // (buff_template_holder: ForceSetToTilePosition), CreateEffect yu_skill2_teleport_02 on it; 'teleport' stays `nofx`
+  battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, at: 'spot', name: 'yu_skill2_teleport_01' });
   e.x = c; e.y = r;
   battle._unblock(e);
   if (e.route) e.route.pts = null;
-  battle.fx('teleport', { x: c, y: r, id: e.id, src: unit.id });
+  battle.fx('ofx', { x: c, y: r, id: unit.id, on: e.id, name: 'yu_skill2_teleport_02' });
+  battle.fx('teleport', { x: c, y: r, id: e.id, src: unit.id, nofx: true });
   return true;
 }
 
@@ -72,7 +77,9 @@ function yu(bb, chess, def) {
         for (const e of foes) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill'] });
         let n = 0;
         for (const e of foes) if (teleportEnemy(battle, unit, e)) n++;
-        if (n > 0) battle.fx('pull', { x: unit.x, y: unit.y, id: unit.id, n });
+        // ([CUSTOM] owner's request 2026-11-03: `nofx` — the skill's own effects (bindings skills.skchr_yu_2: cast
+        // yu_skill2_attack_01, buffs yu_skill2_buff_01 / yu_skill2_range_01) and each enemy's teleport effects above)
+        if (n > 0) battle.fx('pull', { x: unit.x, y: unit.y, id: unit.id, n, nofx: true });
       },
     },
   };
@@ -92,7 +99,9 @@ function yu(bb, chess, def) {
         const vertical = unit.fwd[0] === 0;
         const x = unit.tileC + 0.5 * unit.fwd[1], y = unit.tileR + 0.5 * unit.fwd[0];
         unit.mem.yuWall = vertical ? { axis: 'x', v: x } : { axis: 'y', v: y };
-        battle.fx('firewall', { x, y, id: unit.id, dir: unit.dir, axis: vertical ? 'col' : 'row' });
+        // (the client lays the game's wall pieces on its tiles — render/ofx battle.js firewall) [CUSTOM] (owner's request
+        // 2026-11-03: no fallbacks) `nofx`: never the generic burning line in their place
+        battle.fx('firewall', { x, y, id: unit.id, dir: unit.dir, axis: vertical ? 'col' : 'row', nofx: true });
       },
       onEnd({ unit }) { unit.mem.yuWall = null; },
     },
@@ -136,6 +145,9 @@ function yu(bb, chess, def) {
           if (!(wallBurn > 0) || unit.mem.yuWall == null || !live(unit) || ctx.dmg.type !== 'arts' || !(ctx.amount > 0)) return;
           if (!s || s === unit || s.side !== 'ally' || !t || t.side !== 'enemy' || !t.alive || !crosses(s, t)) return;
           elementDmg(battle, unit, t, 'burn', unit.s.atk * wallBurn, ['skill', 'firewall']);
+          // [CUSTOM] (fx only) the game's burn through the wall: buff_template_holder yu_s_3[ally] — ApplyElementDamage
+          // + CreateEffect yu_skill3_annex_02 on the enemy hit
+          if (t.alive) battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, name: 'yu_skill3_annex_02', mount: 'hit' });
         }, { owner: unit });
         const touching = new WeakMap();
         battle.on('projectileStep', ctx => {
@@ -150,7 +162,10 @@ function yu(bb, chess, def) {
           touching.set(p, w);
           if (battle.rng() >= wallProb) return;
           ctx.cancel = true;
-          battle.fx('firewallBlock', { x: p.x, y: p.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's elimination effect at the projectile's spot
+          // ([uc]skills skchr_yu_3 EnemyAura _effectOnEliminatePos yu_skill3_annex_01); 'firewallBlock' stays `nofx`
+          battle.fx('ofx', { x: p.x, y: p.y, id: unit.id, at: 'spot', name: 'yu_skill3_annex_01' });
+          battle.fx('firewallBlock', { x: p.x, y: p.y, id: unit.id, nofx: true });
         }, { owner: unit });
       } },
       { install(battle, unit) { // elite: module element ×1.15 while blocking; 闲云隐市 arts ×1.14 vs burning targets (≥4 ops)

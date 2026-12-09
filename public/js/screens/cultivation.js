@@ -67,7 +67,9 @@ export function cultivationView(charId, ops, tables = null) {
  *   note?: string|null, disabled?: boolean }} props `note`: why the settings do not apply now (a 补位 stand-in), shown as
  *   the tooltip; `disabled`: the controls are not the player's to change here (a 自选 pick another slot already holds)
  */
-export function CultivationSelects({ charId, ops, onSet, note = null, disabled = false }) {
+// [CUSTOM 2026-11-23] `bare` (a list row under its 潜能 head; owner: "remove the word potential in the dropbox before the
+// number"): the 潜能 options are the bare numbers
+export function CultivationSelects({ charId, ops, onSet, note = null, disabled = false, bare = false }) {
   if (!charId) return null;
   const cur = cultivationView(charId, ops);
   const set = (patch) => onSet(charId, patch);
@@ -76,7 +78,7 @@ export function CultivationSelects({ charId, ops, onSet, note = null, disabled =
     ${cur.potentialOn ? html`<span class=${cx('lo-select', 'lo-cult__sel', 'lo-cult__pot', cur.potential !== POTENTIAL_DEFAULT && 'is-off')}>
       <select value=${String(cur.potential)} aria-label=${t('潜能')} data-cult="potential" disabled=${disabled}
         onChange=${(e) => set({ potential: Number(e.currentTarget.value) })}>
-        ${POTENTIALS.map((n) => html`<option key=${n} value=${String(n)}>${t('潜能 {n}', { n })}</option>`)}
+        ${POTENTIALS.map((n) => html`<option key=${n} value=${String(n)}>${bare ? String(n) : t('潜能 {n}', { n })}</option>`)}
       </select>
     </span>` : null}
     <span class=${cx('lo-select', 'lo-cult__sel', 'lo-cult__tier', cur.cultivate !== TIERS.length - 1 && 'is-off')} title=${note ? undefined : cultivateName(cur.cultivate)}>

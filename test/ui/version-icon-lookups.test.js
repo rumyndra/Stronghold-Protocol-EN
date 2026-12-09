@@ -57,7 +57,8 @@ test('warm record indexes and art helpers follow every version, then restore the
     for (const id of Object.keys(records.tokens)) {
       assert.equal(view.token(id), records.tokens[id]);
       const t = manifest.tokens[id];
-      assert.equal(tokenAvatarUrl(manifest, id), t?.avatar || manifest.chars[t?.owner]?.avatar || null);
+      // ([CUSTOM 2026-12-03] an enemy-model summon with no owner — 【炎】's 炎佑 — shows its enemy icon)
+      assert.equal(tokenAvatarUrl(manifest, id), t?.avatar || manifest.chars[t?.owner]?.avatar || (id.startsWith('enemy_') ? enemyIconUrl(manifest, id) : null));
     }
     for (const g of Object.values(records.garrisons)) {
       const iconId = garrisonTypeIconKey(g);

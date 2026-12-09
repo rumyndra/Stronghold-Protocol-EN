@@ -106,7 +106,8 @@ export default {
           kind: 'toggle', trigger: 'SP_FULL',
           mods: { atkPct: num(b2.atk), defPct: num(b2.def) },
           ...(s2?.rangeGrid?.length ? { targeting: { rangeGrid: s2.rangeGrid } } : {}),
-          onStart({ battle, unit }) { battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id, kind: 'atk' }); },
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no 'buff' sparkle at the start: S2's own begin
+          // and buff effects (skchr_huang_2 begin huang_skill_02_begin / _02, buff huang_skill_02_buff) play
         },
         [S3]: {
           kind: 'duration',
@@ -126,8 +127,13 @@ export default {
               setRamp(battle, unit, Math.min(1, s.k / Math.max(1e-6, skill.duration - S3_RAMP_END)));
               if (s.k >= S3_CYCLES) { finish(battle, unit, s); return; }
               const foes = cutTargets(battle, unit);
-              if (foes.length) battle.fx('aoe', { x: unit.x, y: unit.y, radius: 0.6, id: unit.id, skill: 'huang:cut' });
-              for (const e of foes) if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'phys', isSkill: true, tags: ['skill'] });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) each cut's hit: S3's play row hit
+              // huang_attack_01_hit (skchr_huang_3 play) on every enemy cut, instead of the generic 'aoe' on her
+              for (const e of foes) {
+                if (!e.alive) continue;
+                battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'phys', isSkill: true, tags: ['skill'] });
+                if (e.alive) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'huang_attack_01_hit' });
+              }
             }
           },
           onEnd({ battle, unit, reason }) {
@@ -169,13 +175,15 @@ export default {
               st.undeadA = false;
               st.lockA = battle.time + durA;
               battle.heal(unit, unit, unit.s.maxHp * healA, { self: true, tags: ['talent'] });
-              battle.fx('heal', { x: unit.x, y: unit.y, id: unit.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 紧急除颤's heal: its talent effect
+              // common_heal_hit_01 (bindings talentFx huang_t_1[heal]) on her, not the generic heal glow
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'common_heal_hit_01' });
             }
             if (st.undeadB && !st.undeadA && unit.hpRatio <= trigB + 1e-9) {
               st.undeadB = false;
               st.lockB = battle.time + durB;
               if (!(battle.time < st.lockA)) battle.heal(unit, unit, unit.s.maxHp * healB, { self: true, tags: ['talent'] });
-              battle.fx('heal', { x: unit.x, y: unit.y, id: unit.id });
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'common_heal_hit_01' }); // [CUSTOM] (as above: huang_t_1[heal])
             }
           }, { owner: unit });
           const pen = num(hb.def_penetrate_fixed);

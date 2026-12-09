@@ -23,19 +23,20 @@
 // Only font-size declarations read `--t`, so the board, the HUD bands the prep camera keeps clear and the detail
 // card's side do not move — the field is sized from the host element's clientWidth (render/app.js).
 // 异形屏适配 (ui/screenFit.js): imported here, ahead of main.js's first render, so the stored offsets are on at boot.
+// [CUSTOM 2026-12-06] (owner's reorganisation) the groups are 通用 / 显示 / 音频 / 操作 / 高级; no 画面预设, 抗锯齿, 棋盘边缘平滑,
+// 显示其他玩家的皮肤 or 全屏时保持屏幕常亮 rows; 省电模式 packages five display costs (public/js/graphics.js POWER_SAVER); every
+// on / off setting is one switch (Toggle), every three-step one the three-place switch (Tri) — see SettingsModal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, Modal, Button, Icon, MicroLabel, Tooltip, confirmDialog } from './components.js';
+import { html, Modal, Button, Icon, Tooltip, confirmDialog } from './components.js';
 import { GIcon } from './gameComponents.js';
 import { useStore, savePref, store } from '../store.js';
 import { settingsStore } from './settingsStore.js';
 export { settingsStore } from './settingsStore.js';
-import { sanitizeSettings, HOTKEY_ACTIONS, DEFAULT_HOTKEYS, hotkeyLabel, rebindHotkey, isDefaultHotkeys, captureHotkey, VOICE_LANGS, TEXT_SIZES } from './gameLogic.js';
+import { sanitizeSettings, HOTKEY_ACTIONS, DEFAULT_HOTKEYS, hotkeyLabel, rebindHotkey, isDefaultHotkeys, captureHotkey, VOICE_LANGS, TEXT_SIZES, FPS_CAP_CHOICES } from './gameLogic.js';
 import { audio } from '../audio.js';
-import { openGuide } from './guide.js';
-import { detectFeatures, isIOS } from './device.js';
-import { LangToggle, machineTranslationNote } from './lang.js';
-import { t, tc, tParts, N_ } from '../../../shared/i18n.js';
+import { detectFeatures } from './device.js';
+import { t, tc, N_ } from '../../../shared/i18n.js';
 import { errorCount, currentBattle, diagnosticsText } from '../diag.js';
 import { copyText } from './clipboard.js';
 import { catalog, loadCatalog, cosmeticPlugins, installedCount, isPersonalCosmetic, personal, personalApplied, personalSet, pluginName, setPersonalPlugin } from '../content.js';
@@ -43,18 +44,13 @@ import { resolveThemeVars, themeVarsOf } from '../../../shared/plugins/theme.js'
 import { setUiPlugin, uiPluginEntries, uiPlugins } from './uiPlugins.js';
 import { UI_LIMITS } from '../../../shared/plugins/ui.js';
 import { toast, describeError } from './toasts.js';
-import { pluginMicro } from './pluginTag.js';
-// 皮肤 (docs/SKINS.md): the global display rule the 显示其他玩家的皮肤 switch follows. ui/skins.js costs nothing new here:
-// it is already on the boot path (main.js → screens/loadout.js / ui/loadoutSync.js) and imports only store.js and
-// data.js, both of which settings.js reaches through content.js — no cycle, no asset store (it must NOT load assets.js:
-// test/ui/plugins.e2e.test.js pins that a server without plugins never fetches it).
-import { hasAnySkinChoices } from './skins.js';
-import { fxAvailable } from '../render/vfx/available.js';
-import { resolveOfficialFx } from '../render/vfx/tier.js';
+import { RESOLUTIONS, gfxOf, gfxFeaturePatch } from '../graphics.js';
 import { ScreenFitSection } from './screenFit.js';
 import { askPersistStorage, importSupport, storagePersisted } from '../assetCache.js';
 import { assetImport, pruneImportedAssets } from '../assetPack.js';
-import { cosmetics } from '../cosmetics.js';
+import { setPerfHud, perfHudOn } from '../render/perfHud.js';
+import { setFpsCap, setIdleHalf } from '../render/fpsCap.js';
+import { setPalmGuardEnabled } from './palmGuard.js';   // [CUSTOM 2026-11-26] 设置「防误触」
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -70,18 +66,31 @@ export function applyTextSize(v) {
   if (el) el.dataset.text = TEXT_SIZES.includes(v) ? v : 'sm';
 }
 
+/** [CUSTOM 2026-11-26] 设置「界面动画」 off: the shop's decorative loops stop (css .sp-hud-still). */
+function applyHudStill(s) {
+  try { document.documentElement.classList.toggle('sp-hud-still', s?.gfx?.hudAnim === false); } catch { /* no document */ }
+}
+
 settingsStore.subscribe((s) => {
   savePref('settings', sanitizeSettings(s));
   audio.setVolumes(s);
   audio.setVoiceLang(s.voiceLang, s.voiceOverrides);
   audio.setVoiceNative(s.voiceNative);
   applyTextSize(s.textSize);
+  setFpsCap(s.fpsCap);
+  setIdleHalf(s.prepIdleHalf);   // [CUSTOM 2026-11-26] 设置「准备阶段闲置时半帧率」
+  setPalmGuardEnabled(s.palmGuard);   // [CUSTOM 2026-11-26] 设置「防误触」 (ui/palmGuard.js)
+  applyHudStill(s);
 });
 audio.setVolumes(settingsStore.get());
 audio.setVoiceLang(settingsStore.get().voiceLang, settingsStore.get().voiceOverrides);
 audio.setVoiceNative(settingsStore.get().voiceNative);
 // before the first render (main.js boot renders after its imports ran): the stored step is on screen without a flash
 applyTextSize(settingsStore.get().textSize);
+setFpsCap(settingsStore.get().fpsCap);   // [CUSTOM] 设置「帧率上限」 (render/fpsCap.js), on before the first field draws
+setIdleHalf(settingsStore.get().prepIdleHalf);   // [CUSTOM 2026-11-26] 设置「准备阶段闲置时半帧率」
+setPalmGuardEnabled(settingsStore.get().palmGuard);   // [CUSTOM 2026-11-26] 设置「防误触」
+applyHudStill(settingsStore.get());
 
 /** @param {Partial<ReturnType<typeof sanitizeSettings>>} patch */
 export function updateSettings(patch) {
@@ -98,39 +107,82 @@ export const useSettings = () => useStore((s) => s, Object.is, settingsStore);
  */
 export const hotkeyLabelOf = (action) => hotkeyLabel(settingsStore.get().keys?.[action]);
 
-function Slider({ label, micro, value, onInput, icon }) {
+function Slider({ label, value, onInput, icon }) {
   const pct = Math.round(value * 100);
   return html`<label class="set-row">
-    <span class="set-row__label"><${Icon} name=${icon} />${label}<${MicroLabel}>${micro}<//></span>
+    <span class="set-row__label"><${Icon} name=${icon} />${label}</span>
     <input class="set-range" type="range" min="0" max="100" step="5" value=${pct} style=${`--pct:${pct}%`}
       onInput=${(e) => onInput(Number(e.currentTarget.value) / 100)} />
     <span class="set-row__val num">${pct}</span>
   </label>`;
 }
 
-function Toggle({ label, micro, value, onChange }) {
-  return html`<div class="set-row">
-    <span class="set-row__label">${label}<${MicroLabel}>${micro}<//></span>
-    <button type="button" class=${`set-toggle${value ? ' is-on' : ''}`} role="switch" aria-checked=${value ? 'true' : 'false'}
-      onClick=${() => onChange(!value)}><i></i><span>${value ? tc('toggle', '开启') : tc('toggle', '关闭')}</span></button>
+/**
+ * [CUSTOM 2026-12-06] (owner: "for the packaged toggles, add a question mark that shows the details after its name. shows
+ * when tapped on mobile or hovered on pc") the 「?」 after a packaged switch's name: what the switch covers, in the
+ * project's tooltip — on hover or keyboard focus, and on a tap (Tooltip `tap`: a second tap, or one elsewhere, closes it).
+ */
+function Help({ name, text }) {
+  return html`<${Tooltip} text=${text} tap=${true} placement="top" tipClass="set-help__tip">
+    <button type="button" class="set-help" aria-label=${t('「{name}」包含的内容', { name })}>?</button>
+  <//>`;
+}
+
+/**
+ * A switch row — [CUSTOM 2026-12-06] (owner: "all toggles use the style of damage numbers switch") every on / off
+ * setting of the dialog is this one. `help`: the details behind the 「?」 after its name (Help).
+ */
+function Toggle({ label, value, onChange, help = null, testid = null, first = false }) {
+  // (`first`: the dialog's first control — it takes the opening focus (Modal's data-autofocus), which would otherwise go
+  // to the 「?」 before it and open its details unasked)
+  return html`<div class="set-row" data-testid=${testid}>
+    <span class="set-row__label">${label}${help ? html`<${Help} name=${label} text=${help} />` : null}</span>
+    <button type="button" class=${`set-toggle${value ? ' is-on' : ''}`} role="switch" aria-checked=${value ? 'true' : 'false'} aria-label=${label}
+      data-autofocus=${first ? '' : undefined} onClick=${() => onChange(!value)}><i></i><span>${value ? tc('toggle', '开启') : tc('toggle', '关闭')}</span></button>
   </div>`;
 }
 
-/** Display order only: 低 / 中 / 高, the same direction as 官方特效 关 / 精简 / 完整. Stored values stay high | medium | low. */
-const QUALITY = [['low', N_('低')], ['medium', N_('中')], ['high', N_('高')]];
 /**
- * 官方特效 (0.3.0, render/vfx): the official battle effects the server's owner extracted from their own client (the
- * server serves them: every player of that server sees the owner's extraction) — normal attacks, projectiles, hits,
- * statuses, deaths, deploys, the operators' skills and a 秘术师's stored energies; 关 / 精简 / 完整. The stored default
- * 'auto' shows as the tier it resolves to (完整 on a desktop, 精简 on a touch device, render/vfx/tier.js); the row is
- * left out when no effects were extracted (data/local-fx.json lists none).
+ * [CUSTOM 2026-12-06] (owner: "all three options use an extended version of that switch with a left middle right option,
+ * clicking one will go right one and loop back to one from three") a setting of three steps: the switch with three
+ * places — its knob left, middle or right, the step's name beside it; a click (Enter / Space) moves one to the right
+ * and from the last back to the first. `choices`: [value, text] × 3, the lowest first.
  */
-const OFFICIAL_FX = [['off', N_('关')], ['lite', N_('精简')], ['full', N_('完整')]];
+function Tri({ label, value, choices, onPick, testid = null }) {
+  const at = Math.max(0, choices.findIndex(([v]) => v === value));
+  const text = choices[at][1];
+  return html`<div class="set-row" data-testid=${testid}>
+    <span class="set-row__label">${label}</span>
+    <button type="button" class=${`set-toggle set-toggle--tri is-at-${at}`} data-at=${at} aria-label=${`${label}: ${text}`}
+      onClick=${() => onPick(choices[(at + 1) % choices.length][0])}><i></i><span>${text}</span></button>
+  </div>`;
+}
+
+/**
+ * 设置「渲染分辨率」 (public/js/graphics.js RESOLUTIONS): the share of the screen's own density. [CUSTOM 2026-11-26] (owner:
+ * "change the current render resolutions to actual numbers, remove the hover over number") each step as its share.
+ */
+const resolutionLabel = (v) => `${Math.round(v * 1000) / 10}%`;
+
+/**
+ * [CUSTOM 2026-12-06] The details behind the 「?」 of the three packaged switches (Help): what each one covers, a line an
+ * item (the tooltip keeps line breaks).
+ */
+const HELP = {
+  powerSaver: () => [t('开启后：'), t('· 准备阶段画面静止时降到 60 帧'), t('· 棋盘动画每秒 30 帧'), t('· 缓存棋盘的静止部分'), t('· 同一处的相同特效过多时淡出多余的')].join('\n'),
+  gpuAccel: () => [t('交给显卡处理：'), t('· 单位模型的骨骼蒙皮'), t('· 特效的批量绘制与专用渲染器'), t('· 动态立绘的骨骼蒙皮')].join('\n'),
+  cpuThreads: () => [t('放到后台线程处理：'), t('· 特效模拟'), t('· 战斗模型的姿势计算'), t('· 动态立绘的绘制')].join('\n'),
+  // [CUSTOM 2026-12-07] (owner: "Sorry not low, lite") 精简特效 (public/js/graphics.js liteFx)
+  liteFx: () => [t('开启后：'), t('· 官方特效使用游戏自带的低配版本'), t('· 没有低配版本的特效，粒子较多的持续喷射减半')].join('\n'),
+};
+/** The patch of one of the display switches with its own feature (界面动画 / GPU加速 / CPU多线程: graphics.js). */
+const setGfx = (key, v) => updateSettings(gfxFeaturePatch(settingsStore.get(), key, v));
 /**
  * 文字大小: one step of TEXT_SIZES (ui/gameLogic/settings.js) with its label — 小 is the design's own sizes, the others
  * raise the text root `--t` (css/theme.css) and with it every readable font-size; the board and the HUD's boxes stay.
  */
-const TEXT_SCALES = [['sm', N_('小')], ['md', N_('中')], ['lg', N_('大')], ['xl', N_('特大')]];
+// [CUSTOM 2026-12-06] (owner: "remove medium text size as option, it does nothing. shift large extra L to medium large")
+const TEXT_SCALES = [['sm', N_('小')], ['lg', N_('中')], ['xl', N_('大')]];
 /**
  * 语音语言: each dub named in its own language, like the interface language switch (ui/lang.js) — the owner's
  * 「中文 / 日本語 / English / 한국어」; VOICE_LANGS order. Each name is that language's own script.
@@ -213,12 +265,11 @@ function HotkeySection({ keys, touchUi }) {
   <p class=${cx('set-keys__note', note?.warn && 'is-warn')} role="status" aria-live="polite">${status}</p>`;
   return html`<section class="set-keys" aria-labelledby="set-keys-title">
     <div class="set-keys__head">
-      <span class="set-row__label" id="set-keys-title">${t('快捷键')}<${MicroLabel}>HOTKEYS<//></span>
+      <span class="set-row__label" id="set-keys-title">${t('快捷键')}</span>
       <${Button} variant="ghost" size="sm" icon="refresh" class="set-keys__reset" disabled=${isDefaultHotkeys(keys)}
         onClick=${() => { setWaiting(null); updateSettings({ keys: DEFAULT_HOTKEYS }); setNote({ text: t('已恢复默认快捷键') }); }}>${t('恢复默认')}<//>
     </div>
-    ${touchUi ? html`<p class="set-hint">${t('快捷键需要实体键盘；触屏设备连接键盘后可用')}</p>
-      <details class="set-keys__more"><summary>${t('查看 / 更改快捷键')}</summary>${list}</details>` : list}
+    ${touchUi ? html`<details class="set-keys__more"><summary>${t('查看 / 更改快捷键')}</summary>${list}</details>` : list}
   </section>`;
 }
 
@@ -239,6 +290,7 @@ function DiagSection() {
   const [attach, setAttach] = useState(true);
   const [note, setNote] = useState(null);       // 'copied' | 'refused' | null: the result line
   const [manual, setManual] = useState(null);   // the report, when the clipboard refused it
+  const [meter, setMeter] = useState(() => perfHudOn());
   const boxRef = useRef(null);
   // the box opens selected for a manual copy, scrolled to its first line (select() leaves it at the end)
   useLayoutEffect(() => {
@@ -255,16 +307,18 @@ function DiagSection() {
   };
   return html`<section class="set-diag" aria-labelledby="set-diag-title">
     <div class="set-keys__head">
-      <span class="set-row__label" id="set-diag-title">${t('问题反馈')}<${MicroLabel}>DIAGNOSTICS<//></span>
+      <span class="set-row__label" id="set-diag-title">${t('问题反馈')}</span>
       <${Button} variant="ghost" size="sm" icon="copy" class="set-diag__copy" data-testid="diag-copy" onClick=${copy}>${t('复制诊断信息')}<//>
     </div>
-    <p class="set-hint">${t('遇到问题时，复制诊断信息并粘贴到 GitHub issue 中，开发者就能看到出错时的情况。诊断信息只在本机生成，不会自动上传；玩家名和房间号会被替换。')}</p>
     <div class="set-diag__meta">
       <span class="set-diag__stat">${t('已记录的错误')}<b class=${cx('set-diag__count num', n > 0 && 'is-warn')} data-testid="diag-count">${n}</b></span>
       <span class="set-diag__url">${ISSUES_URL.replace(/^https:\/\//, '')}</span>
     </div>
-    ${battle ? html`<${Toggle} label=${t('附上本场战斗')} micro="BATTLE DATA" value=${attach} onChange=${setAttach} />
-      <p class="set-hint set-diag__battle-hint">${t('开发者可以用附上的战斗数据重现这场战斗。')}</p>` : null}
+    ${battle ? html`<${Toggle} label=${t('附上本场战斗')} value=${attach} onChange=${setAttach} />
+` : null}
+    ${/* [CUSTOM] (owner's report 2026-11-13) a frame meter for a phone without developer tools (render/perfHud.js) */ ''}
+    ${/* [CUSTOM] (owner's settings overhaul 2026-11-19) named for what it draws: the frame times as bars */ ''}
+    <${Toggle} label=${t('帧时间图')} value=${meter} onChange=${(v) => { setPerfHud(v); setMeter(!!v); }} />
     ${note ? html`<p class=${cx('set-keys__note', note === 'refused' && 'is-warn')} role="status" aria-live="polite">${t(DIAG_NOTES[note])}</p>` : null}
     ${manual ? html`<textarea ref=${boxRef} class="set-diag__text" data-testid="diag-text" spellcheck=${false} readOnly
       aria-label=${t('诊断信息')} value=${manual}></textarea>` : null}
@@ -280,24 +334,11 @@ function CosmeticSection() {
   const cat = useStore((s) => s, Object.is, catalog);
   const ids = useStore((s) => s.ids, Object.is, personal);
   const installed = useStore(installedCount);
-  const s = useSettings();
   useEffect(() => { if (installed) loadCatalog({ force: true }); }, [installed]);
   const entries = installed ? cosmeticPlugins(cat.plugins, 'personal') : [];
   const list = entries.filter(isPersonalCosmetic);
-  // The 显示其他玩家的皮肤 switch is on screen with or without a PERSONAL plugin — an appearance can also come from a
-  // set the player is not in (a watched match's cosmetics are the watcher's own layers), and a switch that appears only
-  // when the catalogue happens to have loaded would look like a bug. It follows the same GLOBAL rule the 皮肤 section
-  // does (ui/skins.js hasAnySkinChoices: at least one operator of the composed manifest has a wear-able skin), so a
-  // session with no such appearance draws nothing here — an installation without a cosmetic layer keeps exactly the
-  // settings it had before this feature, the switch included (test/ui/plugins.e2e.test.js asserts the section is absent
-  // on a server without plugins). The list below is NOT gated: it is where a switched-off plugin is switched back on.
-  if (!list.length) {
-    if (!hasAnySkinChoices()) return null;
-    return html`<section class="set-plugins" aria-labelledby="set-skins-title" data-testid="personal-plugins">
-      <div class="set-keys__head"><span class="set-row__label" id="set-skins-title">${t('外观插件')}<${MicroLabel}>COSMETIC PLUGINS<//></span></div>
-      <${OtherSkinsRow} value=${s.otherSkins !== false} onSet=${(v) => updateSettings({ otherSkins: v })} />
-    </section>`;
-  }
+  // ([CUSTOM 2026-12-06] 显示其他玩家的皮肤 is gone — always on — and 播放动态立绘 moved to 显示: nothing here without a plugin)
+  if (!list.length) return null;
   const set = personalSet(ids, entries);
   const applied = new Set(set.order);
   const auto = new Set(set.auto);
@@ -308,10 +349,8 @@ function CosmeticSection() {
   const flip = (id, on) => { const r = setPersonalPlugin(id, on); if ('error' in r) toast(describeError(r.error), 'warn'); };
   return html`<section class="set-plugins" aria-labelledby="set-plugins-title" data-testid="personal-plugins">
     <div class="set-keys__head">
-      <span class="set-row__label" id="set-plugins-title">${t('外观插件')}<${MicroLabel}>COSMETIC PLUGINS<//></span>
+      <span class="set-row__label" id="set-plugins-title">${t('外观插件')}</span>
     </div>
-    <p class="set-hint">${t('只改变你自己看到的画面和声音，不影响其他博士，也不影响战斗；插件为非官方制作。')}</p>
-    <${OtherSkinsRow} value=${s.otherSkins !== false} onSet=${(v) => updateSettings({ otherSkins: v })} />
     ${winners.map((w) => html`<p key=${w.name} class="set-hint set-theme-win">${t('{token} 由「{name}」生效', { token: w.name, name: pluginName(list.find((p) => p.id === w.pluginId) || { id: w.pluginId }) })}</p>`)}
     ${list.map((p) => {
       // on: applied (chosen, or 「自动」: another one needs it) — or chosen but left out now (a conflict): switch it off
@@ -319,28 +358,13 @@ function CosmeticSection() {
       const on = applied.has(p.id) || skipped;
       const isAuto = auto.has(p.id);
       return html`<div key=${p.id} class="set-row" data-plugin=${p.id}>
-        <span class="set-row__label">${pluginName(p)}${isAuto ? html` <span class="plugrow__badge">${t('自动')}</span>` : null}<${MicroLabel}>${pluginMicro(p)}<//>
+        <span class="set-row__label">${pluginName(p)}${isAuto ? html` <span class="plugrow__badge">${t('自动')}</span>` : null}
           ${skipped ? html`<span class="set-hint is-warn">${t('与其他已开启的插件冲突或缺少所需插件，没有生效')}</span>` : null}</span>
         <button type="button" class=${`set-toggle${on ? ' is-on' : ''}`} role="switch" aria-checked=${on ? 'true' : 'false'} aria-label=${pluginName(p)}
           disabled=${isAuto && !ids.includes(p.id)} onClick=${() => flip(p.id, !on)}><i></i><span>${on ? tc('toggle', '开启') : tc('toggle', '关闭')}</span></button>
       </div>`;
     })}
   </section>`;
-}
-
-/**
- * 设置「显示其他玩家的皮肤」 (docs/SKINS.md): whether this browser draws the appearance another player chose
- * (`UnitInfo.skin`, published by the match — `Match.publicView().players[].skins`).
- *
- * Pure client preference, never sent: turning it off makes every OTHER seat's piece draw the operator's own model,
- * 干员调配 its own choice alone. The asymmetry is deliberate and documented — their screen keeps showing their skin, so
- * a co-op's players may see different models for the same piece. On by default: the appearance is what its owner chose
- * it for, and this is the switch for a player who prefers the official model of everyone else.
- * @param {{ value: boolean, onSet: (v: boolean) => void }} props
- */
-function OtherSkinsRow({ value, onSet }) {
-  return html`<${Toggle} label=${t('显示其他玩家的皮肤')} micro="OTHER SKINS"
-    value=${value} onChange=${(v) => onSet(v)} />`;
 }
 
 /**
@@ -363,13 +387,12 @@ function UiPluginSection() {
   };
   return html`<section class="set-plugins" aria-labelledby="set-ui-plugins-title" data-testid="ui-plugins">
     <div class="set-keys__head">
-      <span class="set-row__label" id="set-ui-plugins-title">${t('界面插件')}<${MicroLabel}>UI PLUGINS<//></span>
+      <span class="set-row__label" id="set-ui-plugins-title">${t('界面插件')}</span>
     </div>
-    <p class="set-hint">${t('只改变这个浏览器里的界面，不能替你操作对局，也不影响其他博士；插件为非官方制作。')}</p>
     ${!list.length ? html`<p class="set-hint">${t('本服务器没有可开启的界面插件')}</p>` : list.map((p) => {
       const on = onIds.has(p.id);
       return html`<div key=${p.id} class="set-row" data-plugin=${p.id}>
-        <span class="set-row__label">${pluginName(p)}<${MicroLabel}>${pluginMicro(p)}<//></span>
+        <span class="set-row__label">${pluginName(p)}</span>
         <button type="button" class=${`set-toggle${on ? ' is-on' : ''}`} role="switch" aria-checked=${on ? 'true' : 'false'} aria-label=${pluginName(p)}
           onClick=${() => flip(p.id, !on)}><i></i><span>${on ? tc('toggle', '开启') : tc('toggle', '关闭')}</span></button>
       </div>`;
@@ -436,7 +459,7 @@ function StorageSection() {
   };
   return html`<section class="set-storage" aria-labelledby="set-storage-title" data-testid="storage-section">
     <div class="set-keys__head">
-      <span class="set-row__label" id="set-storage-title">${t('素材存储')}<${MicroLabel}>STORAGE<//></span>
+      <span class="set-row__label" id="set-storage-title">${t('素材存储')}</span>
       <span class="set-storage__actions">
         ${importSupport().ok ? html`<${Button} variant="ghost" size="sm" icon="refresh" data-testid="storage-prune" disabled=${pruning || importing}
           loading=${pruning} onClick=${prune}>${t('清理旧版本素材')}<//>` : null}
@@ -444,7 +467,6 @@ function StorageSection() {
           loading=${busy} onClick=${ask}>${state === 'on' ? t('已持久保存') : t('申请持久保存')}<//>` : null}
       </span>
     </div>
-    <p class="set-hint">${t('导入的素材包保存在这个浏览器里。手动清除网站数据会删除它们；Safari 约 7 天没打开本站也可能清除。')}</p>
     ${state ? html`<p class=${cx('set-keys__note', state !== 'on' && state !== 'off' && 'is-warn')} role="status" aria-live="polite"
       data-testid="storage-note">${t(PERSIST_NOTES[state])}</p>` : null}
     ${pruned ? html`<p class=${cx('set-keys__note', pruned.kind === 'failed' && 'is-warn')} role="status" aria-live="polite"
@@ -454,97 +476,77 @@ function StorageSection() {
 
 export function SettingsModal({ open, onClose }) {
   const s = useSettings();
+  const g = gfxOf(s);
   const [tested, setTested] = useState(false);
   const [touchUi] = useState(() => detectFeatures().coarse && !detectFeatures().fine);
-  const mtNote = machineTranslationNote(); // a pack marked as machine translation says so under the switch
-  const [fxOk, setFxOk] = useState(false);  // effects extracted from the local client: the 官方特效 row shows
-  // only while it is open (the title page keeps the modal mounted, closed), and from the effects' own file list: the
-  // asset store (assets.js) is not loaded before a match (test/ui/plugins.e2e.test.js). A Phase 1a extraction (0.3.0
-  // development builds only) listed its effects in data/local-assets.json instead and shows no row: re-extract.
-  useEffect(() => {
-    if (!open) return undefined;
-    let live = true;
-    const update = () => fxAvailable(null).then((ok) => { if (live) setFxOk(!!ok || Object.values(cosmetics.apply({}).fx || {}).some(e => Object.keys(e.config?.flipbooks || {}).length || e.index)); }, () => {});
-    update();
-    const off = cosmetics.subscribe(update);
-    return () => { live = false; off(); };
-  }, [open]);
-  const fxTier = resolveOfficialFx(s.officialFx, true);
-  return html`<${Modal} open=${open} onClose=${onClose} title=${t('设置')} micro="SETTINGS" width="7.4rem"
-                        actions=${html`<${Button} variant="secondary" icon="book" class="set-guide" onClick=${() => openGuide(0)}>${t('玩法说明')}<//>
-                        <${Button} variant="primary" icon="check" onClick=${onClose}>${t('完成')}<//>`}>
+  // [CUSTOM 2026-12-06] (owner: "I want reorganized. general, display, audio, controls, advanced in this order") the groups
+  // — 通用 / 显示 / 音频 / 操作 / 高级 — with no explanations in the rows (the packaged switches' 「?」 aside). Since the
+  // overhaul of 2026-11-19: 静音, 显示弹药与能量数量, 盟约效果剩余时间 and 作战统计 have no switch (ui/gameLogic/settings.js
+  // fixes them). Since 2026-12-06: no 画面预设 (省电模式 packages what its presets cut), no 抗锯齿 / 棋盘边缘平滑 (always
+  // smoothed), no 显示其他玩家的皮肤 (always shown); every on / off setting is the same switch (Toggle), every setting of
+  // three steps the three-place switch (Tri); 语音语言, of four, keeps its buttons
+  const group = (title, body) => html`<section class="set-group"><h3 class="set-group__title">${title}</h3>${body}</section>`;
+  return html`<${Modal} open=${open} onClose=${onClose} title=${t('设置')} width="min(11rem, 94vw)"
+                        actions=${html`<${Button} variant="primary" icon="check" onClick=${onClose}>${t('完成')}<//>`}>
     <div class="set-list">
-      <div class="set-row">
-        <span class="set-row__label">${t('语言')}<${MicroLabel}>LANGUAGE<//></span>
-        <${LangToggle} class="set-lang" />
-      </div>
-      ${mtNote ? html`<p class="set-hint set-lang-note" data-testid="lang-mt-note">${mtNote}</p>` : null}
-      <${Slider} label=${t('背景音乐')} micro="BGM" icon="play" value=${s.bgm} onInput=${(v) => updateSettings({ bgm: v })} />
-      <${Slider} label=${t('干员语音')} micro="VOICE" icon="mic" value=${s.voice} onInput=${(v) => updateSettings({ voice: v })} />
-      <div class="set-row">
-        <span class="set-row__label">${t('语音语言')}<${MicroLabel}>VOICE LANGUAGE<//></span>
-        <div class="set-voice">
-          <div class="set-seg" role="radiogroup" aria-label=${t('语音语言')} data-testid="voice-lang">
-            ${VOICE_LANGS.map((id) => html`<button key=${id} type="button" role="radio" aria-checked=${s.voiceLang === id ? 'true' : 'false'}
-              lang=${VOICE_LANG_TAGS[id]} class=${s.voiceLang === id ? 'is-on' : ''} onClick=${() => updateSettings({ voiceLang: id })}>${VOICE_LANG_NAMES[id]}</button>`)}
+      ${/* [CUSTOM] (owner's decision 2026-11-16) English only: no language row (ui/lang.js FORCED_LANG) */ null}
+      ${group(t('通用'), html`
+        ${/* [CUSTOM 2026-12-06] (owner) 省电模式: 准备阶段闲置时60帧, 棋盘动画 流畅, 棋盘缓存, 官方特效叠加 淡出多余
+          in one switch (public/js/graphics.js POWER_SAVER); 全屏时保持屏幕常亮 has no switch: by the device (gameLogic/settings.js) */ ''}
+        <${Toggle} label=${t('省电模式')} testid="power-saver" first=${true} help=${HELP.powerSaver()} value=${s.powerSaver} onChange=${(v) => updateSettings({ powerSaver: v })} />
+        <${Toggle} label=${t('部署时收起商店')} value=${s.prepDeployFold} onChange=${(v) => updateSettings({ prepDeployFold: v })} />
+        ${/* [CUSTOM 2026-11-26] (owner: "a toggle for camera movement on interaction with operator and items and tokens, you
+          can come up with a fitting name") 动态镜头: the camera framing a selected piece and turning aside for its card */ ''}
+        <${Toggle} label=${t('动态镜头')} value=${s.dynamicCamera} onChange=${(v) => updateSettings({ dynamicCamera: v })} />`)}
+      ${group(t('显示'), html`
+        ${/* [CUSTOM 2026-11-26] (owner: "highest settings at the end lowest at left") from the lowest to the highest */ ''}
+        <${Tri} label=${t('渲染分辨率')} testid="render-scale" value=${s.resolution}
+          choices=${[...RESOLUTIONS].reverse().map((v) => [v, resolutionLabel(v)])} onPick=${(v) => updateSettings({ resolution: v })} />
+        ${/* [CUSTOM 2026-12-06] (owner: "remove 45 90 fps options, change screen to native, remove the bracket details") */ ''}
+        <${Tri} label=${t('帧率上限')} testid="fps-cap" value=${s.fpsCap}
+          choices=${FPS_CAP_CHOICES.map((n) => [n, n ? String(n) : t('原生')])} onPick=${(n) => updateSettings({ fpsCap: n })} />
+        <${Tri} label=${t('文字大小')} testid="text-size" value=${s.textSize}
+          choices=${TEXT_SCALES.map(([id, label]) => [id, t(label)])} onPick=${(id) => updateSettings({ textSize: id })} />
+        ${/* [CUSTOM 2026-11-26] (owner: "can the animated avatars just be hud animations toggle?") the avatars, the shop robot,
+          the shop's decorative loops */ ''}
+        <${Toggle} label=${t('界面动画')} testid="gfx-hudAnim" value=${g.hudAnim !== false} onChange=${(v) => setGfx('hudAnim', v)} />
+        ${/* [CUSTOM 2026-12-07] (owner: "can you make a low quality setting" — "Sorry not low, lite") the official effects'
+          light versions (public/js/graphics.js liteFx, render/ofx/player.js liteOf) */ ''}
+        <${Toggle} label=${t('精简特效')} testid="gfx-liteFx" help=${HELP.liteFx()} value=${g.liteFx === true} onChange=${(v) => setGfx('liteFx', v)} />
+        ${/* [CUSTOM 2026-11-28] 播放动态立绘 (owner: "there are live 2d skins as well" — [CUSTOM 2026-12-06] "l2d move to display"):
+          an outfit's, or an operator's own 精英二, animated illustration plays where its full picture shows (ui/dynArt.js) */ ''}
+        <${Toggle} label=${t('播放动态立绘')} testid="live-art" value=${s.liveArt !== false} onChange=${(v) => updateSettings({ liveArt: v })} />
+        <${Toggle} label=${t('显示伤害数字')} value=${s.damageNumbers} onChange=${(v) => updateSettings({ damageNumbers: v })} />
+        <${Toggle} label=${t('官方伤害数字')} value=${s.officialDamageNumbers} onChange=${(v) => updateSettings({ officialDamageNumbers: v })} />
+        <${ScreenFitSection} />`)}
+      ${group(t('音频'), html`
+        <${Slider} label=${t('背景音乐')} icon="play" value=${s.bgm} onInput=${(v) => updateSettings({ bgm: v })} />
+        <${Slider} label=${t('干员语音')} icon="mic" value=${s.voice} onInput=${(v) => updateSettings({ voice: v })} />
+        <${Slider} label=${t('音效')} icon="signal" value=${s.sfx}
+                   onInput=${(v) => { updateSettings({ sfx: v }); if (!tested) { setTested(true); setTimeout(() => setTested(false), 400); audio.sfx('click'); } }} />
+        <div class="set-row">
+          <span class="set-row__label">${t('语音语言')}</span>
+          ${/* [CUSTOM 2026-11-26] (owner: "remove native in voice language. unnecessary") the 本土语言 switch is gone */ ''}
+          <div class="set-voice">
+            <div class="set-seg" role="radiogroup" aria-label=${t('语音语言')} data-testid="voice-lang">
+              ${VOICE_LANGS.map((id) => html`<button key=${id} type="button" role="radio" aria-checked=${s.voiceLang === id ? 'true' : 'false'}
+                lang=${VOICE_LANG_TAGS[id]} class=${s.voiceLang === id ? 'is-on' : ''} onClick=${() => updateSettings({ voiceLang: id })}>${VOICE_LANG_NAMES[id]}</button>`)}
+            </div>
           </div>
-          <button type="button" class=${s.voiceNative ? 'set-native is-on' : 'set-native'} data-testid="voice-native" aria-pressed=${s.voiceNative ? 'true' : 'false'}
-            title=${t('有本土语言配音时使用')} onClick=${() => updateSettings({ voiceNative: !s.voiceNative })}>${tc('voice-lang', '本土语言')}</button>
-        </div>
-      </div>
-      <${Slider} label=${t('音效')} micro="SFX" icon="signal" value=${s.sfx}
-                 onInput=${(v) => { updateSettings({ sfx: v }); if (!tested) { setTested(true); setTimeout(() => setTested(false), 400); audio.sfx('click'); } }} />
-      <${Toggle} label=${t('静音')} micro="MUTE" value=${s.muted} onChange=${(v) => updateSettings({ muted: v })} />
-      <${Toggle} label=${t('显示伤害数字')} micro="DAMAGE NUMBERS" value=${s.damageNumbers} onChange=${(v) => updateSettings({ damageNumbers: v })} />
-      <${Toggle} label=${t('官方伤害数字')} micro="OFFICIAL NUMBERS" value=${s.officialDamageNumbers} onChange=${(v) => updateSettings({ officialDamageNumbers: v })} />
-      <p class="set-hint">${t('只显示达到官方暴击条件的红色数字。关闭时仍显示每一次命中。')}</p>
-      <${Toggle} label=${t('显示弹药与能量数量')} micro="AMMO & ENERGY" value=${s.ammoEnergyCount} onChange=${(v) => updateSettings({ ammoEnergyCount: v })} />
-      <p class="set-hint">${t('弹药类技能开启时，在弹药条下方显示剩余弹药 / 总弹药数（如 13/14）；秘术师的血条下方显示储存的攻击能量 / 上限（如 2/3）。官方界面没有这些数字。')}</p>
-      <${Toggle} label=${t('盟约效果剩余时间')} micro="BOND TIMERS" value=${s.bondTimers} onChange=${(v) => updateSettings({ bondTimers: v })} />
-      <p class="set-hint">${t('在选中单位的详情中显示叙拉古、萨尔贡效果的剩余时间；萨尔贡显示层数与下一层到期时间。官方界面没有这些数字。')}</p>
-      <${Toggle} label=${t('作战统计')} micro="COMBAT STATS" value=${s.combatMetrics} onChange=${(v) => updateSettings({ combatMetrics: v })} />
-      <p class="set-hint">${t('打开后，对局左下角可以查看自己干员的伤害、治疗和 DPS / HPS。官方界面没有这个窗口。改变玩法的插件对局在 Worker 里演算，统计不到，按钮不显示。')}</p>
-      <${Toggle} label=${t('部署时收起商店')} micro="DEPLOY FOLD" value=${s.prepDeployFold} onChange=${(v) => updateSettings({ prepDeployFold: v })} />
-      <p class="set-hint">${t('拖起干员、装备或召唤物，以及放下后选择朝向时，临时收起商店并放大棋盘。关闭后，拿起时既不改变商店的收起状态，也不缩放镜头。')}</p>
-      <${Toggle} label=${t('全屏时保持屏幕常亮')} micro="SCREEN WAKE LOCK" value=${s.fullscreenWakeLock} onChange=${(v) => updateSettings({ fullscreenWakeLock: v })} />
-      <p class="set-hint" data-testid="wake-lock-hint">${tParts(isIOS()
-        ? N_('全屏期间始终保持屏幕常亮（{support}）；iOS低电量模式下可能不生效。')
-        : N_('全屏期间始终保持屏幕常亮（{support}）。'), {
-        support: html`<${Tooltip} tap=${true} id="wake-lock-requirements" placement="bottom"
-          text=${t('需要 HTTPS 或可信的本地地址（如 localhost），浏览器支持 Screen Wake Lock API，且页面保持在前台。系统设置仍可能限制生效。')}>
-          <button type="button" class="set-hint__help" aria-describedby="wake-lock-requirements">${t('需要环境支持')}<${Icon} name="info" /></button>
-        <//>`,
-      })}</p>
-      <div class="set-row">
-        <span class="set-row__label">${t('画面质量')}<${MicroLabel}>QUALITY<//></span>
-        <div class="set-seg" role="radiogroup">
-          ${QUALITY.map(([id, label]) => html`<button key=${id} type="button" role="radio" aria-checked=${s.quality === id ? 'true' : 'false'}
-            class=${s.quality === id ? 'is-on' : ''} onClick=${() => updateSettings({ quality: id })}>${t(label)}</button>`)}
-        </div>
-      </div>
-      ${fxOk ? html`<div class="set-row" data-testid="official-fx">
-        <span class="set-row__label">${t('官方特效')}<${MicroLabel}>OFFICIAL FX<//></span>
-        <div class="set-seg" role="radiogroup" aria-label=${t('官方特效')}>
-          ${OFFICIAL_FX.map(([id, label]) => html`<button key=${id} type="button" role="radio" aria-checked=${fxTier === id ? 'true' : 'false'}
-            class=${fxTier === id ? 'is-on' : ''} onClick=${() => updateSettings({ officialFx: id })}>${t(label)}</button>`)}
-        </div>
-      </div>
-      <p class="set-hint">${t('使用服主从自己的游戏客户端提取的官方战斗特效（普攻、弹道、命中、状态、阵亡、部署，干员、召唤物和敌人的技能与天赋，以及秘术师储存的能量），连到这台服务器的玩家看到的都是服主提取的这一份；提取里没有的或对战中没有时机的（如只在游戏内部条件下触发的天赋效果）仍为本作的特效。精简：半分辨率贴图、粒子减半，适合手机。只在 3D 棋盘上显示。')}</p>` : null}
-      <div class="set-row">
-        <span class="set-row__label">${t('文字大小')}<${MicroLabel}>TEXT SIZE<//></span>
-        <div class="set-seg set-textsize" role="radiogroup" aria-label=${t('文字大小')} data-testid="text-size">
-          ${TEXT_SCALES.map(([id, label]) => html`<button key=${id} type="button" role="radio" aria-checked=${s.textSize === id ? 'true' : 'false'}
-            class=${s.textSize === id ? 'is-on' : ''} onClick=${() => updateSettings({ textSize: id })}>${t(label)}</button>`)}
-        </div>
-      </div>
-      <p class="set-hint set-textsize-note">${t('调整界面文字大小，棋盘保持原比例。')}</p>
-      <${ScreenFitSection} />
-      <${HotkeySection} keys=${s.keys} touchUi=${touchUi} />
-      <${CosmeticSection} />
-      <${UiPluginSection} />
-      <${StorageSection} />
-      <${DiagSection} />
-      <p class="set-hint">${touchUi ? t('触屏操作：点击单位选中（撤退 / 出售）· 长按单位或卡牌查看详情 · 拖动部署后滑动选择朝向') : t('右键查看详情')}</p>
+        </div>`)}
+      ${group(t('操作'), html`
+        ${/* [CUSTOM 2026-11-26] (owner: "add a accidental touch if possible, where putting hand across the screen won't trigger may
+          actions a lot of times") 防误触 (ui/palmGuard.js): touch screens only */ ''}
+        ${touchUi ? html`<${Toggle} label=${t('防误触')} value=${s.palmGuard} onChange=${(v) => updateSettings({ palmGuard: v })} />` : ''}
+        <${HotkeySection} keys=${s.keys} touchUi=${touchUi} />`)}
+      ${group(t('高级'), html`
+        ${/* [CUSTOM 2026-12-05] (owner: "have one toggle for GPU acceleration, includes all the gpu effects skinning and stuff" /
+          "also have one toggle for CPU Multi-Threading, includes all cpu workers and stuff") public/js/graphics.js gpuAccel, cpuThreads */ ''}
+        <${Toggle} label=${t('GPU加速')} testid="gfx-gpuAccel" help=${HELP.gpuAccel()} value=${g.gpuAccel !== false} onChange=${(v) => setGfx('gpuAccel', v)} />
+        <${Toggle} label=${t('CPU多线程')} testid="gfx-cpuThreads" help=${HELP.cpuThreads()} value=${g.cpuThreads !== false} onChange=${(v) => setGfx('cpuThreads', v)} />
+        <${CosmeticSection} />
+        <${UiPluginSection} />
+        <${StorageSection} /><${DiagSection} />`)}
     </div>
   <//>`;
 }
@@ -556,9 +558,45 @@ export function SettingsModal({ open, onClose }) {
  * `square`: the gear alone (the lobby's top bar), the name stays title / aria-label — like GuideButton's.
  * @param {{ class?: string, size?: 'sm'|'md'|'lg'|'xl', variant?: string, label?: string, square?: boolean }} props
  */
-export function SettingsButton({ class: cls, size = 'sm', variant = 'ghost', label = t('设置'), square = false }) {
+export function SettingsButton({ class: cls, size = 'sm', variant = 'ghost', label = t('设置'), square = false, placement = 'bottom' }) {
   const [open, setOpen] = useState(false);
+  // the gear's turn: 0 none yet, else a counter whose parity says which way (odd: opening, even: closing)
+  const [turn, setTurn] = useState(0);
+  const toggle = (next) => { if (next === open) return; setTurn((n) => n + 1); setOpen(next); };
+  const wrapRef = useRef(null);
+  // [CUSTOM 2026-11-22] (owner: "the reroll and remove ai buttons are also not effected by the blur and are drawing over
+  // the settings menu") 设置 is drawn where its button is: while it is open every positioned ancestor with a z-index of
+  // its own (the room's top row, the hub's toolbar …) rises to the window's layer, so nothing else on the screen is
+  // painted over its veil; put back as it closes
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const raised = [];
+    for (let el = wrapRef.current?.parentElement; el && el !== document.body; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'static' && cs.zIndex !== 'auto') { raised.push([el, el.style.zIndex]); el.style.zIndex = 'var(--z-modal)'; }
+    }
+    return () => { for (const [el, z] of raised) el.style.zIndex = z; };
+  }, [open]);
+  const modal = open ? html`<${SettingsModal} open=${true} onClose=${() => toggle(false)} />` : null;
+  if (square) {
+    // [CUSTOM 2026-11-22] (owner: "for settings icon, it looks thicker and larger than the other two buttons beside it …
+    // make it white be default like the other two. when hovering over it, have the text "settings" in a box under it …
+    // remove the white generic browser popup … when the gear is clicked or tapped, do a little spin animation and turn it
+    // green"; then "when the settings menu pops up, it blurs everything else. make the settings button an exception, and
+    // when the settings menu closes, make the reverse animation") the toolbar's square gear: the line gear of its
+    // neighbours, white, the project's tooltip (no native title); opening turns it half a turn and green, closing turns it
+    // back and white; while 设置 is open it stands above the window's blurred veil (is-open: z-index over --z-modal) and a
+    // press on it closes 设置
+    const dir = turn === 0 ? null : turn % 2 === 1 ? 'is-spin' : 'is-unspin';
+    return html`<span ref=${wrapRef} class=${cx('settings-btn-wrap', open && 'is-open')}><${Tooltip} text=${t('设置')} placement=${placement}>
+        <${Button} variant=${variant} size=${size} square=${true} class=${cx('settings-btn', 'settings-btn--line', open && 'is-open', cls)}
+          aria-label=${t('设置')} aria-pressed=${open ? 'true' : 'false'} data-testid="settings-btn" onClick=${() => toggle(!open)}>
+          <span key=${turn} class=${cx('btn__icon', 'settings-btn__gear', dir)} aria-hidden="true"><${Icon} name="gear" /></span>
+        <//>
+      <//></span>
+      ${modal}`;
+  }
   return html`<${Button} variant=${variant} size=${size} square=${square} class=${cx('settings-btn', cls)} onClick=${() => setOpen(true)}
-      title=${t('设置')} aria-label=${t('设置')} data-testid="settings-btn"><${GIcon} name="gear" class="btn__icon" />${square ? null : label}<//>
-    ${open ? html`<${SettingsModal} open=${true} onClose=${() => setOpen(false)} />` : null}`;
+      title=${t('设置')} aria-label=${t('设置')} data-testid="settings-btn"><${GIcon} name="gear" class="btn__icon" />${label}<//>
+    ${modal}`;
 }

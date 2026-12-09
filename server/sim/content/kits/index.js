@@ -444,6 +444,16 @@ export const DIY_BORROW_KITS = Object.freeze(Object.assign({}, ...DIY_MODULES.ma
 export const KITS = Object.freeze(Object.assign({}, ...TIER_KITS, STANDIN_KITS, OPERATOR_KITS, VERSION_KITS, DIY_BORROW_KITS));
 
 /**
+ * [CUSTOM] (owner's decision 2026-11-03) 自选 operators taken out of the pool: newer operators the game client we have
+ * does not contain (no models' effects to play them with) — 维伊 Veen, 可露希尔 Closure, 机械师 Mechanist, 珊比 Thumpy,
+ * 凯尔希·思衡托; [CUSTOM] (owner's report 2026-11-16) and the other three CN-only 6★ the EN client's character_table
+ * lacks — 予愿安洁莉娜, 谬因, 克莱门莎. Their kit files stay; they are just never offered, and a saved pick of one is
+ * dropped like any unkitted pick (shared/diy.js validateDiyPicks `kitted`).
+ */
+export const UNPICKABLE_CHARS = Object.freeze(new Set(['char_4226_veen', 'char_4228_closur', 'char_4230_mcnist', 'char_4235_thumpy', 'char_1052_kalts2',
+  'char_1015_aglna2', 'char_4229_aphris', 'char_4231_clemnt']));
+
+/**
  * Every character a 自选 pick may field with a faithful kit: the 预备干员 (GENERIC_KIT_CHARS), the stand-ins with a kit
  * file, the operators of OPERATOR_KIT_FILES whose file loaded, and the borrowed 自选 charIds whose file loaded
  * (DIY_BORROW_CHARS). The 19 version shop kits are not here. The `kitted` option of shared/diy.js diyPool /
@@ -452,4 +462,4 @@ export const KITS = Object.freeze(Object.assign({}, ...TIER_KITS, STANDIN_KITS, 
 export const KITTED_CHARS = Object.freeze([...new Set([
   ...GENERIC_KIT_CHARS, ...Object.keys(STANDIN_KITS), ...Object.keys(OPERATOR_KITS),
   ...DIY_BORROW_CHARS.filter((c) => Object.hasOwn(DIY_BORROW_KITS, c)),
-])]);
+])].filter((c) => !UNPICKABLE_CHARS.has(c)));

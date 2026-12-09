@@ -33,18 +33,25 @@ export default {
           const p = cands[0] ?? null;
           unit.mem.protege = p;
           if (!p) return;
-          battle.addBuff(p, { key: tauntKey, duration: skill.duration + 0.1, mods: { taunt: num(bb.taunt_level, 1) }, visible: true, source: unit });
+          battle.addBuff(p, { key: tauntKey, duration: skill.duration + 0.1, mods: { taunt: num(bb.taunt_level, 1) }, visible: true, source: unit, tags: ['skill'] });
           battle.addBuff(p, { key: counterKey(unit), source: unit, duration: skill.duration + 0.1, tags: ['skill'], observeInjury(ctx) {
             // Native vendla_s_2 filters only the enemy source; neither damage tags nor the provider's action state.
             if (protege(unit) !== p || ctx.source?.side !== 'enemy' || !ctx.source.alive) return;
             battle.dealDamage({ source: unit, target: ctx.source, amount: unit.s.atk * num(bb.atk_scale), type: 'arts',
               isSkill: true, attackType: 'NORMAL', applyWay: 'RANGED', calculation: 'precomputed',
               ignoreSelect: true, tags: ['counter'], traitAlly: p });
-            battle.fx('counter', { x: ctx.source.x, y: ctx.source.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own hit, not the generic counter spark:
+            // buff_template_holder vendla_s_2[extra_damage] — AdvancedApplyDamage, then CreateEffect vendla_skill_02_hit_01
+            // on its owner, the attacker (vendla_s_2 puts it on MODIFIER_SOURCE)
+            battle.fx('ofx', { x: ctx.source.x, y: ctx.source.y, id: unit.id, on: ctx.source.id, name: 'vendla_skill_02_hit_01' });
           } });
-          battle.fx('taunt', { x: p.x, y: p.y, id: p.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the protégé's official mark, not the generic taunt mark:
+          // vendla_s_2[self] gives it the taunt buff vendla_s_2 with overrideEffectKey vendla_skill_02_buff_01 (bindings
+          // skills.skchr_vendla_2.others), for the skill's duration — ended with the skill (onEnd)
+          battle.fx('ofx', { x: p.x, y: p.y, id: unit.id, on: p.id, name: 'vendla_skill_02_buff_01', dur: skill.duration + 0.1, key: `vendla:protege:${unit.id}` });
         },
         onEnd({ battle, unit }) {
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `vendla:protege:${unit.id}`, stop: true });
           if (unit.mem.protege) {
             const taunt = unit.mem.protege.findBuff(tauntKey);
             if (taunt?.source === unit) battle.removeBuff(unit.mem.protege, taunt);

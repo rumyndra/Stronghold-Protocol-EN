@@ -37,12 +37,16 @@
     radial-gradient(120% 90% at 50% 30%, #161818, #070808);
 }
 .rs-top, .rs-seats, .rs .specbar, .rs-foot { position: relative; }
+/* [CUSTOM 2026-11-22] (owner: "make banners draw behind stage and season and settings drop up") the seat cards' layers
+   (the name card banner, the kick buttons) stay inside the seats row; the footer and its menus paint above it */
+.rs-seats { isolation: isolate; }
+.rs-foot { z-index: 1; }
 
 /* ---- top bar ------------------------------------------------------------------------------------------- */
 .rs .rs-top {
   flex: none;
   display: flex;
-  align-items: flex-start;
+  align-items: center;  /* [CUSTOM 2026-11-23] the right side's buttons level with the exit button */
   justify-content: space-between;
   gap: .2rem;
   height: auto;
@@ -51,6 +55,10 @@
   border-bottom: 0;
   z-index: 3;
 }
+/* [CUSTOM 2026-11-23] (owner: "put back the green line, and make it lower so that its in the middle between the top of
+   the player card and the bottom of the ping bubble") the top bar's rule (components.css .topbar::after, both ends)
+   halfway down the seats row's top padding (.3rem) */
+.rs .rs-top::after { bottom: -.15rem; transform: translateY(50%); }
 .rs-top__left { display: flex; align-items: center; flex-wrap: wrap; gap: .16rem; min-width: 0; }
 .rs-exit {
   display: grid;
@@ -85,14 +93,14 @@
 /* the shared ping pill has a fixed .32rem (12.8 px on a phone) its text outgrows at 大 / 特大: in the room's top bar it
    grows with it (§35.18 review; older than the event UI). Scoped: title.css and the match's bars size their own pill */
 .rs-clock__ping .ping { height: auto; min-height: .32rem; padding-top: 1px; padding-bottom: 1px; }
-.rs-tools { display: flex; gap: .08rem; margin-left: .1rem; }
+.rs-tools { display: flex; gap: .08rem; }
 .rs-top__right { display: flex; align-items: center; gap: .14rem; }
 .rs .rs-loadout {
   --pl-ink: #222b28;
   display: flex;
   align-items: center;
   gap: .1rem;
-  height: max(.56rem, 32px, calc(34px * var(--sp-ui, 1)));
+  height: max(.6rem, 32px, calc(36px * var(--sp-ui, 1)));  /* [CUSTOM 2026-11-23] (owner: "make both top left and top right buttons the same height") the exit button's */
   padding: 0 .2rem 0 .14rem;
   font-size: calc(.18 * var(--t));
   color: #111816;
@@ -117,7 +125,7 @@
   display: flex;
   align-items: center;
   gap: .14rem;
-  height: max(.56rem, 32px, calc(34px * var(--sp-ui, 1)));
+  height: max(.6rem, 32px, calc(36px * var(--sp-ui, 1)));  /* [CUSTOM 2026-11-23] (owner: "make both top left and top right buttons the same height") the exit button's */
   padding: 0 .06rem 0 .2rem;
   background: rgba(28, 30, 30, .9);
   border: 1px solid rgba(255, 255, 255, .1);
@@ -163,14 +171,15 @@
   display: flex;
   align-items: stretch;
   justify-content: center;
-  gap: max(.3rem, 2.2vw);
+  gap: max(.3rem, 3.8vw);  /* [CUSTOM 2026-11-22] room for the banners' overhang between the wider cards */
   padding: .3rem .4rem .1rem;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
 }
 .rseat {
-  --w: min(18vw, 3.4rem, calc((100vw - 1.6rem) / var(--n, 4) - .3rem));
+  /* [CUSTOM 2026-11-22] (owner: "increase width of the player box") wider than the 18vw / 3.4rem cards before */
+  --w: min(21vw, 4rem, calc((100vw - 1.6rem) / var(--n, 4) - .3rem));
   position: relative;
   flex: none;
   width: var(--w);
@@ -196,18 +205,15 @@
 .rseat.is-flash .rseat__art::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background: linear-gradient(180deg, rgba(214, 255, 243, .95), rgba(79, 232, 192, .7)); animation: rseat-wash 700ms ease-out forwards; }
 @keyframes rseat-wash { 0% { opacity: 0; } 14% { opacity: 1; } 100% { opacity: 0; } }
-.rseat.is-flash .rseat__clip::after { content: ''; position: absolute; left: 50%; bottom: 100%; width: 6px; height: .16rem; transform-origin: 50% 100%;
-  background: linear-gradient(0deg, #c9fff0, rgba(93, 240, 198, 0)); box-shadow: 0 0 8px #5df0c6; animation: rseat-beam 700ms ease-out forwards; }
-@keyframes rseat-beam { 0% { opacity: 0; transform: translateX(-50%) scaleY(0); } 22% { opacity: 1; transform: translateX(-50%) scaleY(1); }
-  100% { opacity: 0; transform: translateX(-50%) scaleY(1.3); } }
+/* [CUSTOM 2026-11-22] (owner: "remove the very small rectangle at the very top") the card's top clip and its beam are gone */
 .rseat.is-flash .rseat__state { animation: rseat-pop 380ms cubic-bezier(.3, 1.7, .5, 1) 100ms backwards; }
 @keyframes rseat-pop { from { opacity: 0; transform: scale(.4); } }
 /* 2.7 × --t: 2.7rem at 小 as before, wider with the text (§35.18 review: at a fixed 2.7rem 独立模拟's single card was the
    narrowest, and its 「Standing by」 broke inside the word at 特大 in an 800–1100 px window) */
 .rs--solo .rseat { --w: min(calc(2.7 * var(--t)), 34vw); }  /* (capped on a short screen: below) */
-.rseat__clip { position: absolute; left: 50%; top: -.14rem; z-index: 2; width: .16rem; height: .2rem; transform: translateX(-50%); background: #3a3e3d; border: 2px solid #1a1c1c; }
-.rseat.is-lit .rseat__clip { background: #4fe8c0; }
-.rseat__strip { position: relative; display: flex; align-items: center; justify-content: space-between; height: max(.26rem, 16px); padding: 0 .08rem; background: #2b2e2e; }
+/* [CUSTOM 2026-11-22] (owner: "remove the top green part, just have a thin green line like the sides") the strip is gone:
+   the art's own 2 px border closes the top */
+.rseat__strip { display: none; position: relative; display: flex; align-items: center; justify-content: space-between; height: max(.26rem, 16px); padding: 0 .08rem; background: #2b2e2e; }
 .rseat__strip i { width: .5rem; height: 4px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .45) 0 3px, transparent 3px 5px); }
 .rseat__strip span { font-size: calc(.12 * var(--t)); color: #8d9391; }
 .rseat.is-lit .rseat__strip { background: #4fe8c0; }
@@ -222,7 +228,6 @@
   overflow: hidden;
   background: linear-gradient(180deg, #1f2222, #141616);
   border: 2px solid #2b2e2e;
-  border-top: 0;
 }
 .rseat.is-lit .rseat__art { border-color: #4fe8c0; box-shadow: 0 0 .2rem rgba(79, 232, 192, .35); }
 /* an occupied card's art: the badge (创建者 / AI 队友), 更换立绘 and the tags at the top, the avatar frame (a bot, no art pack)
@@ -243,6 +248,30 @@
 .rseat__top { order: -1; align-items: center; }
 .rseat__low { align-items: stretch; }
 .rseat__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+/* [CUSTOM 2026-11-22] the full 1024² illustration framed on the upper body like the game's seat card [ASSUMED: scale] */
+.rseat__art img.is-full { transform: scale(1.45); transform-origin: 50% 16%; }
+/* [CUSTOM 2026-11-22] (owner: "does the game have a custom setting for each art, for a specific zoom and specific
+   location") the game's own framing (screens/room.js placeStyle): the card's art window is the game's group_char
+   (232 UI units wide — 1 unit = var(--w) / 232), the picture's container sits 39 units below its centre at scale 0.725,
+   and the picture takes its prefab's anchoredPosition (--ix, --iy; y up) and size (--is). [ASSUMED] the art window's
+   centre is the middle of .rseat__art and it is matched by width */
+.rseat__art img.is-placed, .rseat__art .seat__dyn.is-placed {
+  --iu: calc(var(--w) / 232);
+  inset: auto; left: 50%; top: 50%; max-width: none;
+  /* [CUSTOM 2026-11-22] (owner: "make a custom zoom tweak on top of the game's own settings, since ours takes up a larger
+     portion of the screen, blurriness is more noticeable") --iz scales the game's placement about the art window's
+     centre (--iy0: 0 units from it; 30% down cut Rosmontis's ears at the card's edge) [ASSUMED: .76] */
+  --iz: .76; --iy0: 0;
+  width: calc(var(--is) * .725 * var(--iz) * var(--iu)); height: calc(var(--is) * .725 * var(--iz) * var(--iu));
+  object-fit: fill;
+  transform: translate(-50%, -50%) translate(calc(var(--ix) * .725 * var(--iz) * var(--iu)),
+    calc(((39 - var(--iy) * .725) * var(--iz) + var(--iy0) * (1 - var(--iz))) * var(--iu)));
+}
+/* [CUSTOM 2026-11-28] the picture's animated illustration: the same box as the placed picture (the rule above); the
+   still picture is hidden while it plays */
+.rseat__art .seat__dyn { position: absolute; }
+.rseat__art[data-dyn-live] > img.seat__portrait { visibility: hidden; }
+.rseat.is-offline .rseat__art .seat__dyn { filter: grayscale(.8) brightness(.6); }
 .rseat.is-lit .rseat__art::after { content: ''; position: absolute; inset: 50% 0 0; background: linear-gradient(180deg, transparent, rgba(47, 207, 159, .85)); pointer-events: none; }
 .rseat.is-offline .rseat__art img { filter: grayscale(.8) brightness(.6); }
 .seat__op {
@@ -270,8 +299,14 @@
   background: #4fe8c0;
   border-radius: .04rem;
 }
-.rseat__bot { background: #c9cecc; }
+/* [CUSTOM 2026-11-23] (owner: "make ai teammate purple") the AI 队友 badge in the AI settings pill's purple */
+.rseat__bot { color: #1d1030; background: #c39bff; }
 .rseat__host .icon, .rseat__bot .icon { flex: none; width: 1em; height: 1em; }
+/* [CUSTOM 2026-11-22] (owner: "the icon is centered vertically but the letters are not"; a fixed nudge was wrong on
+   another platform's font) the label's line box trimmed to its capitals and baseline (text-box), so the badge's flex
+   centring puts the letters themselves in the middle, whatever the font's ascent and descent */
+.rseat__host > span, .rseat__bot > span { line-height: 1; text-box: trim-both cap alphabetic; }
+.rseat__host, .rseat__bot { padding-top: .05rem; padding-bottom: .05rem; }
 .rseat__tag {
   align-self: flex-start;
   max-width: 100%;
@@ -319,23 +354,6 @@
 .rseat__said { min-width: 0; overflow-wrap: break-word; }
 .rseat__box { flex: none; display: grid; place-items: center; width: max(.34rem, 20px); height: max(.34rem, 20px); background: rgba(0, 0, 0, .25); border: 2px solid currentColor; border-radius: 4px; }
 .rseat__box .icon { width: 80%; height: 80%; }
-.rseat__kick {
-  position: absolute;
-  right: -.08rem;
-  top: -.12rem;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  height: max(.4rem, 24px);
-  padding: 0 .1rem;
-  color: #ff8a96;
-  background: #3b1218;
-  border: 1px solid rgba(255, 120, 130, .6);
-  border-radius: 999px;
-}
-.rseat__kick .icon { width: max(.2rem, 12px); height: max(.2rem, 12px); }
-.rseat__kick .icon + .icon { width: max(.14rem, 9px); margin-left: -2px; }
-.rseat__kick:hover:not(:disabled), .rseat__kick:focus-visible { filter: brightness(1.3); }
 .rseat__pick {
   align-self: flex-end;
   display: inline-flex;
@@ -358,6 +376,63 @@
 }
 .rseat__pick .icon { flex: none; width: 1.1em; height: 1.1em; }
 .rseat__art:hover .rseat__pick, .rseat__pick:focus-visible { opacity: 1; border-color: #5df0c6; }
+/* [CUSTOM 2026-11-22] the 更换 pencils (room.js): a round bubble at the top right of the assistant art, the portrait and
+   the banner, shown while that is hovered or the pencil has focus; always shown where nothing can hover */
+.rseat__edit {
+  position: absolute; z-index: 4; display: inline-flex; align-items: center; justify-content: center;
+  width: max(.36rem, 22px); height: max(.36rem, 22px); padding: 0; color: #eef0ef;
+  background: rgba(0, 0, 0, .62); border: 1px solid rgba(255, 255, 255, .45); border-radius: 50%;
+  opacity: 0; transition: opacity var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.rseat__edit .icon { width: 58%; height: 58%; }
+.rseat__edit:hover, .rseat__edit:focus-visible { border-color: #5df0c6; color: #5df0c6; }
+.rseat__edit--art { top: .1rem; right: .1rem; }
+.rseat__art:hover > .rseat__edit--art, .rseat__edit--art:focus-visible { opacity: 1; }
+/* [CUSTOM 2026-11-23] (owner: "make them same size as the pencil button, inside the assistant image. only appearing when
+   the assistant image is hovered over, and only colored when button is hovered over. keeping their current green and red
+   color when hovered over") the host's 移除 / 移出 (a plain ×) at the art's top right, 重新随机 left of it: the pencil's
+   bubble, red / mint only under the pointer */
+.rseat__kick { top: .1rem; right: .1rem; }
+.rseat__reroll { top: .1rem; right: max(.54rem, calc(22px + .18rem)); }  /* (移除's .1rem + its max(.36rem, 22px) + .08rem) */
+.rseat__art:hover > .rseat__kick, .rseat__art:hover > .rseat__reroll { opacity: 1; }
+.rseat__kick .icon { width: 62%; height: 62%; }
+.rseat__kick:hover:not(:disabled), .rseat__kick:focus-visible { color: #ff8a96; background: #3b1218; border-color: rgba(255, 120, 130, .8); }
+.rseat__reroll:hover:not(:disabled), .rseat__reroll:focus-visible { color: #8ff3d6; background: #0f2e27; border-color: rgba(79, 232, 192, .8); }
+.rseat__edit:disabled { cursor: default; }
+/* [CUSTOM 2026-12-03] (owner: "Each bot gets its own setting icon top right of banner") the host's play-style gear, top
+   right under 移除 (room.js BOT_STYLE_INFO): the same bubble, its menu dropping down over the art; the style's name as a tag */
+.rseat__stylebox { position: absolute; z-index: 5; top: calc(.1rem + max(.44rem, calc(22px + .08rem))); right: .1rem; }  /* (under 移除: the top row holds the AI 队友 tag) */
+.rseat__stylebox .rseat__edit { position: relative; }
+.rseat__art:hover > .rseat__stylebox .rseat__edit, .rseat__stylebox .pmenu.is-open .rseat__edit, .rseat__stylebox .rseat__edit:focus-visible { opacity: 1; }
+.rseat__style:hover:not(:disabled), .rseat__style.is-on { color: #8ff3d6; background: #0f2e27; border-color: rgba(79, 232, 192, .8); }
+.rseat__stylebox .pmenu__list.rseat__stylemenu { right: 0; left: auto; min-width: 13em; max-width: 16em; }
+.rseat__stylemenu .pmenu__label { display: flex; flex-direction: column; align-items: flex-start; gap: .1em; text-align: left; white-space: normal; }
+.rseat__stylemenu .pmenu__label small { font-size: calc(.16 * var(--t)); opacity: .75; line-height: 1.3; }
+.rseat__botstyle { color: #8ff3d6; border-color: rgba(79, 232, 192, .55); }
+.rseat__edit--banner { top: calc(var(--pb, 2px) + .06rem); right: calc(var(--pb, 2px) + .06rem); }
+.rseat__plate:hover > .rseat__edit--banner, .rseat__edit--banner:focus-visible { opacity: 1; }
+.rseat .rseat__plate.has-namecard > .rseat__edit { position: absolute; z-index: 4; }  /* (over the plate's "position: relative" for its children) */
+.rseat__plate.has-namecard > .rseat__edit--portrait { left: calc(var(--pb) + var(--pgap) + var(--pav) - .03rem); top: calc(var(--pb) + var(--pgap) + .03rem); transform: translateX(-100%); }
+.rseat__plate > .avatar:hover ~ .rseat__edit--portrait, .rseat__edit--portrait:hover, .rseat__edit--portrait:focus-visible { opacity: 1; }
+/* [CUSTOM 2026-11-23] (owner: "when you hover over portrait the pencil for banner shouldn't appear as well") the banner's
+   pencil stays hidden while the portrait or its pencil is hovered (both come before it in the plate) */
+.rseat__plate > .avatar:hover ~ .rseat__edit--banner:not(:focus-visible),
+.rseat__plate > .rseat__edit--portrait:hover ~ .rseat__edit--banner:not(:focus-visible) { opacity: 0; }
+/* [CUSTOM 2026-11-23] (owner: "this icon keeps switching on and off, make that stop") the 你 badge (top left now, clear
+   of the pencil) stays shown on hover */
+/* [CUSTOM 2026-11-23] (owner: "change the you symbol into a square instead of hexagon, have it sit top left instead of
+   top right") the seat plate's own-seat badge: a square at the portrait's top left corner */
+/* (inside the corner bracket: theme.css .brackets::after ends at the frame's padding edge; a 2px sliver between) */
+.rseat__plate > .avatar .avatar__badge--self {
+  top: 2px;
+  left: 2px;
+  right: auto;
+  width: max(.16rem, calc(var(--av) * .2));
+  height: max(.16rem, calc(var(--av) * .2));
+  clip-path: none;
+  border-radius: 0;
+}
+@media (hover: none) { .rseat__edit { opacity: .9; } }
 .rseat__plate {
   position: relative;
   display: grid;
@@ -374,14 +449,57 @@
 .rseat.is-lit .rseat__plate { border-color: rgba(79, 232, 192, .55); }
 .rseat.is-me .rseat__plate { background: linear-gradient(90deg, #26302d, #161a19); }
 .rseat__plate .avatar { grid-row: 1 / 3; }
+/* [CUSTOM 2026-11-20] the player avatar (头像) is the plate's picture: about twice the plate's height, rising out of its top
+   over the card's art (the plate keeps its height, so the cards' art does not shrink) */
+.rseat__plate { --pav: max(.96rem, 32px, calc(56px * var(--sp-ui, 1))); }
+.rseat__plate > .avatar { --av: var(--pav); z-index: 2; align-self: end; margin-top: calc(var(--pav) * -.45); }
 .rseat__who { display: flex; align-items: center; gap: .06rem; min-width: 0; font-size: calc(.18 * var(--t)); }
+/* [CUSTOM 2026-11-22] (owner: "this avatar and banner actually sits on top of the assistant banner, instead of below") a
+   doctor's name plate as the game's seat card draws it (AutoChessPlayerInfoCardView): the name card banner behind the
+   avatar and the name, over the lower part of the art — a little wider than the card, the art's own text kept above it.
+   [ASSUMED] its proportions measured from the owner's reference video (about 3.6 : 1, its bottom a 20th of the card's
+   width above the card's end) */
+.rseat.has-namecard > .seat__art.rseat__art { padding-bottom: calc(var(--w) * .51); }
+/* [CUSTOM 2026-11-22] the banner (owner: "increase width of the player box, keep current portrait size, increase banner
+   size to fit the portrait, more overflow is allowed"; "remove the rounded corners, make all four of banner 90 degrees";
+   "where did the banner overflow go?"; "the synthesia part is cut off so visibly in ours"): the picture
+   tools/local-extract/namecards.py square_banner writes — the shortBg's painted part with its corners filled square,
+   ~603 × 188, nothing of it cut — 1.06 × --w wide, .03 × --w past each side of the card, so .3305 × --w tall. The avatar
+   (owner: "move the portrait up and left, so that each side of up left and down of the portrait has the same amount of
+   banner showing"; "the strips on each side of the portrait is too thick") one .008 × --w gap from the top, the left and
+   the bottom: .3305 − .016 = .3145 × --w; the name beside it. Its bottom sits where the painted part ended before (.109 ×
+   --w above the art's end) */
+.rseat__plate.has-namecard {
+  z-index: 3; aspect-ratio: 603 / 188; min-height: 0;
+  --pb: 2px; --pgap: calc(var(--w) * .008); --pav: calc(var(--w) * .3305 - (var(--pgap) + var(--pb)) * 2);  /* (the gap inside the 2 px border) */
+  margin: calc(var(--w) * -.44) calc(var(--w) * -.03) calc(var(--w) * .115) calc(var(--w) * -.03);
+  padding: 0 .12rem 0 calc(var(--pb) + var(--pgap) * 2 + var(--pav) + var(--w) * .05);
+  background: none; border: 0; column-gap: .08rem; align-content: center; grid-template-columns: minmax(0, 1fr);
+}
+.rseat.is-me .rseat__plate.has-namecard, .rseat.is-lit .rseat__plate.has-namecard { background: none; }
+.rseat__namecard { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.rseat__plate.has-namecard > :not(.rseat__namecard) { position: relative; z-index: 1; }
+.rseat__plate.has-namecard > .avatar { position: absolute; grid-area: auto; left: calc(var(--pb) + var(--pgap)); top: calc(var(--pb) + var(--pgap)); margin: 0; }
+/* [CUSTOM 2026-11-22] (owner: "have the thin green line extend to the banner as well. dark banners have too little
+   contrast with the black background") the card's 2 px border drawn round the banner too, in the card's colour */
+.rseat__plate.has-namecard::after { content: ''; position: absolute; inset: 0; z-index: 2; border: var(--pb) solid #2b2e2e; pointer-events: none; }
+.rseat.is-lit .rseat__plate.has-namecard::after { border-color: #4fe8c0; box-shadow: 0 0 .2rem rgba(79, 232, 192, .35); }
+.rseat__plate.has-namecard .rseat__who, .rseat__plate.has-namecard .rseat__doc { text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 6px rgba(0, 0, 0, .6); }
+.rseat__plate.has-namecard .rseat__doc { color: #c9cfcd; }
+/* [CUSTOM 2026-11-22] (owner: "increase the text size of name and the line under it") on the banner */
+.rseat__plate.has-namecard .rseat__who { font-size: calc(.23 * var(--t)); }
+.rseat__plate.has-namecard .rseat__doc { font-size: calc(.14 * var(--t)); }
 .seat__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat__you { flex: none; padding: 0 .06rem; font-size: calc(.12 * var(--t)); font-weight: 700; color: var(--text-on-mint); background: var(--mint-500); }
 .rseat__doc { font-size: calc(.11 * var(--t)); letter-spacing: .1em; color: #7f8583; }
-.rseat__me { position: absolute; left: -.1rem; top: -.1rem; display: grid; place-items: center; width: max(.26rem, 16px); height: max(.26rem, 16px); color: #08221b; background: #4fe8c0; border-radius: 3px; }
-.rseat__me .icon { width: 80%; height: 80%; }
 .rseat__plate--empty { display: flex; justify-content: center; border-style: dashed; border-color: rgba(255, 255, 255, .12); background: none; font-size: calc(.15 * var(--t)); }
-.rseat--empty .rseat__art { grid-template-rows: 1fr auto; padding-bottom: .5rem; background: linear-gradient(135deg, transparent 47%, rgba(255, 255, 255, .06) 50%, transparent 53%), #141616; }
+/* [CUSTOM 2026-11-22] (owner: "change the empty slot style to better match the new layout for banners") an empty seat's
+   plate takes a banner's place and size — over the bottom of the card, a little wider than it — so the four cards line
+   up; dashed, see-through */
+.rseat--empty > .rseat__plate--empty { z-index: 3; align-items: center; min-height: 0; aspect-ratio: 603 / 188; padding: 0;
+  margin: calc(var(--w) * -.44) calc(var(--w) * -.03) calc(var(--w) * .115); border: 2px dashed rgba(255, 255, 255, .16);
+  background: rgba(10, 12, 12, .72); font-size: calc(.2 * var(--t)); letter-spacing: .12em; }
+.rseat--empty .rseat__art { grid-template-rows: 1fr auto; padding-bottom: calc(var(--w) * .51); background: linear-gradient(135deg, transparent 47%, rgba(255, 255, 255, .06) 50%, transparent 53%), #141616; }
 .rseat__invite { align-self: end; display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .2rem .1rem; font: inherit; color: #eef0ef; background: none; border: 0; }
 .rseat__plus { position: relative; width: max(.9rem, 32px, calc(46px * var(--sp-ui, 1))); height: max(.9rem, 32px, calc(46px * var(--sp-ui, 1))); }
 .rseat__plus::before, .rseat__plus::after { content: ''; position: absolute; background: #f2f4f3; box-shadow: 0 0 .1rem rgba(255, 255, 255, .5); }
@@ -394,7 +512,7 @@
 .rseat__add { align-self: start; max-width: calc(100% - .12rem); height: auto; min-height: .36rem; padding-block: .03rem; margin-top: .1rem; white-space: normal; line-height: 1.1; text-align: center; }
 .rseat__wait { display: flex; flex-direction: column; align-items: center; gap: .1rem; color: #b7bdbb; }
 .rseat__wait small { font-size: calc(.16 * var(--t)); text-align: center; }
-.rseat__noinfo { position: absolute; right: .12rem; bottom: .14rem; font-family: var(--font-display); font-size: calc(.12 * var(--t)); letter-spacing: .1em; color: rgba(255, 255, 255, .15); }
+.rseat__noinfo { position: absolute; right: .12rem; bottom: calc(var(--w) * .47); font-family: var(--font-display); font-size: calc(.12 * var(--t)); letter-spacing: .1em; color: rgba(255, 255, 255, .15); }
 
 /* 独立模拟: the briefing beside the single seat */
 .rs-brief { align-self: center; max-width: min(5rem, 46vw); max-height: 100%; overflow-y: auto; scrollbar-width: thin; padding: .24rem .3rem; background: rgba(10, 13, 12, .8); border: 1px solid var(--line); }
@@ -444,6 +562,9 @@
 .specbar__who > .icon { width: .16rem; height: .16rem; }
 
 /* ---- 名片干员 picker (PR #643 split 6) --------------------------------------------------------------------------- */
+/* [CUSTOM 2026-11-23] (owner: "Increase the windows size to use more of screen") the box as tall as the modal allows, the
+   grid taking what the bar and the actions leave */
+.modal__box.cardpick { height: 88vh; }
 .cardpick .modal__body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: .12rem; overflow: hidden; }
 .cardpick__bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .12rem; }
 .cardpick__search { flex: 1 1 2.6rem; min-width: 0; }
@@ -464,15 +585,23 @@
 .cardpick__grid {
   flex: 1 1 auto;
   min-height: 0;
-  max-height: 5.2rem;
   display: grid;
   /* a tile at least as wide as a long one-word name at the names' size (em of this font), so the names wrap whole rather
-     than end in an ellipsis (§35.18 review: at 特大 a phone showed 「Ang…」). [ASSUMED] the 6.6em */
-  font-size: calc(.14 * var(--t));
-  grid-template-columns: repeat(auto-fill, minmax(max(.96rem, 6.6em), 1fr));
+     than end in an ellipsis (§35.18 review: at 特大 a phone showed 「Ang…」). [CUSTOM 2026-11-23] (owner: "Make the text an even
+     skinnier font. I want all operators names to fit in two lines. Increase the width per card a little if needed") the
+     names' own size (one size for the grid and its names: a larger 文字大小 widens the tiles with them — the grid's 11 px cap
+     had left the names outgrowing their tiles), 7.2em: every roster name but the longest in two lines of Bender Light at
+     full size (measured: Nearl the Radiant Knight 6.4em, Degenbrecher 6.1em; Skadi the Corrupting Heart 7.5em, set a
+     little smaller by screens/room.js useNamesFit), plus the tile's padding */
+  font-size: calc(.16 * var(--t));
+  grid-template-columns: repeat(auto-fill, minmax(max(.96rem, 7.2em), 1fr));
+  /* [CUSTOM 2026-11-23] (owner: "remove the horizontal scroll, make every operator the same size card") every row as tall as
+     a tile with its two name lines; nothing scrolls sideways */
+  grid-auto-rows: max-content;
   align-content: start;
   gap: .08rem;
   padding: 2px;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -483,6 +612,7 @@
   align-items: stretch;
   gap: .03rem;
   padding: .03rem;
+  min-width: 0;
   border: 1px solid var(--line);
   background: rgba(0, 0, 0, .3);
   color: var(--text-md);
@@ -494,16 +624,19 @@
 .cardpick__img img { width: 100%; height: 100%; object-fit: cover; }
 .cardpick__img .icon { width: 45%; height: 45%; color: var(--mint-400); }
 .cardpick__glyph { font-size: calc(.36 * var(--t)); font-weight: 900; color: rgba(255, 255, 255, .3); }
-.cardpick__name { text-align: center; font-size: calc(.14 * var(--t)); line-height: 1.15; }
+/* [CUSTOM 2026-11-23] (owner: "fix name overflow, use two rows for all names, no ... For names, use skinnier font") the
+   game's narrow Bender (--font-num; a Han / kana / Hangul name keeps its own face) in its Light weight ([CUSTOM 2026-11-23]
+   "an even skinnier font": public/fonts bender-light), always two lines tall — a shorter name centred in them, a longer one
+   set smaller until it fits (screens/room.js useNamesFit), never cut */
+.cardpick__name {
+  display: flex; align-items: center; justify-content: center; height: 2.3em; overflow: hidden;
+  text-align: center; font-family: var(--font-num); font-size: calc(.16 * var(--t)); font-weight: 300; line-height: 1.15; letter-spacing: 0;
+}
+.cardpick__name > span { min-width: 0; max-width: 100%; overflow-wrap: normal; }
 /* a name's lines balanced, so none ends in one character (§35.18 review: 「アンジェリー|ナ」, 「维娜·维多利|亚」 at 小, and
    「ファートゥー|ス」, which `pretty` kept in Chrome and none of which it changed in Safari) */
 .cardpick__name { text-wrap: balance; }
-.cardpick__star { position: absolute; top: .04rem; right: .04rem; padding: 0 .04rem; background: #d9dedc; color: #111; font-size: calc(.12 * var(--t)); font-weight: 800; }
-.cardpick__op.r6 .cardpick__star { background: #ffcf5a; }
-.cardpick__op.r5 .cardpick__star { background: #f2e06b; }
 .cardpick__empty { flex: none; margin: 0; font-size: calc(.16 * var(--t)); color: var(--text-lo); }
-.cardpick__note { flex: none; display: flex; align-items: center; gap: .06rem; margin: 0; font-size: calc(.15 * var(--t)); color: var(--text-lo); }
-.cardpick__note .icon { flex: none; width: .18rem; height: .18rem; }
 
 /* ---- bottom: status, the difficulty pill with ⚙, the big button ------------------------------------------------ */
 .rs-foot {
@@ -517,14 +650,13 @@
   padding: .1rem .3rem .2rem .22rem;
   z-index: 2;
 }
-.rs-foot__left { min-width: 0; }
+.rs-foot__left { min-width: 0; display: flex; align-items: flex-end; }
 .rs-foot__center { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .08rem; }
 .rs-hint { margin: 0; font-size: calc(.18 * var(--t)); color: #d6dad8; text-align: center; }
 .room-bar__status .icon { width: 1.1em; height: 1.1em; margin-right: 4px; vertical-align: -2px; }
-.rs-ready { display: inline-flex; align-items: center; gap: 2px; margin-right: .14rem; font-size: calc(.16 * var(--t)); color: #9aa19e; vertical-align: middle; }
-.rs-ready .icon { width: max(.2rem, 13px); height: max(.2rem, 13px); color: #4b504e; }
-.rs-ready .icon.is-on { color: #4fe8c0; }
-.rs-ready b { margin-left: .06rem; color: #eef0ef; }
+/* [CUSTOM 2026-11-24] (owner: the ready pill beside 开始模拟 / 准备就绪 in the briefing's style — large count, large person
+   icons) the briefing's .brief-ready (css/screens/briefing.css) as it is, its bottom on the button's, a little gap to it */
+.rs-ready { align-self: flex-end; margin-right: .1rem; }
 .rs-pill {
   position: relative;
   display: inline-flex;
@@ -557,24 +689,34 @@
   background: color-mix(in srgb, var(--d-color) 22%, #151616);
 }
 .rs-pill__diff .icon, .rs-pill__ver .icon { flex: none; width: 1.2em; height: 1.2em; }
-.rs-pill__code { font-size: calc(.13 * var(--t)); color: #9aa19e; }
 .rs-pill__diff:disabled { cursor: default; }
 .rs-pill__diff:hover:not(:disabled), .rs-pill__diff:focus-visible { filter: brightness(1.2); }
-/* another doctor's pill: opens the read-only 选择模拟协议 (the host chooses) */
-.rs-pill__diff.is-ro { cursor: help; }
+/* another doctor's pill: the host chooses (inert) */
+.rs-pill__diff.is-ro { cursor: default; }
+.rs-pill .pmenu > button { height: 78%; }
+/* [CUSTOM 2026-11-23] (owner: "for ai settings, make it the same style as the other two") 同盟设置 / 模拟设置 a pill like the
+   difficulty's and the version's: its icon and name on a light grey tint */
 .rs-pill__gear {
-  display: grid;
-  place-items: center;
-  width: max(.52rem, 32px);
-  height: max(.52rem, 32px);
-  padding: 0;
-  color: #1b1e1d;
-  background: linear-gradient(180deg, #e9edeb, #c3cac7);
-  border: 2px solid #0e0f0f;
-  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: .08rem;
+  height: 78%;
+  padding: 0 .2rem;
+  font: inherit;
+  font-size: calc(.2 * var(--t));
+  font-weight: 800;
+  white-space: nowrap;
+  /* [CUSTOM 2026-11-23] (owner: "make ai settings blue" … "actually change it to purple") */
+  --ai-color: #c39bff;
+  color: var(--ai-color);
+  background: rgba(195, 155, 255, .16);
+  background: color-mix(in srgb, var(--ai-color) 20%, #151616);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
 }
-.rs-pill__gear svg { width: 62%; height: 62%; fill: currentColor; }
-.rs-pill__gear.is-on, .rs-pill__gear:hover, .rs-pill__gear:focus-visible { background: #fff; }
+.rs-pill__gear .icon, .rs-pill__gear svg { flex: none; width: 1.2em; height: 1.2em; fill: currentColor; }
+.rs-pill__gear.is-on, .rs-pill__gear:hover, .rs-pill__gear:focus-visible { filter: brightness(1.2); }
 .rs-opts {
   position: absolute;
   left: 50%;
@@ -592,18 +734,6 @@
   box-shadow: 0 .1rem .4rem rgba(0, 0, 0, .7);
 }
 .rs-opts h4 { margin: 0; font-size: calc(.2 * var(--t)); }
-/* 同盟设置's 模拟难度 row: the difficulty (the host's 更改 opens 选择模拟协议; the others read it) */
-.rs-opts__row { display: flex; align-items: center; gap: .12rem; font-size: calc(.14 * var(--t)); }
-.rs-opts__k { color: var(--text-lo); }
-.rs-opts__diff {
-  display: inline-flex; align-items: center; gap: .06rem; min-height: .36rem; padding: .02rem .14rem;
-  font: inherit; font-size: calc(.15 * var(--t)); font-weight: 700; white-space: nowrap;
-  color: var(--d-color); background: rgba(0, 0, 0, .3); border: 1px solid var(--line-2);
-}
-.rs-opts__diff .icon { width: 1.1em; height: 1.1em; }
-.rs-opts__diff em { margin-left: .06rem; font-style: normal; color: var(--text-hi); text-decoration: underline; text-underline-offset: 2px; }
-.rs-opts__diff:hover:not(:disabled), .rs-opts__diff:focus-visible { border-color: var(--d-color); }
-.rs-opts__diff:disabled { cursor: default; opacity: .6; }
 .room-bar__right { display: flex; align-items: center; justify-content: flex-end; gap: .14rem; }
 .rs-go.proto-start { flex: none; width: min(4.6rem, 40vw); }
 /* the label (§35.18 review: it shared 选择模拟协议's wrapping label by accident, and on a phone a fixed 46 px button then cut
@@ -658,6 +788,31 @@
 .ailast__opt:last-child { border-right: 1px solid var(--line-2); }
 .ailast__opt .icon { opacity: .25; }
 .ailast__opt .icon.is-on { opacity: 1; }
+/* [CUSTOM 2026-11-23] (owner: "make the drop up the same style too") 同盟设置 / 模拟设置's drop-up drawn as the difficulty's and the
+   version's menus (components.css .pmenu__list / .pmenu__item): the same dark box, its switches as menu rows — the check
+   lit and the row tinted purple (its pill's colour) while on; the dialog keeps its name for screen readers, not as a heading */
+.rs .rs-opts { gap: 2px; padding: 4px; min-width: 100%; background: rgba(14, 15, 15, .96); border-radius: .12rem; box-shadow: 0 .06rem .3rem rgba(0, 0, 0, .7); animation: pmenu-in .12s ease-out; }
+.rs .rs-opts h4 { display: none; }
+.rs-opts .ailast { flex-direction: column; align-items: stretch; gap: 2px; }
+/* [CUSTOM 2026-12-04] 「AI 托管难度」 (room.js AiLevelPicker): its name over one button per level */
+.rs-opts .ailevel { flex-direction: row; flex-wrap: wrap; }
+.rs-opts .ailevel > .tt-anchor { flex: 1 0 100%; }
+.rs-opts .ailevel__name { font-size: calc(.14 * var(--t)); opacity: .8; }
+.rs-opts .ailevel .ailast__opt { flex: 1 1 0; justify-content: center; }
+.rs-opts .ailast > .tt-anchor { display: flex; }
+.rs-opts .ailast__opt { flex: 1 1 auto; min-height: max(.42rem, 32px, calc(36px * var(--sp-ui, 1))); padding: 0 .16rem; border: 0; border-radius: .08rem; box-shadow: none;
+  background: transparent; color: var(--text-hi); font-size: calc(.17 * var(--t)); font-weight: 800; letter-spacing: 0; white-space: nowrap; text-align: left; cursor: pointer; }
+.rs-opts .ailast__opt:last-child { border-right: 0; }
+.rs-opts .ailast__opt .icon { width: 1.2em; height: 1.2em; color: #c39bff; }   /* (purple as its pill) */
+.rs-opts .ailast__opt:hover:not(:disabled), .rs-opts .ailast__opt:focus-visible { background: rgba(255, 255, 255, .1); }
+.rs-opts .ailast__opt.is-active { color: #c39bff; background: rgba(195, 155, 255, .2); background: color-mix(in srgb, #c39bff 20%, #151616); box-shadow: none; }
+.rs-opts .ailast__opt.is-active .icon { filter: none; }
+.rs-opts .ailast__opt:disabled { cursor: default; }
+.rs-opts .ailast > .t-dim { padding: 0 .16rem .04rem; font-size: calc(.13 * var(--t)); }
+/* [CUSTOM 2026-11-27] (owner: "Also in team select. Match the text in drop up boxes of difficulty version and ai settings
+   … With the text in the bottom bar") the three drop-ups' rows at their pills' text size (.rs-pill__diff / __ver / __gear:
+   .2 × --t, 800; the phone size in the short-screen block below) — was .17 × --t (.24 on a phone), a size smaller */
+.rs .pmenu__item, .rs .rs-opts .ailast__opt { font-size: calc(.2 * var(--t)); font-weight: 800; }
 
 
 
@@ -669,7 +824,22 @@
 @media (max-height: 520px) {
   .rs .rs-top { padding-top: 6px; }
   .rs-seats { padding-top: 14px; gap: 12px; }
+  .rs .rs-top::after { bottom: -7px; }
   .rseat__plate { min-height: 36px; margin-top: 4px; }
+  /* (the avatar stays inside the plate: rising over the art it covered the state line of a short card) */
+  .rseat__plate > .avatar { --av: 40px; margin-top: 0; align-self: center; }
+  /* [CUSTOM 2026-11-23] (owner: "size the pencil button properly for mobile without changing its pc look") the pencils at
+     16 px (the 22 px floor covered half the 40 px portrait), each with an invisible 8 px margin for the finger; the
+     portrait's at that 40 px frame's top right */
+  .rseat__edit { width: 16px; height: 16px; border-width: 1px; }
+  .rseat__edit::before { content: ''; position: absolute; inset: -8px; }
+  .rseat__edit--art { top: 5px; right: 5px; }
+  /* (重新随机 under 移除 here: beside it, it ran into the centred 「AI Teammate」 of a phone's narrow card) */
+  .rseat__kick { top: 5px; right: 5px; }
+  .rseat__reroll { top: 26px; right: 5px; }
+  .rseat__stylebox { top: 47px; right: 5px; }
+  .rseat__edit--banner { top: calc(var(--pb, 2px) + 3px); right: calc(var(--pb, 2px) + 3px); }
+  .rseat__plate.has-namecard > .rseat__edit--portrait { left: calc(var(--pb) + var(--pgap) + 40px - 2px); top: calc(var(--pb) + var(--pgap) + 2px); }
   /* 独立模拟's card no wider than a co-op one here (3.4rem, 136 px; §35.18 review: the 2.7 × --t of a 64 / 76 / 88 px --t
      made it 173–238 px at 中 / 大 / 特大, as wide as it is tall, while its text stays capped — the portrait a strip. The
      briefing beside it scrolled at 特大 for another reason, see .rs-brief below) */
@@ -692,8 +862,8 @@
   .rseat:not(.is-lit) .rseat__state { font-size: min(calc(.28 * var(--t)), calc(15px + var(--t-step) / 2)); }
   .rseat__box { width: 16px; height: 16px; }
   .rseat__who { font-size: min(calc(.28 * var(--t)), calc(18px + var(--t-step) / 2)); }
-  /* your own plate drops its 你 tag here: the mint corner mark (.rseat__me, which screen readers read as 你) already marks
-     it, and the name gets the tag's ~35 px back (§35.18 review of the text-fit fixes: 「Kal'…」, 「ケ…」 at 特大 in a card
+  /* your own plate drops its 你 tag here: the avatar's person badge and the plate's tint already mark it (the corner mark
+     .rseat__me is gone, [CUSTOM 2026-11-20]; screen readers read the hidden 你), and the name gets the tag's ~35 px back (§35.18 review of the text-fit fixes: 「Kal'…」, 「ケ…」 at 特大 in a card
      about 120 px wide). [ASSUMED] */
   .rseat__who .seat__you { display: none; }
   /* an AI teammate's name without its 「AI·」 prefix (room.js): the avatar's AI badge and the card's AI 队友 tag already say
@@ -712,7 +882,9 @@
      the host's 「Standing by」 / 待機中 below the art at 大 / 特大 on the 640 / 667 px phones (§35.18 review of the text-fit
      fixes). [ASSUMED] */
   .seat__content.is-ready { display: none; }
-  .rseat--empty .rseat__art { padding-bottom: 6px; }
+  /* [CUSTOM 2026-11-23] (owner: "make the empty slot look less janky on mobile") the invite and 添加 AI 队友 kept clear
+     of the banner-sized plate over the card's bottom (.44 × --w up the card), as on a PC */
+  .rseat--empty .rseat__art { padding-bottom: calc(var(--w) * .44 + 6px); }
   .rseat__invite { gap: 2px; padding: 2px 4px; }
   .rseat__invite b { font-size: min(calc(.34 * var(--t)), calc(18px + var(--t-step) / 2)); line-height: 1.15; }
   .rseat__wait small { font-size: min(calc(.16 * var(--t)), calc(15px + var(--t-step) / 2)); }
@@ -720,15 +892,16 @@
   .rseat__plus { width: 26px; height: 26px; }
   .rseat__plus::before { width: 5px; }
   .rseat__plus::after { height: 5px; }
-  /* the picker's names (and with them its tiles, 6.6em wide) capped, so a phone at 特大 keeps five tiles a row. [ASSUMED] */
-  .cardpick__grid, .cardpick__name { font-size: min(calc(.14 * var(--t)), 11px); }
+  /* the picker's names — and with them its tiles, 7.2em of the same size — capped ([ASSUMED] 13 px at 中, half a pixel more
+     a text step) */
+  .cardpick__grid, .cardpick__name { font-size: min(calc(.16 * var(--t)), calc(13px + var(--t-step) / 2)); }
   .rs-foot { padding-bottom: 8px; gap: 8px; }
   /* the mode line, the status line (a spectator's runs to two lines) and 独立模拟's briefing, capped so the seat cards keep
      their height (at 特大 the .28 × --t status took four lines on a 640×360 phone and left the cards 40 px); each a pixel
      more a step above 中, the status line half a pixel (a whole one took a third line for a spectator on 640×360 at 特大).
      [ASSUMED] the caps */
   .rs-clock > b { font-size: min(calc(.28 * var(--t)), calc(20px + var(--t-step))); }
-  .rs-clock__ping, .rs-ready { font-size: min(calc(.22 * var(--t)), calc(15px + var(--t-step))); }
+  .rs-clock__ping { font-size: min(calc(.22 * var(--t)), calc(15px + var(--t-step))); }
   .rs-hint { font-size: min(calc(.28 * var(--t)), calc(14px + var(--t-step) / 2)); }
   /* 独立模拟's briefing holds its text without scrolling at every size (§35.18 review of the text-fit fixes: from 大 its
      text grows a pixel a step while the bars above and below take height from it, and at 特大 on the 640–740 px phones its
@@ -741,7 +914,9 @@
   .rs-brief ul { font-size: min(calc(.16 * var(--t)), calc(13px + var(--t-step))); line-height: calc(1.35em - max(0px, var(--t-step))); }
   /* the difficulty's name in its 40 px pill and the key's 复制 in its 26 px button: capped so the line stays inside (a
      pixel more a step above 中). [ASSUMED] the caps */
-  .rs-pill__diff, .rs-pill__ver { font-size: min(calc(.28 * var(--t)), calc(20px + var(--t-step))); }
+  .rs-pill__diff, .rs-pill__ver, .rs-pill__gear { font-size: min(calc(.28 * var(--t)), calc(20px + var(--t-step))); }
+  /* ([CUSTOM 2026-11-27] the drop-ups' rows as their pills: above) */
+  .rs .pmenu__item, .rs .rs-opts .ailast__opt { font-size: min(calc(.28 * var(--t)), calc(20px + var(--t-step))); }
   .rs-key__code { font-size: calc(.36 * var(--t)); }
   .rs-key__copy { font-size: min(calc(.26 * var(--t)), calc(18px + var(--t-step))); }
   /* English 「Copy」's descenders came within 0.1 px of the button's bottom at 特大 (its cap top 7.4 px below the top): set
@@ -791,14 +966,13 @@
 .rs-pill__version { height: 100%; min-width: 0; align-items: center; }
 .rs-pill__ver {
   min-width: 0; max-width: 2.6rem;
-  color: #cfe9ff; background: rgba(120, 196, 255, .12);
+  color: var(--pm-color, #cfe9ff); background: rgba(120, 196, 255, .12); background: color-mix(in srgb, var(--pm-color, #78c4ff) 18%, #151616);
 }
-.rs-pill__ver .icon { color: #9fd3ff; }
+.rs-pill__ver .icon { color: var(--pm-color, #9fd3ff); }
 .rs-pill__vername { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rs-pill__ver:disabled { cursor: default; opacity: .7; }
-.rs-pill__ver.is-ro { cursor: help; }
+.rs-pill__ver.is-ro { cursor: default; }
 .rs-pill__ver:hover:not(:disabled), .rs-pill__ver:focus-visible { filter: brightness(1.2); }
-.rs-opts__ver { color: #cfe9ff; }
 .rs-verbanner {
   position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: .08rem;
   margin: 0 .6rem .1rem; padding: .06rem .16rem; color: var(--text-md); font-size: calc(.14 * var(--t)); text-align: center; overflow-wrap: anywhere;

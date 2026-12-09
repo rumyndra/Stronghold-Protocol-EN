@@ -81,12 +81,15 @@ export default {
     const rain = (battle, unit) => {
       const st = unit.mem.typhonMark;
       if (!st) return;
-      battle.fx('arrowRain', { x: st.x, y: st.y, radius: MARK_RADIUS, id: unit.id });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no generic volley: each arrow is the game's tyohon_s_3[damage]
+      // (buff templates: CreateEffect typhon_skill_03_hit_01 / _02 on the enemy it strikes, below)
+      battle.fx('arrowRain', { x: st.x, y: st.y, radius: MARK_RADIUS, id: unit.id, nofx: true });
       const scale = num(b3['attack@s3_atk_scale'], 1), stun = num(b3['attack@s3_stun']);
       const arrow = () => {
         const pool = areaFoes(unit, st);
         if (!pool.length) return;
         const e = battle.rng.pick(pool);
+        battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: ['typhon_skill_03_hit_01', 'typhon_skill_03_hit_02'], mount: 'hit' });
         const dealt = battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'typhon:rain'] });
         if (dealt > 0 && e.alive && stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
       };
@@ -140,13 +143,18 @@ export default {
               follow(st);
               scan(battle, unit, st);
             }, { owner: unit });
-            battle.fx('mark', { x: st.x, y: st.y, radius: MARK_RADIUS, id: unit.id, target: t ? t.id : null });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the mark is her S3 mode's Aim projectile
+            // projectile_chr_typhon_s3_aim (bindings modes.S3; _proj.json: attached, its typhon_skill_03_mark_02 on the
+            // ground and target-start typhon_skill_03_mark_01) held on the target until the skill ends — not the generic reticle
+            battle.fx('mark', { x: st.x, y: st.y, radius: MARK_RADIUS, id: unit.id, target: t ? t.id : null, nofx: true });
+            battle.fx('ofx', { x: st.x, y: st.y, id: unit.id, ...(t ? { on: t.id } : { at: 'spot' }), name: ['typhon_skill_03_mark_01', 'typhon_skill_03_mark_02'], key: `typhon:mark:${unit.id}` });
           },
           onTick({ unit }) { const st = unit.mem.typhonMark; if (st) follow(st); },
-          onEnd({ unit }) {
+          onEnd({ battle, unit }) {
             const st = unit.mem.typhonMark;
             unit.mem.typhonMark = null;
             if (st && st.timer) st.timer.cancel();
+            if (st) battle.fx('ofx', { x: st.x, y: st.y, id: unit.id, key: `typhon:mark:${unit.id}`, stop: true });
           },
         },
       },

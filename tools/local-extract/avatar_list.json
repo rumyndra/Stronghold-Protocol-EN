@@ -1,0 +1,850 @@
+{
+ "source": "Arknights EN (Yostar) gamedata/excel/display_meta_table.json playerAvatarData (avatarTypeData order, ASSISTANT left out); names: avatarItemName",
+ "defaultAvatarId": "avatar_def_01",
+ "types": [
+  {
+   "type": "DYNAMIC",
+   "name": "Dynamic Icon"
+  },
+  {
+   "type": "SPECIAL",
+   "name": "Unique unlock"
+  },
+  {
+   "type": "ACTIVITY",
+   "name": "Event Icon"
+  },
+  {
+   "type": "DEFAULT",
+   "name": "Default Icon"
+  }
+ ],
+ "avatars": [
+  {
+   "id": "avatar_dyn_01",
+   "type": "DYNAMIC",
+   "name": "Organization",
+   "dyn": "assets_avatar_dyn_01"
+  },
+  {
+   "id": "avatar_dyn_02",
+   "type": "DYNAMIC",
+   "name": "Emotion",
+   "dyn": "assets_avatar_dyn_02"
+  },
+  {
+   "id": "avatar_dyn_03",
+   "type": "DYNAMIC",
+   "name": "Faded Memories",
+   "dyn": "assets_avatar_dyn_03"
+  },
+  {
+   "id": "avatar_dyn_04",
+   "type": "DYNAMIC",
+   "name": "Bunny Wish Star",
+   "dyn": "assets_avatar_dyn_04"
+  },
+  {
+   "id": "avatar_dyn_05",
+   "type": "DYNAMIC",
+   "name": "A Mischievous Canyne",
+   "dyn": "assets_avatar_dyn_05"
+  },
+  {
+   "id": "avatar_dyn_06",
+   "type": "DYNAMIC",
+   "name": "A Curious Felyne",
+   "dyn": "assets_avatar_dyn_06"
+  },
+  {
+   "id": "avatar_special_01",
+   "type": "SPECIAL",
+   "name": "Prelude to Dawn"
+  },
+  {
+   "id": "avatar_special_02",
+   "type": "SPECIAL",
+   "name": "Beach Rescue"
+  },
+  {
+   "id": "avatar_special_03",
+   "type": "SPECIAL",
+   "name": "Shore Guardian"
+  },
+  {
+   "id": "avatar_special_04",
+   "type": "SPECIAL",
+   "name": "A Slice of Style 2022"
+  },
+  {
+   "id": "avatar_special_05",
+   "type": "SPECIAL",
+   "name": "Director's Approval"
+  },
+  {
+   "id": "avatar_special_06",
+   "type": "SPECIAL",
+   "name": "Crossroads"
+  },
+  {
+   "id": "avatar_special_07",
+   "type": "SPECIAL",
+   "name": "Fireseeking Leaves"
+  },
+  {
+   "id": "avatar_special_08",
+   "type": "SPECIAL",
+   "name": "A Slice of Style 2023"
+  },
+  {
+   "id": "avatar_special_09",
+   "type": "SPECIAL",
+   "name": "Look Back and Laugh"
+  },
+  {
+   "id": "avatar_special_10",
+   "type": "SPECIAL",
+   "name": "Token of the Records"
+  },
+  {
+   "id": "avatar_special_12",
+   "type": "SPECIAL",
+   "name": "Destination"
+  },
+  {
+   "id": "avatar_special_13",
+   "type": "SPECIAL",
+   "name": "White Rabbit"
+  },
+  {
+   "id": "avatar_special_15",
+   "type": "SPECIAL",
+   "name": "Defender"
+  },
+  {
+   "id": "avatar_special_16",
+   "type": "SPECIAL",
+   "name": "Attacker"
+  },
+  {
+   "id": "avatar_special_17",
+   "type": "SPECIAL",
+   "name": "A Slice of Style 2024"
+  },
+  {
+   "id": "avatar_special_18",
+   "type": "SPECIAL",
+   "name": "Wish Upon a Star"
+  },
+  {
+   "id": "avatar_special_19",
+   "type": "SPECIAL",
+   "name": "No Chitchat, Thx"
+  },
+  {
+   "id": "avatar_special_20",
+   "type": "SPECIAL",
+   "name": "Ribbon Exchange"
+  },
+  {
+   "id": "avatar_special_21",
+   "type": "SPECIAL",
+   "name": "Detective Team"
+  },
+  {
+   "id": "avatar_special_22",
+   "type": "SPECIAL",
+   "name": "Eureka's Dream"
+  },
+  {
+   "id": "avatar_special_23",
+   "type": "SPECIAL",
+   "name": "Wink—"
+  },
+  {
+   "id": "avatar_special_24",
+   "type": "SPECIAL",
+   "name": "I Like Your Skull"
+  },
+  {
+   "id": "avatar_special_25",
+   "type": "SPECIAL",
+   "name": "Angel on the Cloud"
+  },
+  {
+   "id": "avatar_special_26",
+   "type": "SPECIAL",
+   "name": "Silent Us"
+  },
+  {
+   "id": "avatar_special_27",
+   "type": "SPECIAL",
+   "name": "Watering The Metal Crabs"
+  },
+  {
+   "id": "avatar_special_28",
+   "type": "SPECIAL",
+   "name": "Terrifying Sal Viento"
+  },
+  {
+   "id": "avatar_special_29",
+   "type": "SPECIAL",
+   "name": "Odd Inky Thoughts"
+  },
+  {
+   "id": "avatar_special_30",
+   "type": "SPECIAL",
+   "name": "Get Away From Me!"
+  },
+  {
+   "id": "avatar_special_32",
+   "type": "SPECIAL",
+   "name": "This you?"
+  },
+  {
+   "id": "avatar_special_33",
+   "type": "SPECIAL",
+   "name": "Cut!"
+  },
+  {
+   "id": "avatar_special_34",
+   "type": "SPECIAL",
+   "name": "Chongyue Chronicles"
+  },
+  {
+   "id": "avatar_special_35",
+   "type": "SPECIAL",
+   "name": "Bunny Serenade"
+  },
+  {
+   "id": "avatar_special_37",
+   "type": "SPECIAL",
+   "name": "A Slice of Style 2025"
+  },
+  {
+   "id": "avatar_special_38",
+   "type": "SPECIAL",
+   "name": "Special Guest"
+  },
+  {
+   "id": "avatar_special_39",
+   "type": "SPECIAL",
+   "name": "Together"
+  },
+  {
+   "id": "avatar_special_MissC",
+   "type": "SPECIAL",
+   "name": "The Lady's Permission"
+  },
+  {
+   "id": "avatar_special_40",
+   "type": "SPECIAL",
+   "name": "Cheerful Ka Ka"
+  },
+  {
+   "id": "avatar_special_41",
+   "type": "SPECIAL",
+   "name": "Enthusiastic Don Don"
+  },
+  {
+   "id": "avatar_special_44",
+   "type": "SPECIAL",
+   "name": "Sakiko of Rhodes Island"
+  },
+  {
+   "id": "avatar_special_46",
+   "type": "SPECIAL",
+   "name": "Umiri of Siracusa"
+  },
+  {
+   "id": "avatar_special_43",
+   "type": "SPECIAL",
+   "name": "Uika of Columbia"
+  },
+  {
+   "id": "avatar_special_45",
+   "type": "SPECIAL",
+   "name": "Nyamu of Yan"
+  },
+  {
+   "id": "avatar_special_47",
+   "type": "SPECIAL",
+   "name": "Mutsumi of Rim Billiton"
+  },
+  {
+   "id": "avatar_special_49",
+   "type": "SPECIAL",
+   "name": "Dawn of Horizon"
+  },
+  {
+   "id": "avatar_special_51",
+   "type": "SPECIAL",
+   "name": "Fluffy Pink"
+  },
+  {
+   "id": "avatar_special_52",
+   "type": "SPECIAL",
+   "name": "Warm Delivery"
+  },
+  {
+   "id": "avatar_special_53",
+   "type": "SPECIAL",
+   "name": "Hunter's Calling?"
+  },
+  {
+   "id": "avatar_special_54",
+   "type": "SPECIAL",
+   "name": "Adventure, away!"
+  },
+  {
+   "id": "avatar_special_55",
+   "type": "SPECIAL",
+   "name": "Unspoken Bonds"
+  },
+  {
+   "id": "avatar_special_56",
+   "type": "SPECIAL",
+   "name": "Elves' Nap"
+  },
+  {
+   "id": "avatar_special_57",
+   "type": "SPECIAL",
+   "name": "Star of Encounters"
+  },
+  {
+   "id": "avatar_special_58",
+   "type": "SPECIAL",
+   "name": "Star of Blessing"
+  },
+  {
+   "id": "avatar_special_61",
+   "type": "SPECIAL",
+   "name": "Friendly Rilakkuma Doll"
+  },
+  {
+   "id": "avatar_special_62",
+   "type": "SPECIAL",
+   "name": "Sweet Korilakkuma Doll"
+  },
+  {
+   "id": "avatar_special_63",
+   "type": "SPECIAL",
+   "name": "Brave Leader Rilakkuma Doll"
+  },
+  {
+   "id": "avatar_special_64",
+   "type": "SPECIAL",
+   "name": "Focused Korilakkuma Doll"
+  },
+  {
+   "id": "avatar_special_65",
+   "type": "SPECIAL",
+   "name": "Honey Pal Rilakkuma Doll"
+  },
+  {
+   "id": "avatar_special_82",
+   "type": "SPECIAL",
+   "name": "A Slice of Style 2026"
+  },
+  {
+   "id": "avatar_special_83",
+   "type": "SPECIAL",
+   "name": "Resonance of Faith"
+  },
+  {
+   "id": "avatar_special_74",
+   "type": "SPECIAL",
+   "name": "Festive Companions"
+  },
+  {
+   "id": "avatar_special_92",
+   "type": "SPECIAL",
+   "name": "Fellow Travelers"
+  },
+  {
+   "id": "avatar_activity_OF",
+   "type": "ACTIVITY",
+   "name": "Heart of Surging Flame"
+  },
+  {
+   "id": "avatar_activity_GK",
+   "type": "ACTIVITY",
+   "name": "Grani and the Knights' Treasure"
+  },
+  {
+   "id": "avatar_activity_OI",
+   "type": "ACTIVITY",
+   "name": "Operational Intelligence"
+  },
+  {
+   "id": "avatar_activity_CB",
+   "type": "ACTIVITY",
+   "name": "Code of Brawl"
+  },
+  {
+   "id": "avatar_activity_AF",
+   "type": "ACTIVITY",
+   "name": "Ancient Forge"
+  },
+  {
+   "id": "avatar_activity_RL1_1",
+   "type": "ACTIVITY",
+   "name": "Crimson Troupe"
+  },
+  {
+   "id": "avatar_activity_RL1_2",
+   "type": "ACTIVITY",
+   "name": "Omnipresent Phantom"
+  },
+  {
+   "id": "avatar_activity_SA",
+   "type": "ACTIVITY",
+   "name": "Stories of Afternoon"
+  },
+  {
+   "id": "avatar_activity_EP10_1",
+   "type": "ACTIVITY",
+   "name": "The Shard"
+  },
+  {
+   "id": "avatar_activity_EP10_2",
+   "type": "ACTIVITY",
+   "name": "Stellar Corona"
+  },
+  {
+   "id": "avatar_activity_SV",
+   "type": "ACTIVITY",
+   "name": "Children of Ursus"
+  },
+  {
+   "id": "avatar_activity_BN",
+   "type": "ACTIVITY",
+   "name": "Darknights Memoir"
+  },
+  {
+   "id": "avatar_activity_TW",
+   "type": "ACTIVITY",
+   "name": "Twilight of Wolumonde"
+  },
+  {
+   "id": "avatar_activity_FA",
+   "type": "ACTIVITY",
+   "name": "Rewinding Breeze"
+  },
+  {
+   "id": "avatar_activity_RI",
+   "type": "ACTIVITY",
+   "name": "The Great Chief Returns"
+  },
+  {
+   "id": "avatar_activity_BH",
+   "type": "ACTIVITY",
+   "name": "Beyond Here"
+  },
+  {
+   "id": "avatar_activity_EP11",
+   "type": "ACTIVITY",
+   "name": "Sighs of Kings"
+  },
+  {
+   "id": "avatar_activity_MN",
+   "type": "ACTIVITY",
+   "name": "Maria Nearl"
+  },
+  {
+   "id": "avatar_activity_RL2_1",
+   "type": "ACTIVITY",
+   "name": "Cerulean Seal"
+  },
+  {
+   "id": "avatar_activity_RL2_2",
+   "type": "ACTIVITY",
+   "name": "The Cycle"
+  },
+  {
+   "id": "avatar_activity_PL",
+   "type": "ACTIVITY",
+   "name": "Preluding Lights"
+  },
+  {
+   "id": "avatar_activity_MB",
+   "type": "ACTIVITY",
+   "name": "Mansfield Break"
+  },
+  {
+   "id": "avatar_activity_WR",
+   "type": "ACTIVITY",
+   "name": "Who is Real"
+  },
+  {
+   "id": "avatar_activity_VI",
+   "type": "ACTIVITY",
+   "name": "Vigilo"
+  },
+  {
+   "id": "avatar_activity_HLL",
+   "type": "ACTIVITY",
+   "name": "Soubo Impressions"
+  },
+  {
+   "id": "avatar_activity_EP12",
+   "type": "ACTIVITY",
+   "name": "Shackles of Shadow"
+  },
+  {
+   "id": "avatar_activity_WD",
+   "type": "ACTIVITY",
+   "name": "A Walk in the Dust"
+  },
+  {
+   "id": "avatar_activity_PS",
+   "type": "ACTIVITY",
+   "name": "Pinus Sylvestris"
+  },
+  {
+   "id": "avatar_activity_UT",
+   "type": "ACTIVITY",
+   "name": "Under Tides"
+  },
+  {
+   "id": "avatar_activity_RL3_1",
+   "type": "ACTIVITY",
+   "name": "Amma's Mercy"
+  },
+  {
+   "id": "avatar_activity_RL3_2",
+   "type": "ACTIVITY",
+   "name": "Evermore"
+  },
+  {
+   "id": "avatar_activity_DH",
+   "type": "ACTIVITY",
+   "name": "Dossoles Holiday"
+  },
+  {
+   "id": "avatar_activity_TB",
+   "type": "ACTIVITY",
+   "name": "A Light Spark in Darkness"
+  },
+  {
+   "id": "avatar_activity_NL",
+   "type": "ACTIVITY",
+   "name": "Near Light"
+  },
+  {
+   "id": "avatar_activity_EP13",
+   "type": "ACTIVITY",
+   "name": "Whirlpool of Colossal Remains"
+  },
+  {
+   "id": "avatar_activity_BI",
+   "type": "ACTIVITY",
+   "name": "Break the Ice"
+  },
+  {
+   "id": "avatar_activity_TC",
+   "type": "ACTIVITY",
+   "name": "To Be Continued"
+  },
+  {
+   "id": "avatar_activity_IW",
+   "type": "ACTIVITY",
+   "name": "Invitation to Wine"
+  },
+  {
+   "id": "avatar_activity_AW",
+   "type": "ACTIVITY",
+   "name": "An Obscure Wanderer"
+  },
+  {
+   "id": "avatar_activity_GA",
+   "type": "ACTIVITY",
+   "name": "Guide Ahead"
+  },
+  {
+   "id": "avatar_activity_XB1_1",
+   "type": "ACTIVITY",
+   "name": "Dawn on the Dunes"
+  },
+  {
+   "id": "avatar_activity_XB1_2",
+   "type": "ACTIVITY",
+   "name": "Transport Mission"
+  },
+  {
+   "id": "avatar_activity_CR",
+   "type": "ACTIVITY",
+   "name": "All In A Glance"
+  },
+  {
+   "id": "avatar_activity_SN",
+   "type": "ACTIVITY",
+   "name": "Stultifera Navis"
+  },
+  {
+   "id": "avatar_activity_EP14",
+   "type": "ACTIVITY",
+   "name": "Hidden Lifeline"
+  },
+  {
+   "id": "avatar_activity_LE",
+   "type": "ACTIVITY",
+   "name": "Lingering Echoes"
+  },
+  {
+   "id": "avatar_activity_DV",
+   "type": "ACTIVITY",
+   "name": "Dorothy's Vision"
+  },
+  {
+   "id": "avatar_activity_DC",
+   "type": "ACTIVITY",
+   "name": "A Death in Chunfen"
+  },
+  {
+   "id": "avatar_activity_RL4_1",
+   "type": "ACTIVITY",
+   "name": "Brave to the End"
+  },
+  {
+   "id": "avatar_activity_IC",
+   "type": "ACTIVITY",
+   "name": "Ideal City: Endless Carnival"
+  },
+  {
+   "id": "avatar_activity_DT",
+   "type": "ACTIVITY",
+   "name": "Fresh"
+  },
+  {
+   "id": "avatar_activity_VEC1",
+   "type": "ACTIVITY",
+   "name": "Vector"
+  },
+  {
+   "id": "avatar_activity_IS",
+   "type": "ACTIVITY",
+   "name": "Il Siracusano"
+  },
+  {
+   "id": "avatar_activity_AC",
+   "type": "ACTIVITY",
+   "name": "Ship"
+  },
+  {
+   "id": "avatar_activity_WB",
+   "type": "ACTIVITY",
+   "name": "Where Vernal Winds Will Never Blow"
+  },
+  {
+   "id": "avatar_activity_RL4_2",
+   "type": "ACTIVITY",
+   "name": "Pursue"
+  },
+  {
+   "id": "avatar_activity_FD",
+   "type": "ACTIVITY",
+   "name": "The Black Forest Wills A Dream"
+  },
+  {
+   "id": "avatar_activity_FC",
+   "type": "ACTIVITY",
+   "name": "What the Firelight Casts"
+  },
+  {
+   "id": "avatar_activity_ARC1",
+   "type": "ACTIVITY",
+   "name": "Game Clear"
+  },
+  {
+   "id": "avatar_activity_RL4_3",
+   "type": "ACTIVITY",
+   "name": "Crown"
+  },
+  {
+   "id": "avatar_activity_ED_1",
+   "type": "ACTIVITY",
+   "name": "Give It Back!"
+  },
+  {
+   "id": "avatar_activity_CW",
+   "type": "ACTIVITY",
+   "name": "Lone Trail"
+  },
+  {
+   "id": "avatar_activity_HE",
+   "type": "ACTIVITY",
+   "name": "Hortus de Escapismo"
+  },
+  {
+   "id": "avatar_activity_TG",
+   "type": "ACTIVITY",
+   "name": "To the Grinning Valley"
+  },
+  {
+   "id": "avatar_activity_SL",
+   "type": "ACTIVITY",
+   "name": "So Long, Adele: Home Away From Home"
+  },
+  {
+   "id": "avatar_activity_ED2",
+   "type": "ACTIVITY",
+   "name": "Perfect!"
+  },
+  {
+   "id": "avatar_activity_mujica",
+   "type": "ACTIVITY",
+   "name": "Invitation to the Ball"
+  },
+  {
+   "id": "avatar_activity_CV",
+   "type": "ACTIVITY",
+   "name": "Come Catastrophes or Wakes of Vultures"
+  },
+  {
+   "id": "avatar_activity_MULTI2",
+   "type": "ACTIVITY",
+   "name": "Cheerleader"
+  },
+  {
+   "id": "avatar_activity_ZT",
+   "type": "ACTIVITY",
+   "name": "Zwillingstürme im Herbst"
+  },
+  {
+   "id": "avatar_activity_AC_1",
+   "type": "ACTIVITY",
+   "name": "Simulation Complete!"
+  },
+  {
+   "id": "avatar_activity_KR",
+   "type": "ACTIVITY",
+   "name": "A Kazdelian Rescue"
+  },
+  {
+   "id": "avatar_activity_RS",
+   "type": "ACTIVITY",
+   "name": "The Rides to Lake Silberneherze"
+  },
+  {
+   "id": "avatar_activity_pcAct",
+   "type": "ACTIVITY",
+   "name": "New Start"
+  },
+  {
+   "id": "avatar_activity_HS",
+   "type": "ACTIVITY",
+   "name": "Here A People Sows"
+  },
+  {
+   "id": "avatar_activity_RL5_1",
+   "type": "ACTIVITY",
+   "name": "Flower Language"
+  },
+  {
+   "id": "avatar_activity_RL5_2",
+   "type": "ACTIVITY",
+   "name": "Lingering Lotus"
+  },
+  {
+   "id": "avatar_activity_AC_2",
+   "type": "ACTIVITY",
+   "name": "Restarting Simulation!"
+  },
+  {
+   "id": "avatar_activity_BB",
+   "type": "ACTIVITY",
+   "name": "Babel"
+  },
+  {
+   "id": "avatar_activity_ED3",
+   "type": "ACTIVITY",
+   "name": "ALL IN!"
+  },
+  {
+   "id": "avatar_activity_XB2_1",
+   "type": "ACTIVITY",
+   "name": "Reclamation Endures"
+  },
+  {
+   "id": "avatar_special_75",
+   "type": "ACTIVITY",
+   "name": "Hunter's Barbecue"
+  },
+  {
+   "id": "avatar_def_01",
+   "type": "DEFAULT",
+   "name": "Symbol"
+  },
+  {
+   "id": "avatar_def_02",
+   "type": "DEFAULT",
+   "name": "Records"
+  },
+  {
+   "id": "avatar_def_03",
+   "type": "DEFAULT",
+   "name": "Exit"
+  },
+  {
+   "id": "avatar_def_04",
+   "type": "DEFAULT",
+   "name": "Beware of Kuro"
+  },
+  {
+   "id": "avatar_def_05",
+   "type": "DEFAULT",
+   "name": "Resume"
+  },
+  {
+   "id": "avatar_def_06",
+   "type": "DEFAULT",
+   "name": "3min"
+  },
+  {
+   "id": "avatar_def_07",
+   "type": "DEFAULT",
+   "name": "Good Game"
+  },
+  {
+   "id": "avatar_def_08",
+   "type": "DEFAULT",
+   "name": "PRTS"
+  },
+  {
+   "id": "avatar_def_09",
+   "type": "DEFAULT",
+   "name": "Hope Fades"
+  },
+  {
+   "id": "avatar_def_10",
+   "type": "DEFAULT",
+   "name": "Do Not Attempt"
+  },
+  {
+   "id": "avatar_def_11",
+   "type": "DEFAULT",
+   "name": "Dinner"
+  },
+  {
+   "id": "avatar_def_12",
+   "type": "DEFAULT",
+   "name": "No Overtime"
+  },
+  {
+   "id": "avatar_def_13",
+   "type": "DEFAULT",
+   "name": "Sphere"
+  },
+  {
+   "id": "avatar_def_14",
+   "type": "DEFAULT",
+   "name": "Desert Money"
+  },
+  {
+   "id": "avatar_def_15",
+   "type": "DEFAULT",
+   "name": "WARNING"
+  }
+ ]
+}

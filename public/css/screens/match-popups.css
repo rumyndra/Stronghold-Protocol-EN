@@ -139,3 +139,49 @@
 @media (prefers-reduced-motion: reduce) {
   .mpop *, .mpop.is-leaving .mpop__panel, .mpop.is-leaving .mpop__line, .mpop.is-leaving .mpop__bot { animation: none; }
 }
+
+/* [CUSTOM] (owner's report 2026-11-03) 联防: the game's own transition plate (js/ui/transPlate.js, the baked trans_coop
+   clip): its nodes are absolutely placed boxes (Unity UI layout), the mask clips the stage; smooth scaling — the 31 px
+   characters were drawn as pixel art */
+.mpop--trans { gap: .12rem; }
+.mpop--trans.is-leaving .tplate { animation: mpop-fade 280ms ease-in reverse forwards; }
+.mpop__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.tplate { position: relative; filter: drop-shadow(0 .06rem .25rem rgba(0, 0, 0, .45)); }
+/* [CUSTOM] (2026-11-05) the official 联防 plate (help_battle_dialog): its own soft dark bg, on the whole 1280×720 canvas — no
+   drop shadow (a filter over a full-screen box), the canvas centred on the screen */
+/* [CUSTOM] (owner's report 2026-11-06: off centre on a phone) the root rem never drops under 40 px (theme.css), so on a
+   phone the 19.2 × 10.8 rem canvas is larger than the screen: `place-content` centres the grid track itself — with only
+   `place-items` the track grew from the top-left corner and the overflow all went to the right and the bottom */
+.mpop--help { position: fixed; inset: 0; display: grid; place-content: center; place-items: center; overflow: hidden; pointer-events: none; }
+.mpop--help .tplate { filter: none; flex: none; }
+.mpop--help .tplate__text { font-weight: 700; letter-spacing: .04em; }
+.tplate__n { position: absolute; }
+.tplate__mask { overflow: hidden; }
+.tplate__img { display: block; width: 100%; height: 100%; image-rendering: auto; }
+.tplate__slice { position: absolute; inset: 0; border-style: solid; box-sizing: border-box; }
+/* [CUSTOM 2026-12-08] a tinted sprite (its colour the node's `color`, animated by the clip): a masked box, or nine for a
+   Sliced one (ui/transPlate.js) */
+.tplate__tint, .tplate__nine { position: absolute; inset: 0; pointer-events: none; }
+.tplate__tint { background-color: currentColor; }
+.tplate__mul { mix-blend-mode: multiply; }
+.tplate__img--fill { object-fit: cover; }
+.tplate__act { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; pointer-events: auto; }
+.tplate__act:focus-visible { outline: .03rem solid #fff; outline-offset: .02rem; }
+.tplate__text { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 700; letter-spacing: .02em; line-height: 1; }
+
+/* [CUSTOM 2026-12-08] (owner: "get the remaining banners like simulation interupted, or battle ended N lp lost from game's")
+   the client's own round result / run-end / out dialogs (ui/officialPlates.js): a full-screen layer, the 1280 × 720 design
+   stage centred (scaled down on a screen narrower than 16:9); the run-end dialog's backdrop (settle_ending_dialog bg:
+   black 80 %) for its clip's length, the out dialog's until it closes. The clips fade the panels themselves. */
+.oplate { position: fixed; inset: 0; z-index: var(--z-banner); overflow: hidden; pointer-events: none; }
+.oplate--dead { z-index: var(--z-modal); pointer-events: auto; }
+.oplate__stage { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; }
+.oplate__stage .tplate { filter: none; }
+.oplate__dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .8); }
+.oplate--end .oplate__dim { animation: oplate-dim var(--oplate-ms, 2000ms) linear both; }
+.oplate--dead .oplate__dim { animation: oplate-dim-in 150ms ease-out both; }
+.oplate--dead .oplate__dim.is-hiding { animation: oplate-dim-out 260ms ease-in both; }
+@keyframes oplate-dim { 0% { opacity: 0; } 8% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes oplate-dim-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes oplate-dim-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .oplate .oplate__dim, .oplate--dead .oplate__dim.is-hiding { animation: none; } }

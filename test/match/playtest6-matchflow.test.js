@@ -322,10 +322,11 @@ function followUnite(h, leaker, stepMs = 500) {
 function checkCounter(seen, lpBefore, lpAfter) {
   assert.ok(seen.length > 5, `${seen.length} samples`);
   assert.equal(seen[0][0], LEAKS, `the counter starts at every enemy that got through (${LEAKS}, not capped at 10)`);
-  assert.equal(seen[0][1], 10, 'the LP about to be lost is capped at 10');
+  // (user request 2026-10-30) the pending loss counts the enemies through the objective: nothing at the start
+  assert.equal(seen[0][1], 0, 'nothing pending before an enemy passes');
   // 源石虫 never split or summon: it only ever falls (a split on the field adds nothing at all — the 磨砻 test below)
   for (let i = 1; i < seen.length; i++) assert.ok(seen[i][0] <= seen[i - 1][0], `no split, so it never rises (${seen[i - 1][0]} → ${seen[i][0]})`);
-  for (const [left, pending] of seen) assert.equal(pending, Math.min(10, left), `pendingLp = min(10, ${left})`);
+  for (let i = 1; i < seen.length; i++) assert.ok(seen[i][1] >= seen[i - 1][1] && seen[i][1] <= 10, `the loss only counts up, capped (${seen[i - 1][1]} → ${seen[i][1]})`);
   const distinct = new Set(seen.map((s) => s[0]));
   assert.ok(distinct.size >= 4, `it moved live: ${[...distinct].join(' → ')}`);
   const last = seen[seen.length - 1][0];
@@ -408,7 +409,9 @@ test('#7 uniteLeft (sim) = each source\'s enemies unspawned + alive + through ag
   h.m.dispose();
 });
 
-test('#7 a leaked enemy that splits (磨砻: DeadSpawn ×2) does NOT raise the counter — the children appeared on the 联防 field, so they are nobody\'s bill', () => {
+// [CUSTOM] (owner's request 2026-11-02, reversing the player report of 2026-10-16) the children of an enemy the wave
+// sent in are its leaker's: they raise the ×N while they stand, and each one through the objective is billed
+test('#7 a leaked enemy that splits (磨砻: DeadSpawn ×2) raises the counter — its children are the leaker\'s', () => {
   const MOLONG = 'enemy_1195_sfyin';
   const SENT = 4;
   const h = makeMatch({ mode: 'coop', difficulty: 'NORMAL', humans: 2, seed: 710, instant: false });
@@ -426,36 +429,30 @@ test('#7 a leaked enemy that splits (磨砻: DeadSpawn ×2) does NOT raise the c
       const alive = b.enemies.filter((e) => e.alive && e.counted && !e.uniteRuntime && e.sourcePlayerId === 'p_1').length;
       const pending = b._pending.filter((x) => x.sourcePlayerId === 'p_1').length;
       const through = Object.values(b._perPlayer).flatMap((pp) => pp.leaked).filter((l) => l.counted !== false && !l.uniteRuntime && l.sourcePlayerId === 'p_1').length;
-      assert.equal(p.uniteLeft, pending + alive + through, 'm.public = the enemies the wave sent in still standing — a runtime child is not one of them');
+      assert.equal(p.uniteLeft, pending + alive + through, 'm.public = the leaker\'s enemies still standing, its children included');
     }
     seen.push(p.uniteLeft);
     h.sched.advance(500);
   }
-  // the split children are runtime spawns of the 联防 field: they enter neither part of the HUD capsule (PR #157: the
-  // denominator counts only what the 联防 scheduled — `b.total` — and the numerator only that set's own knock-outs /
-  // leaks), and they are born `uniteRuntime` (player report 2026-10-16), so the live counter never bills them
-  // — `counted` stays master's, so the knock-out of one still credits the helper and counts in `killed`
   const kidUnits = b.units.filter((u) => u.side === 'enemy' && !u.inTotal);
-  assert.ok(kidUnits.length > 0, `the 磨砻 split into ${kidUnits.length} runtime children`);
+  assert.ok(kidUnits.length > 0, `the 磨砻 split into ${kidUnits.length} children`);
   for (const k of kidUnits) {
-    assert.equal(k.uniteRuntime, true, 'a child born on the 联防 field is not billable');
-    assert.ok(k.counted, '… yet it is a counted enemy like any other (kills, the 完美作战 reading)');
+    assert.ok(!k.uniteRuntime, 'a child of a sent enemy is billable');
+    assert.equal(k.sourcePlayerId, 'p_1');
+    assert.ok(k.counted);
   }
   assert.equal(b.total, SENT, `the children stay out of the capsule's denominator (total = the ${SENT} the 联防 scheduled)`);
-  assert.equal(b.resolved, Math.min(SENT, b.killedInTotal + b.leakedInTotal), 'the capsule numerator counts only the 联防\'s own enemies');
   const rises = seen.filter((v, i) => i > 0 && v > seen[i - 1]).length;
-  assert.equal(rises, 0, `the counter only ever fell: ${seen.filter((v, i) => i === 0 || v !== seen[i - 1]).join(' → ')}`);
-  assert.ok(Math.max(...seen) <= SENT, 'never above the number sent in — a split cannot inflate the bill');
+  assert.ok(rises > 0, `the counter rose with a split: ${seen.filter((v, i) => i === 0 || v !== seen[i - 1]).join(' → ')}`);
+  assert.ok(Math.max(...seen) <= SENT * 3, 'never above what was sent plus their children');
   const last = seen[seen.length - 1];
-  assert.equal(last, 0, `the helpers struck down every 磨砻 that got through (seen: ${seen.join(' ')})`);
   toSettled(h);
   assert.equal(lp - leaker.lp, Math.min(10, last), `settled LP loss = min(10, ${last} left)`);
-  assert.equal(lp - leaker.lp, 0, 'nothing of what the wave sent in survived ⇒ the leaker pays no LP at all');
   h.m.dispose();
 });
 
-test('#7 the live ×N is clamped to what the escaped wave sent, not sent + offspring', () => {
-  const MOLONG = 'enemy_1195_sfyin'; // DeadSpawn 2: the old clamp was sent + 2
+test('#7 the live ×N is clamped to what the escaped wave sent plus its offspring', () => {
+  const MOLONG = 'enemy_1195_sfyin'; // DeadSpawn 2
   const SENT = 1;
   const h = makeMatch({ mode: 'coop', difficulty: 'NORMAL', humans: 2, seed: 711, instant: false, clientCombat: true, clients: false });
   h.start();
@@ -463,10 +460,10 @@ test('#7 the live ×N is clamped to what the escaped wave sent, not sent + offsp
   const m = h.m;
   const f = m.fields.find((x) => x.kind === 'unite');
   assert.equal(f.mode, 'client');
-  assert.equal(uniteBillBounds(m.unitePlan.leaked, m.gd).get('p_1'), SENT);
+  assert.equal(uniteBillBounds(m.unitePlan.leaked, m.gd).get('p_1'), SENT + 2);
   assert.deepEqual(m.handle(f.authority, { t: 'b.progress', battleId: f.battleId, gt: 1, killed: 0, total: SENT, leaks: 0, left: { p_1: 99 } }), { ok: true });
   assert.equal(f.progress.left.p_1, 99, 'the raw report is stored');
-  assert.equal(pubOf(m, 'p_1').uniteLeft, SENT, 'a reported 99 is clamped to the 1 the wave sent, not 1 + the 磨砻\'s 2 children');
+  assert.equal(pubOf(m, 'p_1').uniteLeft, SENT + 2, 'a reported 99 is clamped to the 磨砻 sent plus its 2 children');
   m.dispose();
 });
 

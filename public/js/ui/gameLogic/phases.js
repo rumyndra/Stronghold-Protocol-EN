@@ -72,7 +72,7 @@ export function phaseBanner(phase, pub, { alive = true, spectator = false } = {}
 }
 
 // ---- the round's result box and 战斗结束 sound (GitHub #235; PR #112 by @Convey123) ------------------------------------
-// The official round result dialog (research 09 §3.1 "Round result dialog"): 「作战结束」 with 「全员无伤！」, or
+// The official round result dialog (research 09 §3.1 "Round result dialog"): 「作战结束」 with 「完美作战!」, or
 // 「生命值减少」 and the LP lost — official words only (the owner's review of PR #112, 2026-10-05: the
 // remake's own 「联防成功 / 联防失败：还有 N 只突破防线」 line is not in the official dialog). screens/game.js shows it
 // (ui/components.js ResultDialog) and plays the matching BATTLEOVER sound when SETTLE starts — the moment is [ASSUMED]:
@@ -119,16 +119,57 @@ export function battleOverSfx(cost, uniteLoss = null) {
 }
 
 /**
- * The official round result dialog for the viewer's own LP charge `loss`: 「作战结束」 + 「全员无伤！」 (mint) at 0, else
- * 「生命值减少 −N」 (red).
+ * The official round result dialog for the viewer's own LP charge `loss`: 「作战结束」 + 「完美作战!」 (mint) at 0, else
+ * 「生命值减少 −N」 (red). [CUSTOM 2026-12-08] (owner: "get the remaining banners … from game's") 「完美作战!」 is the
+ * client's own line (main_text AUTO_CHESS_BATTLE_ROUND_END_PERFECT, beside AUTO_CHESS_BATTLE_ROUND_END 作战结束 and
+ * AUTO_CHESS_BATTLE_ROUND_END_LOST 生命值减少); the 「全员无伤！」 it replaces is in no table of the client.
  * @param {number} loss
  * @returns {{ title: string, micro: string, tone: string, sub: string, duration: number }}
  */
 export function roundResultBox(loss) {
   const n = Math.max(0, Math.trunc(Number(loss) || 0));
   return n === 0
-    ? { title: t('作战结束'), micro: 'BATTLE OVER', tone: 'mint', sub: t('全员无伤！'), duration: RESULT_BOX_MS }
+    ? { title: t('作战结束'), micro: 'BATTLE OVER', tone: 'mint', sub: t('完美作战!'), duration: RESULT_BOX_MS }
     : { title: t('作战结束'), micro: 'BATTLE OVER', tone: 'red', sub: t('生命值减少 −{n}', { n }), duration: RESULT_BOX_MS };
+}
+
+/**
+ * [CUSTOM 2026-12-08] (owner: "get the remaining banners … from game's") The round's result for the viewer as the client
+ * reads it (AutoChessBattleUIViewModel.GetBattleResultStatus: the round's result of every player — the viewer's own LP
+ * loss, and isAllPrefect: no player lost any) from the server's charges (m.public.roundResult.losses, every alive player
+ * of the SETTLE; a 联防 round's are its uniteResult.losses). null for a viewer the round did not charge (a spectator
+ * seat, a player out before it) or without the charges.
+ * @param {Record<string, number> | null | undefined} losses
+ * @param {string|null|undefined} selfId
+ * @returns {{ lost: number, allPerfect: boolean } | null}
+ */
+export function roundResultOf(losses, selfId) {
+  if (!isObj(losses) || selfId == null || !Object.hasOwn(losses, selfId)) return null;
+  const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
+  return { lost: n(losses[selfId]), allPerfect: Object.values(losses).every((v) => n(v) === 0) };
+}
+
+/**
+ * The client's round result dialog for `r` (AutoChessBattleUIRoundResultDialog.OnRender): which panel and clip —
+ * 'perfect' (nobody lost any: panel_perfect, 作战结束 + 完美作战!), 'done' (the viewer lost none, a teammate did:
+ * panel_miss with its line kept out of sight — the title alone), 'miss' (the viewer lost LP: 生命值减少 and the number) —
+ * and its sound: ON_ACT1AUTOCHESS_BATTLEOVER_NOREDUCE / _NORMAL / _REDUCE.
+ * @param {{ lost: number, allPerfect: boolean } | null} r
+ * @returns {{ kind: 'perfect'|'done'|'miss', lost: number, sfx: 'battleOverNoReduce'|'battleOverNormal'|'battleOverReduce' } | null}
+ */
+export function roundResultView(r) {
+  if (!r) return null;
+  if (r.allPerfect) return { kind: 'perfect', lost: 0, sfx: 'battleOverNoReduce' };
+  if (!(r.lost > 0)) return { kind: 'done', lost: 0, sfx: 'battleOverNormal' };
+  return { kind: 'miss', lost: r.lost, sfx: 'battleOverReduce' };
+}
+
+/** The CSS result box (ui/components.js ResultDialog: no art pack) for a roundResultView: the same three cases. */
+export function roundResultViewBox(v) {
+  if (!v) return null;
+  if (v.kind === 'perfect') return roundResultBox(0);
+  if (v.kind === 'miss') return roundResultBox(v.lost);
+  return { title: t('作战结束'), micro: 'BATTLE OVER', tone: 'orange', sub: '', duration: RESULT_BOX_MS };
 }
 
 /**
@@ -136,8 +177,8 @@ export function roundResultBox(loss) {
  * viewer (m.public.uniteResult.losses — in a 联防 a leaker pays for the survivors, not for its own battle's leaks, so the
  * client cannot work it out). The official words only, and only when they are true:
  *   生命值减少 −N  the round charged the viewer N (red);
- *   全员无伤！     nothing got through (`through` 0): nobody paid, true for every participant (mint);
- *   title alone   the 联防 leaked but the viewer was not charged (a helper, a spared leaker — 全员无伤！ would claim the
+ *   完美作战!     nothing got through (`through` 0): nobody paid, true for every participant (mint);
+ *   title alone   the 联防 leaked but the viewer was not charged (a helper, a spared leaker — 完美作战! would claim the
  *                 teammate who paid was unharmed too, and the official dialog has no other line; orange). Also the
  *                 reading of a view without `losses`, which never falls back to the own battle's leaks.
  * A viewer `losses` does not list — a spectator seat, a player eliminated before the round — gets no box, as in a
@@ -257,7 +298,7 @@ export function phaseTotalSeconds(pub, config, myId = null) {
     case PHASE.PREP: return num(mode?.rounds?.[String(pub.round)]?.prepTime);
     case PHASE.COMBAT:
     case PHASE.UNITE: return num(mode?.rounds?.[String(pub.round)]?.combatTimeLimit);
-    // 最终攻势 / 隐秘核心: m.public.deadline is the level's 120 s countdown (maxPlayTime; the battle goes on past it)
+    // 最终攻势 / 隐秘核心: m.public.deadline is the level's 120 s countdown (maxPlayTime); the drain starts as it runs out
     case PHASE.FINAL_ASSAULT:
     case PHASE.HIDDEN_CORE: return bossLevelSeconds(pub, config);
     default: return null;

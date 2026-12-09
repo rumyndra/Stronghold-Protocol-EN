@@ -176,10 +176,18 @@ export default {
         if (!w || ctx.attacker !== w || !w.mem.vigilGift) return;
         w.mem.vigilGiftOn = w.mem.vigilGift;
         w.mem.vigilGift = null;
+        // [CUSTOM] (owner's report 2026-11-03: 伺夜 S2's attack sound was missing) the gifted bite is the pack's ability
+        // attack.1 (audio_data: ON_ABILITY_START / _HIT.token_10028_vigil_wolf.attack.1 — p_atk / p_imp_vwbite_d_1; its
+        // plain bite has no bank): its swing sound now, its hit sound as it lands (once per attack)
+        w.mem.vigilGiftOn.rang = false;
+        battle.fx('ofx', { x: w.x, y: w.y, id: w.id, sfx: `battle.ON_ABILITY_START.${wolfId}.attack.1` });
       }, { owner: unit, priority: -100 });
       battle.on('hit', (ctx) => {
         const g = ctx.source?.mem?.vigilGiftOn;
-        if (g && ctx.dmg.isAttack && ctx.source === wolfOf(unit)) ctx.dmg.mul *= g.scale;
+        if (g && ctx.dmg.isAttack && ctx.source === wolfOf(unit)) {
+          ctx.dmg.mul *= g.scale;
+          if (!g.rang) { g.rang = true; battle.fx('ofx', { x: ctx.target.x, y: ctx.target.y, id: ctx.source.id, sfx: `battle.ON_ABILITY_HIT.${wolfId}.attack.1` }); }
+        }
       }, { owner: unit });
       battle.on('kill', (ctx) => {
         const g = ctx.killer?.mem?.vigilGiftOn;

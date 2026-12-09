@@ -318,6 +318,16 @@ export function createAssetIndex({ publicDir, roots = ASSET_INDEX_ROOTS, cacheFi
       rescanTimer = setTimeout(() => { rescanTimer = null; refresh(); }, wait);
       rescanTimer.unref?.();
     },
+    /**
+     * [CUSTOM 2026-11-26] The hashed files directly under a folder (`prefix` 'assets/ofx/', POSIX, with its slash): [rel,
+     * hash] pairs of the last build (static.js /data/ofx-hashes.json).
+     * @param {string} prefix
+     */
+    hashesUnder(prefix) {
+      const out = [];
+      for (const [rel, r] of records) if (rel.startsWith(prefix) && !rel.slice(prefix.length).includes('/')) out.push([rel, r.hash]);
+      return out;
+    },
     /** `fn(generation)` after a build changed the records; returns the unsubscribe. */
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     stats() {

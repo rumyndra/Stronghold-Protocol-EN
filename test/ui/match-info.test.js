@@ -24,7 +24,7 @@ globalThis.fetch = async (url) => {
   }
 };
 
-const { matchInfoModel, MatchBondRow, MatchLegend, BannedOperators, MatchInfo, MatchInfoDialog } = await import('../../public/js/ui/matchInfo.js');
+const { matchInfoModel, MatchBondRow, MatchLegend, BannedOperators, MatchInfo, MatchInfoDialog, bannedGroups } = await import('../../public/js/ui/matchInfo.js');
 const { MatchEnemies, factionDescId, leaderBlockOf } = await import('../../public/js/ui/matchEnemies.js');
 const { briefingBondTip } = await import('../../public/js/ui/gameLogic.js');
 const { BondDisc, Tooltip, Modal, Button, placeTooltip } = await import('../../public/js/ui/components.js');
@@ -85,8 +85,8 @@ test('matchInfoModel: the two greyed kinds, the briefing order, banned operators
 
 test('MatchBondRow: greyed by state (✕ disc), the banned-member badge, the red ring on an enabled bond that lost members, the tip', () => {
   const m = model();
-  const row = MatchBondRow({ title: '附加盟约', micro: 'ADD-ON BONDS', bonds: m.addon, model: m });
-  assert.match(textOf(row), /附加盟约ADD-ON BONDS/);
+  const row = MatchBondRow({ title: '附加盟约', micro: 'ADD-ON ALLIANCES', bonds: m.addon, model: m });
+  assert.match(textOf(row), /附加盟约ADD-ON ALLIANCES/);
   const cell = (id) => [...walk(row)].find((v) => v.props?.['data-bond'] === id);
   const disc = (id) => [...walk(cell(id))].find((v) => v.type === BondDisc);
   const badge = (id) => [...walk(cell(id))].find((v) => hasClass(v, 'brief-bond__ban'));
@@ -109,7 +109,8 @@ test('MatchBondRow: greyed by state (✕ disc), the banned-member badge, the red
   assert.ok(!hasClass(cell('deputShip'), 'is-off') && !hasClass(cell('deputShip'), 'is-partial'));
   assert.equal(badge('deputShip'), undefined);
   assert.equal(tipOf('deputShip').props.text, '助力');
-  assert.equal(disc('deputShip').props.tier, DATA.bonds.deputShip.thresholds.length);
+  // [CUSTOM 2026-11-23] (owner: "just have one green ring, not segmented") one whole ring, lit
+  assert.deepEqual([disc('deputShip').props.tier, disc('deputShip').props.maxTier], [1, 1]);
   // the box beside the tip: one line per banned member (avatar, name, its bonds with this one highlighted); none ⇒ null
   const aside = tipOf('preciShip').props.aside;
   const ops = [...walk(aside)].filter((v) => hasClass(v, 'brief-bantip__op'));
@@ -137,7 +138,10 @@ test('BannedOperators: the count and dimmed avatars in tier order; none ⇒ 本�
   const block = BannedOperators({ model: m });
   assert.match(textOf(block), /本局禁用干员BANNED OPERATORS4/);
   const thumbs = [...walk(block)].filter((v) => v.type === UnitThumb);
-  assert.deepEqual(thumbs.map((v) => v.props.id), m.banned);
+  // [CUSTOM] (owner's report 2026-11-17) one section per bond (the official chess groups): every banned operator in one or more
+  assert.deepEqual([...new Set(thumbs.map((v) => v.props.id))].sort(), [...m.banned].sort());
+  for (const g of bannedGroups(m)) assert.deepEqual(g.ids, m.banned.filter((id) => g.ids.includes(id)), 'tier order in each section');
+  assert.ok(bannedGroups(m).every((g) => g.bond == null || g.bond.visibleMembers.some((id) => g.ids.includes(id))));
   assert.ok(thumbs.every((v) => v.props.kind === 'chess' && v.props.dim === true && v.props.size === 'sm'));
   const none = BannedOperators({ model: matchInfoModel({}, SRC('mode_single_normal')) });
   assert.match(textOf(none), /本局没有禁用干员/);
@@ -357,8 +361,9 @@ test('the briefing, the strategy draft and the in-game 本局信息 tab all read
   const brief = read('public/js/screens/briefing.js');
   // (PR #643: the blocks one by one, each in its own section of the one column)
   assert.match(brief, /import \{ MatchBondRow, MatchLegend, BannedOperators, matchInfoModel \} from '\.\.\/ui\/matchInfo\.js';/);
-  assert.match(brief, /<\$\{MatchBondRow\} title=\$\{t\('核心盟约'\)\} micro="CORE BONDS" bonds=\$\{info\.core\} model=\$\{info\} \/>/);
-  assert.match(brief, /<\$\{MatchBondRow\} title=\$\{t\('附加盟约'\)\} micro="ADD-ON BONDS" bonds=\$\{info\.addon\} model=\$\{info\} \/>\s*<\$\{MatchLegend\} model=\$\{info\} \/>/);
+  // ([CUSTOM 2026-12-04] the 主盟约 star: the core row's discs star the bond — onStar — and both rows draw the bookmarks)
+  assert.match(brief, /<\$\{MatchBondRow\} title=\$\{t\('核心盟约'\)\} micro=\$\{t\('点击盟约标记你的主盟约'\)\} bonds=\$\{info\.core\} model=\$\{info\} myId=\$\{myId\} onStar=\$\{me \? star : null\} \/>/);
+  assert.match(brief, /<\$\{MatchBondRow\} title=\$\{t\('附加盟约'\)\} micro="ADD-ON ALLIANCES" bonds=\$\{info\.addon\} model=\$\{info\} myId=\$\{myId\} \/>\s*<\$\{MatchLegend\} model=\$\{info\} \/>/);
   assert.match(brief, /<\$\{BannedOperators\} model=\$\{info\} \/>/);
   // (+ the viewer's 自选 pieces out of the shop: priv / diyData, 0.2.0 WE2)
   assert.match(brief, /const info = matchInfoModel\(pub, \{ bonds: gd\.list\('bonds'\), chess: gd\.chess, mode, priv, diyData: \{ chess: data\.get\('chess'\), backups: data\.get\('backups'\) \} \}\);/);

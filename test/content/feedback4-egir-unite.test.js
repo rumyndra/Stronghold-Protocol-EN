@@ -37,7 +37,9 @@ const player = (playerId, seat, colOffset, units, bonds) => ({ playerId, seat, s
 function field({ kind = 'unite', owner = 'own', front = [FODDER], extra = {}, p2Bonds = {}, p2Units = [] } = {}) {
   const lane = front.map((chessId, i) => ({ uid: 100 + i, kind: 'chess', chessId, row: 10, dir: 'RIGHT', ...(extra[i] || {}) }));
   const players = owner === 'own'
-    ? [player('p1', 0, 0, [...p1Units(), ...lane.map((u, i) => ({ ...u, col: 10 + i }))], { egirShip: bondOn(3, 10) })]
+    // ([CUSTOM] 2026-11-20) an empty second helper: a one-helper 联防 field is the left half only (Battle.js, the game's
+    // hidden rightNormal area), and this lane runs on into col 11
+    ? [player('p1', 0, 0, [...p1Units(), ...lane.map((u, i) => ({ ...u, col: 10 + i }))], { egirShip: bondOn(3, 10) }), player('p2', 1, 8, [], {})]
     : [player('p1', 0, 0, p1Units(), { egirShip: bondOn(3, 10) }),
       player('p2', 1, 8, [...lane.map((u, i) => ({ ...u, col: 2 + i })), ...p2Units], p2Bonds)];
   const h = makeBattle({ kind, players, autoFinish: false, timeLimit: 60, hooks: ['damaged', 'death', 'deploy', 'kill', 'layerGain'], captureNoisy: true });

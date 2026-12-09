@@ -237,27 +237,42 @@ test('the 普通 / 精锐 toggle: 精锐 is the shown variant, the tabs say so, 
   bn.props.onClick();
   assert.deepEqual(asked, ['elite', 'normal']);
   assert.ok(!be.props.disabled && !bn.props.disabled);
-  // the caption says what the numbers are: the chosen module's in 精锐; in 普通 that modules live in 精锐
-  const cap = (tree) => textOf([...walk(tree)].find((n) => hasClass(n, 'lo-stats__cap')));
-  assert.match(cap(elite), /^数值含所选模组；不含技能发动、装备、盟约等局内加成$/);
-  assert.match(cap(normal), /^普通干员没有模组，所选模组在「精锐」中生效；不含技能发动/);
+  // [CUSTOM 2026-11-23] (owner: "remove 'includes the chosen module' line") no caption under the numbers
+  assert.equal([...walk(elite)].filter((n) => hasClass(n, 'lo-stats__cap')).length, 0);
   // a chess without an elite record: only 普通 is selectable and shown
   const lone = LoadoutStats({ base: { ...slot(INSIDE).base, goldenId: null }, golden: null, entries: {}, level: 'elite', onLevel() {}, getChess: get });
   assert.equal(lone.props['data-variant'], 'normal');
   assert.equal(tabs(lone)[1].props.disabled, true);
-  assert.match(cap(lone), /^不含技能发动、装备、盟约等局内加成$/, 'nothing to point at without an elite');
+  // [CUSTOM 2026-11-23] the 干员调配 detail's one switch (`switcher`): a role=switch in place of the pair, disabled without an elite
+  const asked2 = [];
+  const sw = (tree) => [...walk(tree)].find((n) => n.type === 'button' && n.props.role === 'switch');
+  const s1 = LoadoutStats({ base: slot(INSIDE).base, golden: slot(INSIDE).golden, entries: {}, level: 'normal', onLevel: (l) => asked2.push(l), getChess: get, switcher: true });
+  assert.equal(tabs(s1).length, 0);
+  assert.equal(sw(s1).props['aria-checked'], 'false');
+  sw(s1).props.onClick();
+  assert.deepEqual(asked2, ['elite']);
+  assert.equal(sw(LoadoutStats({ base: { ...slot(INSIDE).base, goldenId: null }, golden: null, entries: {}, level: 'elite', onLevel() {}, getChess: get, switcher: true })).props.disabled, true);
 });
 
-test('place in the detail: after the skills, before the modules; the first .lo-seg stays the skill level toggle (e2e selector)', () => {
-  const src = read('public/js/screens/loadout.js');
+// [CUSTOM 2026-11-23] (owner: "most in match stats up top … have one normal/elite slider on top right of it … have left side of
+// the card be skill, right be module") 数值 first with the panel's switch, then the skills and the modules side by side
+// [CUSTOM 2026-11-23] (owner: "see if the 8 grid chart and attack range can be shortened and fit on the top banner right side")
+// the numbers (and the switch) in the head, 特性 / 天赋 at the top of the body
+test('place in the detail: the numbers and the switch in the head, then 特性 / 天赋, the skills and the modules; the picker keeps the skill toggle', () => {
+  // ([CUSTOM 2026-11-28] the detailed information menu's column — screens/loadoutDetail.js DetailInfo — holds what the list
+  // view's detail did: the numbers and the switch first, then 特性 / 天赋, the skills and the modules, one column)
+  const src = read('public/js/screens/loadoutDetail.js');
   const sections = read('public/js/screens/loadoutSections.js');
-  const detail = src.slice(src.indexOf('function Detail('), src.indexOf('// ---- filters'));
+  const detail = src.slice(src.indexOf('export function DetailInfo('), src.indexOf('export function OutfitDrawer('));
   const skills = detail.indexOf('<${SkillSection}');
-  const stats = detail.indexOf('<${LoadoutStats} base=${chess}');
+  const head = detail.indexOf("stats('numbers')");
+  const kit = detail.indexOf("stats('kit')");
   const mods = detail.indexOf('<${ModuleSection}');
-  assert.ok(skills > 0 && stats > skills && mods > stats, 'skills (and their level toggle) → 局内数值 → modules');
-  // the toggle and the cards render inside the 技能 section (its own module since the 自选编队 picker draws the same one);
-  // the toggle comes first there, so it is still the screen's first .lo-seg (the e2e clicks `.lo-seg button:nth-child(2)`)
+  assert.ok(head > 0 && kit > head && skills > kit && mods > skills, 'numbers → 特性 / 天赋 → skills → modules');
+  assert.ok(detail.indexOf('lo-od__stats') > 0 && detail.indexOf('lo-od__stats') < head);
+  assert.match(detail, /onPick=\$\{\(i\) => onChange\(\{ skill: i \}\)\} toggle=\$\{false\} locked=/);
+  assert.match(detail, /<div class="lo-dgrid is-single">/);
+  // the 技能 section still draws its own toggle where asked (the 自选编队 picker), before its cards
   const skillSection = sections.slice(sections.indexOf('export function SkillSection('), sections.indexOf('export function ModuleSection('));
   const toggle = skillSection.indexOf("aria-label=${t('技能等级')}");
   const cards = skillSection.indexOf("aria-label=${t('选择技能')}");
@@ -269,15 +284,15 @@ test('place in the detail: after the skills, before the modules; the first .lo-s
   assert.match(shared, /import \{ chessLoadout \} from '\.\/gameLogic\.js';/);
   const fn = shared.slice(shared.indexOf('export function statsPreview'), shared.indexOf('export function LoadoutStats'));
   assert.ok(!/composeStats|attr\b|maxHp|statsBase/.test(fn), 'no stat arithmetic in the screen');
-  // the screen's own state: 精锐 by default, independent of the skill toggle's 普通
-  assert.match(src, /const \[statLevel, setStatLevel\] = useState\('elite'\)/);
+  // one state for the panel: the screen's preview level (no separate 数值 level)
+  assert.ok(!/statLevel/.test(src));
 });
 
 test('css: the section reuses the card\'s .dstats / .drange / .rgrid, sized for the overlay with px floors (readable at 1 rem = 40 px), the range box may wrap under the numbers', () => {
   const css = unscaled(read('public/css/screens/loadout.css')).replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] }));
   const mine = rules.filter((r) => /\.lo-sec--stats|\.lo-stats__cap|\.lo-minfo--kit/.test(r.sel));
-  assert.ok(mine.length >= 8, 'the stats rules exist');
+  assert.ok(mine.length >= 7, 'the stats rules exist');
   for (const r of mine) for (const m of r.body.matchAll(/font-size:\s*([^;]+);/g)) {
     assert.match(m[1], /^max\([^)]*\d+px\)$/, `${r.sel}: font-size ${m[1]} keeps a px floor`);
   }

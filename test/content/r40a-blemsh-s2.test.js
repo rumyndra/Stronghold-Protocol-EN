@@ -101,7 +101,7 @@ test('瑕光 S2: a sleeping flyer on a side tile is not added to her attack rang
 });
 
 // skill_table skchr_blemsh_2 + character_table char_423_blemsh talents[1]; gamedata_const ba.sleep.
-// Exercise the production TAKE_DAMAGE cast, rather than pre-applying sleep with the harness as above.
+// Exercise the production cast (DEFAULT: [CUSTOM] the 重装 rule), rather than pre-applying sleep with the harness as above.
 for (const id of ['chess_char_3_12_a', 'chess_char_3_12_b']) for (const dir of DIRS) {
   test(`瑕光 S2 own sleep: ${id} ${dir}, own tile and actual blocks keep attacks and replay events`, () => {
     for (const [dr, dc] of [[0, 0], [0.65, 0], [-0.65, 0], [0, -0.65], [0, 0.65]]) {
@@ -124,10 +124,10 @@ for (const id of ['chess_char_3_12_a', 'chess_char_3_12_b']) for (const dir of D
       const u = h.unit(id), e = h.enemy('enemy_sleeper'), guard = h.unit('test_guard_a');
       assert.equal(e.blockedBy, u, 'real enemy contact establishes the block before S2');
       assert.equal(u.profile.hitSleep, true);
-      assert.equal(u.skill.rule, 'TAKE_DAMAGE');
+      // ([CUSTOM] the 重装 rule of 2026-10-24: every TAKE_DAMAGE skill of a Defender casts with an enemy in range)
+      assert.equal(u.skill.rule, 'DEFAULT');
       u.skill.gainSp(u.skill.spCost, 'test');
-      h.b.dealDamage(e, u, { amount: 1, type: 'true' });
-      assert.equal(u.skill.active, true, 'the damage triggers S2');
+      assert.ok(h.runUntil(() => u.skill.active, 2), 'the enemy in range triggers S2');
       const sleep = h.hooksOf('statusApplied').find((c) => c.target === e && c.status === 'sleep');
       assert.equal(sleep?.source, u, 'S2 itself put the enemy to sleep');
       assert.equal(sleep.duration, u.skill.duration);

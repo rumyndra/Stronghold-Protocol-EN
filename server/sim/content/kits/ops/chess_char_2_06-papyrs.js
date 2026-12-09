@@ -46,7 +46,10 @@ export default {
               const L = unit.mem.papyrsLock;
               if (L && up(L) && bodyInRange(L, unit.rangeKeySet)) ctx.targets = [L];
             }, { owner: unit, priority: 10 });
-            battle.fx('buff', { x: lock.x, y: lock.y, id: lock.id, kind: 'lock' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own mark on the locked ally, not the generic buff
+            // sparkle: papyrs_s_2[switch_mode] gives it (CreateBuffUseAbilitySelector) the buff papyrs_s_2[target] with
+            // overrideEffectKey papyrs_skill2_mark_01 (bindings skills.skchr_papyrs_2.others) while the skill runs
+            battle.fx('ofx', { x: lock.x, y: lock.y, id: unit.id, on: lock.id, name: 'papyrs_skill2_mark_01', dur: skill.duration, key: `papyrs:lock:${unit.id}` });
           },
           onTick({ unit, skill }) {
             if (unit.mem.papyrsAbort) {
@@ -59,7 +62,10 @@ export default {
             const L = unit.mem.papyrsLock;
             if (!L || !up(L)) skill.end('target');
           },
-          onEnd({ battle, unit }) { release(battle, unit); },
+          onEnd({ battle, unit }) {
+            release(battle, unit);
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `papyrs:lock:${unit.id}`, stop: true });
+          },
         },
       },
       talents: [{ install(battle, unit) {
@@ -77,7 +83,12 @@ export default {
         battle.on('heal', (ctx) => {
           if (ctx.source !== unit || ctx.target === unit && ctx.opts?.regen || !(ctx.amount > 0)) return;
           const bySkill = !!(unit.skill?.active && unit.skill.pending);
-          battle.addBuff(ctx.target, { key: 'papyrs:shield', shield: unit.s.atk * sc * (bySkill ? boost : 1), duration: sd, source: unit, visible: true, tags: ['talent'] });
+          // papyrs_t_1: a smaller new shield keeps the old one's remaining value (dynamic < dynamic_old ⇒ dynamic_old),
+          // the duration restarts either way (until r283: replaced, so a weak hit shrank a strong skill shield)
+          const val = unit.s.atk * sc * (bySkill ? boost : 1);
+          const old = ctx.target.findBuff('papyrs:shield');
+          const keep = old && old.source === unit && old.shield > val ? old.shield : val;
+          battle.addBuff(ctx.target, { key: 'papyrs:shield', shield: keep, duration: sd, source: unit, visible: true, tags: ['talent'] });
         }, { owner: unit, priority: -10 });
       } }],
     };

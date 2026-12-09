@@ -116,3 +116,13 @@ test('a scouted prep board (the server\'s m.field): the board operator draws its
   assert.equal(range(waiting), null, 'nor one in the 临时整备区 (area temp)');
   m.dispose();
 });
+
+test('(owner\'s request 2026-11-02) a board piece whose skill has its own range offers it (the underframe toggle)', () => {
+  const pieces = new Map([[5, { area: 'board', row: 9, col: 4, piece: { uid: 5, kind: 'chess', id: 'chess_char_1_08_a', dir: 'RIGHT' } }]]);
+  const r = inspectRange({ target: { kind: 'piece', uid: 5 }, detail: { type: 'chess', chess: chess.chess_char_1_08_a }, pieces, showPrep: true, getChess });
+  assert.ok(r && r.grid.length > 0);
+  assert.equal(r.skillGrid.length, chess.chess_char_1_08_a.skill.rangeGrid.length, '德克萨斯 S2 剑雨: its 13-tile range');
+  const same = { ...chess.chess_char_1_08_a, skill: { ...chess.chess_char_1_08_a.skill, rangeGrid: r.grid } };
+  const r2 = inspectRange({ target: { kind: 'piece', uid: 5 }, detail: { type: 'chess', chess: same }, pieces, showPrep: true, getChess: () => same });
+  assert.equal(r2.skillGrid, undefined, 'no toggle when the skill keeps the attack range');
+});

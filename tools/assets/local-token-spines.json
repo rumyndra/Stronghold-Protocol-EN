@@ -427,6 +427,56 @@
         "height": 229.504
       }
     },
+    "token_10017_skadi2_dedant": {
+      "skel": "token_10017_skadi2_dedant.skel",
+      "atlas": "token_10017_skadi2_dedant.atlas",
+      "textures": [
+        "token_10017_skadi2_dedant.png"
+      ],
+      "pma": false,
+      "anims": {
+        "idle": "Idle",
+        "deploy": "Start",
+        "attack": {
+          "begin": null,
+          "loop": "Idle",
+          "end": null,
+          "via": "idle"
+        },
+        "attackDown": null,
+        "skill": {
+          "begin": null,
+          "loop": "Skill",
+          "end": null,
+          "index": 0,
+          "idle": null
+        },
+        "die": null,
+        "move": null,
+        "stun": null
+      },
+      "animations": {
+        "Default": 0,
+        "Idle": 1.333,
+        "Skill": 1.067,
+        "Start": 1
+      },
+      "events": [
+        "OnAttack",
+        "OnStart"
+      ],
+      "hits": {
+        "Skill": [
+          0.333
+        ]
+      },
+      "bounds": {
+        "x": -192.939,
+        "y": -8.842,
+        "width": 351.999,
+        "height": 319.995
+      }
+    },
     "token_10020_ling_soul1": {
       "skel": "token_10020_ling_soul1.skel",
       "atlas": "token_10020_ling_soul1.atlas",

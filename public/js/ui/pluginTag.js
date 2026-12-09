@@ -88,12 +88,16 @@ export const pluginTagText = (room) => {
 /** A label for a catalogue entry's micro line in 设置 (ui/settings.js). @param {any} p */
 export const pluginMicro = (p) => [p?.id, p?.version ? `v${p.version}` : null, Number.isFinite(p?.artBytes) ? sizeText(p.artBytes) : null].filter(Boolean).join(' · ');
 
-/** The tag at the top of the room: 「原版」 or 「插件 ×N」; a tap loads the panel and opens it. */
-export function PluginTag({ room, myId }) {
+/**
+ * The tag at the top of the room: 「原版」 or 「插件 ×N」; a tap loads the panel and opens it. `hideOriginal` [CUSTOM
+ * 2026-11-22] (owner: "remove original"): nothing in a room without plugins or rules.
+ */
+export function PluginTag({ room, myId, hideOriginal = false }) {
   // the panel's component once loaded (a function in state: set through an updater)
   const [Panel, setPanel] = useState(null);
   const f = roomPluginFacts(room, myId);
   const rulesText = ruleLine(f.rules);
+  if (hideOriginal && !f.count && !f.modded && !rulesText && !Panel) return null;
   const open = () => {
     import('./pluginPanel.js').then((m) => setPanel(() => m.PluginPanel), (err) => console.warn('[plugins] the panel did not load', err));
   };
@@ -106,11 +110,12 @@ export function PluginTag({ room, myId }) {
 
 /**
  * The official version's tag (see the header): its name, nothing for 第二期下半 or an unknown id.
- * @param {{ version?: string|null, room?: any, compact?: boolean, class?: string }} props `room` reads room.state.version
+ * @param {{ version?: string|null, room?: any, compact?: boolean, class?: string, always?: boolean }} props `room` reads room.state.version
  */
-export function VersionTag({ version = null, room = null, compact = false, class: cls = '' }) {
-  const id = version ?? room?.version ?? null;
-  const v = typeof id === 'string' && id !== DEFAULT_VERSION ? versionById(id) : null;
+export function VersionTag({ version = null, room = null, compact = false, class: cls = '', always = false }) {
+  // ([CUSTOM 2026-11-26] `always`: the default version named too — the match's top bar, beside the difficulty)
+  const id = version ?? room?.version ?? (always ? DEFAULT_VERSION : null);
+  const v = typeof id === 'string' && (always || id !== DEFAULT_VERSION) ? versionById(id) : null;
   if (!v) return null;
   const name = t(v.label);
   return html`<span class=${cx('vertag', compact && 'vertag--compact', cls)} data-testid="version-tag" data-version=${v.id}

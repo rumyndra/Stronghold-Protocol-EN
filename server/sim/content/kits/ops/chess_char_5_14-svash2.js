@@ -13,6 +13,8 @@ import {
 const isKjerag = (u) => inFaction(u, 'kjeragShip', ['kjerag']);
 /** The enemy profile the skill's range selection uses: his own, lifted to air (PRTS 备注 可对空) — canHitFly false is a melee PIONEER's. */
 const AIR = Object.freeze({ canHitFly: true });
+/** [CUSTOM] His S2 clip, Skill_2 (data/assets.json char_1045_svash2): its length and its OnAttack event (the slash), s. */
+export const SKILL2_CLIP = Object.freeze({ clip: 1.4, at: 0.4 });
 
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -53,15 +55,37 @@ export default {
       a.mem.svashCostBase ??= a.base.cost;
       a.base.cost = Math.max(0, a.base.cost - v);
     };
-    const slash = (battle, caster, atk) => {
+    // [CUSTOM] (user report 2026-10-31: her S2 made no sound) the official sounds of the S2 ability skchr_svash2_2 — its
+    // cast (ON_ABILITY_START p_skill_snwlprdg_h), the slash going off (ON_ABILITY_ON p_atk_snwlprdg_h) and, when it hits,
+    // its impact (ON_ABILITY_HIT p_imp_snwlprdg_h) — named on the slash's fx (audio.js plays a named bank of `sfx`)
+    const S2_SFX = ['battle.ON_ABILITY_START.skchr_svash2_2', 'battle.ON_ABILITY_ON.skchr_svash2_2'];
+    const S2_HIT = 'battle.ON_ABILITY_HIT.skchr_svash2_2';
+    const BUILD_SFX = 'battle.ON_CUSTOM_TRIGGER.svash2_s_2[range]', BUILD_HIT = 'battle.ON_BUFF_START.svash2_s_2[hit]';
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `owner`: 银灰 himself, whose effect document holds the slash's
+    // official effects — his own is the skill's ability (bindings skills.skchr_svash2_2: cast svash2_skill_02_start_01 /
+    // _range_01, played by his skill; its hit svash2_skill_02_hit_01 by the client's damage path); a waiting operator's
+    // slash on its deployment is the game's svash2_s_2[build] with svash2_s_2[build][effect] (CreateEffect
+    // svash2_skill_02_range_01 on that operator), placed here
+    const slash = (battle, caster, atk, sound = false, owner = caster) => {
       // PRTS 备注: the slash ignores 隐匿 and hits flying enemies (and its reveal makes them targetable afterwards)
+      let hit = 0;
+      if (owner !== caster) battle.fx('ofx', { x: caster.x, y: caster.y, id: owner.id, on: caster.id, name: 'svash2_skill_02_range_01' });
       for (const e of enemiesInGrid(battle, caster, grid, n, { ignoreStealth: true })) {
         battle.dealDamage(caster, e, { amount: atk * num(bb.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill', 'svash2'] });
+        hit++;
         if (!e.alive) continue;
         battle.applyStatus(e, 'cold', { duration: num(bb.cold), source: caster });
         battle.applyStatus(e, 'reveal', { duration: num(bb.cold), source: caster });
       }
-      battle.fx('aoe', { x: caster.x + caster.fwd[1] * 1.5, y: caster.y + caster.fwd[0] * 1.5, id: caster.id, r: 2, skill: 'svash2' });
+      // ([CUSTOM] `nofx`: the official effects above stand for its drawing; it stays for its sounds)
+      const fx = { x: caster.x + caster.fwd[1] * 1.5, y: caster.y + caster.fwd[0] * 1.5, id: caster.id, r: 2, skill: 'svash2', nofx: true };
+      if (sound) fx.sfx = hit ? [...S2_SFX, S2_HIT] : S2_SFX;
+      // [CUSTOM 2026-11-24] (owner: "check if when the deploy happens does the skill play the sound, if not add it") a
+      // waiting operator's slash on its deployment rings the game's own banks of that cast — svash2_s_2[build]'s
+      // ON_CUSTOM_TRIGGER svash2_s_2[range] (p_atk_snwsrd_h, its 0.3 s delay in the bank) and, on what it hits, the
+      // ON_BUFF_START svash2_s_2[hit] (p_imp_snwlprdg_h) — instead of none
+      else if (owner !== caster) fx.sfx = hit ? [BUILD_SFX, BUILD_HIT] : [BUILD_SFX];
+      battle.fx('aoe', fx);
     };
     return {
       skills: lazySkills({
@@ -74,7 +98,9 @@ export default {
             const { pick } = waitingArea(battle, unit);
             cutCost(pick, num(bb['svash2_s_1[deck].cost']));
             if (pick) pick.mem.svashShield = unit.s.maxHp * num(bb['svash2_s_1[deck].shield']);
-            battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1, skill: 'svash2Plan' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's cast common_charge_cost_start_01
+            // (bindings skills.skchr_svash2_1) stands for it
+            battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1, skill: 'svash2Plan', nofx: true });
           },
         }),
         skchr_svash2_3: () => ({
@@ -121,7 +147,15 @@ export default {
       skill: {
         kind: 'charges', // DEFAULT (data): cast right before an attack on an enemy in his initial (melee) range
         onStart({ battle, unit }) {
-          slash(battle, unit, unit.s.atk);
+          // [CUSTOM] (owner's report 2026-11-06: the damage landed as the charge began, before the slash flew) his Skill_2
+          // clip (data/assets.json char_1045_svash2: 1.4 s, OnAttack at 0.4 s) — the charge, then the slash
+          // (svash2_skill_02_range_01, cast at the event) and its damage together: no attack meanwhile, the slash at the
+          // event, not if he left or fell before it. [ASSUMED] the targets are the ones in range at the event.
+          const seq = unit.deploySeq;
+          battle.addBuff(unit, { key: 'svash2:cast', duration: SKILL2_CLIP.clip, flags: { disarm: true } });
+          battle.after(SKILL2_CLIP.at, () => {
+            if (unit.alive && unit.deployed && unit.deploySeq === seq) slash(battle, unit, unit.s.atk, true);
+          }, { owner: unit });
           // cost cut: nearest to the eye, right side guard/caster/sniper preferred
           const { left, pick } = waitingArea(battle, unit);
           cutCost(pick, num(bb.cost));
@@ -197,7 +231,7 @@ export default {
           const casts = num(a.mem.svashCasts);
           if (casts > 0 && !c.initial) {
             a.mem.svashCasts = 0;
-            for (let i = 0; i < casts; i++) slash(battle, a, a.s.atk);
+            for (let i = 0; i < casts; i++) slash(battle, a, a.s.atk, false, unit);
           }
         }, { owner: unit });
       },

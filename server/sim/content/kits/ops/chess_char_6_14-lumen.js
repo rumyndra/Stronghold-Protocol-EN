@@ -26,12 +26,18 @@ function lumen(bb, chess, def) {
         if (!target) return;
         const sc = bv(bb, 'heal_scale'), life = bv(bb, 'projectile_life_time', 4), iv = Math.max(0.2, bv(bb, 'interval', 1));
         if (!(sc > 0) || !(life > 0)) return;
-        battle.fx('healField', { x: target.x, y: target.y, id: unit.id });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the rain: her S1 aura ability's official projectile
+        // projectile_chr_lumen_s1 (attached, main lumen_skill_01_range) on the spot for its life, not the generic field
+        battle.fx('ofx', { x: target.x, y: target.y, id: unit.id, name: 'lumen_skill_01_range', at: 'spot', dur: life });
         for (const a of battle.alliesInRadius(target.x, target.y, 1.5, target.ownerId)) {
           if (a.kind === 'device' || a.s.flags.noHeal || a.profile?.noHeal) continue; // a heal: never on 禁疗 / 孤立
           battle.addBuff(a, {
             key: `lumen:rain:${unit.id}`, duration: life, interval: iv, refresh: 'replace', visible: true, source: unit,
-            onTick: ({ unit: x }) => { if (x.hp < x.s.maxHp) battle.heal(unit, x, unit.s.atk * sc, { hot: true }); },
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) each rain heal: its game effect (buff_template_holder
+            // lumen_s_1[heal]: CreateEffect lumen_skill_01_hit on the healed unit)
+            onTick: ({ unit: x }) => {
+              if (x.hp < x.s.maxHp) { battle.heal(unit, x, unit.s.atk * sc, { hot: true }); battle.fx('ofx', { x: x.x, y: x.y, id: unit.id, on: x.id, name: 'lumen_skill_01_hit', mount: 'hit' }); }
+            },
           });
         }
       },
@@ -43,6 +49,12 @@ function lumen(bb, chess, def) {
       heal: true,
       onStart({ battle, unit, skill }) {
         const full = skill.maxCharges > 1 && skill.charges >= skill.maxCharges - 1; // (this cast already spent one)
+        // [CUSTOM 2026-11-27] (owner: "charged is its own definition") 蓄力 (ba.charged "任何时候开启均消耗全部技力"): every cast
+        // empties the SP — a charged one kept its spare charge (a second heal at once), a plain one the SP towards the next.
+        // Verified in the EN client (owner: "…verify whether they are exceptions…"): skchr_lumen_2's during-skill buff
+        // lumen_s_2_enhance_judge runs IfElse(CompareCharSkillAvailableCnt GE 2 → lumen_s_2[enhance]), then ClearCharacterSp
+        skill.charges = 0;
+        skill.sp = 0;
         const inj = battle.injuredAlliesInKeys(unit.rangeKeys, unit);
         const abn = full ? abnormalAllies(battle, unit).filter((a) => !inj.includes(a)) : [];
         const tgts = inj.concat(abn).slice(0, Math.max(1, Math.floor(num(bb.max_target, 2))));
@@ -50,7 +62,9 @@ function lumen(bb, chess, def) {
           battle.heal(unit, t, unit.s.atk * num(bb.heal_scale, 1), { skillHeal: true });
           if (full) cleanse(battle, t);
         }
-        battle.fx('heal', { x: unit.x, y: unit.y, id: unit.id, n: tgts.length, charged: full });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) kept for its `charged` (the client's stock state), drawn by
+        // nothing generic (`nofx`): her S2 cast lumen_skill_02_start / _02 and its stock effects play on her
+        battle.fx('heal', { x: unit.x, y: unit.y, id: unit.id, n: tgts.length, charged: full, nofx: true });
       },
     },
   };
@@ -62,7 +76,12 @@ function lumen(bb, chess, def) {
       ammo: Math.max(1, Math.floor(num(bb['attack@trigger_time'], 4))),
       mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) },
       attack: { healScale: 1 },
-      onHit({ battle, unit, target }) { if (unit.mem.lumenAbn && target) cleanse(battle, target); },
+      // ([CUSTOM] 2026-11-03: the heal lands with its projectile, after the attack — the shot's own mark: the ally it was
+      // fired at for its 异常状态, cleansed as it lands)
+      onHit({ battle, unit, target }) {
+        const marks = unit.mem.lumenCleanse;
+        if (target && marks?.has(target.id)) { marks.delete(target.id); cleanse(battle, target); }
+      },
       onAttack(ctx) { // only heals on abnormal targets consume a bullet (engine: ctx.noAmmo — no bullet, no ammoUsed)
         if (!ctx.unit.mem.lumenAbn) ctx.noAmmo = true;
         ctx.unit.mem.lumenAbn = false;
@@ -75,7 +94,7 @@ function lumen(bb, chess, def) {
           if (ctx.attacker !== unit || !unit.skill?.active) return;
           const abn = abnormalAllies(battle, unit);
           unit.mem.lumenAbn = abn.length > 0;
-          if (abn.length) ctx.targets = [abn[0]];
+          if (abn.length) { ctx.targets = [abn[0]]; (unit.mem.lumenCleanse ||= new Set()).add(abn[0].id); }
           if (ctx.profile && ctx.profile !== unit.profile) ctx.profile.healScale = abn.length ? hs : 1;
         }, { owner: unit });
         battle.on('tick', () => { // abnormal allies at full HP are healed too
@@ -107,7 +126,9 @@ function lumen(bb, chess, def) {
           if (!unit.rangeKeySet?.has(t.tileR * COLS + t.tileC)) return;
           ready = battle.time + cd;
           battle.heal(unit, t, unit.s.atk * sc);
-          battle.fx('emergency', { x: t.x, y: t.y, id: t.id, src: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own effect of this heal (buff_template_holder
+          // lumen_t_2[listener]: CreateEffect lumen_buff_01_hit on the healed unit), not the generic mark
+          battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, name: 'lumen_buff_01_hit', mount: 'hit' });
         }, { owner: unit });
       } },
       { install(battle, unit) { // elite module: taunt −1 and 抵抗

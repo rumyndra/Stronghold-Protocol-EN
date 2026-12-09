@@ -12,13 +12,13 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
-import { BoardScene, sceneGroupVisible, LIGHTING } from '../../public/js/render/board3d/scene.js';
+import { BoardScene, sceneGroupVisible, LIGHTING, dynamicTileHidden, promoteGeometry, PROMOTE_QUADS } from '../../public/js/render/board3d/scene.js';
 import { parseObj } from '../../public/js/render/board3d/obj.js';
 import { TILE_H } from '../../public/js/render/style.js';
 import { AREAS } from '../../public/js/render/board3d/layout.js';
 import { resolveUvTable } from '../../public/js/render/board3d/atlas.js';
 import { presetCamera } from '../../public/js/render/projection.js';
-import { sceneMaterial, sceneWaterMaterial, sceneBlend, sceneEnvTexture, focusUniforms, SCENE_LIGHT, waterMaterial, applyWaterMaterial, WATER_DEFAULTS, SCENE_WATER_DEFAULTS, WATER_TUNING, boardMaterial, glassMaterial, trapMaterial } from '../../public/js/render/board3d/materials.js';
+import { sceneMaterial, sceneWaterMaterial, sceneBlend, sceneEnvTexture, focusUniforms, SCENE_LIGHT, waterMaterial, applyWaterMaterial, WATER_DEFAULTS, SCENE_WATER_DEFAULTS, WATER_TUNING, boardMaterial, glassMaterial, trapMaterial, stylizedWaterMaterial, promoteMaterial, PROMOTE } from '../../public/js/render/board3d/materials.js';
 import {
   parseSceneChunks, sceneGroupRects, loadScenePack, sceneListed, resetBoardPack, sceneGroup, sceneMaterialKey, mergeSceneChunks,
   SCENE_TEX_GROUP, SCENE_VERSION, SCENE_VERTEX_BYTES, isSceneWater, sceneWaterInfo,
@@ -114,7 +114,7 @@ describe('scenes.py (no UnityPy needed)', { skip: !PY && 'no python3' }, () => {
     const { scenes } = JSON.parse(r.stdout);
     assert.equal(scenes.sub, 'scene');
     assert.equal(scenes.tex, SCENE_TEX_GROUP);
-    assert.equal(scenes.version, 4, 'manifest scene-record version; scene.json stays SCENE_VERSION');
+    assert.equal(scenes.version, 5, 'manifest scene-record version; scene.json stays SCENE_VERSION');
     const ids = scenes.stages.map((x) => x.id);
     const battlefields = Object.keys(stages).filter((id) => /^act\dautochess_m\d+$/.test(id)).sort();
     assert.deepEqual([...ids].sort(), battlefields, 'every battlefield has a scene');
@@ -226,7 +226,7 @@ print(json.dumps({
   'lossless': lossless.get('webp'), 'lossy': lossy.get('webp'), 'match': match,
 }))`);
     assert.equal(out.mesh, SCENE_VERSION);
-    assert.equal(out.ver, 4);
+    assert.equal(out.ver, 5);
     assert.deepEqual(out.metro, ['map', 'normalMap', 'glossMap', 'emissionMap']);
     assert.deepEqual(out.floor, ['map', 'normalMap', 'glossMap']);
     assert.deepEqual(out.cut, ['map', 'normalMap', 'glossMap', 'emissionMap']);
@@ -394,6 +394,24 @@ describe('scene chunks (load.js)', () => {
 });
 
 describe('scene materials', () => {
+  test('[CUSTOM] sceneMaterial: the vertex-colour sand blend (_HG_VERTEX_COLOR_BLEND_ON, _BlendStrength > 0.01) as the client program', () => {
+    const focus = focusUniforms(THREE);
+    const sand = { keywords: ['_HG_VERTEX_COLOR_BLEND_ON', '_METALLICGLOSSMAP', '_NORMALMAP'],
+      colors: { _BlendColor: [0.5, 0.383621, 0.202206, 1], _BlendRangeCtrl: [0, 1, 0, 0], _Color: [1, 1, 1, 1] },
+      floats: { _BlendStrength: 1, _GlossMapScale: 1, _GlossMapScale2: 0 } };
+    const m = sceneMaterial(THREE, { map: new THREE.Texture(), info: sand }, focus);
+    assert.ok(m.defines.SCENE_VBLEND);
+    assert.deepEqual(m.uniforms.uBlendColor.value.toArray().map((v) => Math.round(v * 1e6) / 1e6), [0.5, 0.383621, 0.202206]);
+    assert.deepEqual(m.uniforms.uBlend.value.toArray(), [0, 1, 1, 0], 'range x / y, strength, _GlossMapScale2');
+    for (const term of ['vBlendR = aColor.r', 'mix(toDisplay(t.rgb), uBlendColor, vb)', 'vb * vb * (3.0 - 2.0 * vb) * uBlend.z']) {
+      assert.ok((m.vertexShader + m.fragmentShader).includes(term), term);
+    }
+    const off = sceneMaterial(THREE, { map: new THREE.Texture(), info: { ...sand, floats: { ...sand.floats, _BlendStrength: 0 } } }, focus);
+    assert.ok(!off.defines.SCENE_VBLEND, 'strength 0 (≤ 0.01): the program skips the blend');
+    const noKw = sceneMaterial(THREE, { map: new THREE.Texture(), info: { ...sand, keywords: ['_NORMALMAP'] } }, focus);
+    assert.ok(!noKw.defines.SCENE_VBLEND, 'no keyword: no blend');
+  });
+
   test('sceneBlend: alpha test / blend by the Unity keywords', () => {
     assert.equal(sceneBlend({ keywords: ['_NORMALMAP'] }), 'opaque');
     assert.equal(sceneBlend({ keywords: ['_ALPHATEST_ON'] }), 'cutout');
@@ -667,12 +685,12 @@ describe('shared board / scene water (#549, port of #555 onto #571)', () => {
     board.setScenePack(stage.id, pack);
     board.setStage(stage);
     const boardWater = board.mat.water;
-    assert.ok(board.meshes.water && board.official);
+    // [CUSTOM] the scene's own surface carries the pool: no flat board sheet over it (user report 2026-10-31)
+    assert.ok(board.official && !board.meshes.water);
     const surface = board.sceneWater[0];
-    assert.equal(surface.fragmentShader, boardWater.fragmentShader);
-    for (const name of Object.keys(surface.uniforms)) {
-      assert.deepEqual(boardWater.uniforms[name].value, surface.uniforms[name].value, name);
-    }
+    assert.ok(surface.userData.stylized, 'the surface runs the StylizedWater port');
+    assert.deepEqual(vec(surface, 'uDeep'), pack.doc.materials.W.colors._DeepWaterColor ?? SCENE_WATER_DEFAULTS.deep);
+    assert.equal(surface.uniforms.uEnv.value, env);
     assert.equal(boardWater.uniforms.uEnv.value, env);
     const other = fakeScenePack();
     other.key = 'another';
@@ -696,7 +714,7 @@ describe('shared board / scene water (#549, port of #555 onto #571)', () => {
     assert.equal(boardWater.uniforms.uEnv.value, null, 'no reference to the disposed cube');
     board.setScenePack(stage.id, null);
     assert.deepEqual(vec(boardWater, 'uDeep'), WATER_DEFAULTS.deep);
-    assert.ok(!board.official && board.meshes.water);
+    assert.ok(!board.official && board.meshes.water, 'the procedural board draws its own water again');
     board.setStage(otherStage);
     board.setStage(null);
     assert.equal(board.official, null);
@@ -715,7 +733,11 @@ describe('shared board / scene water (#549, port of #555 onto #571)', () => {
     board.setStage(stage);
     assert.equal(sceneWaterInfo(pack.doc), null);
     assert.deepEqual(vec(board.mat.water, 'uDeep'), WATER_DEFAULTS.deep);
-    assert.ok(!board.sceneWater[0].userData.water, 'decal keeps its previous approximation');
+    // the client's DynamicWaterTile without _EMISSION discards every pixel: nothing is drawn for it
+    assert.equal(board.sceneWater.length, 0, 'a DynamicWaterTile without _EMISSION draws nothing');
+    pack.doc.materials.W.keywords = ['_EMISSION'];
+    board.setScenePack(stage.id, { ...pack, key: 'emission' });
+    assert.ok(board.sceneWater[0] && !board.sceneWater[0].userData.water, 'with _EMISSION the decal keeps its approximation');
     const hidden = fakeScene([{ material: 'W', x0: 10, y0: 3, group: 'HIDDEN@3' }]);
     const chunks = parseSceneChunks(hidden.doc, hidden.bin);
     board.setScenePack(stage.id, { key: 'hidden', doc: hidden.doc, chunks, groups: sceneGroupRects(chunks), images: {} });
@@ -728,7 +750,7 @@ describe('shared board / scene water (#549, port of #555 onto #571)', () => {
 describe('BoardScene with an official scene (stub renderer)', () => {
   const stage = stages.act2autochess_m02;
 
-  test('the scene replaces the procedural tiles and background; devices, gates, edges and terrain stay', () => {
+  test('the scene replaces the procedural tiles and background; devices, gates and terrain stay; no edges, no dimming', () => {
     const board = new BoardScene(THREE, fakePack(), { renderer: stubRenderer() });
     board.setStage(stage);
     assert.ok(board.meshes.board && board.meshes.bg, 'procedural board first');
@@ -736,7 +758,10 @@ describe('BoardScene with an official scene (stub renderer)', () => {
     assert.equal(board.setScenePack(stage.id, fakeScenePack()), true);
     assert.ok(board.official, 'official scene on');
     assert.ok(!board.meshes.board && !board.meshes.glass && !board.meshes.decal && !board.meshes.pipe && !board.meshes.bg && !board.meshes.bgShadow);
-    assert.ok(board.meshes.crates && board.meshes.edges && board.meshes.mire, Object.keys(board.meshes).join());
+    assert.ok(board.meshes.crates && board.meshes.mire, Object.keys(board.meshes).join());
+    // [CUSTOM] the official scene has its own deploy-area markings and is not dimmed outside the lit field
+    assert.ok(!board.meshes.edges, 'no cyan dashed edges on an official scene');
+    assert.equal(board.focus.uFocusDim.value, 1);
     const meshes = sceneMeshes(board);
     assert.equal(meshes.length, 3, 'base + the left field: the two M quads share one mesh');
     assert.deepEqual(meshes.map((m) => m.geometry.getAttribute('position').count).sort((a, b) => a - b), [4, 4, 8]);
@@ -1021,7 +1046,7 @@ describe('extracted scenes (when scene bundles were extracted here)', { skip: !O
       board.setStage(stage);
       for (const [name, area] of views) {
         board.setArea(area);
-        const shown = chunks.filter((c) => !c.group || sceneGroupVisible(rects[c.group], area));
+        const shown = chunks.filter((c) => (!c.group || sceneGroupVisible(rects[c.group], area)) && !dynamicTileHidden(doc.materials[c.material]));
         const keys = new Set(shown.map((c) => sceneMaterialKey(c, doc.materials[c.material])));
         const meshes = sceneMeshes(board);
         assert.equal(meshes.length, keys.size, `${doc.stage} ${name}: ${shown.length} chunks → ${keys.size} meshes`);
@@ -1036,5 +1061,74 @@ describe('extracted scenes (when scene bundles were extracted here)', { skip: !O
       assert.ok(board.meshes.board && board.meshes.bg, `${doc.stage}: dropping the scene restores the metal board`);
       board.destroy();
     }
+  });
+});
+
+test('[CUSTOM] scenes.py unit_colors: a mesh colour channel handed over as raw bytes reads 0–1 (the sand maps\' blend)', () => {
+  const [bytes, unit, none] = py('print(json.dumps([s.unit_colors([(0, 0, 0, 255), (129, 0, 0, 255)]), s.unit_colors([(0.5, 0.0, 0.0, 1.0)]), s.unit_colors(None)]))');
+  assert.deepEqual(bytes.map((c) => c.map((v) => Math.round(v * 1000) / 1000)), [[0, 0, 0, 1], [0.506, 0, 0, 1]]);
+  assert.deepEqual(unit, [[0.5, 0, 0, 1]], 'already 0–1: unchanged');
+  assert.equal(none, null);
+});
+
+describe('[CUSTOM] 深水区 water and 活性源石 border (user report 2026-10-31)', () => {
+  const W2 = {
+    shader: 'Torappu/Scene/StylizedWater', keywords: ['_SUNMODE_CUSTOM'], kind: 'water',
+    textures: { _BumpMap: { texture: 'TX_SmoothWaves', scale: [0.6, 0.37], offset: [0, 0] } },
+    colors: { _DeepWaterColor: [0, 0.301471, 0.301471, 0.672], _ShallowWaterColor: [0.800564, 0.845588, 0.379271, 0.503], _CausticCtrl: [0.79, 0, 1.35, 1], _WaterSpeed: [0.73, 0.59, 0, 0] },
+    floats: { _FogMaxDistance: 1.65, _FogIntensityPow: 0.39, _FoamWidth: 2.77, _FoamLayer: 2.1, _WaterColorIntensity: 1.23 },
+  };
+
+  test('StylizedWater port: every parameter from the record, premultiplied over what lies under it', () => {
+    const m = stylizedWaterMaterial(THREE, {}, focusUniforms(THREE), W2, {});
+    const u = m.uniforms;
+    assert.deepEqual(u.uDeep.value.toArray(), W2.colors._DeepWaterColor);
+    assert.deepEqual(u.uShallow.value.toArray(), W2.colors._ShallowWaterColor);
+    assert.deepEqual(u.uBumpST.value.toArray(), [0.6, 0.37]);
+    assert.deepEqual(u.uWaterSpeed.value.toArray(), [0.73, 0.59]);
+    assert.equal(u.uFogMaxDistance.value, 1.65);
+    assert.equal(u.uFogIntensityPow.value, 0.39);
+    assert.equal(u.uWaterColorIntensity.value, 1.23);
+    assert.equal(u.uHasFloor.value, 0, 'no floor until the scene bakes one');
+    assert.equal(m.blending, THREE.CustomBlending);
+    assert.equal(m.blendSrc, THREE.OneFactor);
+    assert.equal(m.blendDst, THREE.OneMinusSrcAlphaFactor);
+    assert.ok(m.userData.water && m.userData.stylized && m.transparent && !m.depthWrite);
+    assert.ok(!m.defines.SW_ENV && !m.defines.SW_BUMP, 'no maps → no samplers');
+    assert.match(m.fragmentShader, /mix\(uShallow, uDeep, fog\)/);
+  });
+
+  test('DynamicWaterTile draws only with _EMISSION', () => {
+    assert.equal(dynamicTileHidden({ shader: 'Torappu/Scene/DynamicWaterTile', keywords: [] }), true);
+    assert.equal(dynamicTileHidden({ shader: 'Torappu/Scene/DynamicWaterTile', keywords: ['_EMISSION'] }), false);
+    assert.equal(dynamicTileHidden(W2), false);
+    assert.equal(dynamicTileHidden(null), false);
+  });
+
+  test('map_promote_01: four upright quads on the tile edges, from the prefab', () => {
+    const g = promoteGeometry([[10, 6]]);
+    assert.equal(g.position.length / 3, PROMOTE_QUADS.length * 4);
+    assert.equal(g.index.length, PROMOTE_QUADS.length * 6);
+    const quad = (i) => Array.from({ length: 4 }, (_, k) => Array.from(g.position.slice((i * 4 + k) * 3, (i * 4 + k) * 3 + 3)));
+    const close = (a, b) => Math.abs(a - b) < 1e-4;
+    // Quad: east edge x = 0.462, 1 high, from 0.13 under the floor to 0.87 above it
+    const q0 = quad(0);
+    assert.ok(q0.every(([x]) => close(x, 6.462)));
+    assert.ok(close(Math.min(...q0.map((p) => p[2])), 0.789 - 0.419 - 0.5) && close(Math.max(...q0.map((p) => p[2])), 0.789 - 0.419 + 0.5));
+    // Quad (2): the south edge (row − 0.5), 2.784 high
+    const q2 = quad(2);
+    assert.ok(q2.every(([, y]) => close(y, 9.5)));
+    assert.ok(close(Math.max(...q2.map((p) => p[2])) - Math.min(...q2.map((p) => p[2])), 2.784));
+    // uv u runs up the height: u 0 at the top (the mask is dark there), u 1 at the bottom
+    const top = q0.reduce((a, p, k) => (p[2] > q0[a][2] ? k : a), 0);
+    assert.equal(g.uv[top * 2], 0);
+  });
+
+  test('promoteMaterial: map_promote_04 values, alpha blended, both sides', () => {
+    const m = promoteMaterial(THREE, {}, focusUniforms(THREE));
+    assert.deepEqual(m.uniforms.uMainST.value.toArray(), PROMOTE.mainST);
+    assert.deepEqual(m.uniforms.uColor.value.toArray(), PROMOTE.color);
+    assert.equal(m.side, THREE.DoubleSide);
+    assert.ok(m.transparent && !m.depthWrite);
   });
 });

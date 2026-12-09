@@ -208,7 +208,11 @@ export default {
               const next = Math.min(hp * cap, have + hp * each);
               if (next > have + 1e-9) {
                 if (cur) { cur.shield = next; a.markDirty(); } else b.addBuff(a, { key, shield: next, visible: true, source: owner, tags: ['skill'] });
-                b.fx('shield', { x: a.x, y: a.y, id: a.id, from: dev.id });
+                // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the barrier is the game's
+                // nasti_nstchr_m2[shield_core] — its [shield_effect] buff's overrideEffectKey common_shield_01_follow_hit
+                // held while the barrier lasts (finished as it breaks) — shown for the status `nasti:shield:` (client
+                // KIT_STATUS_FX ['nasti:shield:', 'common_shield_01_follow_hit'])
+                b.fx('shield', { x: a.x, y: a.y, id: a.id, from: dev.id, nofx: true });
               }
             }
             if (loss > 0) b.loseHp(dev, loss, { source: dev, tags: ['device'] });
@@ -239,7 +243,10 @@ export default {
             const [r, c] = frontOf(dev.tileR, dev.tileC, dev.dir, 1);
             if (!battle.grid.inRect(r, c) || battle.isReservedTile(r, c) || !battle.grid.canStand(r, c, { ranged: false }) || !battle.grid.isLow(r, c)) return;
             const p = battle.spawnToken(owner, NSTBLD, r, c, { kit: platformKit(owner), dir: dev.dir, anySource: true });
-            if (p) battle.fx('summon', { x: p.x, y: p.y, id: p.id, src: dev.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the game shows no effect of its own for the 高台's
+            // arrival (nasti_nstbld[create_m3]: SpawnTokenByIdUseAbilitySelector, no CreateEffect; the token's bindings
+            // have no birth effect) — only its deploy clip; its level effects are the token's own (bindings modes M3–M6)
+            if (p) battle.fx('summon', { x: p.x, y: p.y, id: p.id, src: dev.id, nofx: true });
           }, { owner: dev });
           // every second: SP to the 高台 of its range below its top level; an activated, injured one healed (then −2 % own)
           battle.every(BLD_EVERY, () => {
@@ -274,7 +281,10 @@ export default {
             resFlat: num(tb[`attack@nasti_nstbld_${m}[attribute_up].magic_resistance`]) } });
           if (lvl === 3) battle.addBuff(p, { key: 'nasti:platform:top', flags: { noSp: true }, persist: true, allowDead: true });
         }
-        battle.fx('grow', { x: p.x, y: p.y, id: p.id, n: lvl });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the upgrade is the game's nasti_nstbld[m345_update], whose
+        // CreateEffect is nasti_nstbld_1_levelup_01 (buff templates; 娜斯提's document, a ground effect) on the 高台
+        battle.fx('grow', { x: p.x, y: p.y, id: p.id, n: lvl, nofx: true });
+        battle.fx('ofx', { x: p.x, y: p.y, id: owner.id, on: p.id, name: 'nasti_nstbld_1_levelup_01' });
       };
       return {
         skill: { kind: 'instant', trigger: 'SP_FULL', onStart({ battle, unit }) { levelUp(battle, unit); } },
@@ -323,8 +333,12 @@ export default {
               const have = cur ? cur.shield : 0;
               const next = Math.min(cap, have + unit.s.maxHp * s2Each);
               if (next > have + 1e-9) {
-                if (cur) { cur.shield = next; unit.markDirty(); } else battle.addBuff(unit, { key: SELF_SHIELD, shield: next, visible: true, tags: ['skill'] });
-                battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+                // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the barrier is the game's nasti_s2[shield_core]: its
+                // [shield_effect] buff's overrideEffectKey common_shield_01_follow_hit, held while it lasts (finished as it
+                // breaks) — shown for the status `nasti:s2shield` (`source` her: client KIT_STATUS_FX ['nasti:s2shield',
+                // 'common_shield_01_follow_hit']); the generic 'shield' is `nofx`
+                if (cur) { cur.shield = next; unit.markDirty(); } else battle.addBuff(unit, { key: SELF_SHIELD, shield: next, visible: true, source: unit, tags: ['skill'] });
+                battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
               }
             };
             m.nastiS2.shield = shield;

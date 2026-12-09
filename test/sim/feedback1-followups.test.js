@@ -102,3 +102,19 @@ test('奥术法阵 on the field: 炎佑\'s damage silences its target (PRTS 盟�
     checkInvariants(h.b);
   }
 });
+
+test('[CUSTOM 2026-11-25] 阿罗玛\'s talent runs on any damage she deals (aroma_t_1 ON_OUTPUT_DAMAGE), not only her attacks', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_dummy: dummy() } },
+    units: [{ uid: 'A', chessId: 'chess_char_4_10_a', row: 10, col: 1 }],
+    timeLimit: 60, hooks: ['statusApplied'], captureNoisy: true, autoFinish: false,
+  });
+  h.step();
+  const e = h.spawn('enemy_dummy', { pos: [2, 14] });
+  const A = h.b.allyUnits.find((u) => u.uid === 'A');
+  h.b.dealDamage(A, e, { amount: 10, type: 'arts', isSkill: true, tags: ['skill'] });
+  assert.ok(e.findBuff('aroma:bubbled'), 'marked by a skill hit');
+  assert.equal(h.hooksOf('statusApplied').filter((c) => c.target === e && c.status === 'levitate').length, 1, 'and lifted');
+  h.b.dealDamage(A, e, { amount: 10, type: 'arts', isSkill: true, tags: ['skill'] });
+  assert.equal(h.hooksOf('statusApplied').filter((c) => c.target === e && c.status === 'levitate').length, 1, 'once');
+});

@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/ver-mm.js — 梅 (char_133_mm), 第一期 (DESIGN §35.22.9).
 // 优先攻击空中单位 and the elite fly damage scale are the fastshot profile (professions.js). The kit does not set them again.
 
-import { batMod, num, statBuff, talentBb } from '../shared/tier1.js';
+import { num, statBuff, talentBb } from '../shared/tier1.js';
 import { descOf, kitSkills } from '../shared/version.js';
 
 const S1 = 'skchr_mm_1';
@@ -22,7 +22,8 @@ function mm(_bb, chess, def) {
     };
     if (id === S2) return {
       kind: 'duration', duration: rec?.duration,
-      mods: { atkPct: num(sbb.atk), batPct: batMod(sbb.base_attack_time, chess, descOf(rec)) },
+      // mm_s_2: BASE_ATTACK_TIME MULTIPLIER — interval ×(1 + base_attack_time) (until r280: batMod's reading)
+      mods: { atkPct: num(sbb.atk), batPct: Math.max(-0.9, num(sbb.base_attack_time)) },
       attack: {
         onHit({ battle, unit, target }) {
           if (!target?.alive) return;

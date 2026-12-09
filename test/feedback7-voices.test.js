@@ -100,12 +100,13 @@ test('settings 语音语言: 中文 by default, 日本語 / English / 한국어 
   assert.equal(sanitizeSettings({ voiceLang: 'en' }).voiceLang, 'en');
   assert.equal(sanitizeSettings({ voiceLang: 'kr' }).voiceLang, 'kr');
   assert.equal(sanitizeSettings({ voiceLang: 'native' }).voiceLang, 'cn', 'the own-language dub is a per-operator pick, not a global');
-  assert.equal(sanitizeSettings({ voiceNative: true }).voiceNative, true);
+  // [CUSTOM 2026-11-26] (owner: "remove native in voice language. unnecessary") the switch is gone: a saved true reads false
+  assert.equal(sanitizeSettings({ voiceNative: true }).voiceNative, false);
   assert.equal(sanitizeSettings({ voiceNative: 'yes' }).voiceNative, false);
   const ui = fs.readFileSync(path.join(ROOT, 'public/js/ui/settings.js'), 'utf8');
   assert.match(ui, /updateSettings\(\{ voiceLang: id \}\)/);
   assert.match(ui, /const VOICE_LANG_NAMES = \{ cn: '中文', jp: '日本語', en: 'English', kr: '한국어' \};/, 'each dub named in its own language');
-  assert.match(ui, /updateSettings\(\{ voiceNative: !s\.voiceNative \}\)/);
+  assert.ok(!/voice-native|updateSettings\(\{ voiceNative/.test(ui));
   assert.match(ui, /audio\.setVoiceLang\(s\.voiceLang, s\.voiceOverrides\)/);
   for (const code of ['en', 'ja', 'ko', 'zh-TW']) {
     const pack = readJson(`public/i18n/${code}.json`);

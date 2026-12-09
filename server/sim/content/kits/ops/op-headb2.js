@@ -127,8 +127,11 @@ export default {
       const keys = [];
       for (const [dr, dc] of X5) if (battle.grid.inRect(r + dr, c + dc)) keys.push((r + dr) * COLS + c + dc);
       const foes = battle.enemiesOnTiles(keys, unit, GROUND);
-      battle.fx('aoe', { x: c, y: r, radius: 1, id: unit.id, skill: 'headb2:highland' });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the 高台 taking effect: her own headb2_highground (a
+      // ground effect) on that tile and headb2_highground_hit on each enemy struck, instead of the generic 'aoe'
+      battle.fx('ofx', { x: c, y: r, id: unit.id, at: 'spot', name: 'headb2_highground' });
       if (!foes.length) return;
+      for (const e of foes) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'headb2_highground_hit' });
       const amount = atk * num(t0['attack@splash_atk_scale']) * (s3 ? num(b3.splash_atk_scale_bonus, 1) : 1) * hamx(foes.length);
       for (const e of foes) {
         if (!e.alive) continue;
@@ -174,7 +177,8 @@ export default {
       }
       const around = battle.foesInRadius(cx, cy, HAMMER_SPLASH, true).filter((e) => e !== main && !e.isFlying);
       const atk = unit.s.atk, scale = num(b3.atk_scale, 1) * hamx((main ? 1 : 0) + around.length);
-      battle.fx('aoe', { x: cx, y: cy, radius: HAMMER_SPLASH, id: unit.id, skill: 'headb2:hammer' });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no 'aoe' for the blow: S3's cast effects
+      // (skchr_headb2_3 cast headb2_skill_03_blow_1 … blow_5_4, timed with each blow, ground effects ahead of her) are its look
       if (main && main.alive) battle.dealDamage(unit, main, { amount: atk * scale, type: 'phys', isSkill: true, tags: ['skill', HAMMER_TAG] });
       for (const e of around) {
         if (!e.alive) continue;

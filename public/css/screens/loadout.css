@@ -15,11 +15,7 @@
   color: var(--text-hi);
   animation: lo-in 200ms var(--ease-out) backwards;
   overscroll-behavior: contain;
-  /* The list/detail geometry of this screen, shared with the 自选编队 picker's own body (screens/diy.js draws the same
-     detail panel): the detail column and the panel's horizontal padding both change at 1100 px, and the two drifted
-     apart while those numbers were written in both places (the picker kept a `1.2fr / 1fr` split and .3rem padding, so
-     the same `.lo-dhead` — shared CSS, sized in rem against theme.css's fluid root — wrapped differently up there). */
-  --lo-detail-w: 7rem;
+  /* the bottom row's gaps and side padding (narrower at ≤1100 px) */
   --lo-gap-x: .22rem;
   --lo-pad-x: .3rem;
 }
@@ -44,7 +40,8 @@
    English), and only when nothing else is left does the tab strip scroll (.lo-tabs). */
 .lo-top {
   flex: none; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: .2rem;
-  height: max(1rem, 32px, calc(48px * var(--sp-ui, 1))); padding: 0 .36rem;
+  /* [CUSTOM 2026-11-23] (owner: "resize the top black bar to waste less space") without the caption over the tabs: 1rem → .7rem */
+  height: max(.7rem, 32px, calc(40px * var(--sp-ui, 1))); padding: 0 .36rem;
   background: linear-gradient(180deg, rgba(8, 10, 9, .95), rgba(10, 13, 12, .6));
   border-bottom: 1px solid var(--line);
 }
@@ -54,7 +51,18 @@
 }
 .lo-top__left { justify-self: start; display: flex; align-items: center; gap: .14rem; }
 .lo-top__center { display: flex; flex-direction: column; align-items: center; gap: .02rem; min-width: 0; }
-.lo-top__title { display: flex; align-items: center; gap: .12rem; margin: 0; font-size: max(.32rem, 16px); font-weight: 900; letter-spacing: .14em; line-height: 1.15; }
+/* [CUSTOM 2026-11-23] (owner: "make the three different menu options on top bar the screen center. make sure they don't move
+   position at all including when the custom squad number changes") the tabs at the bar's centre whatever its sides hold
+   (the counts keep their slot: .lo-tab__n) */
+.lo-top { position: relative; }
+.lo-top > .lo-top__left { grid-column: 1; }
+.lo-top > .lo-top__right { grid-column: 3; }
+.lo-top > .lo-top__center { position: absolute; left: 50%; top: 0; bottom: 0; justify-content: center; transform: translateX(-50%); max-width: 100%; }
+/* (its own content's width: out of the flow at left 50% its shrink-to-fit width was only the bar's right half, and on a
+   phone the three tabs were squeezed under it — the counts lay over the labels; owner: "Fix the tab header number
+   overflow") */
+.lo-top > .lo-top__center { width: max-content; max-width: calc(100% - 2 * var(--lo-side, 0px) - .24rem); }
+
 .lo-top__icon { width: max(.3rem, 16px); height: max(.3rem, 16px); object-fit: contain; color: var(--mint-500); }
 .lo-top__right { justify-self: end; display: flex; align-items: center; gap: .16rem; min-width: 0; }
 .lo-count { font-size: max(.16rem, 11px); color: var(--text-lo); white-space: nowrap; }
@@ -85,46 +93,25 @@
 .lo-missing .icon { width: max(.32rem, 22px); height: max(.32rem, 22px); }
 .lo-missing p { margin: 0; max-width: 9rem; color: var(--text-lo); font-size: max(.16rem, 11px); line-height: 1.6; text-wrap: balance; }
 
-/* ---- body layout -------------------------------------------------------------------------------------------------- */
-.lo-body {
-  flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, var(--lo-detail-w));
-  gap: var(--lo-gap-x); padding: .18rem var(--lo-pad-x) .22rem;
-}
-.lo-roster { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .12rem; }
-.lo-detail-wrap { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.lo-detail-back { display: none; }
-
 /* ---- filters ----------------------------------------------------------------------------------------------------------- */
-.lo-filters { flex: none; display: flex; flex-direction: column; gap: .08rem; }
-.lo-frow { display: flex; align-items: center; gap: .12rem; flex-wrap: wrap; min-width: 0; }
-.lo-chips { display: flex; align-items: center; gap: .05rem; flex-wrap: wrap; }
-.lo-chip {
-  display: inline-flex; align-items: center; justify-content: center; gap: .05rem;
-  min-width: max(.46rem, 26px); height: max(.4rem, 24px); padding: 0 .12rem;
-  font: inherit; font-size: max(.15rem, 11px); font-weight: 700; color: var(--text-lo);
-  background: rgba(255, 255, 255, .03); border: 1px solid var(--line); cursor: pointer;
-  clip-path: polygon(.07rem 0, 100% 0, calc(100% - .07rem) 100%, 0 100%);
-  transition: color var(--t-fast), background var(--t-fast), border-color var(--t-fast);
-  touch-action: manipulation;
-}
-.lo-chip:hover { color: var(--text-hi); border-color: var(--line-3); }
-.lo-chip.is-on { color: var(--text-on-mint); background: var(--mint-500); border-color: var(--mint-400); }
-.lo-chip--tier .num { font-family: var(--font-num); font-size: max(.17rem, 12px); letter-spacing: .04em; }
-.lo-chip--t1 { --tc: var(--tier-1); } .lo-chip--t2 { --tc: var(--tier-2); } .lo-chip--t3 { --tc: var(--tier-3); }
-.lo-chip--t4 { --tc: var(--tier-4); } .lo-chip--t5 { --tc: var(--tier-5); } .lo-chip--t6 { --tc: var(--tier-6); }
-.lo-chip--tier { color: var(--tc); box-shadow: inset 0 -2px 0 var(--tc); }
-.lo-chip--tier.is-on { color: #0b0d0c; background: var(--tc); border-color: var(--tc); }
-.lo-chip__icon { width: max(.22rem, 14px); height: max(.22rem, 14px); object-fit: contain; }
+/* [CUSTOM 2026-11-23] (owner: tier and class as drop lists like the alliances one, "all three filter dropdown boxes fit in
+   same row as the search bar"; then the whole row moved to the bottom row's left, .lo-foot) the three lists, the search */
+.lo-filters { flex: none; display: flex; align-items: center; gap: max(.08rem, calc(6px * var(--sp-ui, 1))); min-width: 0; }
+.lo-filters .lo-fsel { flex: none; }
+.lo-filters .lo-search { flex: 1 1 2rem; min-width: 2rem; max-width: none; margin-left: 0; }
+.lo-fsel { padding-left: 0; height: max(.46rem, 28px); }
+.lo-filters .lo-fsel select { min-width: 0; padding-left: max(.08rem, calc(6px * var(--sp-ui, 1))); }
+.lo-fsel.is-set { border-color: var(--mint-700); background: rgba(78, 216, 175, .08); }
+.lo-filters .lo-fsel.is-set select { color: var(--mint-400); }
+
 /* prof.large art is a black glyph on a white square: inverted + screen-blended it becomes a white glyph on any dark
    surface; on the mint "on" chip it is multiplied instead (dark glyph, the square takes the chip colour) */
 .lo-profglyph { filter: invert(1); mix-blend-mode: screen; opacity: .85; }
-.lo-chip:hover .lo-profglyph { opacity: 1; }
-.lo-chip.is-on .lo-profglyph { filter: none; mix-blend-mode: multiply; opacity: 1; }
-.lo-chip__lbl { font-size: max(.14rem, 10px); }
+
 .lo-search { flex: 1 1 2.6rem; min-width: 2rem; max-width: 4.2rem; margin-left: auto; }
 
 .lo-select { display: inline-flex; align-items: center; gap: .06rem; height: max(.4rem, 24px); padding-left: .1rem; border: 1px solid var(--line); background: rgba(0, 0, 0, .35); }
-.lo-select__k { font-size: max(.13rem, 10px); color: var(--text-dim); letter-spacing: .06em; }
+
 .lo-select select {
   height: 100%; min-width: 1.6rem; padding: 0 .26rem 0 .06rem; border: 0; outline: none; cursor: pointer;
   font: inherit; font-size: max(.15rem, 11px); color: var(--text-hi);
@@ -145,66 +132,75 @@
 .lo-toggle.is-on .lo-toggle__box { background: var(--mint-500); border-color: var(--mint-400); }
 .lo-toggle.is-on .lo-toggle__box .icon { opacity: 1; }
 
-/* ---- roster: one list, one row per operator (0.2.2) ------------------------------------------------------------------------ */
-/* The quick choices of PR #301 (by @farridge) as ONE list instead of three columns of cards (the owner's decision of
-   2026-10-08: 「三个竖排有点乱影响观感」): every row has the same four columns — the operator (portrait, name, bonds), the
-   skills, the elite's modules, 潜能 / 练度 — aligned under a sticky head row, so the eye runs down a column. Sizes: --q a
-   quick button (a skill / module), --art the portrait; a coarse pointer gets 40 px targets. */
-.lo-list {
-  --q: max(.4rem, 32px); --qg: max(.05rem, 4px); --art: max(.52rem, 32px, calc(40px * var(--sp-ui, 1)));
-  --cols: minmax(max(2.2rem, 32px, calc(110px * var(--sp-ui, 1))), max(3.2rem, 32px, calc(260px * var(--sp-ui, 1)))) calc(3 * var(--q) + 2 * var(--qg)) calc(4 * var(--q) + 3 * var(--qg)) max(2.2rem, 32px, calc(160px * var(--sp-ui, 1)));
-  flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
-  padding: 0 .06rem .2rem 0; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent;
+/* [CUSTOM 2026-11-23] the overlay's bottom row (js LoadoutFoot), one element on every page (owner: "make the filters static
+   on the bottom row. on the left side. with customized only checkbox …"): the filters at the left; at the right a 自选
+   picker's 清空 / 确认, the save state, the count and 仅看已调整 ([CUSTOM 2026-11-28] no list / card switch any more). */
+.lo-foot {
+  flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: max(.04rem, calc(4px * var(--sp-ui, 1))) var(--lo-gap-x);
+  min-height: max(.6rem, 32px); padding: 0 var(--lo-pad-x) max(.1rem, calc(6px * var(--sp-ui, 1)));
 }
-.sp-coarse .lo-list { --q: max(.44rem, 32px, calc(40px * var(--sp-ui, 1))); }
-.lo-list__head, .lo .lo-card { display: grid; grid-template-columns: var(--cols); justify-content: start; align-items: center; column-gap: max(.12rem, calc(8px * var(--sp-ui, 1))); }
-/* (the head has the rows' box — the same borders, transparent, and padding — so its columns are the rows' to the pixel) */
-.lo-list__head {
-  position: sticky; top: 0; z-index: 2; padding: .05rem .1rem .05rem .07rem; border: 1px solid transparent; border-left-width: 3px;
-  font-size: max(.12rem, 9px); font-weight: 700; letter-spacing: .12em; color: var(--text-dim);
-  background: linear-gradient(180deg, #0d1110 70%, rgba(13, 17, 16, .85)); box-shadow: inset 0 -1px 0 var(--line);
+.lo-foot > .lo-filters { flex: 1 1 auto; }
+/* [CUSTOM 2026-11-23] (owner: "theres space, on pc at least, so make the search operators bar longer") the search takes the
+   row's spare width up to 5.6rem, its full placeholder back */
+.lo-foot .lo-search { flex: 0 1 5.6rem; min-width: 2rem; }
+/* a narrow screen: one row still — the search gives way first */
+@media (max-width: 1000px) {
+  .lo-foot { flex-wrap: nowrap; }
+  .lo-foot .lo-search { flex: 1 1 2.4rem; min-width: 0; }
+  .lo-foot > .lo-filters { min-width: 0; }
 }
-.lo-list__h small { margin-left: .05rem; font-weight: 400; letter-spacing: .04em; color: var(--gold-2); opacity: .8; }
-.lo-list__rows { display: flex; flex-direction: column; gap: max(.04rem, calc(3px * var(--sp-ui, 1))); padding-top: max(.05rem, calc(4px * var(--sp-ui, 1))); }
-.lo-empty { padding: .4rem; text-align: center; font-size: max(.16rem, 11px); }
-
-.lo .lo-card {
-  --tc: var(--tier-1);
-  position: relative; min-width: 0; padding: max(.05rem, calc(4px * var(--sp-ui, 1))) .1rem max(.05rem, calc(4px * var(--sp-ui, 1))) .07rem;
-  background: rgba(255, 255, 255, .025); border: 1px solid var(--line); border-left: 3px solid var(--tc);
-  /* the whole row picks its operator (RosterRow onRowClick) — the pointer says so, and `touch-action` keeps a tap from
-     waiting on the double-tap delay; the row's own controls keep their cursor (`.lo-select select`, `.lo-q`) */
-  cursor: pointer; touch-action: manipulation;
+.lo-foot__side { flex: 0 0 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: .14rem; }
+/* the save state and the tab's count: slots of their own width, so nothing beside them moves when their text does */
+.lo-foot__status { flex: none; box-sizing: border-box; width: 8em; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.lo-foot__status:empty { visibility: hidden; }
+.lo-foot__count { flex: none; width: 10.5em; text-align: right; }
+.lo-filters.is-off { opacity: .4; }
+.lo-toggle:disabled { opacity: .4; cursor: default; }
+.lo-foot__side .lo-toggle { flex: none; padding-right: 0; }
+/* the 普通 / 精锐 switch of the detailed information menu (ui/loadoutStats.js) */
+.lo-vswitch {
+  display: flex; align-items: center; gap: max(.06rem, calc(5px * var(--sp-ui, 1)));
+  font-size: max(.15rem, 11px); font-weight: 700; color: var(--text-dim);
+}
+.lo-vswitch__l.is-on { color: var(--mint-400); }
+.lo-vswitch__track {
+  --vh: max(.24rem, 16px);
+  position: relative; flex: none; width: calc(var(--vh) * 1.9); height: var(--vh); padding: 0; cursor: pointer; touch-action: manipulation;
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--line-3); border-radius: var(--vh);
   transition: background var(--t-fast), border-color var(--t-fast);
 }
-.lo-card--t1 { --tc: var(--tier-1); } .lo-card--t2 { --tc: var(--tier-2); } .lo-card--t3 { --tc: var(--tier-3); }
-.lo-card--t4 { --tc: var(--tier-4); } .lo-card--t5 { --tc: var(--tier-5); } .lo-card--t6 { --tc: var(--tier-6); }
-.lo .lo-card:hover { background: rgba(255, 255, 255, .045); border-color: var(--line-3); border-left-color: var(--tc); }
-.lo .lo-card.is-sel { background: linear-gradient(90deg, rgba(78, 216, 175, .1), rgba(78, 216, 175, .02) 60%); border-color: var(--mint-700); border-left-color: var(--tc); box-shadow: 0 0 0 1px var(--mint-500) inset; }
-.lo-card button:focus-visible, .lo-card select:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 1px; }
-.lo-card__pick { display: flex; align-items: center; gap: max(.1rem, calc(6px * var(--sp-ui, 1))); min-width: 0; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
-.lo-card__art { position: relative; flex: none; width: var(--art); height: var(--art); overflow: hidden; background: #1b201e; border: 1px solid var(--line-2); }
-.lo-card__art > img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lo-card__glyph { display: grid; place-items: center; width: 100%; height: 100%; font-size: max(.24rem, 16px); font-weight: 900; color: var(--text-dim); }
-.lo-card__tier { position: absolute; left: 1px; top: 1px; z-index: 1; transform-origin: 0 0; transform: scale(.8); }
-.lo-card__id { display: flex; flex-direction: column; gap: max(.03rem, calc(2px * var(--sp-ui, 1))); min-width: 0; }
-.lo-card__name { font-size: max(.17rem, 12px); font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lo-card__bonds { display: flex; flex-wrap: wrap; gap: max(.04rem, calc(3px * var(--sp-ui, 1))); min-height: max(.16rem, 12px); }
-.lo-card__bond, .lo-card__bonds .lo-bond__dot { width: max(.18rem, 13px); height: max(.18rem, 13px); object-fit: contain; }
-.lo-card__flag { position: absolute; right: 0; top: 0; z-index: 1; width: max(.16rem, 10px); height: max(.16rem, 10px); background: linear-gradient(225deg, var(--mint-400) 50%, transparent 50%); pointer-events: none; }
+.lo-vswitch__track:hover:not(:disabled) { border-color: var(--mint-700); }
+.lo-vswitch.is-off { opacity: .4; }
+.lo-vswitch__track:disabled { cursor: default; }
+.lo-vswitch__track:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 2px; }
+.lo-vswitch__knob {
+  position: absolute; left: 2px; top: 50%; width: calc(var(--vh) - 6px); height: calc(var(--vh) - 6px); border-radius: 50%;
+  background: var(--mint-400); transform: translateY(-50%); transition: transform 240ms var(--ease-out);
+}
+.lo-vswitch__track.is-on { background: rgba(78, 216, 175, .18); border-color: var(--mint-700); }
+.lo-vswitch__track.is-on .lo-vswitch__knob { transform: translate(calc(var(--vh) * .9), -50%); }
+.lo-vswitch__l { transition: color 240ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .lo-vswitch__knob, .lo-vswitch__l { transition: none; } }
+
+/* ---- the quick choices (PR #301, by @farridge): a skill / module button of a card's left column (--q its size) ---------- */
+.lo-empty { padding: .4rem; text-align: center; font-size: max(.16rem, 11px); }
+
+/* [CUSTOM 2026-11-23] (owner: the card's 已调整 as "the blue triangle top right … make it blue") the corner triangle, blue */
+.lo-op__flag { position: absolute; right: 0; top: 0; z-index: 2; width: max(.16rem, 10px); height: max(.16rem, 10px); background: linear-gradient(225deg, var(--ice) 50%, transparent 50%); pointer-events: none; }
 /* 0.2.0 补位: a chess marked 未持有 on the 干员持有 tab — its stand-in fights with a fixed skill and no 潜能 / 练度; the choices
    here apply once it is owned again */
-.lo-card__sub { align-self: flex-start; padding: 0 .04rem; font-size: max(.11rem, 8px); font-weight: 700; line-height: 1.4; color: var(--ice-900); background: var(--ice); }
-.lo .lo-card.is-standin .lo-card__skills, .lo .lo-card.is-standin .lo-card__mods, .lo .lo-card.is-standin .lo-cult { opacity: .55; }
+
 .lo-locknote--standin { color: var(--ice); }
 
-.lo-card__skills, .lo-card__mods { display: flex; align-items: center; gap: var(--qg); min-width: 0; }
-.lo-card__mods { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .lo-q {
   position: relative; flex: none; display: grid; place-items: center; width: var(--q); height: var(--q); padding: 0;
   font: inherit; color: var(--text-lo); background: none; border: 0; cursor: pointer; touch-action: manipulation;
 }
-.lo-q--empty { border: 1px dashed rgba(255, 255, 255, .07); }
+/* [CUSTOM 2026-11-23] (owner: "make the empty dashed lines match the real border size") the dashed box at a real icon's size
+   (86% of the place: .lo-sicon--q / .lo-mglyph--q), not the place's edge */
+/* (owner: an empty place shows no hand on hover: it is not a control) */
+.lo-q--empty { cursor: inherit; }
+.lo-q--empty::after { content: ''; box-sizing: border-box; width: 86%; height: 86%; border: 1px dashed rgba(255, 255, 255, .16); }
 .lo-q:not(.is-on):not(.lo-q--empty) { opacity: .62; }
 .lo-q:not(.is-on):not(.lo-q--empty):hover { opacity: 1; }
 .lo-q__type { position: absolute; left: 0; bottom: 0; padding: 0 2px; font-size: max(.11rem, 8px); line-height: 1.3; color: var(--text-hi); background: rgba(0, 0, 0, .7); pointer-events: none; }
@@ -225,7 +221,8 @@
 /* the detail's 潜能 / 练度 section */
 .lo-sec--cult { padding: .08rem .1rem .1rem; margin-bottom: .14rem; background: rgba(0, 0, 0, .22); border: 1px solid var(--line); border-left: 3px solid var(--mint-500); }
 .lo-sec--cult .lo-sec__head .lo-badge { margin-left: auto; }
-.lo-cult__row { display: grid; grid-template-columns: max(.5rem, 30px) minmax(0, 1fr); align-items: center; gap: .08rem; }
+/* [CUSTOM 2026-11-23] the caption column wide enough for 「Potential」 (it ran into the 1 button) */
+.lo-cult__row { display: grid; grid-template-columns: max(.9rem, 32px, calc(64px * var(--sp-ui, 1))) minmax(0, 1fr); align-items: center; gap: .08rem; }
 .lo-cult__k { font-size: max(.13rem, 10px); color: var(--text-dim); letter-spacing: .08em; }
 .lo .lo-cult__row .lo-seg { margin-left: 0; flex-wrap: wrap; justify-self: start; }
 .lo-seg--pot button { min-width: max(.36rem, 26px); font-family: var(--font-num); }
@@ -261,33 +258,36 @@
 .lo-mglyph__slash::after { content: ''; position: absolute; left: 50%; top: -10%; bottom: -10%; width: 2px; background: var(--text-dim); transform: translateX(-50%) rotate(45deg); }
 
 /* ---- detail panel -------------------------------------------------------------------------------------------------------- */
-.lo-detail {
-  --bk-c: var(--mint-500);
-  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
-  background: linear-gradient(180deg, rgba(24, 30, 28, .97), rgba(10, 13, 12, .98));
-  border: 1px solid var(--line-2); box-shadow: 0 .14rem .4rem rgba(0, 0, 0, .45);
-}
-.lo-detail--empty { align-items: center; justify-content: center; font-size: max(.16rem, 11px); }
-.lo-dhead { position: relative; flex: none; display: grid; grid-template-columns: max(1.3rem, 32px, calc(60px * var(--sp-ui, 1))) minmax(0, 1fr); gap: .16rem; padding: .16rem .18rem .14rem; border-bottom: 1px solid var(--line); }
-.lo-dhead__art { position: relative; overflow: hidden; aspect-ratio: 1 / 1.25; background: #1b201e; border: 1px solid var(--line-2); box-shadow: inset 0 -3px 0 var(--tc, var(--tier-1)); }
-.lo-dhead__art--t1 { --tc: var(--tier-1); } .lo-dhead__art--t2 { --tc: var(--tier-2); } .lo-dhead__art--t3 { --tc: var(--tier-3); }
-.lo-dhead__art--t4 { --tc: var(--tier-4); } .lo-dhead__art--t5 { --tc: var(--tier-5); } .lo-dhead__art--t6 { --tc: var(--tier-6); }
-.lo-dhead__art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
-.lo-dhead__art .uthumb { width: 100%; height: 100%; }
-.lo-dhead__info { min-width: 0; display: flex; flex-direction: column; gap: .04rem; }
+
 .lo-dhead__chips { display: flex; align-items: center; gap: .08rem; }
 .lo-dhead__name { margin: .02rem 0 0; font-size: max(.34rem, 17px); font-weight: 900; letter-spacing: .06em; line-height: 1.1; }
-.lo-dhead__en { font-family: var(--font-display); font-size: max(.13rem, 9px); letter-spacing: .14em; color: var(--text-dim); text-transform: uppercase; }
-.lo-dhead__class { display: flex; align-items: center; gap: .05rem; font-size: max(.15rem, 10px); color: var(--text-md); }
-.lo-dhead__prof { width: max(.2rem, 13px); height: max(.2rem, 13px); object-fit: contain; }
+/* [CUSTOM 2026-11-23] (owner: "make the icons and text for vanguard pioneer solo siracusa all that stuff bigger to fill up the
+   operator portrait height") the class line and the Alliances at a larger size, the column spread over the portrait */
+.lo-dhead__class { display: flex; align-items: center; gap: .07rem; font-size: max(.2rem, 12px); color: var(--text-md); }
+.lo-dhead__prof { width: max(.28rem, 16px); height: max(.28rem, 16px); object-fit: contain; }
 .lo-sep { width: 1px; height: .16rem; background: var(--line-3); margin: 0 .04rem; }
-.lo-dhead__bonds { display: flex; flex-wrap: wrap; gap: .05rem; margin-top: .02rem; }
-.lo-bond { display: inline-flex; align-items: center; gap: .04rem; padding: .01rem .08rem .01rem .04rem; font-size: max(.13rem, 9px); color: var(--text-md); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
-.lo-bond__icon { width: max(.18rem, 12px); height: max(.18rem, 12px); object-fit: contain; }
+.lo-dhead__bonds { display: flex; flex-wrap: wrap; gap: .07rem; margin-top: .02rem; }
+.lo-bond { display: inline-flex; align-items: center; gap: .06rem; padding: .03rem .1rem .03rem .05rem; font-size: max(.18rem, 11px); color: var(--text-md); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.lo-bond__icon { width: max(.26rem, 15px); height: max(.26rem, 15px); object-fit: contain; }
 .lo-bond__dot { width: .1rem; height: .1rem; border-radius: 50%; background: var(--mint-700); }
 .lo-dhead__reset { position: absolute; right: .12rem; top: .12rem; }
+/* [CUSTOM 2026-11-23] (owner: "see if the 8 grid chart and attack range can be shortened …") the eight numbers and the
+   range, compact, under the 普通 / 精锐 switch — in the detailed information menu's column (.lo-od__stats) */
+.lo-hstats { display: contents; }
+.lo-hstats .lo-lvswitch { grid-row: 1; grid-column: 2; justify-self: end; }
+.lo-hstats .dstats-wrap { grid-row: 2; grid-column: 1 / -1; gap: .06rem; }
+.lo-hstats .dstats { grid-template-columns: repeat(4, max(1.15rem, 32px, calc(78px * var(--sp-ui, 1)))); }
+.lo-hstats .dstat { padding: .03rem .06rem; }
+.lo-hstats .dstat__k { font-size: max(.12rem, 9px); }
+.lo-hstats .dstat__v { font-size: max(.18rem, 12px); }
+.lo-hstats .drange { min-width: 0; padding: .04rem .06rem; gap: .03rem; }
+.lo-hstats .rgrid { --rg: max(.12rem, 6px); }
+.lo-hstats .rgrid-all { font-size: max(.14rem, 10px); }
+@container (max-width: 640px) {
 
-.lo-detail__body { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: .12rem .18rem .2rem; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
+  .lo-hstats .dstats { flex: 1 1 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
 .lo-garrisons { margin-bottom: .18rem; }
 .lo-garrisons .dgarrison__k { font-size: max(.14rem, 11px); }
 .lo-garrisons .dgarrison__type { font-size: max(.12rem, 10px); }
@@ -297,6 +297,12 @@
 .lo-sec + .lo-sec { margin-top: .18rem; }
 .lo-sec__head { display: flex; align-items: center; gap: .12rem; min-height: max(.36rem, 22px); }
 .lo-sec__head h3 { display: flex; align-items: baseline; gap: .08rem; margin: 0; font-size: max(.2rem, 13px); font-weight: 900; letter-spacing: .1em; }
+/* the skills, then the modules (one column in the detailed information menu: .lo-dgrid.is-single) */
+.lo-dgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .18rem; margin-top: .18rem; align-items: start; }
+.lo-dgrid > .lo-sec + .lo-sec { margin-top: 0; }
+@container (min-width: 600px) {
+  .lo-dgrid:not(.is-single) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
 .lo-sec__head h3::before { content: ''; align-self: center; width: .05rem; height: .2rem; background: var(--mint-500); }
 .lo-sec__note { margin-left: auto; font-size: max(.13rem, 9px); color: var(--text-dim); }
 .lo-sec__note b { color: var(--text-md); }
@@ -390,7 +396,6 @@
 .lo-sec--stats .rgrid { --rg: max(.14rem, 7px); } /* (a grid wider than the box keeps its inline, shrunk --rg) */
 .lo-sec--stats .rgrid-all { font-size: max(.16rem, 11px); }
 .lo-minfo--kit { margin-top: 0; border-left-color: var(--mint-500); }
-.lo-stats__cap { margin: 0; font-size: max(.13rem, 9px); line-height: 1.5; color: var(--text-dim); }
 .lo-locknote { display: flex; align-items: center; gap: .06rem; margin: .16rem 0 0; font-size: max(.14rem, 10px); color: var(--amber); }
 .lo-locknote .icon { width: .16rem; height: .16rem; }
 
@@ -404,13 +409,28 @@
 .lo-tab .lo-top__icon { width: max(.24rem, 14px); height: max(.24rem, 14px); }
 .lo-tab:hover { color: var(--text-hi); }
 .lo-tab.is-on { color: var(--text-hi); border-bottom-color: var(--mint-500); }
-.lo-tab__n { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; padding: 0 .3em; font-size: .62em; font-weight: 700; letter-spacing: 0; color: var(--ice-900); background: var(--ice); border-radius: 1em; }
+.lo-tab__n { display: inline-grid; place-items: center; width: 2.4em; height: 1.5em; padding: 0; font-size: .62em; font-weight: 700; letter-spacing: 0; color: var(--ice-900); background: var(--ice); border-radius: 1em; }
+.lo-tab__n.is-empty { visibility: hidden; }
+/* [CUSTOM 2026-11-23] (owner: "make the three top tabs centered on the green underline, and make them all the same width")
+   three equal columns (the widest tab's width); each label centred, its count out of the flow at the right inside a
+   padding the left side mirrors */
+/* [CUSTOM 2026-12-05] (owner: "move the tab headers to the center of screen, fixed position") two columns for the two
+   tabs left (干员调配 / 干员持有): the third, empty since 自选编队 went (2026-11-28), held the pair left of the centre */
+.lo-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lo-tabs .lo-tab { position: relative; justify-content: center; padding-left: 1.9em; padding-right: 1.9em; }
+.lo-tabs .lo-tab__n { position: absolute; right: .35em; top: 50%; transform: translateY(-50%); }
+/* (the label cut with an ellipsis where the bar is too narrow, never under the count — screens/loadout.js useTopSides;
+   干员调配 has no count: its icon and the blank balance it, so it does not keep the count's padding) */
+.lo-tabs { width: 100%; }
+.lo-tab__t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lo-tabs .lo-tab[data-tab="loadout"] { padding-left: .5em; padding-right: .5em; }
+.lo-tabs .lo-tab { letter-spacing: .06em; }
+/* 干员调配's icon balanced by a blank of its size at the right, so its label too sits on the underline's centre */
+.lo-tabs .lo-tab[data-tab="loadout"]::after { content: ''; flex: none; width: max(.24rem, 14px); }
 
 /* ---- 干员持有 (screens/ownership.js): the NORMAL chess by tier, each operator → its stand-in, a 持有 switch -------------- */
 .own { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: .12rem; padding: .16rem .3rem .2rem; }
-.own__bar { flex: none; display: flex; align-items: center; gap: .2rem; }
-.own__lead { flex: 1; margin: 0; font-size: max(.15rem, 10px); line-height: 1.5; color: var(--text-md); }
-.own__lead b { color: var(--ice); font-weight: 700; }
+
 .own__list { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .18rem; padding: 0 .06rem .2rem 0;
   scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
 .own-tier__head { display: flex; align-items: center; gap: .08rem; margin: 0 0 .08rem; font-size: max(.17rem, 12px); font-weight: 700; color: var(--text-md); letter-spacing: .06em; }
@@ -446,99 +466,20 @@
 .own-card.is-off .own-switch > i { right: auto; left: 2px; background: var(--ice); }
 @media (max-width: 760px) {
   .own { padding: .1rem .16rem .16rem; }
-  .own__lead { display: none; }
 }
 
-/* ---- 自选编队 (screens/diy.js): four DIY slots by tier, the slot picker (operator list + skill / module) --------------- */
-.diy { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: .12rem; padding: .16rem .3rem .2rem; }
-.diy__body { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .18rem; padding: 0 .06rem .2rem 0;
-  scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
-.diy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(5.2rem, 32px, calc(300px * var(--sp-ui, 1))), 1fr)); gap: .1rem; }
-.diy-slot {
-  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .1rem; align-items: start; min-width: 0;
-  padding: .08rem; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); border-left: 3px solid var(--tc, var(--line-3));
-}
-.diy-slot--t5 { --tc: var(--tier-5); } .diy-slot--t6 { --tc: var(--tier-6); }
-.diy-slot.is-empty { display: flex; flex-direction: column; padding: 0; border-style: dashed; border-left-style: solid; }
-.diy-slot__fill {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .05rem; width: 100%; min-height: max(1.3rem, 32px, calc(84px * var(--sp-ui, 1)));
-  padding: .1rem; font: inherit; color: var(--text-md); background: none; border: 0; cursor: pointer; touch-action: manipulation;
-}
-.diy-slot__fill:hover { background: rgba(255, 255, 255, .05); color: var(--text-hi); }
-.diy-slot__fill b { font-size: max(calc(.16 * var(--t)), 11px); }
-.diy-slot__fill small { font-size: max(calc(.12 * var(--t)), 9px); color: var(--text-lo); }
-.diy-slot__plus { display: grid; place-items: center; width: max(.4rem, 26px); height: max(.4rem, 26px); border: 1px solid var(--line-3); border-radius: 50%; }
-.diy-slot__plus .icon { width: 60%; height: 60%; }
-.diy-slot__art { display: grid; place-items: center; width: max(.9rem, 32px, calc(56px * var(--sp-ui, 1))); height: max(1.3rem, 32px, calc(84px * var(--sp-ui, 1))); overflow: hidden; background: #0a0d0c; border: 1px solid var(--line-2); }
-.diy-slot__art img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.diy-slot__art b { font-size: max(calc(.3 * var(--t)), 18px); color: var(--text-lo); }
-.diy-slot__body { display: flex; flex-direction: column; gap: .03rem; min-width: 0; }
-.diy-slot__head { display: flex; align-items: center; gap: .05rem; }
-.diy-slot__label { font-size: max(calc(.12 * var(--t)), 9px); color: var(--text-lo); letter-spacing: .06em; }
-.diy-slot__name { font-size: max(calc(.17 * var(--t)), 12px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.diy-slot__class { font-size: max(calc(.12 * var(--t)), 9px); color: var(--text-lo); }
-.diy-slot__kit { display: flex; align-items: center; gap: .05rem; min-width: 0; font-size: max(calc(.13 * var(--t)), 9px); color: var(--text-md); }
-.diy-slot__kit > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.diy-slot__sicon, .diy-slot__micon { flex: none; display: inline-grid; place-items: center; width: max(.24rem, 16px); height: max(.24rem, 16px); object-fit: contain; font-size: .8em; color: var(--text-lo); }
-.diy-slot__micon--none { border: 1px solid var(--line-2); }
-.diy-slot__acts { display: flex; flex-direction: column; gap: .04rem; }
-/* 0.2.2: an owned pick's 潜能 / 练度 (screens/cultivation.js) — a prototype has neither (a dim line instead) */
-.diy-slot__cult { display: block; margin-top: .03rem; font-size: max(calc(.12 * var(--t)), 9px); }
-.diy-slot__cult .lo-cult { max-width: max(2.6rem, calc(200px * var(--sp-ui, 1))); }
-.diy-slot__bad { display: flex; align-items: center; gap: .04rem; margin: .02rem 0 0; font-size: max(calc(.12 * var(--t)), 9px); color: var(--amber); }
-.diy-slot.is-bad { border-color: rgba(255, 196, 0, .45); }
-.diy-tag { display: inline-flex; align-items: center; height: 1.5em; padding: 0 .4em; font-size: max(calc(.11 * var(--t)), 8px); font-weight: 700; border-radius: 1em; white-space: nowrap; }
-.diy-tag--proto { color: var(--ice-900); background: var(--ice); }
-.diy-tag--own { color: var(--text-on-mint); background: var(--mint-500); }
-.diy-bonds { display: flex; flex-wrap: wrap; gap: .03rem .06rem; }
-.diy-bond { display: inline-flex; align-items: center; gap: .03rem; font-size: max(calc(.12 * var(--t)), 9px); color: var(--text-md); }
-.diy-bond .bglyph, .diy-bond img { width: max(.16rem, 11px); height: max(.16rem, 11px); }
-/* the picker covers the tab: the roster's own list on the left and its detail on the right (screens/loadoutSections.js
-   draws the sections; below 1000 px the detail slides over the list like the roster's) */
-.diy-pick { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; gap: .08rem; padding: .12rem var(--lo-pad-x) .14rem; background: var(--bg-1, #0d1110); }
-/* the picker's header: one row of controls — the filters, the tier, the hint (it shrinks and ellipsises), the search box
-   (the roster's own `.lo-search`) and the close button — with the class filter on a second row. Every width draws it this
-   way: the hint used to take a row of its own, which cost the list a whole row on a phone. */
-.diy-pick__head { flex: none; display: flex; flex-direction: column; gap: .08rem; font-size: max(calc(.16 * var(--t)), 11px); }
-.diy-pick__label { white-space: nowrap; }
-/* the picker's own 干员列表 back button: on a phone it takes the header row once the detail covers the list, so the pane
-   loses no row of its own above it (the roster keeps its own `.lo-detail-back` inside `.lo-detail-wrap`) */
-.diy-pick__back { align-self: center; margin-bottom: 0; }
-.diy-pick:not(.is-detail) .diy-pick__back { display: none; }
-/* the picker's own top row on a phone: the 干员列表 back button beside the close button, shown once the detail covers the
-   list (the list's filter row goes with `.diy-pick__col`), so the pane starts at this row instead of losing one above it */
-.diy-pick__backrow { display: flex; align-items: center; gap: .06rem; }
-.diy-pick__note { flex: 1; min-width: 0; font-size: max(calc(.12 * var(--t)), 9px); color: var(--text-lo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* the picker's one close button: it rides the filter row, just right of the search box (the detail pane carries none) */
-.diy-pick__x { display: grid; place-items: center; width: max(.4rem, 28px); height: max(.4rem, 28px); color: var(--text-md); background: none; border: 1px solid var(--line-2); cursor: pointer; }
-/* The picker's two columns mirror the roster's `.lo-body` through the same shared variables: the list takes whatever is
-   left, the detail is `--lo-detail-w`. A `1.2fr / 1fr` split made the detail a SHARE of the window instead — wider than
-   干员调配's on a large screen, narrower on a small one — so the shared `.lo-dhead` wrapped differently here. */
-.diy-pick__main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, var(--lo-detail-w)); gap: var(--lo-gap-x); }
-.diy-pick__col { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .12rem; }
-/* the element also carries .lo-list (screens/diy.js): --q / --qg / --art / --cols and the scrolling come from there */
-.diy-pick__list { display: grid; grid-template-columns: 1fr; align-content: start; gap: .06rem; }
-.diy-pick__glyph { display: grid; place-items: center; width: 100%; height: 100%; font-size: max(calc(.3 * var(--t)), 18px); color: var(--text-lo); }
-/* a row is a .lo-card (screens/loadout.js RosterRow); only is-sel / is-taken and the 原型 / 已持有 tag are the picker's */
-.diy-opt.is-sel { border-color: var(--mint-500); background: rgba(52, 211, 153, .08); }
-.diy-opt.is-taken { opacity: .45; cursor: not-allowed; }
-.diy-opt.is-taken .lo-q, .diy-opt.is-taken .lo-cult { opacity: .6; }
-.diy-opt__sub { display: flex; align-items: center; flex-wrap: wrap; gap: .04rem; min-width: 0; }
-.diy-opt__class { display: inline-flex; align-items: center; gap: .03rem; font-size: max(calc(.11 * var(--t)), 8px); color: var(--text-lo); }
-.diy-opt__prof { width: max(.14rem, 10px); height: max(.14rem, 10px); }
-.diy-opt__taken { font-size: max(calc(.1 * var(--t)), 8px); color: var(--amber); }
-.diy-opt__nocult { justify-content: center; color: var(--text-dim); }
-.diy-pick__detail { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
-  padding: .12rem .18rem .2rem; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
-.diy-pick__foot { flex: none; display: flex; justify-content: flex-end; gap: .08rem; }
+/* ---- 自选 (screens/diy.js): a slot's picker in the deck's place (the overlay's .lo-deckwrap--pick) — the 干员调配 cards of
+   the slot's legal operators; a press chooses one (ringed), a taken one greyed. [CUSTOM 2026-11-28] no 自选编队 tab, no
+   picker list, detail or footer of its own: 清空 / 确认 are in the bottom row. ------------------------------------------- */
+.diy-pick { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; padding: 0 0 .1rem; }
+.diy-pick > .lo-deck { flex: 1 1 auto; min-height: 0; }
+
+.diy-card .lo-op__card { cursor: pointer; }
+.diy-card.is-sel .lo-op__card { border-color: var(--mint-500); box-shadow: 0 0 0 1px var(--mint-500) inset, 0 .05rem .16rem rgba(0, 0, 0, .45); }
+.diy-card.is-taken { opacity: .45; }
+.diy-card.is-taken .lo-op__card, .diy-card.is-taken .lo-op__pick { cursor: not-allowed; }
 /* 0.2.0 自选编队: the slots the player filled (the entry button's chip) */
 .lo-entry__diy { color: var(--text-on-mint); background: var(--mint-500); }
-@media (max-width: 760px) {
-  .diy { padding: .1rem .16rem .16rem; }
-  .diy-pick { padding: .08rem var(--lo-pad-x) .1rem; }
-  .diy-slot { grid-template-columns: auto minmax(0, 1fr); }
-  .diy-slot__acts { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; }
-}
 
 /* ---- entry button (lobby / room / briefing) --------------------------------------------------------------------------- */
 .lo-entry { position: relative; gap: .08rem; }
@@ -564,60 +505,35 @@
   .lo-tab { padding: .02rem .08rem; letter-spacing: .04em; }
 }
 @media (max-width: 1100px) {
-  .lo { --lo-detail-w: 6.4rem; --lo-gap-x: .16rem; --lo-pad-x: .2rem; }
-  .lo-body { padding: .12rem var(--lo-pad-x) .16rem; }
-  .lo-chip__lbl { display: none; }
-  /* the co-op briefing's countdown takes the place of the 已调整 / 同步 chips */
-  .lo-deadline ~ .lo-sync, .lo-deadline ~ .lo-count { display: none; }
+  .lo { --lo-gap-x: .16rem; --lo-pad-x: .2rem; }
 }
-/* phones in landscape (up to 932 px wide): the top bar keeps the tabs clear of the right column — no 已调整 / 同步 chips,
-   and 返回 / 全部恢复默认 (全部持有, 全部清空; each confirms first) show their icon only, the text staying their name */
-@media (max-width: 1000px) {
-  .lo-count, .lo-sync { display: none; }
+/* phones in landscape and narrow windows (up to 1200 px wide — 1000 px before; owner: "Fix the tab header number
+   overflow"): the top bar keeps the tabs clear of the right column — 返回 / 导出 / 导入 / 全部重置 (which confirms first) show
+   their icon only, the text staying their name */
+@media (max-width: 1200px) {
   .lo-top .btn__icon + .btn__label {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
   }
 }
-/* phones and small tablets (up to 1000 px wide; 0.2.2 — 760 px before the roster became one list with quick choices): the
-   list takes the whole width and the detail slides over it — a row's quick choice keeps the list, its portrait / name
-   opens the detail */
+/* phones and small tablets */
 @media (max-width: 760px) {
   .lo-top { padding: 0 .16rem; }
-}
-@media (max-width: 1000px) {
-  .lo-body { grid-template-columns: minmax(0, 1fr); }
-  .lo-detail-wrap { display: none; }
-  .lo-body.is-detail .lo-roster { display: none; }
-  .lo-body.is-detail .lo-detail-wrap { display: flex; }
-  .lo-detail-back {
-    display: inline-flex; align-self: flex-start; align-items: center; gap: .04rem; margin-bottom: .08rem; padding: .04rem .12rem .04rem .04rem;
-    font: inherit; font-size: max(calc(.15 * var(--t)), 11px); color: var(--mint-400); background: transparent; border: 1px solid var(--mint-800); cursor: pointer;
-  }
-  .lo-detail-back .icon { width: .2rem; height: .2rem; }
-  /* the 自选编队 picker's own body (screens/diy.js): the same pattern over `.diy-pick__col` / its `.lo-detail-wrap` */
-  .diy-pick__main { grid-template-columns: minmax(0, 1fr); }
-  .diy-pick__main.is-detail .diy-pick__col { display: none; }
-  .diy-pick__main.is-detail > .lo-detail-wrap { display: flex; }
-}
-/* narrow phones: the row's bonds give their line to the name, the columns keep their place */
-@media (max-width: 700px) {
-  .lo-card__bonds { display: none; }
+  /* (干员调配's icon and its balancing blank give their room to the label) */
+  .lo-tabs .lo-tab[data-tab="loadout"] .lo-top__icon, .lo-tabs .lo-tab[data-tab="loadout"]::after { display: none; }
 }
 @media (max-height: 520px) {
   .lo-note { display: none; }
-  .lo-dhead { grid-template-columns: max(1rem, 32px, calc(48px * var(--sp-ui, 1))) minmax(0, 1fr); padding: .1rem .14rem; }
-  .lo-dhead__en { display: none; }
 }
 /* the shared Button / TextField scale with the root (40 px/rem on phones ⇒ 6–7 px text, 14–20 px tall): the overlay's
-   own controls (返回, 全部恢复默认, 恢复默认, the search field) keep a readable size and a tappable height (review fix) */
+   own controls (返回, 全部重置, 恢复默认, the search field) keep a readable size and a tappable height (review fix) */
 .lo .lo-back { height: max(.5rem, 32px); padding: 0 max(.2rem, calc(10px * var(--sp-ui, 1))) 0 max(.12rem, calc(6px * var(--sp-ui, 1))); font-size: max(calc(.18 * var(--t)), 12px); }
 .lo .lo-top__right .btn, .lo .lo-dhead__reset { height: max(.36rem, 28px); padding: 0 max(.16rem, calc(8px * var(--sp-ui, 1))); font-size: max(calc(.15 * var(--t)), 11px); }
-.lo .lo-search .field__box { height: max(.56rem, 28px); padding: 0 max(.16rem, calc(6px * var(--sp-ui, 1))); }
+.lo .lo-search .field__box { height: max(.46rem, 28px); padding: 0 max(.16rem, calc(6px * var(--sp-ui, 1))); }
 .lo .lo-search .field__input { font-size: max(calc(.2 * var(--t)), 12px); }
 .lo .lo-search .field__icon { width: max(.22rem, 14px); height: max(.22rem, 14px); }
-.sp-coarse .lo-chip, .sp-coarse .lo-toggle, .sp-coarse .lo-select { min-height: 30px; }
+.sp-coarse .lo-toggle, .sp-coarse .lo-select { min-height: 30px; }
 .sp-coarse .lo-seg button { min-height: 28px; }
-@media (prefers-reduced-motion: reduce) { .lo, .lo .lo-card { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lo { animation: none; transition: none; } }
 
 /* 导出 / 导入 (干员调配 presets): the dialog is the shared Modal, rendered NEXT TO `.lo` (a sibling) rather than inside
    it — so components.css `.modal { position: fixed }` and its z-index above the overlay apply as they do everywhere
@@ -647,75 +563,25 @@
 .lo-voice__preview { height: max(.4rem, 24px); padding: 0 .12rem; font: inherit; font-size: max(.15rem, 11px); color: var(--mint-400); background: transparent; border: 1px solid var(--line-2); cursor: pointer; }
 .lo-voice__preview:hover, .lo-voice__preview:focus-visible { border-color: var(--mint-700); }
 
-/* ---- 干员皮肤 (docs/SKINS.md, ui/skinPicker.js) -------------------------------------------------------------------
-   Five tiles per row, always — `repeat(5, …)`, not `auto-fit`, so a tile is the same size for every operator and the
-   operator's appearance does not change with how many skins its plugins happen to write. The 默认 tile is the first of
-   the five and every operator has it. The art is a FIXED 1:2 box: the shape of the client's 180×360 portrait, the "big
-   icon" an appearance is chosen by (the 立绘 behind the enlarged preview is 1024 px+ for most skins, which is exactly
-   why it is not the tile). `object-fit: cover` fills the box from either source, and a skin that ships no art shows the
-   OPERATOR's own — dimmed (`.lo-skin--fallback`) so a plugin that replaced only the model is legible, never a slash or
-   a placeholder box. Clicking the chosen tile opens the enlarged preview (`.lo-skin-preview`, a Modal).
-
-   Every tile ALSO carries the same appearance's 1:1 `avatar` (ui/skins.js availableSkins.avatar — the skin's own, else
-   the operator's; 273/273 of the installed skins ship one). It stays in the DOM but undrawn until the last media query
-   of this block: a phone in landscape — the only phone orientation this screen is used in, theme.css covers a portrait
-   device with 「请将设备横屏」 — has a detail panel of 193–263 px (measured 740×360 … 932×430), and the 1:2 tile is
-   264–379 px tall there, which made 皮肤 the ONE section of that panel no phone could see whole (the 潜能与练度 / 技能 /
-   局内数值 / 模组 sections are 135–163 px in the same panel). On that short, narrow panel the tile draws the 1:1 avatar
-   — the shape of the roster's own `.lo-card__art` — five to the row, and the section is 216 px at 844×390: it fits. */
-.lo-skins { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .1rem; align-items: start; }
-.lo-skin {
-  position: relative; min-width: 0; display: flex; flex-direction: column; gap: .04rem; padding: .06rem;
-  font: inherit; color: var(--text-md); text-align: left; cursor: pointer;
-  background: rgba(255, 255, 255, .025); border: 1px solid var(--line);
-  transition: background var(--t-fast), border-color var(--t-fast); touch-action: manipulation;
-}
-.lo-skin:hover { border-color: var(--line-3); }
-.lo-skin:active { transform: scale(.98); }
-.lo-skin:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 2px; }
-.lo-skin.is-on { color: var(--text-hi); background: linear-gradient(180deg, rgba(78, 216, 175, .14), rgba(78, 216, 175, .02) 75%); border-color: rgba(78, 216, 175, .7); }
-.lo-skin__art {
-  position: relative; aspect-ratio: 1 / 2; min-height: max(1.5rem, 32px, calc(130px * var(--sp-ui, 1))); overflow: hidden;
-  background: rgba(0, 0, 0, .35); border: 1px solid var(--line);
-}
-.lo-skin__art img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
-/* the appearance's 1:1 avatar of the same tile, drawn only where the 1:2 box does not fit (the media query at the end) */
-.lo-skin__art > .lo-skin__art--faceimg { display: none; }
+/* ---- 时装 (docs/SKINS.md): the outfit drawer's tile marks (screens/loadoutDetail.js) and what the worn outfit brings to
+   the ear (ui/skinPicker.js SkinAudio). [CUSTOM 2026-11-28] the 皮肤 section's tile grid and enlarged preview are gone. ---- */
 .lo-skin__art--none { position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .06) 0 3px, transparent 3px 7px); }
-/* the art shown is the operator's own (the skin ships none): the name and the series still say which skin this is */
-.lo-skin--fallback .lo-skin__art { opacity: .72; }
-.lo-skin__text { min-width: 0; display: flex; flex-direction: column; gap: .01rem; }
-.lo-skin__name { font-size: max(.16rem, 11px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lo-skin__group { font-family: var(--font-num); font-size: max(.12rem, 9px); letter-spacing: .06em; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lo-skin__note { font-size: max(.12rem, 9px); line-height: 1.3; color: var(--text-dim); overflow-wrap: anywhere; }
-/* the enlarged view: the 立绘 (whole, not the cropped tile), as large as the modal allows */
-.lo-skin-preview { display: flex; align-items: center; justify-content: center; }
-.lo-skin-preview img { display: block; max-width: 100%; max-height: 65dvh; object-fit: contain; }
-@media (max-width: 900px) { .lo-skins { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* phones in landscape (a narrow viewport that is also short: the detail panel is the whole width and ~200 px tall): the
-   1:2 tile is taller than that panel, so the five-to-a-row 1:1 avatar takes over — `min-height: 0` because the panel,
-   not a 130 px floor, decides the size here. A tile with no avatar anywhere keeps its portrait (`.lo-skin__art--face`) */
-@media (max-width: 1000px) and (max-height: 520px) {
-  .lo-skins { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .lo-skin__art { aspect-ratio: 1 / 1; min-height: 0; }
-  .lo-skin__art--face > .lo-skin__art--big { display: none; }
-  .lo-skin__art--face > .lo-skin__art--faceimg { display: block; }
-}
+.lo-skin-audio { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .08rem .2rem; margin-top: .12rem; font-size: max(.15rem, 11px); color: var(--text-dim); }
+.lo-skin__live { position: absolute; right: .04rem; top: .04rem; z-index: 1; padding: 0 .05rem; border-radius: .03rem; font-size: max(.11rem, 9px); line-height: 1.5;
+  font-weight: 700; letter-spacing: .04em; color: #0b1418; background: var(--accent, #2fcf9f); }
 
 /* ==========================================================================================
-   卡片视图 (optional; js/screens/loadout.js DeckView / DeckCard / TierMark / DeckBar): the 干员调配 tab laid out after
-   the event's 物资调配处 — tier groups of cards scrolling sideways, a bottom bar of tier jumps, 快速配置 columns beside
-   the cards, and the detail in a drawer over the left of the deck. The list (.lo-body above) stays the default.
-   The tier marker is the official shopLevelSprite/shop_level_tag_N; the rest is drawn here [ASSUMED]: the card frame
-   and its colours, the CSS tier marker (the sprite's fallback), the bottom bar, the 快速配置 columns (see the
+   卡片 (js/screens/loadout.js DeckView / DeckCard / DiyDeckCards, ui/deck.js TierMark): the 干员调配 tab laid out after
+   the event's 物资调配处 — tier groups of cards scrolling sideways, each card's skills and modules in its left column
+   ([CUSTOM 2026-11-28] the only layout: no list view). The tier marker is the official shopLevelSprite/shop_level_tag_N;
+   the rest is drawn here [ASSUMED]: the card frame and its colours, the CSS tier marker (the sprite's fallback) (see the
    loadout.js header for the sources).
    ========================================================================================== */
 .lo--deck {
-  --drawer-w: min(6.4rem, 92vw);
-  --opw: max(2.1rem, 32px, calc(100px * var(--sp-ui, 1)));          /* a card */
-  --rail: max(.44rem, 22px);          /* its left rail: tier, levels */
-  --qw: max(.9rem, 32px, calc(48px * var(--sp-ui, 1)));             /* the 快速配置 column (skills / modules) */
-  --qcw: max(1.56rem, 32px, calc(104px * var(--sp-ui, 1)));         /* the 快速配置 column (潜能 · 练度) */
+  /* [CUSTOM 2026-11-23] (owner: the skills and modules in the card's left column) a card: that column (a choice's width),
+     then the portrait */
+  --rail: max(.56rem, 26px);
+  --opw: calc(var(--rail) + max(1.9rem, 32px, calc(110px * var(--sp-ui, 1))));
 }
 .lo--deck .lo__bg {
   background:
@@ -726,60 +592,7 @@
 }
 
 /* ---- top bar ---- */
-/* above the deck: while a 转场 runs (a transform), the top-right block is its own stacking context, and its 筛选 / ⋯
-   popovers fell behind the tier groups drawn after it (a quick 筛选 right after coming back from 干员持有) */
 .lo-top--deck { z-index: 6; }
-.lo-info { display: grid; place-items: center; width: max(.5rem, 32px); height: max(.5rem, 32px); padding: 0; color: var(--text-hi);
-  background: rgba(255, 255, 255, .06); border: 1px solid var(--line-2); cursor: pointer; }
-.lo-info:hover { border-color: var(--mint-500); color: var(--mint-400); }
-.lo-info .icon { width: 56%; height: 56%; }
-/* never wider than the centre column (§35.51: centred in it at its own width, it ran under ⓘ and 已同步 at 1280–1440 px in
-   English and Japanese) */
-.lo-top__note { margin: 0; max-width: min(8.4rem, 100%); font-size: max(calc(.15 * var(--t)), 10px); color: var(--text-lo); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lo-tbtn { position: relative; display: inline-flex; align-items: center; gap: .06rem; height: max(.4rem, 28px); padding: 0 max(.14rem, calc(8px * var(--sp-ui, 1)));
-  font: inherit; font-size: max(calc(.15 * var(--t)), 11px); font-weight: 700; color: var(--text-md); background: rgba(255, 255, 255, .04);
-  border: 1px solid var(--line-2); cursor: pointer; white-space: nowrap; }
-.lo-tbtn:hover, .lo-tbtn.is-on { color: var(--text-hi); border-color: var(--mint-700); }
-.lo-tbtn .icon { width: max(.18rem, 12px); height: max(.18rem, 12px); }
-/* the list view's way in: the end of its filter row (the top bar has no room left on a narrow phone in English) */
-.lo-viewbtn { margin-left: auto; }
-.lo-tbtn__n { min-width: max(.2rem, 14px); padding: 0 3px; font-size: max(calc(.12 * var(--t)), 9px); text-align: center; color: #04140f; background: var(--mint-500); }
-.lo-popwrap { position: relative; }
-.lo-pop { position: absolute; top: calc(100% + .08rem); right: 0; z-index: 20; padding: .14rem; background: linear-gradient(180deg, #1d2321, #121615);
-  border: 1px solid var(--line-2); box-shadow: 0 .14rem .4rem rgba(0, 0, 0, .6); animation: lo-in 140ms var(--ease-out) backwards; }
-.lo-pop--filter { width: min(9.4rem, calc(100vw - 24px)); display: flex; flex-direction: column; gap: .12rem; }
-.lo-pop__row { display: flex; align-items: center; gap: .12rem; padding-top: .1rem; border-top: 1px solid var(--line); }
-.lo-pop__k { font-size: max(calc(.14 * var(--t)), 10px); color: var(--text-dim); }
-.lo-pop__row .lo-seg { margin: 0; }
-.lo-pop__row .lo-tbtn { margin-left: auto; }
-.lo-pop--menu { display: flex; flex-direction: column; min-width: max(2.4rem, 32px, calc(150px * var(--sp-ui, 1))); padding: .06rem; }
-.lo-pop--menu button { display: flex; align-items: center; gap: .1rem; height: max(.44rem, 32px); padding: 0 .14rem; font: inherit; font-size: max(calc(.16 * var(--t)), 12px);
-  color: var(--text-md); background: none; border: 0; text-align: left; cursor: pointer; }
-.lo-pop--menu button:hover:not(:disabled) { color: var(--text-hi); background: rgba(78, 216, 175, .1); }
-.lo-pop--menu button:disabled { opacity: .4; cursor: default; }
-.lo-pop--menu button.is-danger:hover:not(:disabled) { color: var(--red-premium); background: rgba(255, 84, 84, .1); }
-.lo-pop--menu .icon { width: max(.18rem, 12px); height: max(.18rem, 12px); }
-/* 干员持有 and 快速配置: two big blocks at the right */
-.lo-assist, .lo-quickbtn { display: inline-flex; align-items: stretch; height: max(.7rem, 32px, calc(40px * var(--sp-ui, 1))); padding: 0; font: inherit; border: 0; cursor: pointer; text-align: left; }
-.lo-assist__txt, .lo-quickbtn__txt { display: flex; flex-direction: column; justify-content: center; padding: 0 max(.14rem, calc(8px * var(--sp-ui, 1))); line-height: 1.1; }
-.lo-assist__icon, .lo-quickbtn__icon { display: grid; place-items: center; width: max(.62rem, 32px, calc(34px * var(--sp-ui, 1))); }
-.lo-assist__icon .icon, .lo-quickbtn__icon .icon { width: 58%; height: 58%; }
-.lo-assist { color: #052119; background: var(--mint-500); }
-.lo-assist:hover { background: var(--mint-400); }
-.lo-assist__k { font-size: max(calc(.15 * var(--t)), 11px); font-weight: 700; }
-.lo-assist__v { font-size: max(calc(.22 * var(--t)), 13px); font-weight: 800; }
-.lo-assist__icon { margin: .06rem .06rem .06rem 0; color: var(--mint-400); background: #0b1d18; }
-.lo-quickbtn { color: #111614; background: #eef1ef; }
-.lo-quickbtn:hover:not(:disabled) { background: #fff; }
-.lo-quickbtn:disabled { opacity: .45; cursor: default; }
-.lo-quickbtn__txt > span { font-size: max(calc(.2 * var(--t)), 13px); font-weight: 900; letter-spacing: .04em; }
-.lo-quickbtn__txt small { font-family: var(--font-display); font-size: max(calc(.09 * var(--t)), 7px); letter-spacing: .14em; color: #8b938f; }
-.lo-quickbtn__icon { margin: .06rem .06rem .06rem 0; color: #eef1ef; background: #1a1f1d; }
-.lo-qbar__k { font-size: max(calc(.15 * var(--t)), 11px); color: var(--text-lo); white-space: nowrap; }
-.lo-qseg { display: inline-flex; padding: 3px; background: rgba(0, 0, 0, .45); border: 1px solid var(--line-2); border-radius: 999px; }
-.lo-qseg button { height: max(.4rem, 28px); padding: 0 max(.2rem, calc(12px * var(--sp-ui, 1))); font: inherit; font-size: max(calc(.16 * var(--t)), 12px); font-weight: 800; color: var(--text-md);
-  background: none; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap; }
-.lo-qseg button.is-on { color: #111614; background: #eef1ef; }
 
 /* ---- the deck ---- */
 .lo-deckwrap { flex: 1 1 auto; min-height: 0; display: flex; }
@@ -788,7 +601,6 @@
   scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
 .lo-deck.is-dragging, .lo-deck.is-dragging .lo-op__card, .lo-deck.is-dragging .lo-op__pick { cursor: grabbing; user-select: none; }
 .lo-deck--empty { align-items: center; justify-content: center; }
-.lo-deck.has-drawer { padding-left: calc(var(--drawer-w) + .3rem); scroll-padding-left: calc(var(--drawer-w) + .2rem); }
 .lo-tgroup { flex: none; display: flex; align-items: stretch; gap: .18rem; }
 /* the group's marker: the official sprite (150 × 595 design px: 'NO.', the numeral, the event's vertical line; at its
    design size [ASSUMED], shrunk to fit a short deck, the count below it) or the CSS marker when that art is missing */
@@ -801,7 +613,16 @@
 .lo-tmark__n { display: grid; place-items: center; width: 76%; aspect-ratio: 1 / 1.3; font-family: var(--font-num); font-size: max(calc(.38 * var(--t)), 20px); font-weight: 900;
   line-height: 1; color: var(--tc); border: 1px solid rgba(255, 255, 255, .22); background: rgba(0, 0, 0, .35); }
 .lo-tmark__cnt { position: absolute; left: 0; right: 0; bottom: max(.08rem, calc(4px * var(--sp-ui, 1))); text-align: center; font-size: max(calc(.15 * var(--t)), 10px); color: var(--text-lo); }
+/* [CUSTOM 2026-12-05] the 自选 group's marker (screens/loadout.js DiyMark): the CSS marker in the tier-6 colour, 自选 in
+   the numeral's box written top to bottom */
+.lo-tmark--diy { --tc: var(--tier-6, #ff9c33); }
+.lo-tmark__n--diy { aspect-ratio: auto; padding: .08rem 0; font-family: inherit; font-size: max(calc(.22 * var(--t)), 13px); writing-mode: vertical-rl; letter-spacing: .1em; }
 .lo-tgrid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-columns: max-content; gap: .16rem .14rem; min-height: 0; }
+/* [CUSTOM 2026-11-23] a short screen (phones in landscape) keeps one row of cards a group: two left each card too short for
+   its column of skills and modules */
+@media (max-height: 560px) {
+  .lo-tgrid { grid-template-rows: minmax(0, 1fr); }
+}
 
 /* ---- an operator card ---- */
 .lo-op { --tc: var(--tier-1); position: relative; display: flex; min-height: 0; }
@@ -810,158 +631,281 @@
 .lo-op__card { position: relative; width: var(--opw); min-height: 0; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto auto; column-gap: max(.05rem, calc(3px * var(--sp-ui, 1))); padding: max(.06rem, calc(3px * var(--sp-ui, 1))) max(.06rem, calc(3px * var(--sp-ui, 1))) max(.07rem, calc(4px * var(--sp-ui, 1)));
   background: linear-gradient(180deg, rgba(44, 50, 48, .94), rgba(24, 28, 27, .96)); border: 1px solid rgba(255, 255, 255, .08);
-  box-shadow: 0 .05rem .16rem rgba(0, 0, 0, .45); transition: border-color var(--t-fast), box-shadow var(--t-fast); cursor: pointer; }
-.lo-op:hover .lo-op__card { border-color: rgba(255, 255, 255, .22); }
-.lo-op.is-sel .lo-op__card { border-color: var(--mint-400); box-shadow: 0 0 0 1px var(--mint-400), 0 0 .18rem rgba(89, 244, 202, .3); }
-.lo-op__rail { grid-row: 1 / 3; grid-column: 1; display: flex; flex-direction: column; align-items: center; gap: max(.08rem, calc(4px * var(--sp-ui, 1))); padding-top: 2px; }
+  box-shadow: 0 .05rem .16rem rgba(0, 0, 0, .45); }
+/* [CUSTOM 2026-11-23] (owner: "when hovering over the cards in card view, the cursor turns into hand pointer mode and the card
+   is highlighted white slightly. remove both") a card that takes no press has no pointer and no hover highlight;
+   [CUSTOM 2026-11-28] one that opens the detailed information menu does (.lo-op__card.is-press, at the file's end) */
+/* the left column: seven equal places (owner: "8 clean slots", then 不装备 only without modules) — the tier, three skills,
+   three modules — split by thin lines, each as large as the column's height allows: js DeckView measures one column and
+   sets --q on the deck (a size container on each of the 112 columns cost about a second a draw); `contain: size` keeps
+   the places from stretching the card */
+.lo-deck { --q: max(.5rem, 24px); --qg: max(.03rem, 2px); --opw: calc(var(--rail) + max(1.9rem, 32px, calc(110px * var(--sp-ui, 1)))); }
+.lo-op__rail { grid-row: 1 / -1; grid-column: 1; contain: size; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: var(--qg); min-height: 0; }
+.lo-op__tierslot { flex: none; display: grid; place-items: center; width: var(--q); height: var(--q); }
+.lo-op__qs { display: flex; flex-direction: column; align-items: center; gap: var(--qg); padding-top: var(--qg); border-top: 1px solid rgba(255, 255, 255, .12); }
+.lo-op__qs .lo-q:not(.is-on):not(.lo-q--empty) { opacity: .55; }
+.lo-op__qs .lo-q:not(.is-on):not(.lo-q--empty):hover { opacity: 1; }
 /* The square sprite needs the rail's full height too: width alone leaves an overflowing grid image (#811). */
-.lo-op__tier.tier { --tier-h: var(--rail); width: var(--tier-h); height: var(--tier-h); }
+.lo-op__tier.tier { --tier-h: calc(var(--q) * .86); width: var(--tier-h); height: var(--tier-h); }
 .lo-op__tier img { min-width: 0; min-height: 0; }
-.lo-op__lv { display: flex; flex-direction: column; align-items: center; gap: max(.05rem, calc(3px * var(--sp-ui, 1))); width: 86%; padding: max(.06rem, calc(3px * var(--sp-ui, 1))) 0;
-  background: rgba(0, 0, 0, .45); border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; }
-.lo-op__lvrow { display: flex; flex-direction: column; align-items: center; gap: max(.02rem, calc(1px * var(--sp-ui, 1))); line-height: 1; }
-.lo-op__lvrow b { font-size: max(calc(.15 * var(--t)), 10px); color: var(--text-md); }
-.lo-op__lvrow.is-elite b { color: var(--gold-2); }
-.lo-op__phase { display: block; flex: none; width: max(.24rem, 14px); height: max(.2rem, 12px); object-fit: contain; opacity: .65;
-  font-size: max(calc(.12 * var(--t)), 9px); text-align: center; color: var(--text-md); }
-.lo-op__lvrow.is-elite .lo-op__phase { opacity: 1; color: var(--gold-2); }
-.lo-op__lvrow.is-elite img.lo-op__phase { filter: brightness(0) saturate(100%) invert(85%) sepia(70%) saturate(655%) hue-rotate(350deg); }
-.lo-op__mark { width: max(.12rem, 8px); height: max(.12rem, 8px); margin-top: auto; background: var(--mint-400); transform: rotate(45deg); box-shadow: 0 0 6px rgba(89, 244, 202, .6); }
-.lo-op__pick { grid-row: 1; grid-column: 2; position: relative; display: block; min-height: 0; padding: 0; overflow: hidden; cursor: pointer;
-  background: linear-gradient(180deg, #d7dbd9, #aeb4b1 70%, #8d9390); border: 1px solid rgba(240, 244, 242, .55); }
-.lo-op__art { position: absolute; inset: 0 0 max(.42rem, calc(22px * var(--sp-ui, 1))) 0; display: block; overflow: hidden; }
+/* the portrait, no white frame: it fades out into the card at its foot, where the rarity stars sit */
+.lo-op__pick { grid-row: 1; grid-column: 2; position: relative; display: block; min-height: 0; padding: 0; overflow: hidden; cursor: pointer; background: none; border: 0; }
+div.lo-op__pick { cursor: inherit; }
+.lo-op__art { position: absolute; inset: 0; display: block; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 68%, transparent 96%); mask-image: linear-gradient(180deg, #000 68%, transparent 96%); }
+.lo-op__stars { position: absolute; right: 2px; bottom: 1px; z-index: 1; display: block; height: max(.2rem, 11px); width: auto; filter: drop-shadow(0 0 0 rgba(255, 255, 255, .9)) drop-shadow(0 0 1px rgba(0, 0, 0, .8)); }
+.lo-op__stars--text { font-size: max(calc(.13 * var(--t)), 9px); line-height: 1; height: auto; color: #e9ecea; letter-spacing: -1px; }
 .lo-op__art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 6%; display: block; }
 .lo-op__glyph { display: grid; place-items: center; width: 100%; height: 100%; font-size: max(calc(.5 * var(--t)), 22px); font-weight: 900; color: rgba(17, 22, 20, .45); }
-.lo-op__sub { position: absolute; left: 2px; top: 2px; width: max(.2rem, 12px); height: max(.2rem, 12px); padding: 2px; object-fit: contain; background: rgba(20, 24, 23, .85); }
+/* (owner: "make the alliance icons and class icon bigger") */
+.lo-op__sub { position: absolute; left: 2px; top: 2px; width: max(.32rem, 18px); height: max(.32rem, 18px); padding: 2px; object-fit: contain; background: rgba(20, 24, 23, .85); }
 .lo-op__ribbon { position: absolute; right: 3px; top: 0; padding: 3px 3px 7px; font-size: max(calc(.11 * var(--t)), 8px); font-weight: 800; line-height: 1.1; writing-mode: vertical-rl;
   color: var(--ice-900); background: var(--ice); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%); }
-.lo-op__kit { position: absolute; left: 0; right: 0; bottom: 0; height: max(.42rem, 22px); display: flex; align-items: center; gap: 3px; padding: 0 3px;
-  background: linear-gradient(180deg, rgba(20, 24, 23, .7), rgba(20, 24, 23, .95)); }
-.lo-op__slot { display: grid; place-items: center; width: max(.34rem, 18px); height: max(.34rem, 18px); background: rgba(0, 0, 0, .5); border: 1px solid rgba(255, 255, 255, .2); }
-.lo-op__slot .lo-sicon, .lo-op__slot .lo-mglyph { width: 100%; height: 100%; border: 0; }
-.lo-op__slot .lo-sicon__outline, .lo-op__slot .lo-sicon__ring { display: none; }
-.lo-op__slot .lo-mglyph__t { font-size: max(calc(.16 * var(--t)), 10px); }
-.lo-op__meta { grid-row: 2; grid-column: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; padding-top: max(.04rem, calc(2px * var(--sp-ui, 1))); }
-.lo-op__pot { display: flex; gap: 2px; }
-.lo-op__pot i { width: max(.06rem, 4px); height: max(.06rem, 4px); background: rgba(255, 255, 255, .18); transform: rotate(45deg); }
-.lo-op__pot i.is-on { background: #c9cfcc; }
-.lo-op__name { max-width: 100%; font-size: max(calc(.17 * var(--t)), 11px); font-weight: 800; color: var(--text-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lo-op__bonds { grid-row: 3; grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 3px; min-height: max(.26rem, 16px); padding-top: 2px; }
-.lo-op__bond { display: grid; place-items: center; width: max(.26rem, 16px); height: max(.26rem, 16px); border-radius: 50%; background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .22); }
-.lo-op__bond img { width: 70%; height: 70%; object-fit: contain; }
+.lo-op__meta { grid-row: 2; grid-column: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; padding-top: 0; }
+/* (owner: "have two rows for operator names") up to two lines, the card keeping room for both */
+/* (owner: "the bottom row for name cuts out letters like g or p, it can also go abit higher closer to the stars") a line
+   tall enough for the descenders, the name right under the stars */
+.lo-op__name { max-width: 100%; min-height: 2.5em; font-size: max(calc(.17 * var(--t)), 11px); font-weight: 800; line-height: 1.25; text-align: right; color: var(--text-hi);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.lo-op__bonds { grid-row: 3; grid-column: 2; display: flex; justify-content: flex-end; gap: 3px; min-height: max(.38rem, 22px); padding-top: 2px; }
+.lo-op__bond { display: grid; place-items: center; width: max(.38rem, 22px); height: max(.38rem, 22px); border-radius: 50%; background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .22); }
+.lo-op__bond img { width: 74%; height: 74%; object-fit: contain; }
 .lo-op.is-standin .lo-op__art img { filter: saturate(.5); }
-/* 快速配置: a column of choices beside the card */
-.lo-op__quick { flex: none; width: var(--qw); --q: calc(var(--qw) - max(.12rem, 8px)); --qg: max(.06rem, 4px);
-  display: flex; flex-direction: column; align-items: center; gap: var(--qg); padding: max(.06rem, calc(4px * var(--sp-ui, 1))) 0; overflow-y: auto; scrollbar-width: none;
-  background: rgba(16, 20, 19, .92); border: 1px solid rgba(255, 255, 255, .08); border-left: 0; animation: lo-q-in 160ms var(--ease-out) backwards; }
-@keyframes lo-q-in { from { opacity: 0; transform: translateX(-6px); } }
-.lo-op__quick .lo-q:not(.is-on):not(.lo-q--empty) { opacity: .55; }
-.lo-op__quick .lo-q.is-on { opacity: 1; }
-.lo-op__quick--cult { width: var(--qcw); padding: max(.08rem, calc(5px * var(--sp-ui, 1))); justify-content: center; }
-.lo-op__quick--cult .lo-cult { flex-direction: column; align-items: stretch; width: 100%; }
-.lo-op__quick--cult .lo-select { width: 100%; }
-.lo-op__none { margin: auto 0; font-size: max(calc(.12 * var(--t)), 9px); color: var(--text-dim); writing-mode: vertical-rl; letter-spacing: .2em; }
-/* 甄选干员 (自选编队) closing tiers 5 / 6 */
+/* an empty 自选 slot (甄选干员) closing tiers 5 / 6 — a filled one is its operator's card (.diy-card--slot) */
 .lo-op--diy { flex-direction: column; align-items: center; justify-content: center; gap: max(.08rem, calc(4px * var(--sp-ui, 1))); width: var(--opw); padding: .1rem; font: inherit; color: var(--text-hi);
   cursor: pointer; background: linear-gradient(180deg, rgba(150, 160, 156, .2), rgba(80, 88, 85, .14)); border: 1px solid rgba(255, 255, 255, .16); }
 .lo-op--diy:hover { border-color: var(--tc); background: linear-gradient(180deg, rgba(170, 180, 176, .26), rgba(90, 98, 95, .18)); }
 .lo-diy__frame { position: relative; display: grid; place-items: center; width: 74%; aspect-ratio: 1 / 1.25; color: rgba(255, 255, 255, .78);
   border-left: 2px solid rgba(255, 255, 255, .5); border-right: 2px solid rgba(255, 255, 255, .5); }
 .lo-diy__glyph { width: 52%; height: 52%; }
-.lo-diy__faces { display: flex; flex-direction: column; gap: 4px; width: 70%; }
-.lo-diy__face { display: grid; place-items: center; width: 100%; aspect-ratio: 1; object-fit: cover; background: #1a1f1d; border: 1px solid var(--tc); font-weight: 900; }
 .lo-diy__label { font-size: max(calc(.16 * var(--t)), 11px); font-weight: 800; letter-spacing: .1em; }
-.lo-diy__n { font-size: max(calc(.3 * var(--t)), 16px); color: var(--text-lo); }
-.lo-diy__n b { color: var(--text-hi); font-size: max(calc(.4 * var(--t)), 20px); }
 
-/* ---- the detail drawer ---- */
-.lo-drawer { position: absolute; left: 0; top: 0; bottom: 0; z-index: 4; width: var(--drawer-w); display: flex; flex-direction: column;
-  background: #0e1211; border-right: 1px solid var(--line-2); box-shadow: .1rem 0 .4rem rgba(0, 0, 0, .55);
-  animation: lo-drawer-slide 320ms cubic-bezier(.16, .84, .3, 1) backwards; }
-@keyframes lo-drawer-slide { from { transform: translateX(-.6rem); opacity: 0; } }
-.lo-drawer__close { flex: none; display: flex; align-items: center; gap: .06rem; height: max(.42rem, 30px); padding: 0 .16rem; font: inherit;
-  font-size: max(calc(.15 * var(--t)), 11px); font-weight: 700; color: var(--text-md); background: #161b19; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
-.lo-drawer__close:hover { color: var(--mint-400); }
-.lo-drawer__close .icon { width: max(.18rem, 12px); height: max(.18rem, 12px); }
-.lo-drawer .lo-detail { flex: 1 1 auto; min-height: 0; border: 0; box-shadow: none; }
-
-/* ---- bottom bar ---- */
-.lo-bbar { flex: none; display: flex; align-items: center; gap: .3rem; height: max(.8rem, 32px, calc(46px * var(--sp-ui, 1))); padding: 0 .36rem;
-  background: linear-gradient(180deg, rgba(10, 12, 11, .7), rgba(6, 8, 7, .96)); border-top: 1px solid var(--line); }
-/* the room above the tiers holds their 自选 badge (.lo-bbar__diy, max(-.2rem, calc(-14px * var(--sp-ui, 1))) above a tier: §35.51, its top was cut by
-   this scroller's edge at .14rem) */
-.lo-bbar__tiers { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .04rem; overflow-x: auto; scrollbar-width: none; padding-top: max(.24rem, calc(17px * var(--sp-ui, 1))); }
-.lo-bbar__tier { position: relative; flex: none; display: inline-flex; align-items: center; gap: .05rem; height: max(.42rem, 28px); padding: 0 max(.16rem, calc(8px * var(--sp-ui, 1))); font: inherit;
-  font-size: max(calc(.15 * var(--t)), 11px); color: var(--text-lo); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
-.lo-bbar__tier + .lo-bbar__tier::before { content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: var(--line); }
-.lo-bbar__tier:hover:not(:disabled) { color: var(--text-hi); }
-.lo-bbar__tier.is-on { color: var(--text-hi); border-bottom-color: var(--mint-500); }
-.lo-bbar__tier:disabled { opacity: .35; cursor: default; }
-.lo-bbar__roman { display: grid; place-items: center; min-width: max(.3rem, 18px); height: max(.26rem, 16px); padding: 0 2px; font-size: max(calc(.13 * var(--t)), 9px); font-weight: 800;
-  border: 1px solid currentColor; border-radius: 3px; }
-.lo-bbar__diy { position: absolute; left: 50%; top: max(-.2rem, calc(-14px * var(--sp-ui, 1))); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 1px; padding: 0 4px;
-  font-size: max(calc(.12 * var(--t)), 9px); color: var(--text-md); background: rgba(255, 255, 255, .1); border-radius: 999px; }
-.lo-bbar__diy .icon { width: max(.13rem, 9px); height: max(.13rem, 9px); }
-.lo-confirm { flex: none; display: inline-flex; align-items: center; gap: .1rem; height: max(.6rem, 32px, calc(38px * var(--sp-ui, 1))); padding: 0 max(.24rem, calc(14px * var(--sp-ui, 1))); font: inherit;
-  font-size: max(calc(.2 * var(--t)), 13px); font-weight: 900; color: #111614; background: #eef1ef; border: 0; cursor: pointer; }
-.lo-confirm .icon { width: max(.26rem, 16px); height: max(.26rem, 16px); padding: 2px; color: #eef1ef; background: #1a1f1d; }
-.lo-confirm:hover { background: #fff; }
-/* the match's loadout is locked: said in the bar, which every width and 快速配置 keep on screen */
-.lo-bbar__lock { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: .06rem; padding: 0 max(.12rem, calc(6px * var(--sp-ui, 1))); height: max(.4rem, 26px);
-  font-size: max(calc(.14 * var(--t)), 10px); font-weight: 700; color: var(--amber); background: rgba(246, 163, 41, .12); border: 1px solid rgba(246, 163, 41, .4); white-space: nowrap; }
-.lo-bbar__lock > span { overflow: hidden; text-overflow: ellipsis; }
-.lo-bbar__lock .icon { flex: none; width: max(.16rem, 11px); height: max(.16rem, 11px); }
-
-/* ---- ⓘ 卡片视图说明 (the remake's own tips: not the official 调度手册 chapter) ---- */
-.lo-help { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .1rem .2rem; margin: 0; font-size: max(calc(.16 * var(--t)), 12px); line-height: 1.6; }
-.lo-help dt { font-weight: 800; color: var(--mint-400); white-space: nowrap; }
-.lo-help dd { margin: 0; color: var(--text-md); }
-
-@media (max-width: 1100px) {
-  .lo-top--deck .lo-count, .lo-top--deck .lo-sync { display: none; }
-  .lo-top__note { max-width: min(4.6rem, 100%); }
-}
-@media (max-width: 900px) {
-  .lo-top--deck .lo-tbtn__l, .lo-quickbtn__txt small, .lo-assist__k { display: none; }
-  .lo-top--deck .lo-top__center { display: none; }
-  .lo-top--deck { grid-template-columns: max-content minmax(0, 1fr); }
-  .lo-bbar__tier > span:not(.lo-bbar__roman):not(.lo-bbar__diy) { display: none; }
-}
 @media (max-height: 520px) {
   .lo-deck { padding-top: .12rem; padding-bottom: .1rem; gap: .2rem; }
   .lo-tgrid { gap: .1rem; }
-  /* 甄选干员's frame smaller and its count capped (its size at 中, a pixel more a step above), so its 0/2 stays on the card
-     (§35.51: cut 8–16 px on a 640×360 phone, at 特大 also on a 667×375 one) [ASSUMED] the sizes */
+  /* 甄选干员's frame smaller (§35.51: its card is short on a 640×360 phone) [ASSUMED] the size */
   .lo-diy__frame { width: 46%; }
-  .lo-diy__n { font-size: min(max(calc(.3 * var(--t)), 16px), max(16px, calc(16px + var(--t-step)))); }
-  .lo-diy__n b { font-size: min(max(calc(.4 * var(--t)), 20px), max(20px, calc(20px + var(--t-step)))); }
 }
-@media (prefers-reduced-motion: reduce) { .lo-drawer, .lo-op__quick, .lo-pop { animation: none; } .lo-op__card { transition: none; } }
 
-/* ---- 转场 (PR #643 / PR #811, like the hub's screens) — the card view only (maintainer's decision, 2026-10-21): the
-   default list keeps its 200 ms lo-in above, and its ≤1000 px roster / detail toggle (display: none) replays nothing.
-   On opening the card view the backdrop, the top bar, the tier groups one after another (from the right) and the bottom
-   bar come up; 干员持有 / 自选编队 come up when opened from the deck. Timings and order [ASSUMED] (no official source);
-   opacity / transform only. The drawer's slide is with .lo-drawer above. ---- */
-.lo--deck { --tr-ease: cubic-bezier(.16, .84, .3, 1); }
+/* ---- 转场 (PR #643 / PR #811, like the hub's screens). On opening the overlay the backdrop and the tier groups one after
+   another (from the right) come up; 干员持有 and a 自选 slot's picker come in from the right too. The top bar and the
+   bottom row stay still (the owner had them static, the tabs pinned to the screen's centre). Timings and order [ASSUMED]
+   (no official source); opacity / transform only. ---- */
+.lo { --tr-ease: cubic-bezier(.16, .84, .3, 1); }
 @keyframes lo-tr-fade { from { opacity: 0; } }
 @keyframes lo-tr-right { from { opacity: 0; transform: translateX(.36rem); } }
-@keyframes lo-tr-rise { from { opacity: 0; transform: translateY(.22rem); } }
-.lo--deck .lo__bg { animation: lo-tr-fade 340ms ease-out 140ms backwards; }
-.lo--deck .lo-top { animation: lo-tr-fade 260ms ease-out 170ms backwards; }
-.lo--deck .lo-top__center { animation: lo-tr-right 400ms var(--tr-ease) 200ms backwards; }
-.lo--deck .lo-top__right { animation: lo-tr-right 420ms var(--tr-ease) 250ms backwards; }
-.lo--deck .lo-note { animation: lo-tr-fade 300ms ease-out 230ms backwards; }
-.lo--deck .lo-tgroup { animation: lo-tr-right 440ms var(--tr-ease) backwards; animation-delay: calc(240ms + var(--g, 0) * 70ms); }
+.lo--deck .lo__bg { animation: lo-tr-fade 260ms ease-out backwards; }
+.lo--deck .lo-note { animation: lo-tr-fade 260ms ease-out backwards; }
+.lo--deck .lo-tgroup { animation: lo-tr-right 340ms var(--tr-ease) backwards; animation-delay: calc(var(--g, 0) * 35ms); }
 .lo--deck .lo-tgroup:nth-child(2) { --g: 1; }
 .lo--deck .lo-tgroup:nth-child(3) { --g: 2; }
 .lo--deck .lo-tgroup:nth-child(4) { --g: 3; }
 .lo--deck .lo-tgroup:nth-child(5) { --g: 4; }
 .lo--deck .lo-tgroup:nth-child(6) { --g: 5; }
 .lo--deck .lo-tgroup:nth-child(n+7) { --g: 6; }
-.lo--deck .lo-bbar { animation: lo-tr-rise 420ms var(--tr-ease) 380ms backwards; }
-.lo--deck .own, .lo--deck .diy { animation: lo-tr-fade 300ms ease-out 150ms backwards; }
+/* [CUSTOM 2026-11-23] (owner: "have the fade in and pan left animation for all pages in here") 干员持有, and [CUSTOM
+   2026-11-28] (owner: "when you click on the custom operator, transition to another card view only picker") a 自选 slot's
+   picker in the deck's place */
+.lo--deck .own, .lo--deck .diy-pick { animation: lo-tr-right 340ms var(--tr-ease) backwards; }
 @media (prefers-reduced-motion: reduce) {
-  .lo--deck .lo__bg, .lo--deck .lo-top, .lo--deck .lo-top__center, .lo--deck .lo-top__right, .lo--deck .lo-note, .lo--deck .lo-tgroup,
-  .lo--deck .lo-bbar, .lo--deck .own, .lo--deck .diy { animation: none; }
+  .lo--deck .lo__bg, .lo--deck .lo-note, .lo--deck .lo-tgroup, .lo--deck .own, .lo--deck .diy-pick { animation: none; }
 }
+
+/* ==========================================================================================
+   [CUSTOM 2026-11-28] The cards' press and outfit switch, and the detailed information menu (js/screens/loadoutDetail.js) —
+   the owner's design: "this detailed information menu will use the entire screen estate … the majority of the screen
+   estate for the full art of the outfit, with l2d if there is one. the information will be like maybe 30% … the art on
+   left side right for information. the art can be clicked on which swaps the detailed info for a outfit drawer … a
+   little animation for smooth menu interaction where makes sense". [ASSUMED] sizes, timings and easing.
+   ========================================================================================== */
+
+/* ---- a card: its picture and name open the menu; the outfit switch at the picture's top right ---- */
+.lo-op__card.is-press { cursor: pointer; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+.lo-op__card.is-press:hover { border-color: color-mix(in srgb, var(--tc) 55%, rgba(255, 255, 255, .08)); box-shadow: 0 .05rem .2rem rgba(0, 0, 0, .55); }
+.lo-op__card.is-press .lo-op__art img { transition: transform 260ms var(--ease-out), filter 260ms var(--ease-out); }
+.lo-op__card.is-press:hover .lo-op__art img { transform: scale(1.035); filter: brightness(1.06); }
+.lo-op__card.is-press .lo-op__rail { cursor: default; }
+.lo-op__look { display: block; width: 100%; height: 100%; }
+@keyframes lo-look-in { from { opacity: 0; transform: translateX(.08rem) scale(1.03); } }
+.lo-op__look.is-swap { animation: lo-look-in 300ms var(--ease-out) backwards; }
+.lo-op__outfit {
+  --ob: max(.34rem, 22px, calc(26px * var(--sp-ui, 1)));
+  grid-row: 1; grid-column: 2; justify-self: end; align-self: start; z-index: 3; position: relative;
+  display: grid; place-items: center; width: var(--ob); height: var(--ob); margin: 3px; padding: 0; cursor: pointer; touch-action: manipulation;
+  color: var(--text-hi); background: rgba(14, 18, 17, .78); border: 1px solid rgba(255, 255, 255, .28); border-radius: 50%;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), transform var(--t-fast);
+}
+.lo-op__outfit:hover { color: var(--mint-400); border-color: var(--mint-700); background: rgba(14, 18, 17, .94); }
+.lo-op__outfit:active { transform: scale(.9); }
+.lo-op__outfit:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 1px; }
+.lo-op__outfit .icon { width: 58%; height: 58%; }
+@keyframes lo-outfit-pop { 0% { transform: scale(.6) rotate(-18deg); } 60% { transform: scale(1.18) rotate(6deg); } }
+.lo-op__outfiti.is-spin { animation: lo-outfit-pop 360ms var(--ease-out) backwards; }
+/* (a 替补 card: its ribbon stands beside the switch, not under it) */
+.lo-op__card:has(.lo-op__outfit) .lo-op__ribbon { right: calc(max(.34rem, 22px, calc(26px * var(--sp-ui, 1))) + 8px); }
+
+/* ---- the layer ---- */
+@keyframes lo-od-fade { from { opacity: 0; } }
+@keyframes lo-od-right { from { opacity: 0; transform: translateX(.36rem); } }
+@keyframes lo-od-rise { from { opacity: 0; transform: translateY(.22rem); } }
+.lo-od {
+  --tc: var(--tier-1);
+  position: absolute; inset: 0; z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) max(30%, min(100%, 320px));
+  padding: var(--sa-t, 0px) var(--sa-r, 0px) var(--sa-b, 0px) var(--sa-l, 0px);
+  background: var(--bg-0); overflow: hidden;
+  animation: lo-od-fade 200ms ease-out backwards;
+}
+.lo-od--t2 { --tc: var(--tier-2); } .lo-od--t3 { --tc: var(--tier-3); } .lo-od--t4 { --tc: var(--tier-4); }
+.lo-od--t5 { --tc: var(--tier-5); } .lo-od--t6 { --tc: var(--tier-6); }
+.lo-od__bg {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(60% 80% at 34% 46%, color-mix(in srgb, var(--tc) 16%, transparent), transparent 70%),
+    linear-gradient(rgba(78, 216, 175, .03) 1px, transparent 1px) 0 0 / .6rem .6rem,
+    linear-gradient(90deg, rgba(78, 216, 175, .03) 1px, transparent 1px) 0 0 / .6rem .6rem,
+    linear-gradient(180deg, #111514, #090b0a);
+}
+@keyframes lo-od-out { to { opacity: 0; transform: scale(.985); } }
+.lo-od.is-leaving { animation: lo-od-out 180ms ease-in forwards; pointer-events: none; }
+.lo-od__bar { position: absolute; left: calc(.3rem + var(--sa-l, 0px)); top: calc(.16rem + var(--sa-t, 0px)); z-index: 4; display: flex; align-items: center; gap: .12rem; }
+.lo-od__bar .lo-back { background: rgba(10, 13, 12, .6); }
+.lo-od__nav { display: inline-flex; gap: 2px; }
+.lo-od__navb { display: grid; place-items: center; width: max(.5rem, 32px); height: max(.5rem, 32px); padding: 0; cursor: pointer; color: var(--text-md);
+  background: rgba(10, 13, 12, .6); border: 1px solid var(--line-2); transition: color var(--t-fast), border-color var(--t-fast); }
+.lo-od__navb:hover { color: var(--mint-400); border-color: var(--mint-700); }
+.lo-od__navb .icon { width: 52%; height: 52%; }
+
+/* ---- the stage: the look's full picture (and its animated illustration over it) ---- */
+@keyframes lo-od-stage { from { opacity: 0; transform: translateX(-.3rem); } }
+@keyframes lo-od-art { from { opacity: 0; transform: translateX(.14rem); } }
+.lo-od__stage {
+  position: relative; grid-column: 1; min-width: 0; min-height: 0; container-type: size; display: grid; place-items: center; overflow: hidden;
+  padding: 0; margin: 0; font: inherit; color: inherit; background: none; border: 0; text-align: left;
+  animation: lo-od-stage 380ms var(--tr-ease) backwards;
+}
+.lo-od__stage.is-press { cursor: pointer; }
+.lo-od__stage:focus-visible { outline: 2px solid var(--mint-400); outline-offset: -3px; }
+/* the square picture a little larger than the stage is tall: its own margins are empty */
+/* (owner: "a zoom in of 20% on the position of their card position") the picture's box is 120 % of the fitted square, moved so
+   that the point the game's operator card centres on stays put (left / top: screens/loadoutDetail.js) */
+.lo-od__art { position: relative; display: block; flex: none; width: min(104cqw, 110cqh); aspect-ratio: 1; animation: lo-od-art 340ms var(--tr-ease) backwards; }
+.lo-od__box { position: absolute; display: block; width: 120%; height: 120%; line-height: 0; }
+.lo-od__box > img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+/* (owner: "l2d art flickers a bit before they play when switching to them") the animation fades in over the still
+   picture, which goes once it is covered */
+.lo-od__dyn { position: absolute; inset: 0; opacity: 0; transition: opacity 420ms ease-in-out; }
+.lo-od__box[data-dyn-live] > .lo-od__dyn { opacity: 1; }
+.lo-od__box[data-dyn-live] > img { visibility: hidden; transition: visibility 0s 420ms; }
+.lo-od__noart { display: grid; place-items: center; width: 100%; height: 100%; font-size: calc(2 * var(--t)); font-weight: 900; line-height: 1; color: rgba(255, 255, 255, .08); }
+/* the look in use, and that the stage opens the outfits */
+.lo-od__look {
+  position: absolute; left: calc(.3rem + var(--sa-l, 0px)); bottom: .26rem; z-index: 2; display: inline-flex; align-items: center; gap: .1rem; max-width: calc(100% - .6rem);
+  padding: .07rem .16rem .07rem .12rem; font-size: max(calc(.18 * var(--t)), 12px); line-height: 1.3; color: var(--text-md);
+  background: rgba(10, 13, 12, .72); border: 1px solid var(--line-2); border-left: 3px solid var(--tc);
+  transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast), transform 220ms var(--ease-out);
+}
+.lo-od__look b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; color: var(--text-hi); }
+.lo-od__look .icon { flex: none; width: max(.2rem, 13px); height: max(.2rem, 13px); }
+.lo-od__stage.is-press:hover .lo-od__look, .lo-od__look.is-open { color: var(--mint-400); border-color: var(--mint-700); border-left-color: var(--mint-400); background: rgba(10, 13, 12, .9); }
+.lo-od__stage.is-press:hover .lo-od__look { transform: translateX(.04rem); }
+
+/* ---- the right column: the information, or the outfit drawer ---- */
+.lo-od__side {
+  position: relative; grid-column: 2; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  container-type: inline-size; padding: .2rem .22rem .3rem; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent;
+  background: linear-gradient(180deg, rgba(20, 24, 23, .94), rgba(11, 14, 13, .96)); border-left: 1px solid var(--line);
+  box-shadow: -.1rem 0 .3rem rgba(0, 0, 0, .35);
+  animation: lo-od-right 340ms var(--tr-ease) 40ms backwards;
+}
+.lo-od__info, .lo-od__drawer { animation: lo-od-right 260ms var(--tr-ease) backwards; }
+.lo-od__head { display: flex; flex-direction: column; gap: .07rem; padding-bottom: .14rem; border-bottom: 1px solid var(--line); }
+.lo-od__head .lo-dhead__chips { flex-wrap: wrap; }
+.lo-od__head .lo-dhead__class, .lo-od__head .lo-dhead__bonds { flex-wrap: wrap; }
+.lo-od .lo-od__reset { position: static; margin-left: auto; }
+.lo-od__stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: .08rem; margin: .14rem 0; }
+.lo-od__stats .lo-hstats .lo-lvswitch { grid-row: 1; grid-column: 1; justify-self: end; }
+.lo-od__stats .lo-hstats .dstats-wrap { grid-row: 2; grid-column: 1; flex-wrap: wrap; }
+.lo-od__stats .lo-hstats .dstats { flex: 1 1 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lo-od__info > .lo-minfo--kit { margin-bottom: .16rem; }
+.lo-od__info .lo-dgrid { margin-top: .16rem; }
+
+.lo-od__dhead { position: sticky; top: -.2rem; z-index: 2; display: flex; align-items: center; gap: .12rem; margin: -.2rem -.22rem .14rem; padding: .16rem .22rem .12rem;
+  background: rgba(17, 21, 20, .96); border-bottom: 1px solid var(--line); }
+.lo-od__dhead h3 { margin: 0; font-size: max(calc(.24 * var(--t)), 14px); font-weight: 900; letter-spacing: .08em; }
+.lo-od__dhead .lo-sec__note { margin-left: 0; font-size: max(calc(.14 * var(--t)), 10px); }
+.lo-od .lo-od__dclose { margin-left: auto; flex-direction: row-reverse; height: max(.36rem, 28px); padding: 0 max(.12rem, 8px); font-size: max(calc(.15 * var(--t)), 11px); }
+.lo-od__tiles { display: flex; flex-direction: column; gap: .14rem; }
+@keyframes lo-ofit-in { from { opacity: 0; transform: translateY(.12rem); } }
+.lo-ofit { animation: lo-ofit-in 300ms var(--tr-ease) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+.lo-ofit:nth-child(2) { --i: 1; } .lo-ofit:nth-child(3) { --i: 2; } .lo-ofit:nth-child(4) { --i: 3; } .lo-ofit:nth-child(n+5) { --i: 4; }
+.lo-ofit__pick { position: relative; display: block; width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow: hidden;
+  background: #141817; border: 1px solid var(--line-2); transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+.lo-ofit__pick:hover { border-color: var(--mint-700); }
+.lo-ofit__pick:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 2px; }
+.lo-ofit.is-on .lo-ofit__pick { border-color: var(--mint-500); box-shadow: 0 0 0 1px var(--mint-500) inset; }
+/* a smaller version of the full picture: its square cut to the figure's part */
+.lo-ofit__art { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden;
+  background: radial-gradient(70% 90% at 50% 40%, color-mix(in srgb, var(--tc) 14%, transparent), transparent 75%), #101413; }
+.lo-ofit__art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; transition: transform 320ms var(--ease-out); }
+.lo-ofit__pick:hover .lo-ofit__art img { transform: scale(1.04); }
+.lo-ofit__text { display: flex; align-items: baseline; gap: .1rem; padding: .07rem .12rem .08rem; border-top: 1px solid var(--line); }
+.lo-ofit__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(calc(.19 * var(--t)), 12px); font-weight: 800; color: var(--text-hi); }
+.lo-ofit.is-on .lo-ofit__name { color: var(--mint-400); }
+.lo-ofit__group { flex: none; margin-left: auto; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(calc(.13 * var(--t)), 9px); letter-spacing: .04em; color: var(--text-dim); }
+.lo-ofit .lo-skin-audio { justify-content: flex-start; margin-top: .06rem; }
+
+/* a narrow or upright screen: the picture above, the column under it */
+@media (max-width: 760px), (max-aspect-ratio: 1 / 1) {
+  .lo-od { grid-template-columns: minmax(0, 1fr); grid-template-rows: 42% minmax(0, 1fr); }
+  .lo-od__stage { grid-column: 1; grid-row: 1; }
+  .lo-od__side { grid-column: 1; grid-row: 2; border-left: 0; border-top: 1px solid var(--line); box-shadow: 0 -.1rem .3rem rgba(0, 0, 0, .35); }
+  .lo-od__look { bottom: .12rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lo-od, .lo-od.is-leaving, .lo-od__stage, .lo-od__art, .lo-od__side, .lo-od__info, .lo-od__drawer, .lo-ofit, .lo-op__look.is-swap, .lo-op__outfiti.is-spin { animation: none; }
+  .lo-op__card.is-press .lo-op__art img, .lo-ofit__art img, .lo-od__look, .lo-op__outfit, .lo-od__dyn, .lo-od__box[data-dyn-live] > img { transition: none; }
+}
+
+/* ---- [CUSTOM 2026-11-28] the 自选 slots as cards of the deck, and their picker in the deck's place (no 自选编队 tab) ---- */
+.lo-op--diy .lo-diy__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a filled slot is its operator's card; 「自选」 over the picture's faded foot (owner: "a custom overlayed on the bottom of
+   their art, the part where it fades out"), left of the rarity stars */
+.diy-card__custom {
+  position: absolute; left: 2px; bottom: 2px; z-index: 1; padding: 1px max(.07rem, 5px) 1px max(.06rem, 4px);
+  font-size: max(calc(.13 * var(--t)), 9px); font-weight: 900; line-height: 1.35; letter-spacing: .08em; color: var(--tc);
+  background: linear-gradient(90deg, rgba(10, 13, 12, .78), rgba(10, 13, 12, .38)); border-left: 2px solid var(--tc);
+  text-shadow: 0 0 4px rgba(0, 0, 0, .8); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); pointer-events: none;
+}
+/* a filled slot's two buttons under the outfit switch (owner: "add a 'switch' and 'x' button … on the card"): the switch's look */
+.diy-card__act {
+  --ob: max(.34rem, 22px, calc(26px * var(--sp-ui, 1)));
+  grid-row: 1; grid-column: 2; justify-self: end; align-self: start; z-index: 3; position: relative;
+  display: grid; place-items: center; width: var(--ob); height: var(--ob); margin: 3px; padding: 0; cursor: pointer; touch-action: manipulation;
+  color: var(--text-hi); background: rgba(14, 18, 17, .78); border: 1px solid rgba(255, 255, 255, .28); border-radius: 50%;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), transform var(--t-fast);
+}
+.diy-card__act .icon { width: 60%; height: 60%; }
+.diy-card__act:hover { color: var(--mint-400); border-color: var(--mint-700); background: rgba(14, 18, 17, .94); }
+.diy-card__act--remove:hover { color: var(--red-400, #ff7b72); border-color: var(--red-400, #ff7b72); }
+.diy-card__act:active { transform: scale(.9); }
+.diy-card__act:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 1px; }
+.diy-card__act--remove { margin-top: calc(var(--ob) + 7px); }
+.lo-op__outfit ~ .diy-card__act--switch { margin-top: calc(var(--ob) + 7px); }
+.lo-op__outfit ~ .diy-card__act--remove { margin-top: calc(2 * var(--ob) + 11px); }
+.lo-diy__sub { font-size: max(calc(.13 * var(--t)), 9px); color: var(--text-lo); letter-spacing: .04em; }
+.lo-deckwrap--pick { position: relative; }
+/* the chosen card says what a second press does: a see-through band across its picture, fading in and breathing */
+@keyframes diy-hint-in { from { opacity: 0; transform: translateY(.06rem); } }
+@keyframes diy-hint-breathe { 50% { opacity: .72; } }
+.diy-card__hint {
+  position: absolute; left: 0; right: 0; top: 44%; z-index: 2; padding: max(.07rem, 4px) .06rem; pointer-events: none;
+  font-size: max(calc(.15 * var(--t)), 10px); font-weight: 800; line-height: 1.25; letter-spacing: .02em; text-align: center; color: #f2f6f4;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+  background: linear-gradient(90deg, rgba(10, 13, 12, 0), rgba(10, 13, 12, .58) 16%, rgba(10, 13, 12, .58) 84%, rgba(10, 13, 12, 0));
+  border-top: 1px solid rgba(78, 216, 175, .45); border-bottom: 1px solid rgba(78, 216, 175, .45);
+  -webkit-backdrop-filter: blur(3px) saturate(1.1); backdrop-filter: blur(3px) saturate(1.1);
+  animation: diy-hint-in 260ms var(--tr-ease) backwards, diy-hint-breathe 2.6s ease-in-out 600ms infinite;
+}
+/* the bottom row while a slot is being filled: 清空 and 确认 before the save state */
+.lo-foot__side .btn { flex: none; height: max(.44rem, 28px); font-size: max(calc(.16 * var(--t)), 12px); animation: lo-od-rise 240ms var(--tr-ease) backwards; }
+@media (prefers-reduced-motion: reduce) { .diy-card__hint, .lo-foot__side .btn { animation: none; transition: none; } }

@@ -30,7 +30,7 @@
 import { COLS, TICK } from '../../../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { offsetTile } from '../../../dir.js';
-import { bodyTileReach, bodyInRange } from '../../../body.js';
+import { bodyTileReach, bodyInRange, bodyDist } from '../../../body.js';
 import { isHpLoss } from '../../../attack.js';
 
 // =================================================================================================================
@@ -117,10 +117,13 @@ export function holdProtect(battle, target, value, duration, source = null) {
 }
 
 /** Targetable enemies inside `grid` (relative to the unit; null ⇒ current range), best targets first. */
-export function enemiesInGrid(battle, unit, grid, { n = 0, priority = null, canHitFly = true, groundOnly = false } = {}) {
+export function enemiesInGrid(battle, unit, grid, { n = 0, priority = null, canHitFly = true, groundOnly = false, farthestFirst = false } = {}) {
   const keys = grid ? absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0) : unit.rangeKeys;
   const list = battle.enemiesInKeys(keys, unit, { canHitFly, groundOnly });
-  sortEnemyTargets(battle, unit, list, priority ?? unit.profile?.priority ?? null);
+  // farthestFirst: a skill ability's own DIST_TO_SOURCE_DES selector (_postFilter 10) — the farthest from her first,
+  // nothing else (no blocked-first: it is not her attack), the spawn order on ties
+  if (farthestFirst) list.sort((a, b) => bodyDist(b, unit.x, unit.y) - bodyDist(a, unit.x, unit.y) || a.spawnSeq - b.spawnSeq);
+  else sortEnemyTargets(battle, unit, list, priority ?? unit.profile?.priority ?? null);
   return n > 0 && list.length > n ? list.slice(0, n) : list;
 }
 /**
@@ -263,5 +266,7 @@ export function batMod(v, chess = null, desc = '') {
   const bat = num(chess?.stats?.bat, 1) || 1;
   return Math.max(-0.9, x / bat);
 }
+/** A FINAL_SCALER attribute modifier's factor (formulaItem 3; SharedUtils.ProcessFinalScaler): v ≥ 0 ⇒ ×v, v < 0 ⇒ ×(1 + v). */
+export function finalScale(v) { const x = num(v, 1); return x >= 0 ? x : Math.max(0, 1 + x); }
 /** "周围8格" = Chebyshev ring 1 ⇒ Euclidean radius covering the 8 neighbours. */
 export const RING1 = 1.5;

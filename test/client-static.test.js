@@ -1033,7 +1033,8 @@ describe('screen helpers', () => {
   test('title exposes the shared settings modal', () => {
     const source = readFileSync(path.join(PUBLIC, 'js/screens/title.js'), 'utf8');
     assert.match(source, /import \{ SettingsModal \} from '\.\.\/ui\/settings\.js'/);
-    assert.match(source, /class="title-settings fsbtn tapx"/, 'title screen includes the settings control');
+    // [CUSTOM 2026-11-23] (owner) the hub's gear look: a square secondary button with the line gear
+    assert.match(source, /class=\$\{`settings-btn settings-btn--line title-settings/, 'title screen includes the settings control');
     assert.match(source, /<\$\{SettingsModal\} open=\$\{settingsOpen\}/, 'settings control opens the shared modal');
   });
 

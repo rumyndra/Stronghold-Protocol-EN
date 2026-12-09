@@ -339,6 +339,12 @@ test('S2 连星 (AUTO, SP_FULL): a triggered piece hits every enemy on its conne
     const hit = stoneHits(h);
     const victims = new Set(hit.map((c) => c.target));
     assert.ok(victims.has(trig) && victims.has(onLine) && victims.has(vertical), `T${tier}: the lines, air included`);
+    // the client's effects (sktok_wang_2 ExplodeRow / ExplodeCol / ExplodeCross): the trigger names its lines — row and
+    // column here, the cross — and the enemies it hits (token_wang_skill_02_hit_02 on each)
+    const ex = h.eventsOf('fx').filter((e) => e[1] === 'explode' && e[4]?.skill === 'wang_2' && e[2] === 7 && e[3] === 10);
+    assert.equal(ex.length, 1, `T${tier}: one trigger`);
+    assert.deepEqual([ex[0][4].h, ex[0][4].v, ex[0][4].follower], [1, 1, undefined], `T${tier}: the cross, a 棋子`);
+    assert.deepEqual(new Set(ex[0][4].hits), new Set([...victims].map((e) => e.id)), `T${tier}: the enemies it hits`);
     assert.ok(!victims.has(beyond) && !victims.has(off), `T${tier}: not beyond ± 3 / off the line`);
     for (const c of hit.filter((x) => x.target === trig)) approx(c.amount, u.s.atk * sk.bb['attack@atk_scale'] * 1.24, `T${tier}: 2 stacks`, 1e-4);
     const slow = trig.findBuff('wang:slow');
@@ -438,4 +444,17 @@ test('the hand: deploying her in prep brings 7 棋子 (TRP-X "可同时部署的
     const view = diyGameData(gd, new Map([[slot, rec]]));
     assert.deepEqual(view.placeableTokens(slot, { skillIndex: 1, moduleId: elite ? mod : null }), [{ tokenId: STONE, count: n }], `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`);
   }
+});
+
+test('[CUSTOM] (user report 2026-10-30) a 棋子 has no HP to lose: an enemy field\'s damage (any type, element too) leaves it whole and on its tile', () => {
+  const { h, st } = field({ stones: [[9, 6]], others: [{ uid: 'e1', enemy: 'enemy_dummy', row: 9, col: 8 }] });
+  const s = at(st, 9, 6);
+  assert.ok(s && s.alive, 'the piece is on the field');
+  const foe = h.b.enemies[0] || null;
+  for (const type of ['phys', 'arts', 'true']) h.b.dealDamage(foe, s, { amount: 1e6, type, tags: ['zone'] });
+  h.step();
+  assert.ok(s.alive, 'still standing');
+  assert.equal(s.hp, s.s.maxHp, 'HP untouched');
+  assert.match(readFileSync(new URL('../../public/js/render/units.js', import.meta.url), 'utf8'), /NO_HP_BAR = new Set\(\[[^\]]*'token_10064_wang_stone1'/, 'no HP bar');
+  done(h);
 });

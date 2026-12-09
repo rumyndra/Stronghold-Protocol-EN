@@ -128,8 +128,9 @@ describe('8: the detail card never covers the selected unit\'s underframe', () =
     assert.equal(panelSide(uf, s), 'right', 'HUD frame: the card would cover it');
     // bond popup candidates shift the same way
     const ufB = { left: 47 + R * 2.4, right: 47 + R * 3.4, top: 150, bottom: 260 };
-    assert.equal(bondPopupPlace(ufB, { width: hud.width, height: hud.height }, R, null), 'right');
-    assert.equal(bondPopupPlace(ufB, hud, R, null), 'right');
+    // [CUSTOM 2026-11-26] (owner: "make alliance banner open like the image shown") without a card: always left
+    assert.equal(bondPopupPlace(ufB, { width: hud.width, height: hud.height }, R, null), 'left');
+    assert.equal(bondPopupPlace(ufB, hud, R, null), 'left');
     assert.equal(bondPopupPlace({ left: R * 2.35, right: R * 2.5, top: 150, bottom: 260 }, hud, R, null), 'left', 'left of the inset-shifted popup');
   });
 
@@ -214,7 +215,7 @@ describe('8 / 9: the bond popup opened from the card keeps clear of the underfra
       const R = Math.max(40, Math.min(W / 19.2, H / 10.8, 240));
       const slots = panelSlots({ width: W, height: H }, R, { shopOpen: true });
       for (const card of ['left', 'right', null]) {
-        const all = card === 'left' ? ['beside', 'right', 'left'] : card === 'right' ? ['besideR', 'left', 'right'] : ['left', 'right'];
+        const all = card === 'left' ? ['beside', 'right', 'left'] : card === 'right' ? ['besideR', 'left', 'right'] : ['left']; // [CUSTOM 2026-11-26] no card: always left
         for (let x = 0; x < W; x += 40) {
           const uf = { left: x, right: x + R * 2.2, top: H * 0.4, bottom: H * 0.6 };
           const place = bondPopupPlace(uf, { width: W, height: H }, R, card);

@@ -179,7 +179,9 @@ test('#745: equipped settlement rows render two bounded slots, with two/one/no i
     assert.equal(slots.length, 2);
     assert.equal(slots.filter((v) => v.props.class.includes('has-item')).length, 2 - i);
     for (const slot of slots.filter((v) => v.props.class.includes('has-item'))) {
-      assert.ok(slot.props.children.props.src, 'an equipped item resolves its real icon');
+      // [CUSTOM 2026-11-27] an elite item's slot holds [icon, EliteMark] (owner: "Give a discernable look to elite equipment")
+      const kids = [slot.props.children].flat();
+      assert.ok(kids[0].props.src, 'an equipped item resolves its real icon');
     }
   });
   const css = readFileSync(path.join(ROOT, 'public/css/screens/settle.css'), 'utf8');

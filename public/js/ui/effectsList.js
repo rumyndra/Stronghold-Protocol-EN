@@ -40,17 +40,40 @@ export function effectDesc(e) {
       }
     }
   }
+  // [CUSTOM 2026-12-05] (owner: "some tooltips in this section are chinese, fix") an entry whose id / icon id names no
+  // record — 精打细算玩偶's round-coin effect (server/match/builtinMeta.js: id doll:<uid>, icon id its trap id) — finds
+  // the record that holds the same Chinese text
+  for (const file of SOURCES) {
+    const all = data.getRaw(file);
+    if (!all || typeof all !== 'object') continue;
+    for (const [key, raw] of Array.isArray(all) ? all.map((r) => [r?.id, r]) : Object.entries(all)) {
+      if (!raw || typeof raw !== 'object' || key == null || (raw.desc !== desc && raw.descRaw !== desc)) continue;
+      const loc = data.lookup(file, key);
+      if (!loc) continue;
+      for (const k of ['descRaw', 'desc']) {
+        const v = sentText(desc, raw[k], loc[k]);
+        if (v !== desc) return v;
+      }
+    }
+  }
   return desc;
 }
 
 /** @param {{ effects: any[] }} props */
-export function EffectsList({ effects }) {
+export function EffectsList({ effects, row = false }) {
   const list = (Array.isArray(effects) ? effects : []).filter((e) => e && (e.name || e.desc));
   if (!list.length) return null;
   const m = data.get('assets');
-  return html`<div class="effects" aria-label=${t('生效中的效果')}>
-    <${MicroLabel}>EFFECTS</${MicroLabel}>
-    ${list.slice(0, 10).map((e, i) => html`<${Tooltip} key=${e.id ?? i} placement="bottom" text=${html`<div class="efftip">
+  // ([CUSTOM 2026-11-26] `row`: beside 交流 at the bottom left — one row, the tips above)
+  // [CUSTOM 2026-11-27] (owner: "tooltips aren't showing up for effect icons right now on mobile taps") `tap`: a tap (or
+  // click) opens an icon's tip and a second tap / a press elsewhere closes it — the default needed a 450 ms long press on
+  // touch. The tip draws in the tooltip layer, above the 作战统计 panel
+  // [CUSTOM 2026-11-26] (owner: "remove the word 'effects' on the bottom left, move the effect icons where the effects word
+  // was") the row beside 交流 has no EFFECTS caption: its first icon starts where the caption stood (the name stays the
+  // container's aria-label)
+  return html`<div class=${row ? 'effects effects--row' : 'effects'} aria-label=${t('生效中的效果')}>
+    ${row ? null : html`<${MicroLabel}>EFFECTS</${MicroLabel}>`}
+    ${list.slice(0, 10).map((e, i) => html`<${Tooltip} key=${e.id ?? i} placement=${row ? 'top' : 'bottom'} tap=${true} text=${html`<div class="efftip">
         <b>${tName(e.name) || t('效果')}</b><span class="efftip__kind">${t(KIND[e.iconKind] || '')}${e.counterText ? ` · ${bountyCounterText(e)}` : e.counter != null ? ` · ${e.counter}` : ''}</span>
         <${RichText} as="p" text=${effectDesc(e)} />
       </div>`}>

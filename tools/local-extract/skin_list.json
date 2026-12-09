@@ -1,0 +1,8686 @@
+{
+ "source": "Arknights EN (Yostar) gamedata/excel/skin_table.json charSkins (the outfits of the roster operators; names also from the CN / JP / KR tables)",
+ "count": 310,
+ "skins": [
+  {
+   "id": "char_003_kalts@sale#14",
+   "char": "char_003_kalts",
+   "stem": "char_003_kalts_sale_14",
+   "sort": 22,
+   "name": "时遗",
+   "group": "忒斯特收藏/XVI",
+   "i18n": {
+    "en": {
+     "name": "The Remains of Time",
+     "group": "Test Collection/XVI"
+    },
+    "ja": {
+     "name": "時の足跡",
+     "group": "TestCollection/XVI"
+    },
+    "ko": {
+     "name": "시간의 흔적",
+     "group": "테스트 컬렉션/XVI"
+    }
+   },
+   "illust": "illust_char_003_kalts_sale#14",
+   "avatar": "char_003_kalts_sale#14",
+   "portrait": "char_003_kalts_sale#14",
+   "battle": "char_003_kalts_sale#14",
+   "drawer": [
+    "伍秋秋秋秋"
+   ],
+   "tokens": {
+    "token_10002_kalts_mon3tr": "token_10002_kalts_mon3tr_sale#14"
+   },
+   "dyn": "dyn_illust_char_003_kalts_sale#14"
+  },
+  {
+   "id": "char_003_kalts@boc#6",
+   "char": "char_003_kalts",
+   "stem": "char_003_kalts_boc_6",
+   "sort": 324,
+   "name": "残余",
+   "group": "斗争血脉/VI",
+   "i18n": {
+    "en": {
+     "name": "Remnant",
+     "group": "Bloodline of Combat/VI"
+    },
+    "ja": {
+     "name": "名残",
+     "group": "闘争の血脈/VI"
+    },
+    "ko": {
+     "name": "잔재",
+     "group": "블러드라인 오브 컴뱃/VI"
+    }
+   },
+   "illust": "illust_char_003_kalts_boc#6",
+   "avatar": "char_003_kalts_boc#6",
+   "portrait": "char_003_kalts_boc#6",
+   "battle": "char_003_kalts_boc#6",
+   "drawer": [
+    "红色彗星"
+   ],
+   "tokens": {
+    "token_10002_kalts_mon3tr": "token_10002_kalts_mon3tr_boc#6"
+   },
+   "voice": "char_003_kalts_boc#6",
+   "dyn": "dyn_illust_char_003_kalts_boc#6"
+  },
+  {
+   "id": "char_010_chen@sale#10",
+   "char": "char_010_chen",
+   "stem": "char_010_chen_sale_10",
+   "sort": 14,
+   "name": "初晴",
+   "group": "忒斯特收藏/XI",
+   "i18n": {
+    "en": {
+     "name": "After Storm",
+     "group": "Test Collection/XI"
+    },
+    "ja": {
+     "name": "雲往きて晴れ",
+     "group": "Test Collection/XI"
+    },
+    "ko": {
+     "name": "맑게 갠 하늘",
+     "group": "테스트 컬렉션/XI"
+    }
+   },
+   "illust": "illust_char_010_chen_sale#10",
+   "avatar": "char_010_chen_sale#10",
+   "portrait": "char_010_chen_sale#10",
+   "battle": "char_010_chen_sale#10",
+   "drawer": [
+    "伍秋秋秋秋"
+   ]
+  },
+  {
+   "id": "char_010_chen@nian#2",
+   "char": "char_010_chen",
+   "stem": "char_010_chen_nian_2",
+   "sort": 145,
+   "name": "岁红霞",
+   "group": "0011制造/II",
+   "i18n": {
+    "en": {
+     "name": "Ageless Afterglow",
+     "group": "0011 Craft/II"
+    },
+    "ja": {
+     "name": "歳紅霞",
+     "group": "0011/II"
+    },
+    "ko": {
+     "name": "붉은 노을",
+     "group": "0011 디자인/II"
+    }
+   },
+   "illust": "illust_char_010_chen_nian#2",
+   "avatar": "char_010_chen_nian#2",
+   "portrait": "char_010_chen_nian#2",
+   "battle": "char_010_chen_nian#2",
+   "drawer": [
+    "唯@W"
+   ]
+  },
+  {
+   "id": "char_017_huang@as#1",
+   "char": "char_017_huang",
+   "stem": "char_017_huang_as_1",
+   "sort": 381,
+   "name": "爆裂菲林",
+   "group": "音律联觉",
+   "i18n": {
+    "en": {
+     "name": "Burst Feline",
+     "group": "Ambience Synesthesia"
+    },
+    "ja": {
+     "name": "爆裂フェリーン",
+     "group": "音律聯覚"
+    },
+    "ko": {
+     "name": "버스트 필라인",
+     "group": "앰비언스 시네스티시아"
+    }
+   },
+   "illust": "illust_char_017_huang_as#1",
+   "avatar": "char_017_huang_as#1",
+   "portrait": "char_017_huang_as#1",
+   "battle": "char_017_huang_as#1",
+   "drawer": [
+    "唯@W"
+   ]
+  },
+  {
+   "id": "char_017_huang@witch#5",
+   "char": "char_017_huang",
+   "stem": "char_017_huang_witch_5",
+   "sort": 459,
+   "name": "易爆蓝焰",
+   "group": "巫异盛宴/V",
+   "i18n": {
+    "en": {
+     "name": "Explosive Blue Flame",
+     "group": "Witch Feast/V"
+    },
+    "ja": {
+     "name": "爆ぜる蒼炎",
+     "group": "WitchFeast/V"
+    },
+    "ko": {
+     "name": "폭발적인 푸른 불꽃",
+     "group": "위치 피스트/V"
+    }
+   },
+   "illust": "illust_char_017_huang_witch#5",
+   "avatar": "char_017_huang_witch#5",
+   "portrait": "char_017_huang_witch#5",
+   "battle": "char_017_huang_witch#5",
+   "drawer": [
+    "Mag42"
+   ]
+  },
+  {
+   "id": "char_1012_skadi2#2",
+   "char": "char_1012_skadi2",
+   "stem": "char_1012_skadi2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1012_skadi2_2"
+  },
+  {
+   "id": "char_1012_skadi2@boc#4",
+   "char": "char_1012_skadi2",
+   "stem": "char_1012_skadi2_boc_4",
+   "sort": 318,
+   "name": "升华",
+   "group": "斗争血脉/IV",
+   "i18n": {
+    "en": {
+     "name": "Sublimation",
+     "group": "Bloodline of Combat/IV"
+    },
+    "ja": {
+     "name": "昇華",
+     "group": "闘争の血脈/IV"
+    },
+    "ko": {
+     "name": "서블리메이션",
+     "group": "블러드라인 오브 컴뱃 /IV"
+    }
+   },
+   "illust": "illust_char_1012_skadi2_boc#4",
+   "avatar": "char_1012_skadi2_boc#4",
+   "portrait": "char_1012_skadi2_boc#4",
+   "battle": "char_1012_skadi2_boc#4",
+   "drawer": [
+    "alchemaniac"
+   ],
+   "tokens": {
+    "token_10017_skadi2_dedant": "token_10017_skadi2_dedant_boc#4"
+   },
+   "dyn": "dyn_illust_char_1012_skadi2_boc#4"
+  },
+  {
+   "id": "char_1012_skadi2@iteration#2",
+   "char": "char_1012_skadi2",
+   "stem": "char_1012_skadi2_iteration_2",
+   "sort": 463,
+   "name": "红女爵",
+   "group": "命途迭代/II",
+   "i18n": {
+    "en": {
+     "name": "Red Countess",
+     "group": "Iteration Provident/II"
+    },
+    "ja": {
+     "name": "レッドカウンテス",
+     "group": "I.P/II"
+    },
+    "ko": {
+     "name": "레드 카운테스",
+     "group": "이터레이션 프로비던트/II"
+    }
+   },
+   "illust": "illust_char_1012_skadi2_iteration#2",
+   "avatar": "char_1012_skadi2_iteration#2",
+   "portrait": "char_1012_skadi2_iteration#2",
+   "battle": "char_1012_skadi2_iteration#2",
+   "drawer": [
+    "alchemaniac"
+   ],
+   "tokens": {
+    "token_10017_skadi2_dedant": "token_10017_skadi2_dedant_iteration#2"
+   },
+   "voice": "char_1012_skadi2_iteration#2",
+   "dyn": "dyn_illust_char_1012_skadi2_iteration#2"
+  },
+  {
+   "id": "char_1013_chen2#2",
+   "char": "char_1013_chen2",
+   "stem": "char_1013_chen2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1013_chen2_2"
+  },
+  {
+   "id": "char_1013_chen2@summer#20",
+   "char": "char_1013_chen2",
+   "stem": "char_1013_chen2_summer_20",
+   "sort": 232,
+   "name": "悠然假日 HD79",
+   "group": "珊瑚海岸/XX",
+   "i18n": {
+    "en": {
+     "name": "Holiday HD79",
+     "group": "Coral Coast/XX"
+    },
+    "ja": {
+     "name": "ホリデーHD79",
+     "group": "CoralCoast/XX"
+    },
+    "ko": {
+     "name": "한가로운 휴일 HD79",
+     "group": "코랄코스트/XX"
+    }
+   },
+   "illust": "illust_char_1013_chen2_summer#20",
+   "avatar": "char_1013_chen2_summer#20",
+   "portrait": "char_1013_chen2_summer#20",
+   "battle": "char_1013_chen2_summer#20",
+   "drawer": [
+    "三目YYB"
+   ],
+   "dyn": "dyn_illust_char_1013_chen2_summer#20"
+  },
+  {
+   "id": "char_1013_chen2@boc#6",
+   "char": "char_1013_chen2",
+   "stem": "char_1013_chen2_boc_6",
+   "sort": 326,
+   "name": "万重山",
+   "group": "斗争血脉/VI",
+   "i18n": {
+    "en": {
+     "name": "Ten Thousand Mountains",
+     "group": "Bloodline of Combat/VI"
+    },
+    "ja": {
+     "name": "万重山",
+     "group": "闘争の血脈/VI"
+    },
+    "ko": {
+     "name": "만중산",
+     "group": "블러드라인 오브 컴뱃/VI"
+    }
+   },
+   "illust": "illust_char_1013_chen2_boc#6",
+   "avatar": "char_1013_chen2_boc#6",
+   "portrait": "char_1013_chen2_boc#6",
+   "battle": "char_1013_chen2_boc#6",
+   "drawer": [
+    "唯@W"
+   ],
+   "dyn": "dyn_illust_char_1013_chen2_boc#6"
+  },
+  {
+   "id": "char_1014_nearl2#2",
+   "char": "char_1014_nearl2",
+   "stem": "char_1014_nearl2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1014_nearl2_2"
+  },
+  {
+   "id": "char_1014_nearl2@epoque#17",
+   "char": "char_1014_nearl2",
+   "stem": "char_1014_nearl2_epoque_17",
+   "sort": 74,
+   "name": "复现荣光",
+   "group": "时代/XVII",
+   "i18n": {
+    "en": {
+     "name": "Relight",
+     "group": "EPOQUE/XVII"
+    },
+    "ja": {
+     "name": "栄光の再臨",
+     "group": "Epoque/XVII"
+    },
+    "ko": {
+     "name": "리라이트",
+     "group": "에포크/XVII"
+    }
+   },
+   "illust": "illust_char_1014_nearl2_epoque#17",
+   "avatar": "char_1014_nearl2_epoque#17",
+   "portrait": "char_1014_nearl2_epoque#17",
+   "battle": "char_1014_nearl2_epoque#17",
+   "drawer": [
+    "竜崎いち"
+   ],
+   "tokens": {
+    "token_10019_nearl2_sword": "token_10019_nearl2_sword_epoque#17"
+   },
+   "dyn": "dyn_illust_char_1014_nearl2_epoque#17"
+  },
+  {
+   "id": "char_1016_agoat2#2",
+   "char": "char_1016_agoat2",
+   "stem": "char_1016_agoat2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1016_agoat2_2"
+  },
+  {
+   "id": "char_1016_agoat2@epoque#34",
+   "char": "char_1016_agoat2",
+   "stem": "char_1016_agoat2_epoque_34",
+   "sort": 111,
+   "name": "远行前的野餐",
+   "group": "时代/XXXIV",
+   "i18n": {
+    "en": {
+     "name": "A Picnic Before A Long Trip",
+     "group": "Epoque/XXXIV"
+    },
+    "ja": {
+     "name": "遠き旅へのピクニック",
+     "group": "Epoque/XXXIV"
+    },
+    "ko": {
+     "name": "긴 여행 전의 소풍",
+     "group": "에포크/XXXIV"
+    }
+   },
+   "illust": "illust_char_1016_agoat2_epoque#34",
+   "avatar": "char_1016_agoat2_epoque#34",
+   "portrait": "char_1016_agoat2_epoque#34",
+   "battle": "char_1016_agoat2_epoque#34",
+   "drawer": [
+    "Anmi"
+   ],
+   "voice": "char_1016_agoat2_epoque#34",
+   "dyn": "dyn_illust_char_1016_agoat2_epoque#34"
+  },
+  {
+   "id": "char_1019_siege2@epoque#50",
+   "char": "char_1019_siege2",
+   "stem": "char_1019_siege2_epoque_50",
+   "sort": 135,
+   "name": "光耀之途",
+   "group": "时代/XLIX",
+   "i18n": {
+    "en": {
+     "name": "Glorious Path",
+     "group": "EPOQUE/XLIX"
+    },
+    "ja": {
+     "name": "栄光溢れる道",
+     "group": "Epoque/XLIX"
+    },
+    "ko": {
+     "name": "영광의 길",
+     "group": "에포크/XLIX"
+    }
+   },
+   "illust": "illust_char_1019_siege2_epoque#50",
+   "avatar": "char_1019_siege2_epoque#50",
+   "portrait": "char_1019_siege2_epoque#50",
+   "battle": "char_1019_siege2_epoque#50",
+   "drawer": [
+    "Liyu黎"
+   ],
+   "tokens": {
+    "token_10040_siege2_vlion": "token_10040_siege2_vlion_epoque#50"
+   },
+   "dyn": "dyn_illust_char_1019_siege2_epoque#50"
+  },
+  {
+   "id": "char_1020_reed2@epoque#30",
+   "char": "char_1020_reed2",
+   "stem": "char_1020_reed2_epoque_30",
+   "sort": 100,
+   "name": "博物",
+   "group": "时代/XXX",
+   "i18n": {
+    "en": {
+     "name": "Curator",
+     "group": "EPOQUE/XXX"
+    },
+    "ja": {
+     "name": "歴史に囲まれて",
+     "group": "Epoque/XXX"
+    },
+    "ko": {
+     "name": "박학다식",
+     "group": "에포크/XXX"
+    }
+   },
+   "illust": "illust_char_1020_reed2_epoque#30",
+   "avatar": "char_1020_reed2_epoque#30",
+   "portrait": "char_1020_reed2_epoque#30",
+   "battle": "char_1020_reed2_epoque#30",
+   "drawer": [
+    "STAR影法师"
+   ],
+   "dyn": "dyn_illust_char_1020_reed2_epoque#30"
+  },
+  {
+   "id": "char_1020_reed2@summer#17",
+   "char": "char_1020_reed2",
+   "stem": "char_1020_reed2_summer_17",
+   "sort": 226,
+   "name": "夏卉 FA075",
+   "group": "珊瑚海岸/XVII",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA075",
+     "group": "Coral Coast/XVII"
+    },
+    "ja": {
+     "name": "夏の花弁FA075",
+     "group": "CoralCoast/XVII"
+    },
+    "ko": {
+     "name": "서머 그라스 FA075",
+     "group": "코랄코스트/XVII"
+    }
+   },
+   "illust": "illust_char_1020_reed2_summer#17",
+   "avatar": "char_1020_reed2_summer#17",
+   "portrait": "char_1020_reed2_summer#17",
+   "battle": "char_1020_reed2_summer#17",
+   "drawer": [
+    "STAR影法师"
+   ],
+   "dyn": "dyn_illust_char_1020_reed2_summer#17"
+  },
+  {
+   "id": "char_1020_reed2@snow#8",
+   "char": "char_1020_reed2",
+   "stem": "char_1020_reed2_snow_8",
+   "sort": 292,
+   "name": "闪焰之夜",
+   "group": "冰原信使/VIII",
+   "i18n": {
+    "en": {
+     "name": "Glowing Flame in the Night",
+     "group": "Icefield Messenger/VIII"
+    },
+    "ja": {
+     "name": "燃え輝く夜",
+     "group": "I.M/VIII"
+    },
+    "ko": {
+     "name": "불빛이 반짝이는 밤",
+     "group": "아이스필드 메신저/VIII"
+    }
+   },
+   "illust": "illust_char_1020_reed2_snow#8",
+   "avatar": "char_1020_reed2_snow#8",
+   "portrait": "char_1020_reed2_snow#8",
+   "battle": "char_1020_reed2_snow#8",
+   "drawer": [
+    "STAR影法师"
+   ]
+  },
+  {
+   "id": "char_1021_kroos2@nian#8",
+   "char": "char_1021_kroos2",
+   "stem": "char_1021_kroos2_nian_8",
+   "sort": 160,
+   "name": "廊下游",
+   "group": "0011制造/VII",
+   "i18n": {
+    "en": {
+     "name": "Along the Corridor",
+     "group": "0011 Craft/VII"
+    },
+    "ja": {
+     "name": "長廊遊",
+     "group": "0011/VII"
+    },
+    "ko": {
+     "name": "회랑을 따라",
+     "group": "0011 디자인/VII"
+    }
+   },
+   "illust": "illust_char_1021_kroos2_nian#8",
+   "avatar": "char_1021_kroos2_nian#8",
+   "portrait": "char_1021_kroos2_nian#8",
+   "battle": "char_1021_kroos2_nian#8",
+   "drawer": [
+    "下野宏铭"
+   ]
+  },
+  {
+   "id": "char_1021_kroos2@game#3",
+   "char": "char_1021_kroos2",
+   "stem": "char_1021_kroos2_game_3",
+   "sort": 428,
+   "name": "新手光环",
+   "group": "成就之星/III",
+   "i18n": {
+    "en": {
+     "name": "The Apprentice and Her Aura",
+     "group": "Achievement Star/III"
+    },
+    "ja": {
+     "name": "ビギナーズラック",
+     "group": "A.Star/III"
+    },
+    "ko": {
+     "name": "초심자의 기운",
+     "group": "어치브먼트 스타/III"
+    }
+   },
+   "illust": "illust_char_1021_kroos2_game#3",
+   "avatar": "char_1021_kroos2_game#3",
+   "portrait": "char_1021_kroos2_game#3",
+   "battle": "char_1021_kroos2_game#3",
+   "drawer": [
+    "下野宏铭"
+   ]
+  },
+  {
+   "id": "char_1023_ghost2#2",
+   "char": "char_1023_ghost2",
+   "stem": "char_1023_ghost2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1023_ghost2_2"
+  },
+  {
+   "id": "char_1023_ghost2@boc#6",
+   "char": "char_1023_ghost2",
+   "stem": "char_1023_ghost2_boc_6",
+   "sort": 325,
+   "name": "生而为一",
+   "group": "斗争血脉/VI",
+   "i18n": {
+    "en": {
+     "name": "Born as One",
+     "group": "Bloodline of Combat/VI"
+    },
+    "ja": {
+     "name": "対なる一人",
+     "group": "闘争の血脈/VI"
+    },
+    "ko": {
+     "name": "하나로 태어나다",
+     "group": "블러드라인 오브 컴뱃/VI"
+    }
+   },
+   "illust": "illust_char_1023_ghost2_boc#6",
+   "avatar": "char_1023_ghost2_boc#6",
+   "portrait": "char_1023_ghost2_boc#6",
+   "battle": "char_1023_ghost2_boc#6",
+   "drawer": [
+    "Skade"
+   ],
+   "dyn": "dyn_illust_char_1023_ghost2_boc#6"
+  },
+  {
+   "id": "char_1026_gvial2#2",
+   "char": "char_1026_gvial2",
+   "stem": "char_1026_gvial2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1026_gvial2_2"
+  },
+  {
+   "id": "char_1026_gvial2@summer#12",
+   "char": "char_1026_gvial2",
+   "stem": "char_1026_gvial2_summer_12",
+   "sort": 217,
+   "name": "悠然假日 HD26",
+   "group": "珊瑚海岸/XII",
+   "i18n": {
+    "en": {
+     "name": "Holiday HD26",
+     "group": "Coral Coast/XII"
+    },
+    "ja": {
+     "name": "ホリデーHD26",
+     "group": "CoralCoast/XII"
+    },
+    "ko": {
+     "name": "한가로운 휴일 HD26",
+     "group": "코랄코스트/XII"
+    }
+   },
+   "illust": "illust_char_1026_gvial2_summer#12",
+   "avatar": "char_1026_gvial2_summer#12",
+   "portrait": "char_1026_gvial2_summer#12",
+   "battle": "char_1026_gvial2_summer#12",
+   "drawer": [
+    "SculLhunter"
+   ],
+   "dyn": "dyn_illust_char_1026_gvial2_summer#12"
+  },
+  {
+   "id": "char_1028_texas2#2",
+   "char": "char_1028_texas2",
+   "stem": "char_1028_texas2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1028_texas2_2"
+  },
+  {
+   "id": "char_1028_texas2@epoque#36",
+   "char": "char_1028_texas2",
+   "stem": "char_1028_texas2_epoque_36",
+   "sort": 114,
+   "name": "幽兰秘辛",
+   "group": "时代/XXXVI",
+   "i18n": {
+    "en": {
+     "name": "Il Segreto Della Notte",
+     "group": "EPOQUE/XXXVI"
+    },
+    "ja": {
+     "name": "夜に秘する幽蘭",
+     "group": "Epoque/XXXVI"
+    },
+    "ko": {
+     "name": "밤의 비밀",
+     "group": "에포크/XXXVI"
+    }
+   },
+   "illust": "illust_char_1028_texas2_epoque#36",
+   "avatar": "char_1028_texas2_epoque#36",
+   "portrait": "char_1028_texas2_epoque#36",
+   "battle": "char_1028_texas2_epoque#36",
+   "drawer": [
+    "Studio Montagne"
+   ],
+   "dyn": "dyn_illust_char_1028_texas2_epoque#36"
+  },
+  {
+   "id": "char_1028_texas2@iteration#1",
+   "char": "char_1028_texas2",
+   "stem": "char_1028_texas2_iteration_1",
+   "sort": 462,
+   "name": "破翼者",
+   "group": "命途迭代",
+   "i18n": {
+    "en": {
+     "name": "Wingbreaker",
+     "group": "Iteration Provident"
+    },
+    "ja": {
+     "name": "ウィングブレイカー",
+     "group": "I.P"
+    },
+    "ko": {
+     "name": "윙브레이커",
+     "group": "이터레이션 프로비던트"
+    }
+   },
+   "illust": "illust_char_1028_texas2_iteration#1",
+   "avatar": "char_1028_texas2_iteration#1",
+   "portrait": "char_1028_texas2_iteration#1",
+   "battle": "char_1028_texas2_iteration#1",
+   "drawer": [
+    "幻象黑兔"
+   ],
+   "dyn": "dyn_illust_char_1028_texas2_iteration#1"
+  },
+  {
+   "id": "char_102_texas@epoque#7",
+   "char": "char_102_texas",
+   "stem": "char_102_texas_epoque_7",
+   "sort": 39,
+   "name": "意志",
+   "group": "时代/VII",
+   "i18n": {
+    "en": {
+     "name": "Willpower",
+     "group": "EPOQUE/VII"
+    },
+    "ja": {
+     "name": "意志",
+     "group": "Epoque/VII"
+    },
+    "ko": {
+     "name": "의지",
+     "group": "에포크/VII"
+    }
+   },
+   "illust": "illust_char_102_texas_epoque#7",
+   "avatar": "char_102_texas_epoque#7",
+   "portrait": "char_102_texas_epoque#7",
+   "battle": "char_102_texas_epoque#7",
+   "drawer": [
+    "幻象黑兔"
+   ]
+  },
+  {
+   "id": "char_102_texas@winter#1",
+   "char": "char_102_texas",
+   "stem": "char_102_texas_winter_1",
+   "sort": 261,
+   "name": "寒冬信使",
+   "group": "寒武纪/I",
+   "i18n": {
+    "en": {
+     "name": "Winter Messenger",
+     "group": "Cambrian/I"
+    },
+    "ja": {
+     "name": "冬の使者",
+     "group": "Cambrian/I"
+    },
+    "ko": {
+     "name": "윈터 메신저",
+     "group": "캠브리언/I"
+    }
+   },
+   "illust": "illust_char_102_texas_winter#1",
+   "avatar": "char_102_texas_winter#1",
+   "portrait": "char_102_texas_winter#1",
+   "battle": "char_102_texas_winter#1",
+   "drawer": [
+    "幻象黑兔"
+   ]
+  },
+  {
+   "id": "char_1031_slent2@epoque#32",
+   "char": "char_1031_slent2",
+   "stem": "char_1031_slent2_epoque_32",
+   "sort": 107,
+   "name": "栖息",
+   "group": "时代/XXXII",
+   "i18n": {
+    "en": {
+     "name": "Habitat",
+     "group": "EPOQUE/XXXII"
+    },
+    "ja": {
+     "name": "羽休め",
+     "group": "Epoque/XXXII"
+    },
+    "ko": {
+     "name": "서식",
+     "group": "에포크/XXXII"
+    }
+   },
+   "illust": "illust_char_1031_slent2_epoque#32",
+   "avatar": "char_1031_slent2_epoque#32",
+   "portrait": "char_1031_slent2_epoque#32",
+   "battle": "char_1031_slent2_epoque#32",
+   "drawer": [
+    "九日九号"
+   ],
+   "tokens": {
+    "token_10029_slent2_protrb": "token_10029_slent2_protrb_epoque#32"
+   }
+  },
+  {
+   "id": "char_1032_excu2@sale#12",
+   "char": "char_1032_excu2",
+   "stem": "char_1032_excu2_sale_12",
+   "sort": 17,
+   "name": "众志归一",
+   "group": "忒斯特收藏/XIII",
+   "i18n": {
+    "en": {
+     "name": "Allmind As One",
+     "group": "Test Collection/XIII"
+    },
+    "ja": {
+     "name": "絶対の集合知",
+     "group": "TestCollection/XIII"
+    },
+    "ko": {
+     "name": "하나 된 마음",
+     "group": "테스트 컬렉션/XIII"
+    }
+   },
+   "illust": "illust_char_1032_excu2_sale#12",
+   "avatar": "char_1032_excu2_sale#12",
+   "portrait": "char_1032_excu2_sale#12",
+   "battle": "char_1032_excu2_sale#12",
+   "drawer": [
+    "Skade"
+   ],
+   "voice": "char_1032_excu2_sale#12",
+   "dyn": "dyn_illust_char_1032_excu2_sale#12"
+  },
+  {
+   "id": "char_1032_excu2@sanrio#2",
+   "char": "char_1032_excu2",
+   "stem": "char_1032_excu2_sanrio_2",
+   "sort": 414,
+   "name": "蒸汽寻踪者",
+   "group": "三丽鸥家族/II",
+   "i18n": {
+    "en": {
+     "name": "The Train Runner",
+     "group": "Sanrio characters/II"
+    },
+    "ja": {
+     "name": "蒸気を追いかけて",
+     "group": "サンリオ\nキャラクターズII"
+    },
+    "ko": {
+     "name": "증기 탐험가",
+     "group": "Sanrio characters/II"
+    }
+   },
+   "illust": "illust_char_1032_excu2_sanrio#2",
+   "avatar": "char_1032_excu2_sanrio#2",
+   "portrait": "char_1032_excu2_sanrio#2",
+   "battle": "char_1032_excu2_sanrio#2",
+   "drawer": [
+    "Skade"
+   ]
+  },
+  {
+   "id": "char_1033_swire2@ambienceSynesthesia#4",
+   "char": "char_1033_swire2",
+   "stem": "char_1033_swire2_ambienceSynesthesia_4",
+   "sort": 392,
+   "name": "律动方格",
+   "group": "音律联觉/IV",
+   "i18n": {
+    "en": {
+     "name": "Rhythmic Blocks",
+     "group": "Ambience Synesthesia/IV"
+    },
+    "ja": {
+     "name": "リズミックブロック",
+     "group": "音律聯覚/IV"
+    },
+    "ko": {
+     "name": "리드믹 블록",
+     "group": "앰비언스 시네스티시아/IV"
+    }
+   },
+   "illust": "illust_char_1033_swire2_ambienceSynesthesia#4",
+   "avatar": "char_1033_swire2_ambienceSynesthesia#4",
+   "portrait": "char_1033_swire2_ambienceSynesthesia#4",
+   "battle": "char_1033_swire2_ambienceSynesthesia#4",
+   "drawer": [
+    "下野宏铭"
+   ],
+   "tokens": {
+    "token_10031_swire2_gdtrap": "token_10031_swire2_gdtrap_ambienceSynesthesia#4"
+   }
+  },
+  {
+   "id": "char_1034_jesca2@cfa#1",
+   "char": "char_1034_jesca2",
+   "stem": "char_1034_jesca2_cfa_1",
+   "sort": 484,
+   "name": "《上任达维镇》",
+   "group": "中国电影资料馆",
+   "i18n": {
+    "en": {
+     "name": "'Ride to Davistown'",
+     "group": "CROSSOVER"
+    },
+    "ja": {
+     "name": "『デイヴィスタウンへ赴く』",
+     "group": "CROSSOVER"
+    },
+    "ko": {
+     "name": "《데이비스 타운 부임》",
+     "group": "CROSSOVER"
+    }
+   },
+   "illust": "illust_char_1034_jesca2_cfa#1",
+   "avatar": "char_1034_jesca2_cfa#1",
+   "portrait": "char_1034_jesca2_cfa#1",
+   "battle": "char_1034_jesca2_cfa#1",
+   "drawer": [
+    "Cenm0"
+   ],
+   "tokens": {
+    "token_10032_jesca2_jckshd": "token_10032_jesca2_jckshd_cfa#1"
+   }
+  },
+  {
+   "id": "char_1035_wisdel#2",
+   "char": "char_1035_wisdel",
+   "stem": "char_1035_wisdel_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1035_wisdel_2"
+  },
+  {
+   "id": "char_1035_wisdel@sale#14",
+   "char": "char_1035_wisdel",
+   "stem": "char_1035_wisdel_sale_14",
+   "sort": 20,
+   "name": "超新星",
+   "group": "忒斯特收藏/XV",
+   "i18n": {
+    "en": {
+     "name": "Supernova",
+     "group": "Test Collection/XV"
+    },
+    "ja": {
+     "name": "超新星",
+     "group": "TestCollection/XV"
+    },
+    "ko": {
+     "name": "초신성",
+     "group": "테스트 컬렉션/XV"
+    }
+   },
+   "illust": "illust_char_1035_wisdel_sale#14",
+   "avatar": "char_1035_wisdel_sale#14",
+   "portrait": "char_1035_wisdel_sale#14",
+   "battle": "char_1035_wisdel_sale#14",
+   "drawer": [
+    "板板"
+   ],
+   "tokens": {
+    "token_10035_wisdel_wward": "token_10035_wisdel_wward_sale#14"
+   },
+   "voice": "char_1035_wisdel_sale#14",
+   "dyn": "dyn_illust_char_1035_wisdel_sale#14"
+  },
+  {
+   "id": "char_1038_whitw2#2",
+   "char": "char_1038_whitw2",
+   "stem": "char_1038_whitw2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1038_whitw2_2"
+  },
+  {
+   "id": "char_1038_whitw2@sale#15",
+   "char": "char_1038_whitw2",
+   "stem": "char_1038_whitw2_sale_15",
+   "sort": 23,
+   "name": "无序的谦卑",
+   "group": "忒斯特收藏/XVII",
+   "i18n": {
+    "en": {
+     "name": "Unruly Humbleness",
+     "group": "Test Collection/XVII"
+    },
+    "ja": {
+     "name": "身勝手な忠誠",
+     "group": "TestCollection/\nXVII"
+    },
+    "ko": {
+     "name": "무질서한 겸허",
+     "group": "테스트 컬렉션/XVII"
+    }
+   },
+   "illust": "illust_char_1038_whitw2_sale#15",
+   "avatar": "char_1038_whitw2_sale#15",
+   "portrait": "char_1038_whitw2_sale#15",
+   "battle": "char_1038_whitw2_sale#15",
+   "drawer": [
+    "幻象黑兔、Mag42"
+   ],
+   "voice": "char_1038_whitw2_sale#15",
+   "dyn": "dyn_illust_char_1038_whitw2_sale#15"
+  },
+  {
+   "id": "char_1039_thorn2@marthe#9",
+   "char": "char_1039_thorn2",
+   "stem": "char_1039_thorn2_marthe_9",
+   "sort": 243,
+   "name": "无际之帆",
+   "group": "玛尔特/IX",
+   "i18n": {
+    "en": {
+     "name": "Boundless Sail",
+     "group": "MARTHE/IX"
+    },
+    "ja": {
+     "name": "無辺の帆",
+     "group": "Marthe/IX"
+    },
+    "ko": {
+     "name": "무한한 돛",
+     "group": "마르트/IX"
+    }
+   },
+   "illust": "illust_char_1039_thorn2_marthe#9",
+   "avatar": "char_1039_thorn2_marthe#9",
+   "portrait": "char_1039_thorn2_marthe#9",
+   "battle": "char_1039_thorn2_marthe#9",
+   "drawer": [
+    "嘎嘎人"
+   ],
+   "dyn": "dyn_illust_char_1039_thorn2_marthe#9"
+  },
+  {
+   "id": "char_103_angel@sale#8",
+   "char": "char_103_angel",
+   "stem": "char_103_angel_sale_8",
+   "sort": 11,
+   "name": "午夜邮差",
+   "group": "忒斯特收藏/IX",
+   "i18n": {
+    "en": {
+     "name": "Midnight Delivery",
+     "group": "Test Collection/IX"
+    },
+    "ja": {
+     "name": "真夜中の配達人",
+     "group": "TestCollection/IX"
+    },
+    "ko": {
+     "name": "자정의 집배원",
+     "group": "테스트 컬렉션/IX"
+    }
+   },
+   "illust": "illust_char_103_angel_sale#8",
+   "avatar": "char_103_angel_sale#8",
+   "portrait": "char_103_angel_sale#8",
+   "battle": "char_103_angel_sale#8",
+   "drawer": [
+    "尾鱼"
+   ]
+  },
+  {
+   "id": "char_103_angel@wild#1",
+   "char": "char_103_angel",
+   "stem": "char_103_angel_wild_1",
+   "sort": 294,
+   "name": "野地秘行",
+   "group": "生命之地/I",
+   "i18n": {
+    "en": {
+     "name": "Wild Operation",
+     "group": "Vitafield/I"
+    },
+    "ja": {
+     "name": "荒野潜行",
+     "group": "VitaField/I"
+    },
+    "ko": {
+     "name": "황야의 비밀작전",
+     "group": "비타필드/I"
+    }
+   },
+   "illust": "illust_char_103_angel_wild#1",
+   "avatar": "char_103_angel_wild#1",
+   "portrait": "char_103_angel_wild#1",
+   "battle": "char_103_angel_wild#1",
+   "drawer": [
+    "幻象黑兔"
+   ]
+  },
+  {
+   "id": "char_103_angel@kfc#1",
+   "char": "char_103_angel",
+   "stem": "char_103_angel_kfc_1",
+   "sort": 340,
+   "name": "城市骑手",
+   "group": "肯德基",
+   "i18n": {
+    "en": {
+     "name": "City Rider",
+     "group": "Rhodes Kitchen"
+    },
+    "ja": {
+     "name": "シティライダー",
+     "group": "KFC"
+    },
+    "ko": {
+     "name": "시티 라이더",
+     "group": "로도스 키친"
+    }
+   },
+   "illust": "illust_char_103_angel_kfc#1",
+   "avatar": "char_103_angel_kfc#1",
+   "portrait": "char_103_angel_kfc#1",
+   "battle": "char_103_angel_kfc#1",
+   "drawer": [
+    "幻象黑兔"
+   ]
+  },
+  {
+   "id": "char_1040_blaze2@winter#5",
+   "char": "char_1040_blaze2",
+   "stem": "char_1040_blaze2_winter_5",
+   "sort": 272,
+   "name": "夜归人",
+   "group": "寒武纪/V",
+   "i18n": {
+    "en": {
+     "name": "Homecoming Night",
+     "group": "Cambrian/V"
+    },
+    "ja": {
+     "name": "灯りが待つ場所へ",
+     "group": "Cambrian/V"
+    },
+    "ko": {
+     "name": "밤의 귀환자",
+     "group": "캠브리언/V"
+    }
+   },
+   "illust": "illust_char_1040_blaze2_winter#5",
+   "avatar": "char_1040_blaze2_winter#5",
+   "portrait": "char_1040_blaze2_winter#5",
+   "battle": "char_1040_blaze2_winter#5",
+   "drawer": [
+    "百慕大飞鱼, Mag42"
+   ]
+  },
+  {
+   "id": "char_1041_angel2#2",
+   "char": "char_1041_angel2",
+   "stem": "char_1041_angel2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1041_angel2_2"
+  },
+  {
+   "id": "char_1041_angel2@iteration#6",
+   "char": "char_1041_angel2",
+   "stem": "char_1041_angel2_iteration_6",
+   "sort": 468,
+   "name": "寻翼之歌",
+   "group": "命途迭代/VI",
+   "i18n": {
+    "en": {
+     "name": "The Legend Seeker",
+     "group": "Iteration Provident/VI"
+    },
+    "ja": {
+     "name": "翼の探求者",
+     "group": "I.P/VI"
+    },
+    "ko": {
+     "name": "날개를 찾는 노래",
+     "group": "이터레이션 프로비던트/VI"
+    }
+   },
+   "illust": "illust_char_1041_angel2_iteration#6",
+   "avatar": "char_1041_angel2_iteration#6",
+   "portrait": "char_1041_angel2_iteration#6",
+   "battle": "char_1041_angel2_iteration#6",
+   "drawer": [
+    "幻象黑兔"
+   ],
+   "tokens": {
+    "token_10056_angel2_target": "token_10056_angel2_target_iteration#6"
+   },
+   "voice": "char_1041_angel2_iteration#6",
+   "dyn": "dyn_illust_char_1041_angel2_iteration#6"
+  },
+  {
+   "id": "char_1043_leizi2@game#8",
+   "char": "char_1043_leizi2",
+   "stem": "char_1043_leizi2_game_8",
+   "sort": 433,
+   "name": "血翼蔷薇",
+   "group": "成就之星/VIII",
+   "i18n": {
+    "en": {
+     "name": "The Bloodwing Rose",
+     "group": "Achievement Star/VIII"
+    },
+    "ja": {
+     "name": "血翼ノ薔薇",
+     "group": "A.Star/VIII"
+    },
+    "ko": {
+     "name": "핏빛 날개의 장미",
+     "group": "어치브먼트 스타/VIII"
+    }
+   },
+   "illust": "illust_char_1043_leizi2_game#8",
+   "avatar": "char_1043_leizi2_game#8",
+   "portrait": "char_1043_leizi2_game#8",
+   "battle": "char_1043_leizi2_game#8",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_1044_hsgma2#2",
+   "char": "char_1044_hsgma2",
+   "stem": "char_1044_hsgma2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1044_hsgma2_2"
+  },
+  {
+   "id": "char_1045_svash2#2",
+   "char": "char_1045_svash2",
+   "stem": "char_1045_svash2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1045_svash2_2"
+  },
+  {
+   "id": "char_1052_kalts2#2",
+   "char": "char_1052_kalts2",
+   "stem": "char_1052_kalts2_2",
+   "own": true,
+   "dyn": "dyn_illust_char_1052_kalts2_2"
+  },
+  {
+   "id": "char_107_liskam@nian#2",
+   "char": "char_107_liskam",
+   "stem": "char_107_liskam_nian_2",
+   "sort": 147,
+   "name": "春竜",
+   "group": "0011制造/II",
+   "i18n": {
+    "en": {
+     "name": "Spring Vouivre",
+     "group": "0011 Craft/II"
+    },
+    "ja": {
+     "name": "春竜",
+     "group": "0011/II"
+    },
+    "ko": {
+     "name": "춘룡",
+     "group": "0011 디자인/II"
+    }
+   },
+   "illust": "illust_char_107_liskam_nian#2",
+   "avatar": "char_107_liskam_nian#2",
+   "portrait": "char_107_liskam_nian#2",
+   "battle": "char_107_liskam_nian#2",
+   "drawer": [
+    "TOKI"
+   ]
+  },
+  {
+   "id": "char_107_liskam@striker#1",
+   "char": "char_107_liskam",
+   "stem": "char_107_liskam_striker_1",
+   "sort": 376,
+   "name": "超载",
+   "group": "雷神推进者",
+   "i18n": {
+    "en": {
+     "name": "Overload",
+     "group": "Raythean Striker"
+    },
+    "ja": {
+     "name": "オーバーロード",
+     "group": "Striker"
+    },
+    "ko": {
+     "name": "오버로드",
+     "group": "레이시언 스트라이커"
+    }
+   },
+   "illust": "illust_char_107_liskam_striker#1",
+   "avatar": "char_107_liskam_striker#1",
+   "portrait": "char_107_liskam_striker#1",
+   "battle": "char_107_liskam_striker#1",
+   "drawer": [
+    "Cenm0"
+   ]
+  },
+  {
+   "id": "char_108_silent@winter#2",
+   "char": "char_108_silent",
+   "stem": "char_108_silent_winter_2",
+   "sort": 267,
+   "name": "霜息",
+   "group": "寒武纪/II",
+   "i18n": {
+    "en": {
+     "name": "Frosted Breath",
+     "group": "Cambrian/II"
+    },
+    "ja": {
+     "name": "白い息",
+     "group": "Cambrian/II"
+    },
+    "ko": {
+     "name": "프로스트 브레스",
+     "group": "캠브리언/II"
+    }
+   },
+   "illust": "illust_char_108_silent_winter#2",
+   "avatar": "char_108_silent_winter#2",
+   "portrait": "char_108_silent_winter#2",
+   "battle": "char_108_silent_winter#2",
+   "drawer": [
+    "NoriZC"
+   ],
+   "tokens": {
+    "token_10000_silent_healrb": "token_10000_silent_healrb_winter#1"
+   }
+  },
+  {
+   "id": "char_108_silent@sweep#1",
+   "char": "char_108_silent",
+   "stem": "char_108_silent_sweep_1",
+   "sort": 315,
+   "name": "漆匠",
+   "group": "雷神开拓者",
+   "i18n": {
+    "en": {
+     "name": "Lacquer",
+     "group": "Raythean Pioneer"
+    },
+    "ja": {
+     "name": "漆匠",
+     "group": "Pioneer"
+    },
+    "ko": {
+     "name": "래커러",
+     "group": "레이시언 파이오니어"
+    }
+   },
+   "illust": "illust_char_108_silent_sweep#1",
+   "avatar": "char_108_silent_sweep#1",
+   "portrait": "char_108_silent_sweep#1",
+   "battle": "char_108_silent_sweep#1",
+   "drawer": [
+    "NoriZC"
+   ],
+   "tokens": {
+    "token_10000_silent_healrb": "token_10000_silent_healrb_sweep#1"
+   }
+  },
+  {
+   "id": "char_109_fmout@epoque#2",
+   "char": "char_109_fmout",
+   "stem": "char_109_fmout_epoque_2",
+   "sort": 30,
+   "name": "未知的旅行",
+   "group": "时代/II",
+   "i18n": {
+    "en": {
+     "name": "Unknown Journey",
+     "group": "EPOQUE/II"
+    },
+    "ja": {
+     "name": "未知なる旅",
+     "group": "Epoque/II"
+    },
+    "ko": {
+     "name": "미지의 여행",
+     "group": "에포크/II"
+    }
+   },
+   "illust": "illust_char_109_fmout_epoque#2",
+   "avatar": "char_109_fmout_epoque#2",
+   "portrait": "char_109_fmout_epoque#2",
+   "battle": "char_109_fmout_epoque#2",
+   "drawer": [
+    "谜肘"
+   ]
+  },
+  {
+   "id": "char_112_siege@wild#2",
+   "char": "char_112_siege",
+   "stem": "char_112_siege_wild_2",
+   "sort": 303,
+   "name": "遗石",
+   "group": "生命之地/II",
+   "i18n": {
+    "en": {
+     "name": "Legacy",
+     "group": "Vitafield/II"
+    },
+    "ja": {
+     "name": "永き石",
+     "group": "VitaField/II"
+    },
+    "ko": {
+     "name": "로스트 스톤",
+     "group": "비타필드/II"
+    }
+   },
+   "illust": "illust_char_112_siege_wild#2",
+   "avatar": "char_112_siege_wild#2",
+   "portrait": "char_112_siege_wild#2",
+   "battle": "char_112_siege_wild#2",
+   "drawer": [
+    "Infukun"
+   ]
+  },
+  {
+   "id": "char_112_siege@striker#2",
+   "char": "char_112_siege",
+   "stem": "char_112_siege_striker_2",
+   "sort": 377,
+   "name": "摧城",
+   "group": "雷神推进者/II",
+   "i18n": {
+    "en": {
+     "name": "City Destroyer",
+     "group": "Raythean Striker/II"
+    },
+    "ja": {
+     "name": "破城",
+     "group": "Striker/II"
+    },
+    "ko": {
+     "name": "시티 디스트로이어",
+     "group": "레이시언 스트라이커 /II"
+    }
+   },
+   "illust": "illust_char_112_siege_striker#2",
+   "avatar": "char_112_siege_striker#2",
+   "portrait": "char_112_siege_striker#2",
+   "battle": "char_112_siege_striker#2",
+   "drawer": [
+    "Infukun"
+   ]
+  },
+  {
+   "id": "char_113_cqbw#2",
+   "char": "char_113_cqbw",
+   "stem": "char_113_cqbw_2",
+   "own": true,
+   "dyn": "dyn_illust_char_113_cqbw_2"
+  },
+  {
+   "id": "char_113_cqbw@epoque#7",
+   "char": "char_113_cqbw",
+   "stem": "char_113_cqbw_epoque_7",
+   "sort": 38,
+   "name": "恍惚",
+   "group": "时代/VII",
+   "i18n": {
+    "en": {
+     "name": "Fugue",
+     "group": "EPOQUE/VII"
+    },
+    "ja": {
+     "name": "うわの空",
+     "group": "Epoque/VII"
+    },
+    "ko": {
+     "name": "황홀",
+     "group": "에포크/VII"
+    }
+   },
+   "illust": "illust_char_113_cqbw_epoque#7",
+   "avatar": "char_113_cqbw_epoque#7",
+   "portrait": "char_113_cqbw_epoque#7",
+   "battle": "char_113_cqbw_epoque#7",
+   "drawer": [
+    "Liduke"
+   ],
+   "tokens": {
+    "token_10008_cqbw_box": "token_10008_cqbw_box_epoque#7"
+   },
+   "voice": "char_113_cqbw_epoque#7",
+   "dyn": "dyn_illust_char_113_cqbw_epoque#7"
+  },
+  {
+   "id": "char_126_shotst@epoque#10",
+   "char": "char_126_shotst",
+   "stem": "char_126_shotst_epoque_10",
+   "sort": 47,
+   "name": "诗人的假日",
+   "group": "时代/X",
+   "i18n": {
+    "en": {
+     "name": "Bard's Holiday",
+     "group": "EPOQUE/X"
+    },
+    "ja": {
+     "name": "詩人の休日",
+     "group": "Epoque/X"
+    },
+    "ko": {
+     "name": "시인의 휴가",
+     "group": "에포크/X"
+    }
+   },
+   "illust": "illust_char_126_shotst_epoque#10",
+   "avatar": "char_126_shotst_epoque#10",
+   "portrait": "char_126_shotst_epoque#10",
+   "battle": "char_126_shotst_epoque#10",
+   "drawer": [
+    "HUG"
+   ]
+  },
+  {
+   "id": "char_126_shotst@epoque#28",
+   "char": "char_126_shotst",
+   "stem": "char_126_shotst_epoque_28",
+   "sort": 93,
+   "name": "星橼林",
+   "group": "时代/XXVIII",
+   "i18n": {
+    "en": {
+     "name": "Gwiazdcytrony",
+     "group": "EPOQUE/XXVIII"
+    },
+    "ja": {
+     "name": "スタリシトロンの森にて",
+     "group": "Epoque/XXVIII"
+    },
+    "ko": {
+     "name": "성연 나무 숲",
+     "group": "에포크/XXVIII"
+    }
+   },
+   "illust": "illust_char_126_shotst_epoque#28",
+   "avatar": "char_126_shotst_epoque#28",
+   "portrait": "char_126_shotst_epoque#28",
+   "battle": "char_126_shotst_epoque#28",
+   "drawer": [
+    "HUG"
+   ]
+  },
+  {
+   "id": "char_127_estell@epoque#50",
+   "char": "char_127_estell",
+   "stem": "char_127_estell_epoque_50",
+   "sort": 137,
+   "name": "花冕圆舞曲",
+   "group": "时代/XLIX",
+   "i18n": {
+    "en": {
+     "name": "La Valse Couronnée de Fleurs",
+     "group": "EPOQUE/XLIX"
+    },
+    "ja": {
+     "name": "花舞うワルツ",
+     "group": "Epoque/XLIX"
+    },
+    "ko": {
+     "name": "화관의 왈츠",
+     "group": "에포크/XLIX"
+    }
+   },
+   "illust": "illust_char_127_estell_epoque#50",
+   "avatar": "char_127_estell_epoque#50",
+   "portrait": "char_127_estell_epoque#50",
+   "battle": "char_127_estell_epoque#50",
+   "drawer": [
+    "水滴鱼"
+   ]
+  },
+  {
+   "id": "char_128_plosis@epoque#3",
+   "char": "char_128_plosis",
+   "stem": "char_128_plosis_epoque_3",
+   "sort": 32,
+   "name": "幽静",
+   "group": "时代/III",
+   "i18n": {
+    "en": {
+     "name": "Serenity",
+     "group": "EPOQUE/III"
+    },
+    "ja": {
+     "name": "幽静",
+     "group": "Epoque/III"
+    },
+    "ko": {
+     "name": "아늑하고 고요하게",
+     "group": "에포크/III"
+    }
+   },
+   "illust": "illust_char_128_plosis_epoque#3",
+   "avatar": "char_128_plosis_epoque#3",
+   "portrait": "char_128_plosis_epoque#3",
+   "battle": "char_128_plosis_epoque#3",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_128_plosis@yun#4",
+   "char": "char_128_plosis",
+   "stem": "char_128_plosis_yun_4",
+   "sort": 445,
+   "name": "抚云间",
+   "group": "0011/韵系列/IV",
+   "i18n": {
+    "en": {
+     "name": "Among the Clouds",
+     "group": "0011/Yun/IV"
+    },
+    "ja": {
+     "name": "雲間奏",
+     "group": "0011/韻/IV"
+    },
+    "ko": {
+     "name": "구름을 어루만지며",
+     "group": "0011/'운' 시리즈/IV"
+    }
+   },
+   "illust": "illust_char_128_plosis_yun#4",
+   "avatar": "char_128_plosis_yun#4",
+   "portrait": "char_128_plosis_yun#4",
+   "battle": "char_128_plosis_yun#4",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_133_mm@summer#20",
+   "char": "char_133_mm",
+   "stem": "char_133_mm_summer_20",
+   "sort": 234,
+   "name": "夏卉 FA054",
+   "group": "珊瑚海岸/XX",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA054",
+     "group": "Coral Coast/XX"
+    },
+    "ja": {
+     "name": "夏の花弁FA054",
+     "group": "CoralCoast/XX"
+    },
+    "ko": {
+     "name": "서머 그라스 FA054",
+     "group": "코랄코스트/XX"
+    }
+   },
+   "illust": "illust_char_133_mm_summer#20",
+   "avatar": "char_133_mm_summer#20",
+   "portrait": "char_133_mm_summer#20",
+   "battle": "char_133_mm_summer#20",
+   "drawer": [
+    "下野宏铭"
+   ]
+  },
+  {
+   "id": "char_134_ifrit@summer#1",
+   "char": "char_134_ifrit",
+   "stem": "char_134_ifrit_summer_1",
+   "sort": 182,
+   "name": "日晒 SS.SP",
+   "group": "珊瑚海岸/I",
+   "i18n": {
+    "en": {
+     "name": "Sunburn SS.SP",
+     "group": "Coral Coast/I"
+    },
+    "ja": {
+     "name": "サンライトSS.SP",
+     "group": "CoralCoast/I"
+    },
+    "ko": {
+     "name": "햇살 SS.SP",
+     "group": "코랄코스트/I"
+    }
+   },
+   "illust": "illust_char_134_ifrit_summer#1",
+   "avatar": "char_134_ifrit_summer#1",
+   "portrait": "char_134_ifrit_summer#1",
+   "battle": "char_134_ifrit_summer#1",
+   "drawer": [
+    "NoriZC"
+   ]
+  },
+  {
+   "id": "char_134_ifrit@kfc#1",
+   "char": "char_134_ifrit",
+   "stem": "char_134_ifrit_kfc_1",
+   "sort": 341,
+   "name": "儿童派对",
+   "group": "肯德基",
+   "i18n": {
+    "en": {
+     "name": "Children's Party",
+     "group": "Rhodes Kitchen"
+    },
+    "ja": {
+     "name": "キッズパーティー",
+     "group": "KFC"
+    },
+    "ko": {
+     "name": "아이들의 파티",
+     "group": "로도스 키친"
+    }
+   },
+   "illust": "illust_char_134_ifrit_kfc#1",
+   "avatar": "char_134_ifrit_kfc#1",
+   "portrait": "char_134_ifrit_kfc#1",
+   "battle": "char_134_ifrit_kfc#1",
+   "drawer": [
+    "NoriZC"
+   ]
+  },
+  {
+   "id": "char_134_ifrit@rilakkuma#1",
+   "char": "char_134_ifrit",
+   "stem": "char_134_ifrit_rilakkuma_1",
+   "sort": 498,
+   "name": "轻松旅途",
+   "group": "轻松小熊",
+   "i18n": {
+    "en": {
+     "name": "Relaxing Trip",
+     "group": "Rilakkuma"
+    },
+    "ja": {
+     "name": "旅はごゆるりと",
+     "group": "リラックマ"
+    },
+    "ko": {
+     "name": "여행은 느긋하게",
+     "group": "리락쿠마"
+    }
+   },
+   "illust": "illust_char_134_ifrit_rilakkuma#1",
+   "avatar": "char_134_ifrit_rilakkuma#1",
+   "portrait": "char_134_ifrit_rilakkuma#1",
+   "battle": "char_134_ifrit_rilakkuma#1",
+   "drawer": [
+    "折射镜"
+   ]
+  },
+  {
+   "id": "char_135_halo@epoque#25",
+   "char": "char_135_halo",
+   "stem": "char_135_halo_epoque_25",
+   "sort": 90,
+   "name": "所愿",
+   "group": "时代/XXV",
+   "i18n": {
+    "en": {
+     "name": "Her Aspiration",
+     "group": "EPOQUE/XXV"
+    },
+    "ja": {
+     "name": "冀望",
+     "group": "Epoque/XXV"
+    },
+    "ko": {
+     "name": "소원",
+     "group": "에포크/XXV"
+    }
+   },
+   "illust": "illust_char_135_halo_epoque#25",
+   "avatar": "char_135_halo_epoque#25",
+   "portrait": "char_135_halo_epoque#25",
+   "battle": "char_135_halo_epoque#25",
+   "drawer": [
+    "YUJI"
+   ]
+  },
+  {
+   "id": "char_136_hsguma@nian#3",
+   "char": "char_136_hsguma",
+   "stem": "char_136_hsguma_nian_3",
+   "sort": 149,
+   "name": "狩标浪人",
+   "group": "0011/飙系列",
+   "i18n": {
+    "en": {
+     "name": "Ronin Huntress",
+     "group": "0011/Tempest"
+    },
+    "ja": {
+     "name": "流離いの旗印",
+     "group": "0011/飆"
+    },
+    "ko": {
+     "name": "패트롤링 로닌",
+     "group": "0011/'템페스트' 시리즈"
+    }
+   },
+   "illust": "illust_char_136_hsguma_nian#3",
+   "avatar": "char_136_hsguma_nian#3",
+   "portrait": "char_136_hsguma_nian#3",
+   "battle": "char_136_hsguma_nian#3",
+   "drawer": [
+    "Infukun"
+   ]
+  },
+  {
+   "id": "char_136_hsguma@summer#16",
+   "char": "char_136_hsguma",
+   "stem": "char_136_hsguma_summer_16",
+   "sort": 224,
+   "name": "探寻者 SK97",
+   "group": "珊瑚海岸/XVI",
+   "i18n": {
+    "en": {
+     "name": "Seeker SK97",
+     "group": "Coral Coast/XVI"
+    },
+    "ja": {
+     "name": "シーカーSK97",
+     "group": "CoralCoast/XVI"
+    },
+    "ko": {
+     "name": "시커 SK97",
+     "group": "코랄코스트/XVI"
+    }
+   },
+   "illust": "illust_char_136_hsguma_summer#16",
+   "avatar": "char_136_hsguma_summer#16",
+   "portrait": "char_136_hsguma_summer#16",
+   "battle": "char_136_hsguma_summer#16",
+   "drawer": [
+    "Infukun"
+   ]
+  },
+  {
+   "id": "char_140_whitew@boc#1",
+   "char": "char_140_whitew",
+   "stem": "char_140_whitew_boc_1",
+   "sort": 346,
+   "name": "典雅噩兆",
+   "group": "斗争血脉/I",
+   "i18n": {
+    "en": {
+     "name": "Refined Horrormare",
+     "group": "Bloodline of Combat/I"
+    },
+    "ja": {
+     "name": "典雅なる凶兆",
+     "group": "闘争の血脈/I"
+    },
+    "ko": {
+     "name": "리파인드 호러메어",
+     "group": "블러드라인 오브 컴뱃/I"
+    }
+   },
+   "illust": "illust_char_140_whitew_boc#1",
+   "avatar": "char_140_whitew_boc#1",
+   "portrait": "char_140_whitew_boc#1",
+   "battle": "char_140_whitew_boc#1",
+   "drawer": [
+    "幻象黑兔"
+   ]
+  },
+  {
+   "id": "char_143_ghost@winter#1",
+   "char": "char_143_ghost",
+   "stem": "char_143_ghost_winter_1",
+   "sort": 262,
+   "name": "暗流",
+   "group": "寒武纪/I",
+   "i18n": {
+    "en": {
+     "name": "Undercurrent",
+     "group": "Cambrian/I"
+    },
+    "ja": {
+     "name": "暗流",
+     "group": "Cambrian/I"
+    },
+    "ko": {
+     "name": "언더커런트",
+     "group": "캠브리언/I"
+    }
+   },
+   "illust": "illust_char_143_ghost_winter#1",
+   "avatar": "char_143_ghost_winter#1",
+   "portrait": "char_143_ghost_winter#1",
+   "battle": "char_143_ghost_winter#1",
+   "drawer": [
+    "Skade"
+   ]
+  },
+  {
+   "id": "char_145_prove@summer#3",
+   "char": "char_145_prove",
+   "stem": "char_145_prove_summer_3",
+   "sort": 189,
+   "name": "悠然假日 HD08",
+   "group": "珊瑚海岸/III",
+   "i18n": {
+    "en": {
+     "name": "Holiday HD08",
+     "group": "Coral Coast/III"
+    },
+    "ja": {
+     "name": "ホリデーHD08",
+     "group": "CoralCoast/III"
+    },
+    "ko": {
+     "name": "한가로운 휴일 HD08",
+     "group": "코랄코스트/III"
+    }
+   },
+   "illust": "illust_char_145_prove_summer#3",
+   "avatar": "char_145_prove_summer#3",
+   "portrait": "char_145_prove_summer#3",
+   "battle": "char_145_prove_summer#3",
+   "drawer": [
+    "渣念"
+   ]
+  },
+  {
+   "id": "char_145_prove@wild#5",
+   "char": "char_145_prove",
+   "stem": "char_145_prove_wild_5",
+   "sort": 305,
+   "name": "荒原行者",
+   "group": "生命之地/V",
+   "i18n": {
+    "en": {
+     "name": "Wasteland Walker",
+     "group": "Vitafield/V"
+    },
+    "ja": {
+     "name": "荒野を往く",
+     "group": "VitaField/V"
+    },
+    "ko": {
+     "name": "웨이스트랜드 워커",
+     "group": "비타필드/V"
+    }
+   },
+   "illust": "illust_char_145_prove_wild#5",
+   "avatar": "char_145_prove_wild#5",
+   "portrait": "char_145_prove_wild#5",
+   "battle": "char_145_prove_wild#5",
+   "drawer": [
+    "渣念"
+   ]
+  },
+  {
+   "id": "char_147_shining@summer#1",
+   "char": "char_147_shining",
+   "stem": "char_147_shining_summer_1",
+   "sort": 178,
+   "name": "静谧午夜 DN02",
+   "group": "珊瑚海岸/I",
+   "i18n": {
+    "en": {
+     "name": "Silent Night DN02",
+     "group": "Coral Coast/I"
+    },
+    "ja": {
+     "name": "安息の午夜DN02",
+     "group": "CoralCoast/I"
+    },
+    "ko": {
+     "name": "고요한 자정 DN02",
+     "group": "코랄코스트/I"
+    }
+   },
+   "illust": "illust_char_147_shining_summer#1",
+   "avatar": "char_147_shining_summer#1",
+   "portrait": "char_147_shining_summer#1",
+   "battle": "char_147_shining_summer#1",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_1502_crosly@iteration#5",
+   "char": "char_1502_crosly",
+   "stem": "char_1502_crosly_iteration_5",
+   "sort": 467,
+   "name": "夜之终局",
+   "group": "命途迭代/V",
+   "i18n": {
+    "en": {
+     "name": "The Dark Night Terminator",
+     "group": "Iteration Provident/V"
+    },
+    "ja": {
+     "name": "闇夜の処刑人",
+     "group": "I.P/V"
+    },
+    "ko": {
+     "name": "밤의 처형인",
+     "group": "이터레이션 프로비던트/V"
+    }
+   },
+   "illust": "illust_char_1502_crosly_iteration#5",
+   "avatar": "char_1502_crosly_iteration#5",
+   "portrait": "char_1502_crosly_iteration#5",
+   "battle": "char_1502_crosly_iteration#5",
+   "drawer": [
+    "直立行走"
+   ]
+  },
+  {
+   "id": "char_150_snakek@wild#1",
+   "char": "char_150_snakek",
+   "stem": "char_150_snakek_wild_1",
+   "sort": 296,
+   "name": "四边形",
+   "group": "生命之地/I",
+   "i18n": {
+    "en": {
+     "name": "Quadrangle",
+     "group": "Vitafield/I"
+    },
+    "ja": {
+     "name": "スクエア",
+     "group": "VitaField/I"
+    },
+    "ko": {
+     "name": "쿼드랭글",
+     "group": "비타필드/I"
+    }
+   },
+   "illust": "illust_char_150_snakek_wild#1",
+   "avatar": "char_150_snakek_wild#1",
+   "portrait": "char_150_snakek_wild#1",
+   "battle": "char_150_snakek_wild#1",
+   "drawer": [
+    "Skade"
+   ]
+  },
+  {
+   "id": "char_150_snakek@yun#7",
+   "char": "char_150_snakek",
+   "stem": "char_150_snakek_yun_7",
+   "sort": 450,
+   "name": "与荷",
+   "group": "0011/韵系列/VII",
+   "i18n": {
+    "en": {
+     "name": "Amongst Lotuses",
+     "group": "0011/Yun/VII"
+    },
+    "ja": {
+     "name": "遊蓮間",
+     "group": "0011/韻/VII"
+    },
+    "ko": {
+     "name": "연꽃 사이에서",
+     "group": "0011/'운' 시리즈/VII"
+    }
+   },
+   "illust": "illust_char_150_snakek_yun#7",
+   "avatar": "char_150_snakek_yun#7",
+   "portrait": "char_150_snakek_yun#7",
+   "battle": "char_150_snakek_yun#7",
+   "drawer": [
+    "Studio Montagne"
+   ]
+  },
+  {
+   "id": "char_171_bldsk@summer#7",
+   "char": "char_171_bldsk",
+   "stem": "char_171_bldsk_summer_7",
+   "sort": 205,
+   "name": "悠然假日 HD31",
+   "group": "珊瑚海岸/VII",
+   "i18n": {
+    "en": {
+     "name": "Holiday HD31",
+     "group": "Coral Coast/VII"
+    },
+    "ja": {
+     "name": "ホリデーHD31",
+     "group": "CoralCoast/VII"
+    },
+    "ko": {
+     "name": "한가로운 휴일 HD31",
+     "group": "코랄코스트/VII"
+    }
+   },
+   "illust": "illust_char_171_bldsk_summer#7",
+   "avatar": "char_171_bldsk_summer#7",
+   "portrait": "char_171_bldsk_summer#7",
+   "battle": "char_171_bldsk_summer#7",
+   "drawer": [
+    "时辰"
+   ]
+  },
+  {
+   "id": "char_171_bldsk@witch#1",
+   "char": "char_171_bldsk",
+   "stem": "char_171_bldsk_witch_1",
+   "sort": 250,
+   "name": "盛宴",
+   "group": "巫异盛宴",
+   "i18n": {
+    "en": {
+     "name": "the feast",
+     "group": "Witch Feast"
+    },
+    "ja": {
+     "name": "盛宴",
+     "group": "WitchFeast"
+    },
+    "ko": {
+     "name": "연회",
+     "group": "위치 피스트"
+    }
+   },
+   "illust": "illust_char_171_bldsk_witch#1",
+   "avatar": "char_171_bldsk_witch#1",
+   "portrait": "char_171_bldsk_witch#1",
+   "battle": "char_171_bldsk_witch#1",
+   "drawer": [
+    "时辰"
+   ]
+  },
+  {
+   "id": "char_172_svrash@summer#4",
+   "char": "char_172_svrash",
+   "stem": "char_172_svrash_summer_4",
+   "sort": 193,
+   "name": "探寻者 SKm01",
+   "group": "珊瑚海岸/IV",
+   "i18n": {
+    "en": {
+     "name": "Seeker SKm01",
+     "group": "Coral Coast/IV"
+    },
+    "ja": {
+     "name": "シーカーSKm01",
+     "group": "CoralCoast/IV"
+    },
+    "ko": {
+     "name": "시커 SKm01",
+     "group": "코랄코스트/IV"
+    }
+   },
+   "illust": "illust_char_172_svrash_summer#4",
+   "avatar": "char_172_svrash_summer#4",
+   "portrait": "char_172_svrash_summer#4",
+   "battle": "char_172_svrash_summer#4",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_172_svrash@snow#1",
+   "char": "char_172_svrash",
+   "stem": "char_172_svrash_snow_1",
+   "sort": 274,
+   "name": "约克的寒风",
+   "group": "冰原信使/I",
+   "i18n": {
+    "en": {
+     "name": "York's Bise",
+     "group": "Icefield Messenger/I"
+    },
+    "ja": {
+     "name": "ヨークの寒風",
+     "group": "I.M/I"
+    },
+    "ko": {
+     "name": "요크스 바이스",
+     "group": "아이스필드 메신저/I"
+    }
+   },
+   "illust": "illust_char_172_svrash_snow#1",
+   "avatar": "char_172_svrash_snow#1",
+   "portrait": "char_172_svrash_snow#1",
+   "battle": "char_172_svrash_snow#1",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_172_svrash@ambienceSynesthesia#4",
+   "char": "char_172_svrash",
+   "stem": "char_172_svrash_ambienceSynesthesia_4",
+   "sort": 390,
+   "name": "不融冰",
+   "group": "音律联觉/IV",
+   "i18n": {
+    "en": {
+     "name": "Never-melting Ice",
+     "group": "Ambience Synesthesia/IV"
+    },
+    "ja": {
+     "name": "不融氷",
+     "group": "音律聯覚/IV"
+    },
+    "ko": {
+     "name": "녹지 않는 얼음",
+     "group": "앰비언스 시네스티시아/IV"
+    }
+   },
+   "illust": "illust_char_172_svrash_ambienceSynesthesia#4",
+   "avatar": "char_172_svrash_ambienceSynesthesia#4",
+   "portrait": "char_172_svrash_ambienceSynesthesia#4",
+   "battle": "char_172_svrash_ambienceSynesthesia#4",
+   "drawer": [
+    "竜崎いち"
+   ],
+   "dyn": "dyn_illust_char_172_svrash_ambienceSynesthesia#4"
+  },
+  {
+   "id": "char_173_slchan@wild#1",
+   "char": "char_173_slchan",
+   "stem": "char_173_slchan_wild_1",
+   "sort": 295,
+   "name": "孤攀客",
+   "group": "生命之地/I",
+   "i18n": {
+    "en": {
+     "name": "Lone Climber",
+     "group": "Vitafield/I"
+    },
+    "ja": {
+     "name": "登山家",
+     "group": "VitaField/I"
+    },
+    "ko": {
+     "name": "고독한 등산가",
+     "group": "비타필드/I"
+    }
+   },
+   "illust": "illust_char_173_slchan_wild#1",
+   "avatar": "char_173_slchan_wild#1",
+   "portrait": "char_173_slchan_wild#1",
+   "battle": "char_173_slchan_wild#1",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_173_slchan@wwf#1",
+   "char": "char_173_slchan",
+   "stem": "char_173_slchan_wwf_1",
+   "sort": 343,
+   "name": "高原访客",
+   "group": "WWF",
+   "i18n": {
+    "en": {
+     "name": "Highlands Visitor",
+     "group": "WWF"
+    },
+    "ja": {
+     "name": "高原の来訪者",
+     "group": "WWF"
+    },
+    "ko": {
+     "name": "하이랜드 비지터",
+     "group": "WWF"
+    }
+   },
+   "illust": "illust_char_173_slchan_wwf#1",
+   "avatar": "char_173_slchan_wwf#1",
+   "portrait": "char_173_slchan_wwf#1",
+   "battle": "char_173_slchan_wwf#1",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_174_slbell@snow#1",
+   "char": "char_174_slbell",
+   "stem": "char_174_slbell_snow_1",
+   "sort": 275,
+   "name": "开斯特之霜",
+   "group": "冰原信使/I",
+   "i18n": {
+    "en": {
+     "name": "Caster's Frost",
+     "group": "Icefield Messenger/I"
+    },
+    "ja": {
+     "name": "カスターの霜",
+     "group": "I.M/I"
+    },
+    "ko": {
+     "name": "프로스트 오브 캐스터",
+     "group": "아이스필드 메신저/I"
+    }
+   },
+   "illust": "illust_char_174_slbell_snow#1",
+   "avatar": "char_174_slbell_snow#1",
+   "portrait": "char_174_slbell_snow#1",
+   "battle": "char_174_slbell_snow#1",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_179_cgbird@witch#1",
+   "char": "char_179_cgbird",
+   "stem": "char_179_cgbird_witch_1",
+   "sort": 249,
+   "name": "挽歌",
+   "group": "巫异盛宴",
+   "i18n": {
+    "en": {
+     "name": "an elegy",
+     "group": "Witch Feast"
+    },
+    "ja": {
+     "name": "挽歌",
+     "group": "WitchFeast"
+    },
+    "ko": {
+     "name": "엘레지",
+     "group": "위치 피스트"
+    }
+   },
+   "illust": "illust_char_179_cgbird_witch#1",
+   "avatar": "char_179_cgbird_witch#1",
+   "portrait": "char_179_cgbird_witch#1",
+   "battle": "char_179_cgbird_witch#1",
+   "drawer": [
+    "Skade"
+   ],
+   "tokens": {
+    "token_10003_cgbird_bird": "token_10003_cgbird_bird_witch#1"
+   }
+  },
+  {
+   "id": "char_179_cgbird@sightseer#1",
+   "char": "char_179_cgbird",
+   "stem": "char_179_cgbird_sightseer_1",
+   "sort": 478,
+   "name": "流辉",
+   "group": "错位巡礼/I",
+   "i18n": {
+    "en": {
+     "name": "Iakhu of Flows",
+     "group": "Misaligned Sightseer/I"
+    },
+    "ja": {
+     "name": "流麗なる光",
+     "group": "M.S/I"
+    },
+    "ko": {
+     "name": "흐름의 빛",
+     "group": "미스얼라인드 사이트시어/I"
+    }
+   },
+   "illust": "illust_char_179_cgbird_sightseer#1",
+   "avatar": "char_179_cgbird_sightseer#1",
+   "portrait": "char_179_cgbird_sightseer#1",
+   "battle": "char_179_cgbird_sightseer#1",
+   "drawer": [
+    "Skade"
+   ],
+   "tokens": {
+    "token_10003_cgbird_bird": "token_10003_cgbird_bird_sightseer#1"
+   },
+   "dyn": "dyn_illust_char_179_cgbird_sightseer#1"
+  },
+  {
+   "id": "char_180_amgoat@summer#5",
+   "char": "char_180_amgoat",
+   "stem": "char_180_amgoat_summer_5",
+   "sort": 197,
+   "name": "夏卉 FA018",
+   "group": "珊瑚海岸/V",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA018",
+     "group": "Coral Coast/V"
+    },
+    "ja": {
+     "name": "夏の花弁FA018",
+     "group": "CoralCoast/V"
+    },
+    "ko": {
+     "name": "서머 그라스 FA018",
+     "group": "코랄코스트/V"
+    }
+   },
+   "illust": "illust_char_180_amgoat_summer#5",
+   "avatar": "char_180_amgoat_summer#5",
+   "portrait": "char_180_amgoat_summer#5",
+   "battle": "char_180_amgoat_summer#5",
+   "drawer": [
+    "Anmi"
+   ]
+  },
+  {
+   "id": "char_180_amgoat@sanrio#2",
+   "char": "char_180_amgoat",
+   "stem": "char_180_amgoat_sanrio_2",
+   "sort": 413,
+   "name": "绵绒小魔女",
+   "group": "三丽鸥家族/II",
+   "i18n": {
+    "en": {
+     "name": "Fluffy Little Witch",
+     "group": "Sanrio characters/II"
+    },
+    "ja": {
+     "name": "ふわもこマジック",
+     "group": "サンリオ\nキャラクターズII"
+    },
+    "ko": {
+     "name": "복슬복슬 마녀",
+     "group": "Sanrio characters/II"
+    }
+   },
+   "illust": "illust_char_180_amgoat_sanrio#2",
+   "avatar": "char_180_amgoat_sanrio#2",
+   "portrait": "char_180_amgoat_sanrio#2",
+   "battle": "char_180_amgoat_sanrio#2",
+   "drawer": [
+    "Anmi"
+   ]
+  },
+  {
+   "id": "char_181_flower@daily#1",
+   "char": "char_181_flower",
+   "stem": "char_181_flower_daily_1",
+   "sort": 3,
+   "name": "植物种志",
+   "group": "忒斯特收藏/I",
+   "i18n": {
+    "en": {
+     "name": "Species Plantarum",
+     "group": "Test Collection/I"
+    },
+    "ja": {
+     "name": "植物紀年",
+     "group": "TestCollection/I"
+    },
+    "ko": {
+     "name": "식물의 종",
+     "group": "테스트 컬렉션/I"
+    }
+   },
+   "illust": "illust_char_181_flower_daily#1",
+   "avatar": "char_181_flower_daily#1",
+   "portrait": "char_181_flower_daily#1",
+   "battle": "char_181_flower_daily#1",
+   "drawer": [
+    "Lanzi"
+   ]
+  },
+  {
+   "id": "char_181_flower@epoque#9",
+   "char": "char_181_flower",
+   "stem": "char_181_flower_epoque_9",
+   "sort": 45,
+   "name": "闲适午后",
+   "group": "时代/IX",
+   "i18n": {
+    "en": {
+     "name": "Leisurely Afternoon",
+     "group": "EPOQUE/IX"
+    },
+    "ja": {
+     "name": "うららか",
+     "group": "Epoque/IX"
+    },
+    "ko": {
+     "name": "한가한 오후",
+     "group": "에포크/IX"
+    }
+   },
+   "illust": "illust_char_181_flower_epoque#9",
+   "avatar": "char_181_flower_epoque#9",
+   "portrait": "char_181_flower_epoque#9",
+   "battle": "char_181_flower_epoque#9",
+   "drawer": [
+    "Lanzi"
+   ]
+  },
+  {
+   "id": "char_183_skgoat@epoque#30",
+   "char": "char_183_skgoat",
+   "stem": "char_183_skgoat_epoque_30",
+   "sort": 102,
+   "name": "主修领域",
+   "group": "时代/XXX",
+   "i18n": {
+    "en": {
+     "name": "Major Field",
+     "group": "EPOQUE/XXX"
+    },
+    "ja": {
+     "name": "専門分野",
+     "group": "Epoque/XXX"
+    },
+    "ko": {
+     "name": "전문 분야",
+     "group": "에포크/XXX"
+    }
+   },
+   "illust": "illust_char_183_skgoat_epoque#30",
+   "avatar": "char_183_skgoat_epoque#30",
+   "portrait": "char_183_skgoat_epoque#30",
+   "battle": "char_183_skgoat_epoque#30",
+   "drawer": [
+    "HUG"
+   ]
+  },
+  {
+   "id": "char_188_helage@boc#2",
+   "char": "char_188_helage",
+   "stem": "char_188_helage_boc_2",
+   "sort": 351,
+   "name": "歧路幻影",
+   "group": "斗争血脉/II",
+   "i18n": {
+    "en": {
+     "name": "Octopath Illusion",
+     "group": "Bloodline of Combat/II"
+    },
+    "ja": {
+     "name": "岐路幻影",
+     "group": "闘争の血脈/II"
+    },
+    "ko": {
+     "name": "옥토패스 일루전",
+     "group": "블러드라인 오브 컴뱃/II"
+    }
+   },
+   "illust": "illust_char_188_helage_boc#2",
+   "avatar": "char_188_helage_boc#2",
+   "portrait": "char_188_helage_boc#2",
+   "battle": "char_188_helage_boc#2",
+   "drawer": [
+    "Liduke"
+   ]
+  },
+  {
+   "id": "char_196_sunbr@summer#1",
+   "char": "char_196_sunbr",
+   "stem": "char_196_sunbr_summer_1",
+   "sort": 184,
+   "name": "夏卉 FA011",
+   "group": "珊瑚海岸/I",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA011",
+     "group": "Coral Coast/I"
+    },
+    "ja": {
+     "name": "夏の花弁FA011",
+     "group": "CoralCoast/I"
+    },
+    "ko": {
+     "name": "서머 그라스 FA011",
+     "group": "코랄코스트/I"
+    }
+   },
+   "illust": "illust_char_196_sunbr_summer#1",
+   "avatar": "char_196_sunbr_summer#1",
+   "portrait": "char_196_sunbr_summer#1",
+   "battle": "char_196_sunbr_summer#1",
+   "drawer": [
+    "Skade"
+   ]
+  },
+  {
+   "id": "char_197_poca@epoque#12",
+   "char": "char_197_poca",
+   "stem": "char_197_poca_epoque_12",
+   "sort": 51,
+   "name": "杰作",
+   "group": "时代/XII",
+   "i18n": {
+    "en": {
+     "name": "Masterpiece",
+     "group": "EPOQUE/XII"
+    },
+    "ja": {
+     "name": "傑作",
+     "group": "Epoque/XII"
+    },
+    "ko": {
+     "name": "마스터피스",
+     "group": "에포크/XII"
+    }
+   },
+   "illust": "illust_char_197_poca_epoque#12",
+   "avatar": "char_197_poca_epoque#12",
+   "portrait": "char_197_poca_epoque#12",
+   "battle": "char_197_poca_epoque#12",
+   "drawer": [
+    "Skade"
+   ]
+  },
+  {
+   "id": "char_197_poca@rilakkuma#1",
+   "char": "char_197_poca",
+   "stem": "char_197_poca_rilakkuma_1",
+   "sort": 497,
+   "name": "常伴我身",
+   "group": "轻松小熊",
+   "i18n": {
+    "en": {
+     "name": "Forever Together",
+     "group": "Rilakkuma"
+    },
+    "ja": {
+     "name": "いつもあなたのそばに",
+     "group": "リラックマ"
+    },
+    "ko": {
+     "name": "언제나 당신 곁에",
+     "group": "리락쿠마"
+    }
+   },
+   "illust": "illust_char_197_poca_rilakkuma#1",
+   "avatar": "char_197_poca_rilakkuma#1",
+   "portrait": "char_197_poca_rilakkuma#1",
+   "battle": "char_197_poca_rilakkuma#1",
+   "drawer": [
+    "Skade"
+   ]
+  },
+  {
+   "id": "char_198_blackd@winter#1",
+   "char": "char_198_blackd",
+   "stem": "char_198_blackd_winter_1",
+   "sort": 263,
+   "name": "新航线",
+   "group": "寒武纪/I",
+   "i18n": {
+    "en": {
+     "name": "New Routes",
+     "group": "Cambrian/I"
+    },
+    "ja": {
+     "name": "新航路",
+     "group": "Cambrian/I"
+    },
+    "ko": {
+     "name": "뉴 루츠",
+     "group": "캠브리언/I"
+    }
+   },
+   "illust": "illust_char_198_blackd_winter#1",
+   "avatar": "char_198_blackd_winter#1",
+   "portrait": "char_198_blackd_winter#1",
+   "battle": "char_198_blackd_winter#1",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_198_blackd@as#1",
+   "char": "char_198_blackd",
+   "stem": "char_198_blackd_as_1",
+   "sort": 382,
+   "name": "无言狂响",
+   "group": "音律联觉",
+   "i18n": {
+    "en": {
+     "name": "Speechless Sound",
+     "group": "Ambience Synesthesia"
+    },
+    "ja": {
+     "name": "無言の狂騒",
+     "group": "音律聯覚"
+    },
+    "ko": {
+     "name": "스피치리스 사운드",
+     "group": "앰비언스 시네스티시아"
+    }
+   },
+   "illust": "illust_char_198_blackd_as#1",
+   "avatar": "char_198_blackd_as#1",
+   "portrait": "char_198_blackd_as#1",
+   "battle": "char_198_blackd_as#1",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_199_yak@summer#1",
+   "char": "char_199_yak",
+   "stem": "char_199_yak_summer_1",
+   "sort": 185,
+   "name": "沙滩护卫 GT.001",
+   "group": "珊瑚海岸/I",
+   "i18n": {
+    "en": {
+     "name": "Beach Guard GT.001",
+     "group": "Coral Coast/I"
+    },
+    "ja": {
+     "name": "砂浜の番人GT001",
+     "group": "CoralCoast/I"
+    },
+    "ko": {
+     "name": "비치 가드 GT.001",
+     "group": "코랄코스트/I"
+    }
+   },
+   "illust": "illust_char_199_yak_summer#1",
+   "avatar": "char_199_yak_summer#1",
+   "portrait": "char_199_yak_summer#1",
+   "battle": "char_199_yak_summer#1",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_2012_typhon@summer#17",
+   "char": "char_2012_typhon",
+   "stem": "char_2012_typhon_summer_17",
+   "sort": 227,
+   "name": "温差 RT.RX07",
+   "group": "珊瑚海岸/XVII",
+   "i18n": {
+    "en": {
+     "name": "Temperature Difference RT.RX07",
+     "group": "Coral Coast/XVII"
+    },
+    "ja": {
+     "name": "温度差RT.RX07",
+     "group": "CoralCoast/XVII"
+    },
+    "ko": {
+     "name": "온도차 RT.RX07",
+     "group": "코랄코스트/XVII"
+    }
+   },
+   "illust": "illust_char_2012_typhon_summer#17",
+   "avatar": "char_2012_typhon_summer#17",
+   "portrait": "char_2012_typhon_summer#17",
+   "battle": "char_2012_typhon_summer#17",
+   "drawer": [
+    "LM7"
+   ]
+  },
+  {
+   "id": "char_2012_typhon@wild#9",
+   "char": "char_2012_typhon",
+   "stem": "char_2012_typhon_wild_9",
+   "sort": 311,
+   "name": "北地引路人",
+   "group": "生命之地/IX",
+   "i18n": {
+    "en": {
+     "name": "Northern Pathfinder",
+     "group": "Vitafield/IX"
+    },
+    "ja": {
+     "name": "北地の案内人",
+     "group": "VitaField/IX"
+    },
+    "ko": {
+     "name": "북지의 길잡이",
+     "group": "비타필드/IX"
+    }
+   },
+   "illust": "illust_char_2012_typhon_wild#9",
+   "avatar": "char_2012_typhon_wild#9",
+   "portrait": "char_2012_typhon_wild#9",
+   "battle": "char_2012_typhon_wild#9",
+   "drawer": [
+    "LM7"
+   ]
+  },
+  {
+   "id": "char_2013_cerber@whirlwind#2",
+   "char": "char_2013_cerber",
+   "stem": "char_2013_cerber_whirlwind_2",
+   "sort": 165,
+   "name": "无拘无束",
+   "group": "0011/飙系列/II",
+   "i18n": {
+    "en": {
+     "name": "Unfettered",
+     "group": "0011/Tempest/II"
+    },
+    "ja": {
+     "name": "自由奔放",
+     "group": "0011/飆/II"
+    },
+    "ko": {
+     "name": "언패터드",
+     "group": "0011/'템페스트' 시리즈/II"
+    }
+   },
+   "illust": "illust_char_2013_cerber_whirlwind#2",
+   "avatar": "char_2013_cerber_whirlwind#2",
+   "portrait": "char_2013_cerber_whirlwind#2",
+   "battle": "char_2013_cerber_whirlwind#2",
+   "drawer": [
+    "LM7"
+   ]
+  },
+  {
+   "id": "char_2013_cerber@summer#4",
+   "char": "char_2013_cerber",
+   "stem": "char_2013_cerber_summer_4",
+   "sort": 194,
+   "name": "夏卉 FA333",
+   "group": "珊瑚海岸/IV",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA333",
+     "group": "Coral Coast/IV"
+    },
+    "ja": {
+     "name": "夏の花弁FA333",
+     "group": "CoralCoast/IV"
+    },
+    "ko": {
+     "name": "서머 그라스 FA333",
+     "group": "코랄코스트/IV"
+    }
+   },
+   "illust": "illust_char_2013_cerber_summer#4",
+   "avatar": "char_2013_cerber_summer#4",
+   "portrait": "char_2013_cerber_summer#4",
+   "battle": "char_2013_cerber_summer#4",
+   "drawer": [
+    "LM7"
+   ]
+  },
+  {
+   "id": "char_2014_nian#2",
+   "char": "char_2014_nian",
+   "stem": "char_2014_nian_2",
+   "own": true,
+   "dyn": "dyn_illust_char_2014_nian_2"
+  },
+  {
+   "id": "char_2014_nian@nian#4",
+   "char": "char_2014_nian",
+   "stem": "char_2014_nian_nian_4",
+   "sort": 150,
+   "name": "乐逍遥",
+   "group": "0011制造/III",
+   "i18n": {
+    "en": {
+     "name": "Unfettered Freedom",
+     "group": "0011 Craft/III"
+    },
+    "ja": {
+     "name": "楽逍遥",
+     "group": "0011/III"
+    },
+    "ko": {
+     "name": "언페터드 프리덤",
+     "group": "0011 디자인/III"
+    }
+   },
+   "illust": "illust_char_2014_nian_nian#4",
+   "avatar": "char_2014_nian_nian#4",
+   "portrait": "char_2014_nian_nian#4",
+   "battle": "char_2014_nian_nian#4",
+   "drawer": [
+    "幻象黑兔"
+   ],
+   "dyn": "dyn_illust_char_2014_nian_nian#4"
+  },
+  {
+   "id": "char_2014_nian@cfa#1",
+   "char": "char_2014_nian",
+   "stem": "char_2014_nian_cfa_1",
+   "sort": 485,
+   "name": "霹雳导演",
+   "group": "中国电影资料馆",
+   "i18n": {
+    "en": {
+     "name": "Thunderbolt Director",
+     "group": "CROSSOVER"
+    },
+    "ja": {
+     "name": "風雲の名監督",
+     "group": "CROSSOVER"
+    },
+    "ko": {
+     "name": "썬더볼트 디렉터",
+     "group": "CROSSOVER"
+    }
+   },
+   "illust": "illust_char_2014_nian_cfa#1",
+   "avatar": "char_2014_nian_cfa#1",
+   "portrait": "char_2014_nian_cfa#1",
+   "battle": "char_2014_nian_cfa#1",
+   "drawer": [
+    "Studio Montagne"
+   ],
+   "dyn": "dyn_illust_char_2014_nian_cfa#1"
+  },
+  {
+   "id": "char_2015_dusk#2",
+   "char": "char_2015_dusk",
+   "stem": "char_2015_dusk_2",
+   "own": true,
+   "dyn": "dyn_illust_char_2015_dusk_2"
+  },
+  {
+   "id": "char_2015_dusk@nian#12",
+   "char": "char_2015_dusk",
+   "stem": "char_2015_dusk_nian_12",
+   "sort": 64,
+   "name": "青玉砚",
+   "group": "0011制造/XII",
+   "i18n": {
+    "en": {
+     "name": "Hazy Jade",
+     "group": "0011 Craft/XII"
+    },
+    "ja": {
+     "name": "青玉硯",
+     "group": "0011/XII"
+    },
+    "ko": {
+     "name": "옥으로 된 벼루",
+     "group": "0011 디자인/XII"
+    }
+   },
+   "illust": "illust_char_2015_dusk_nian#12",
+   "avatar": "char_2015_dusk_nian#12",
+   "portrait": "char_2015_dusk_nian#12",
+   "battle": "char_2015_dusk_nian#12",
+   "drawer": [
+    "Studio Montagne"
+   ],
+   "tokens": {
+    "token_10015_dusk_drgn": "token_10015_dusk_drgn_nian#12"
+   },
+   "dyn": "dyn_illust_char_2015_dusk_nian#12"
+  },
+  {
+   "id": "char_2015_dusk@nian#7",
+   "char": "char_2015_dusk",
+   "stem": "char_2015_dusk_nian_7",
+   "sort": 156,
+   "name": "染尘烟",
+   "group": "0011制造/VI",
+   "i18n": {
+    "en": {
+     "name": "Everything Is a Miracle",
+     "group": "0011 Craft/VI"
+    },
+    "ja": {
+     "name": "染塵煙",
+     "group": "0011/VI"
+    },
+    "ko": {
+     "name": "속세의 연기",
+     "group": "0011 디자인/VI"
+    }
+   },
+   "illust": "illust_char_2015_dusk_nian#7",
+   "avatar": "char_2015_dusk_nian#7",
+   "portrait": "char_2015_dusk_nian#7",
+   "battle": "char_2015_dusk_nian#7",
+   "drawer": [
+    "幻象黑兔"
+   ],
+   "tokens": {
+    "token_10015_dusk_drgn": "token_10015_dusk_drgn_nian#7"
+   },
+   "dyn": "dyn_illust_char_2015_dusk_nian#7"
+  },
+  {
+   "id": "char_2023_ling#2",
+   "char": "char_2023_ling",
+   "stem": "char_2023_ling_2",
+   "own": true,
+   "dyn": "dyn_illust_char_2023_ling_2"
+  },
+  {
+   "id": "char_2023_ling@nian#12",
+   "char": "char_2023_ling",
+   "stem": "char_2023_ling_nian_12",
+   "sort": 63,
+   "name": "方遒卷",
+   "group": "0011制造/XII",
+   "i18n": {
+    "en": {
+     "name": "A Gallant Dream",
+     "group": "0011 Craft/XII"
+    },
+    "ja": {
+     "name": "大道遊",
+     "group": "0011/XII"
+    },
+    "ko": {
+     "name": "웅장한 서적",
+     "group": "0011 디자인/XII"
+    }
+   },
+   "illust": "illust_char_2023_ling_nian#12",
+   "avatar": "char_2023_ling_nian#12",
+   "portrait": "char_2023_ling_nian#12",
+   "battle": "char_2023_ling_nian#12",
+   "drawer": [
+    "下野宏铭"
+   ],
+   "tokens": {
+    "token_10020_ling_soul1": "token_10020_ling_soul1_nian#12",
+    "token_10020_ling_soul2": "token_10020_ling_soul2_nian#12",
+    "token_10020_ling_soul3": "token_10020_ling_soul3_nian#12"
+   },
+   "voice": "char_2023_ling_nian#12",
+   "dyn": "dyn_illust_char_2023_ling_nian#12"
+  },
+  {
+   "id": "char_2023_ling@nian#9",
+   "char": "char_2023_ling",
+   "stem": "char_2023_ling_nian_9",
+   "sort": 162,
+   "name": "濯缨",
+   "group": "0011制造/VIII",
+   "i18n": {
+    "en": {
+     "name": "It Does Wash the Strings",
+     "group": "0011 Craft/VIII"
+    },
+    "ja": {
+     "name": "濯冠纓",
+     "group": "0011/VIII"
+    },
+    "ko": {
+     "name": "초탈",
+     "group": "0011 디자인/VIII"
+    }
+   },
+   "illust": "illust_char_2023_ling_nian#9",
+   "avatar": "char_2023_ling_nian#9",
+   "portrait": "char_2023_ling_nian#9",
+   "battle": "char_2023_ling_nian#9",
+   "drawer": [
+    "下野宏铭"
+   ],
+   "tokens": {
+    "token_10020_ling_soul1": "token_10020_ling_soul1_nian#9",
+    "token_10020_ling_soul2": "token_10020_ling_soul2_nian#9",
+    "token_10020_ling_soul3": "token_10020_ling_soul3_nian#9"
+   },
+   "dyn": "dyn_illust_char_2023_ling_nian#9"
+  },
+  {
+   "id": "char_2023_ling@ncg#1",
+   "char": "char_2023_ling",
+   "stem": "char_2023_ling_ncg_1",
+   "sort": 438,
+   "name": "崖高梦远",
+   "group": "国家地理",
+   "i18n": {
+    "en": {
+     "name": "Towering is Cliff of Nostalgia",
+     "group": "Chinese National Geography"
+    },
+    "ja": {
+     "name": "崖高く夢遠し",
+     "group": "中国国家地理"
+    },
+    "ko": {
+     "name": "높은 절벽 머나먼 꿈",
+     "group": "국가 지리"
+    }
+   },
+   "illust": "illust_char_2023_ling_ncg#1",
+   "avatar": "char_2023_ling_ncg#1",
+   "portrait": "char_2023_ling_ncg#1",
+   "battle": "char_2023_ling_ncg#1",
+   "drawer": [
+    "下野宏铭"
+   ],
+   "tokens": {
+    "token_10020_ling_soul1": "token_10020_ling_soul1_ncg#1",
+    "token_10020_ling_soul2": "token_10020_ling_soul2_ncg#1",
+    "token_10020_ling_soul3": "token_10020_ling_soul3_ncg#1"
+   },
+   "dyn": "dyn_illust_char_2023_ling_ncg#1"
+  },
+  {
+   "id": "char_2024_chyue#2",
+   "char": "char_2024_chyue",
+   "stem": "char_2024_chyue_2",
+   "own": true,
+   "dyn": "dyn_illust_char_2024_chyue_2"
+  },
+  {
+   "id": "char_2024_chyue@nian#10",
+   "char": "char_2024_chyue",
+   "stem": "char_2024_chyue_nian_10",
+   "sort": 56,
+   "name": "何处栖",
+   "group": "0011制造/IX",
+   "i18n": {
+    "en": {
+     "name": "Alighting",
+     "group": "0011 Craft/IX"
+    },
+    "ja": {
+     "name": "何処棲",
+     "group": "0011/IX"
+    },
+    "ko": {
+     "name": "머무를 곳",
+     "group": "0011 디자인/IX"
+    }
+   },
+   "illust": "illust_char_2024_chyue_nian#10",
+   "avatar": "char_2024_chyue_nian#10",
+   "portrait": "char_2024_chyue_nian#10",
+   "battle": "char_2024_chyue_nian#10",
+   "drawer": [
+    "KuroBlood"
+   ],
+   "dyn": "dyn_illust_char_2024_chyue_nian#10"
+  },
+  {
+   "id": "char_2024_chyue@cfa#1",
+   "char": "char_2024_chyue",
+   "stem": "char_2024_chyue_cfa_1",
+   "sort": 486,
+   "name": "全能演员",
+   "group": "中国电影资料馆",
+   "i18n": {
+    "en": {
+     "name": "All-Round Actor",
+     "group": "CROSSOVER"
+    },
+    "ja": {
+     "name": "万能俳優",
+     "group": "CROSSOVER"
+    },
+    "ko": {
+     "name": "만능 배우",
+     "group": "CROSSOVER"
+    }
+   },
+   "illust": "illust_char_2024_chyue_cfa#1",
+   "avatar": "char_2024_chyue_cfa#1",
+   "portrait": "char_2024_chyue_cfa#1",
+   "battle": "char_2024_chyue_cfa#1",
+   "drawer": [
+    "KuroBlood"
+   ],
+   "voice": "char_2024_chyue_cfa#1",
+   "dyn": "dyn_illust_char_2024_chyue_cfa#1"
+  },
+  {
+   "id": "char_2025_shu#2",
+   "char": "char_2025_shu",
+   "stem": "char_2025_shu_2",
+   "own": true,
+   "dyn": "dyn_illust_char_2025_shu_2"
+  },
+  {
+   "id": "char_2025_shu@nian#11",
+   "char": "char_2025_shu",
+   "stem": "char_2025_shu_nian_11",
+   "sort": 61,
+   "name": "春日宴",
+   "group": "0011制造/XI",
+   "i18n": {
+    "en": {
+     "name": "Spring Feast",
+     "group": "0011 Craft/XI"
+    },
+    "ja": {
+     "name": "春日宴",
+     "group": "0011/XI"
+    },
+    "ko": {
+     "name": "봄의 향연",
+     "group": "0011 디자인/XI"
+    }
+   },
+   "illust": "illust_char_2025_shu_nian#11",
+   "avatar": "char_2025_shu_nian#11",
+   "portrait": "char_2025_shu_nian#11",
+   "battle": "char_2025_shu_nian#11",
+   "drawer": [
+    "IRIS_呓"
+   ],
+   "dyn": "dyn_illust_char_2025_shu_nian#11"
+  },
+  {
+   "id": "char_2026_yu#2",
+   "char": "char_2026_yu",
+   "stem": "char_2026_yu_2",
+   "own": true,
+   "dyn": "dyn_illust_char_2026_yu_2"
+  },
+  {
+   "id": "char_2026_yu@nian#12",
+   "char": "char_2026_yu",
+   "stem": "char_2026_yu_nian_12",
+   "sort": 65,
+   "name": "愿清晓",
+   "group": "0011制造/XII",
+   "i18n": {
+    "en": {
+     "name": "Clear Morning View",
+     "group": "0011 Craft/XII"
+    },
+    "ja": {
+     "name": "望昧爽",
+     "group": "0011/XII"
+    },
+    "ko": {
+     "name": "맑은 새벽의 기도",
+     "group": "0011 디자인/XII"
+    }
+   },
+   "illust": "illust_char_2026_yu_nian#12",
+   "avatar": "char_2026_yu_nian#12",
+   "portrait": "char_2026_yu_nian#12",
+   "battle": "char_2026_yu_nian#12",
+   "drawer": [
+    "一千"
+   ],
+   "dyn": "dyn_illust_char_2026_yu_nian#12"
+  },
+  {
+   "id": "char_2027_wang#2",
+   "char": "char_2027_wang",
+   "stem": "char_2027_wang_2",
+   "own": true,
+   "dyn": "dyn_illust_char_2027_wang_2"
+  },
+  {
+   "id": "char_202_demkni@test#1",
+   "char": "char_202_demkni",
+   "stem": "char_202_demkni_test_1",
+   "sort": 6,
+   "name": "铁律",
+   "group": "忒斯特收藏/III",
+   "i18n": {
+    "en": {
+     "name": "The Law",
+     "group": "Test Collection/III"
+    },
+    "ja": {
+     "name": "鉄の掟",
+     "group": "TestCollection/III"
+    },
+    "ko": {
+     "name": "철칙",
+     "group": "테스트 컬렉션/III"
+    }
+   },
+   "illust": "illust_char_202_demkni_test#1",
+   "avatar": "char_202_demkni_test#1",
+   "portrait": "char_202_demkni_test#1",
+   "battle": "char_202_demkni_test#1",
+   "drawer": [
+    "NoriZC"
+   ]
+  },
+  {
+   "id": "char_202_demkni@boc#1",
+   "char": "char_202_demkni",
+   "stem": "char_202_demkni_boc_1",
+   "sort": 344,
+   "name": "坚城",
+   "group": "斗争血脉/I",
+   "i18n": {
+    "en": {
+     "name": "Stronghold",
+     "group": "Bloodline of Combat/I"
+    },
+    "ja": {
+     "name": "堅城",
+     "group": "闘争の血脈/I"
+    },
+    "ko": {
+     "name": "스트롱홀드",
+     "group": "블러드라인 오브 컴뱃/I"
+    }
+   },
+   "illust": "illust_char_202_demkni_boc#1",
+   "avatar": "char_202_demkni_boc#1",
+   "portrait": "char_202_demkni_boc#1",
+   "battle": "char_202_demkni_boc#1",
+   "drawer": [
+    "NoriZC"
+   ]
+  },
+  {
+   "id": "char_202_demkni@ambienceSynesthesia#7",
+   "char": "char_202_demkni",
+   "stem": "char_202_demkni_ambienceSynesthesia_7",
+   "sort": 400,
+   "name": "黑白冷峻",
+   "group": "音律联觉/VIII",
+   "i18n": {
+    "en": {
+     "name": "Unstained, Unshaken",
+     "group": "Ambience Synesthesia/VIII"
+    },
+    "ja": {
+     "name": "揺るぎなき黒白",
+     "group": "音律聯覚/VIII"
+    },
+    "ko": {
+     "name": "흔들림 없는 흑백",
+     "group": "앰비언스 시네스티시아/VIII"
+    }
+   },
+   "illust": "illust_char_202_demkni_ambienceSynesthesia#7",
+   "avatar": "char_202_demkni_ambienceSynesthesia#7",
+   "portrait": "char_202_demkni_ambienceSynesthesia#7",
+   "battle": "char_202_demkni_ambienceSynesthesia#7",
+   "drawer": [
+    "九日九号"
+   ],
+   "dyn": "dyn_illust_char_202_demkni_ambienceSynesthesia#7"
+  },
+  {
+   "id": "char_206_gnosis@boc#4",
+   "char": "char_206_gnosis",
+   "stem": "char_206_gnosis_boc_4",
+   "sort": 319,
+   "name": "先驱",
+   "group": "斗争血脉/IV",
+   "i18n": {
+    "en": {
+     "name": "Forerunner",
+     "group": "Bloodline of Combat/IV"
+    },
+    "ja": {
+     "name": "先駆",
+     "group": "闘争の血脈/IV"
+    },
+    "ko": {
+     "name": "포러너",
+     "group": "블러드라인 오브 컴뱃 /IV"
+    }
+   },
+   "illust": "illust_char_206_gnosis_boc#4",
+   "avatar": "char_206_gnosis_boc#4",
+   "portrait": "char_206_gnosis_boc#4",
+   "battle": "char_206_gnosis_boc#4",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_213_mostma@epoque#5",
+   "char": "char_213_mostma",
+   "stem": "char_213_mostma_epoque_5",
+   "sort": 35,
+   "name": "除魅",
+   "group": "时代/V",
+   "i18n": {
+    "en": {
+     "name": "Spellbreaker",
+     "group": "EPOQUE/V"
+    },
+    "ja": {
+     "name": "魑魅払い",
+     "group": "Epoque/V"
+    },
+    "ko": {
+     "name": "퓨리파이 커스",
+     "group": "에포크/V"
+    }
+   },
+   "illust": "illust_char_213_mostma_epoque#5",
+   "avatar": "char_213_mostma_epoque#5",
+   "portrait": "char_213_mostma_epoque#5",
+   "battle": "char_213_mostma_epoque#5",
+   "drawer": [
+    "幻象黑兔"
+   ]
+  },
+  {
+   "id": "char_213_mostma@ambienceSynesthesia#6",
+   "char": "char_213_mostma",
+   "stem": "char_213_mostma_ambienceSynesthesia_6",
+   "sort": 397,
+   "name": "幻语乐痕",
+   "group": "音律联觉/VI",
+   "i18n": {
+    "en": {
+     "name": "Ethereal Harmony",
+     "group": "Ambience Synesthesia/VI"
+    },
+    "ja": {
+     "name": "夢幻の調べ",
+     "group": "音律聯覚/VI"
+    },
+    "ko": {
+     "name": "천상의 하모니",
+     "group": "앰비언스 시네스티시아/VI"
+    }
+   },
+   "illust": "illust_char_213_mostma_ambienceSynesthesia#6",
+   "avatar": "char_213_mostma_ambienceSynesthesia#6",
+   "portrait": "char_213_mostma_ambienceSynesthesia#6",
+   "battle": "char_213_mostma_ambienceSynesthesia#6",
+   "drawer": [
+    "三目YYB"
+   ]
+  },
+  {
+   "id": "char_215_mantic@epoque#4",
+   "char": "char_215_mantic",
+   "stem": "char_215_mantic_epoque_4",
+   "sort": 33,
+   "name": "无形悼挽",
+   "group": "时代/IV",
+   "i18n": {
+    "en": {
+     "name": "Invisible Dirge",
+     "group": "EPOQUE/IV"
+    },
+    "ja": {
+     "name": "無形の深悼",
+     "group": "Epoque/IV"
+    },
+    "ko": {
+     "name": "인비저블 더지",
+     "group": "에포크/IV"
+    }
+   },
+   "illust": "illust_char_215_mantic_epoque#4",
+   "avatar": "char_215_mantic_epoque#4",
+   "portrait": "char_215_mantic_epoque#4",
+   "battle": "char_215_mantic_epoque#4",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_215_mantic@epoque#19",
+   "char": "char_215_mantic",
+   "stem": "char_215_mantic_epoque_19",
+   "sort": 81,
+   "name": "面纱之下",
+   "group": "时代/XX",
+   "i18n": {
+    "en": {
+     "name": "Under A Veil",
+     "group": "EPOQUE/XX"
+    },
+    "ja": {
+     "name": "ヴェールの下に",
+     "group": "Epoque/XX"
+    },
+    "ko": {
+     "name": "베일 속",
+     "group": "에포크/XX"
+    }
+   },
+   "illust": "illust_char_215_mantic_epoque#19",
+   "avatar": "char_215_mantic_epoque#19",
+   "portrait": "char_215_mantic_epoque#19",
+   "battle": "char_215_mantic_epoque#19",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_218_cuttle@epoque#12",
+   "char": "char_218_cuttle",
+   "stem": "char_218_cuttle_epoque_12",
+   "sort": 52,
+   "name": "暗矢",
+   "group": "时代/XII",
+   "i18n": {
+    "en": {
+     "name": "Silent Arrow",
+     "group": "EPOQUE/XII"
+    },
+    "ja": {
+     "name": "暗矢",
+     "group": "Epoque/XII"
+    },
+    "ko": {
+     "name": "사일런트 애로우",
+     "group": "에포크/XII"
+    }
+   },
+   "illust": "illust_char_218_cuttle_epoque#12",
+   "avatar": "char_218_cuttle_epoque#12",
+   "portrait": "char_218_cuttle_epoque#12",
+   "battle": "char_218_cuttle_epoque#12",
+   "drawer": [
+    "LLC"
+   ]
+  },
+  {
+   "id": "char_222_bpipe@epoque#28",
+   "char": "char_222_bpipe",
+   "stem": "char_222_bpipe_epoque_28",
+   "sort": 95,
+   "name": "皇家近卫",
+   "group": "时代/XXVIII",
+   "i18n": {
+    "en": {
+     "name": "Royal Guardswoman",
+     "group": "EPOQUE/XXVIII"
+    },
+    "ja": {
+     "name": "ロイヤルガード",
+     "group": "Epoque/XXVIII"
+    },
+    "ko": {
+     "name": "로열 가드",
+     "group": "에포크/XXVIII"
+    }
+   },
+   "illust": "illust_char_222_bpipe_epoque#28",
+   "avatar": "char_222_bpipe_epoque#28",
+   "portrait": "char_222_bpipe_epoque#28",
+   "battle": "char_222_bpipe_epoque#28",
+   "drawer": [
+    "u介"
+   ]
+  },
+  {
+   "id": "char_222_bpipe@epoque#40",
+   "char": "char_222_bpipe",
+   "stem": "char_222_bpipe_epoque_40",
+   "sort": 120,
+   "name": "风笛声声",
+   "group": "时代/XXXIX",
+   "i18n": {
+    "en": {
+     "name": "Echo of Bagpipes",
+     "group": "EPOQUE/XXXIX"
+    },
+    "ja": {
+     "name": "こだます風笛",
+     "group": "Epoque/XXXIX"
+    },
+    "ko": {
+     "name": "백파이프의 메아리",
+     "group": "에포크/XXXIX"
+    }
+   },
+   "illust": "illust_char_222_bpipe_epoque#40",
+   "avatar": "char_222_bpipe_epoque#40",
+   "portrait": "char_222_bpipe_epoque#40",
+   "battle": "char_222_bpipe_epoque#40",
+   "drawer": [
+    "u介"
+   ]
+  },
+  {
+   "id": "char_222_bpipe@race#1",
+   "char": "char_222_bpipe",
+   "stem": "char_222_bpipe_race_1",
+   "sort": 368,
+   "name": "皇后一号",
+   "group": "啸风",
+   "i18n": {
+    "en": {
+     "name": "Queen, No.1",
+     "group": "Whistlewind"
+    },
+    "ja": {
+     "name": "栄光の導き手",
+     "group": "WhistleWind"
+    },
+    "ko": {
+     "name": "퀸 1호",
+     "group": "휘슬윈드"
+    }
+   },
+   "illust": "illust_char_222_bpipe_race#1",
+   "avatar": "char_222_bpipe_race#1",
+   "portrait": "char_222_bpipe_race#1",
+   "battle": "char_222_bpipe_race#1",
+   "drawer": [
+    "u介"
+   ]
+  },
+  {
+   "id": "char_225_haak@nian#4",
+   "char": "char_225_haak",
+   "stem": "char_225_haak_nian_4",
+   "sort": 151,
+   "name": "百面郎中",
+   "group": "0011制造/III",
+   "i18n": {
+    "en": {
+     "name": "Doctor of Faces",
+     "group": "0011 Craft/III"
+    },
+    "ja": {
+     "name": "百面郎中",
+     "group": "0011/III"
+    },
+    "ko": {
+     "name": "닥터 오브 페이스",
+     "group": "0011 디자인/III"
+    }
+   },
+   "illust": "illust_char_225_haak_nian#4",
+   "avatar": "char_225_haak_nian#4",
+   "portrait": "char_225_haak_nian#4",
+   "battle": "char_225_haak_nian#4",
+   "drawer": [
+    "KuroBlood"
+   ]
+  },
+  {
+   "id": "char_225_haak@nian#5",
+   "char": "char_225_haak",
+   "stem": "char_225_haak_nian_5",
+   "sort": 154,
+   "name": "妙手玄心",
+   "group": "0011制造/IV",
+   "i18n": {
+    "en": {
+     "name": "Healing Hand, Evil Heart",
+     "group": "0011 Craft/IV"
+    },
+    "ja": {
+     "name": "妙手深謀",
+     "group": "0011/IV"
+    },
+    "ko": {
+     "name": "힐링 핸드, 이블 하트",
+     "group": "0011 디자인/IV"
+    }
+   },
+   "illust": "illust_char_225_haak_nian#5",
+   "avatar": "char_225_haak_nian#5",
+   "portrait": "char_225_haak_nian#5",
+   "battle": "char_225_haak_nian#5",
+   "drawer": [
+    "KuroBlood"
+   ]
+  },
+  {
+   "id": "char_230_savage@sale#17",
+   "char": "char_230_savage",
+   "stem": "char_230_savage_sale_17",
+   "sort": 27,
+   "name": "又一年秋季",
+   "group": "忒斯特收藏/XIX",
+   "i18n": {
+    "en": {
+     "name": "Yet Another Autumn",
+     "group": "Test Collection/XIX"
+    },
+    "ja": {
+     "name": "巡り来る秋",
+     "group": "TestCollection/\nXIX"
+    },
+    "ko": {
+     "name": "또 한 번의 가을",
+     "group": "테스트 컬렉션/XIX"
+    }
+   },
+   "illust": "illust_char_230_savage_sale#17",
+   "avatar": "char_230_savage_sale#17",
+   "portrait": "char_230_savage_sale#17",
+   "battle": "char_230_savage_sale#17",
+   "drawer": [
+    "臼"
+   ]
+  },
+  {
+   "id": "char_230_savage@boc#8",
+   "char": "char_230_savage",
+   "stem": "char_230_savage_boc_8",
+   "sort": 333,
+   "name": "地底三百米",
+   "group": "斗争血脉/VIII",
+   "i18n": {
+    "en": {
+     "name": "300 Metres Underground",
+     "group": "Bloodline of Combat/VIII"
+    },
+    "ja": {
+     "name": "地底三百メートル",
+     "group": "闘争の血脈/VIII"
+    },
+    "ko": {
+     "name": "지하 300미터",
+     "group": "블러드라인 오브 컴뱃/VIII"
+    }
+   },
+   "illust": "illust_char_230_savage_boc#8",
+   "avatar": "char_230_savage_boc#8",
+   "portrait": "char_230_savage_boc#8",
+   "battle": "char_230_savage_boc#8",
+   "drawer": [
+    "臼"
+   ]
+  },
+  {
+   "id": "char_230_savage@kitchen#3",
+   "char": "char_230_savage",
+   "stem": "char_230_savage_kitchen_3",
+   "sort": 362,
+   "name": "家传秘方",
+   "group": "罗德厨房/III",
+   "i18n": {
+    "en": {
+     "name": "Secret Family Recipe",
+     "group": "Rhodes Kitchen/III"
+    },
+    "ja": {
+     "name": "秘伝レシピ",
+     "group": "R.Kitchen/III"
+    },
+    "ko": {
+     "name": "가족의 비법",
+     "group": "로도스 키친/III"
+    }
+   },
+   "illust": "illust_char_230_savage_kitchen#3",
+   "avatar": "char_230_savage_kitchen#3",
+   "portrait": "char_230_savage_kitchen#3",
+   "battle": "char_230_savage_kitchen#3",
+   "drawer": [
+    "臼"
+   ]
+  },
+  {
+   "id": "char_237_gravel@winter#2",
+   "char": "char_237_gravel",
+   "stem": "char_237_gravel_winter_2",
+   "sort": 266,
+   "name": "模特之夜",
+   "group": "寒武纪/II",
+   "i18n": {
+    "en": {
+     "name": "Modeling Night",
+     "group": "Cambrian/II"
+    },
+    "ja": {
+     "name": "スタイリッシュナイト",
+     "group": "Cambrian/II"
+    },
+    "ko": {
+     "name": "모델 나이트",
+     "group": "캠브리언/II"
+    }
+   },
+   "illust": "illust_char_237_gravel_winter#2",
+   "avatar": "char_237_gravel_winter#2",
+   "portrait": "char_237_gravel_winter#2",
+   "battle": "char_237_gravel_winter#2",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_243_waaifu@whirlwind#2",
+   "char": "char_243_waaifu",
+   "stem": "char_243_waaifu_whirlwind_2",
+   "sort": 166,
+   "name": "街道狂花",
+   "group": "0011/飙系列/II",
+   "i18n": {
+    "en": {
+     "name": "Wild Flower of Street",
+     "group": "0011/Tempest/II"
+    },
+    "ja": {
+     "name": "ストリートフラワー",
+     "group": "0011/飆/II"
+    },
+    "ko": {
+     "name": "와일드 플라워 오브 스트리트",
+     "group": "0011/'템페스트' 시리즈/II"
+    }
+   },
+   "illust": "illust_char_243_waaifu_whirlwind#2",
+   "avatar": "char_243_waaifu_whirlwind#2",
+   "portrait": "char_243_waaifu_whirlwind#2",
+   "battle": "char_243_waaifu_whirlwind#2",
+   "drawer": [
+    "KuroBlood"
+   ]
+  },
+  {
+   "id": "char_245_cello#2",
+   "char": "char_245_cello",
+   "stem": "char_245_cello_2",
+   "own": true,
+   "dyn": "dyn_illust_char_245_cello_2"
+  },
+  {
+   "id": "char_245_cello@sale#12",
+   "char": "char_245_cello",
+   "stem": "char_245_cello_sale_12",
+   "sort": 16,
+   "name": "无我唯识",
+   "group": "忒斯特收藏/XIII",
+   "i18n": {
+    "en": {
+     "name": "Diversity Oneness",
+     "group": "Test Collection/XIII"
+    },
+    "ja": {
+     "name": "無我の唯一識",
+     "group": "TestCollection/XIII"
+    },
+    "ko": {
+     "name": "다양성의 조화",
+     "group": "테스트 컬렉션/XIII"
+    }
+   },
+   "illust": "illust_char_245_cello_sale#12",
+   "avatar": "char_245_cello_sale#12",
+   "portrait": "char_245_cello_sale#12",
+   "battle": "char_245_cello_sale#12",
+   "drawer": [
+    "竜崎いち"
+   ],
+   "voice": "char_245_cello_sale#12",
+   "dyn": "dyn_illust_char_245_cello_sale#12"
+  },
+  {
+   "id": "char_248_mgllan@kitchen#1",
+   "char": "char_248_mgllan",
+   "stem": "char_248_mgllan_kitchen_1",
+   "sort": 358,
+   "name": "回味冰霜雪",
+   "group": "罗德厨房",
+   "i18n": {
+    "en": {
+     "name": "Shaved-Ice Memories",
+     "group": "Rhodes Kitchen"
+    },
+    "ja": {
+     "name": "やみつきかき氷",
+     "group": "R.Kitchen"
+    },
+    "ko": {
+     "name": "테이스티드 헤일",
+     "group": "로도스 키친"
+    }
+   },
+   "illust": "illust_char_248_mgllan_kitchen#1",
+   "avatar": "char_248_mgllan_kitchen#1",
+   "portrait": "char_248_mgllan_kitchen#1",
+   "battle": "char_248_mgllan_kitchen#1",
+   "drawer": [
+    "NoriZC"
+   ],
+   "tokens": {
+    "token_10005_mgllan_drone1": "token_10005_mgllan_drone1_kitchen#1",
+    "token_10005_mgllan_drone2": "token_10005_mgllan_drone2_kitchen#1",
+    "token_10005_mgllan_drone3": "token_10005_mgllan_drone3_kitchen#1"
+   }
+  },
+  {
+   "id": "char_249_mlyss#2",
+   "char": "char_249_mlyss",
+   "stem": "char_249_mlyss_2",
+   "own": true,
+   "dyn": "dyn_illust_char_249_mlyss_2"
+  },
+  {
+   "id": "char_249_mlyss@boc#8",
+   "char": "char_249_mlyss",
+   "stem": "char_249_mlyss_boc_8",
+   "sort": 330,
+   "name": "新枝",
+   "group": "斗争血脉/VIII",
+   "i18n": {
+    "en": {
+     "name": "Young Branch",
+     "group": "Bloodline of Combat/VIII"
+    },
+    "ja": {
+     "name": "新梢",
+     "group": "闘争の血脈/VIII"
+    },
+    "ko": {
+     "name": "새로운 가지",
+     "group": "블러드라인 오브 컴뱃/VIII"
+    }
+   },
+   "illust": "illust_char_249_mlyss_boc#8",
+   "avatar": "char_249_mlyss_boc#8",
+   "portrait": "char_249_mlyss_boc#8",
+   "battle": "char_249_mlyss_boc#8",
+   "drawer": [
+    "NoriZC"
+   ],
+   "tokens": {
+    "token_10030_mlyss_wtrman": "token_10030_mlyss_wtrman_boc#8"
+   },
+   "voice": "char_249_mlyss_boc#8",
+   "dyn": "dyn_illust_char_249_mlyss_boc#8"
+  },
+  {
+   "id": "char_249_mlyss@ambienceSynesthesia#6",
+   "char": "char_249_mlyss",
+   "stem": "char_249_mlyss_ambienceSynesthesia_6",
+   "sort": 395,
+   "name": "漫步于黄金之梦",
+   "group": "音律联觉/VI",
+   "i18n": {
+    "en": {
+     "name": "Golden Reverie",
+     "group": "Ambience Synesthesia/VI"
+    },
+    "ja": {
+     "name": "黄金色の夢郷",
+     "group": "音律聯覚/VI"
+    },
+    "ko": {
+     "name": "황금빛 몽환",
+     "group": "앰비언스 시네스티시아/VI"
+    }
+   },
+   "illust": "illust_char_249_mlyss_ambienceSynesthesia#6",
+   "avatar": "char_249_mlyss_ambienceSynesthesia#6",
+   "portrait": "char_249_mlyss_ambienceSynesthesia#6",
+   "battle": "char_249_mlyss_ambienceSynesthesia#6",
+   "drawer": [
+    "NoriZC"
+   ],
+   "tokens": {
+    "token_10030_mlyss_wtrman": "token_10030_mlyss_wtrman_ambienceSynesthesia#6"
+   },
+   "dyn": "dyn_illust_char_249_mlyss_ambienceSynesthesia#6"
+  },
+  {
+   "id": "char_250_phatom@sale#4",
+   "char": "char_250_phatom",
+   "stem": "char_250_phatom_sale_4",
+   "sort": 7,
+   "name": "焦点",
+   "group": "忒斯特收藏/V",
+   "i18n": {
+    "en": {
+     "name": "Focus",
+     "group": "Test Collection/V"
+    },
+    "ja": {
+     "name": "主演",
+     "group": "TestCollection/V"
+    },
+    "ko": {
+     "name": "포커스",
+     "group": "테스트 컬렉션/V"
+    }
+   },
+   "illust": "illust_char_250_phatom_sale#4",
+   "avatar": "char_250_phatom_sale#4",
+   "portrait": "char_250_phatom_sale#4",
+   "battle": "char_250_phatom_sale#4",
+   "drawer": [
+    "Skade"
+   ],
+   "tokens": {
+    "token_10007_phatom_twin": "token_10007_phatom_twin_sale#4"
+   },
+   "dyn": "dyn_illust_char_250_phatom_sale#4"
+  },
+  {
+   "id": "char_250_phatom@ghost#1",
+   "char": "char_250_phatom",
+   "stem": "char_250_phatom_ghost_1",
+   "sort": 364,
+   "name": "梦魇之梦",
+   "group": "缠梦古堡",
+   "i18n": {
+    "en": {
+     "name": "Dream Within a Dreammare",
+     "group": "Dreambind Castle"
+    },
+    "ja": {
+     "name": "終わらぬ悪夢",
+     "group": "D.C."
+    },
+    "ko": {
+     "name": "드리밍 나이트메어",
+     "group": "드림바인드 캐슬"
+    }
+   },
+   "illust": "illust_char_250_phatom_ghost#1",
+   "avatar": "char_250_phatom_ghost#1",
+   "portrait": "char_250_phatom_ghost#1",
+   "battle": "char_250_phatom_ghost#1",
+   "drawer": [
+    "Skade"
+   ],
+   "tokens": {
+    "token_10007_phatom_twin": "token_10007_phatom_twin_ghost#1"
+   }
+  },
+  {
+   "id": "char_253_greyy@epoque#8",
+   "char": "char_253_greyy",
+   "stem": "char_253_greyy_epoque_8",
+   "sort": 42,
+   "name": "八音蛋匠人",
+   "group": "时代/VIII",
+   "i18n": {
+    "en": {
+     "name": "Eggcellent Craftsman",
+     "group": "EPOQUE/VIII"
+    },
+    "ja": {
+     "name": "オルゴールマイスター",
+     "group": "Epoque/VIII"
+    },
+    "ko": {
+     "name": "뮤직 에그 아티산",
+     "group": "에포크/VIII"
+    }
+   },
+   "illust": "illust_char_253_greyy_epoque#8",
+   "avatar": "char_253_greyy_epoque#8",
+   "portrait": "char_253_greyy_epoque#8",
+   "battle": "char_253_greyy_epoque#8",
+   "drawer": [
+    "我妻洛酱"
+   ]
+  },
+  {
+   "id": "char_253_greyy@epoque#515",
+   "char": "char_253_greyy",
+   "stem": "char_253_greyy_epoque_515",
+   "sort": 139,
+   "name": "都会送报员",
+   "group": "时代/LI",
+   "i18n": {
+    "en": {
+     "name": "My Fellow Newsboy",
+     "group": "EPOQUE/LI"
+    },
+    "ja": {
+     "name": "ニュースボーイ",
+     "group": "Epoque/LI"
+    },
+    "ko": {
+     "name": "도시의 신문 배달부",
+     "group": "에포크/LI"
+    }
+   },
+   "illust": "illust_char_253_greyy_epoque#515",
+   "avatar": "char_253_greyy_epoque#515",
+   "portrait": "char_253_greyy_epoque#515",
+   "battle": "char_253_greyy_epoque#515",
+   "drawer": [
+    "我妻洛酱"
+   ]
+  },
+  {
+   "id": "char_254_vodfox@witch#2",
+   "char": "char_254_vodfox",
+   "stem": "char_254_vodfox_witch_2",
+   "sort": 254,
+   "name": "魔城回响",
+   "group": "巫异盛宴/II",
+   "i18n": {
+    "en": {
+     "name": "Echo of the Horrorlair",
+     "group": "Witch Feast/II"
+    },
+    "ja": {
+     "name": "魔城の呼び声",
+     "group": "WitchFeast/II"
+    },
+    "ko": {
+     "name": "에코 오브 더 호러레어",
+     "group": "위치 피스트/II"
+    }
+   },
+   "illust": "illust_char_254_vodfox_witch#2",
+   "avatar": "char_254_vodfox_witch#2",
+   "portrait": "char_254_vodfox_witch#2",
+   "battle": "char_254_vodfox_witch#2",
+   "drawer": [
+    "下野宏铭"
+   ],
+   "tokens": {
+    "token_10006_vodfox_doll": "token_10006_vodfox_doll_witch#2"
+   }
+  },
+  {
+   "id": "char_254_vodfox@yun#8",
+   "char": "char_254_vodfox",
+   "stem": "char_254_vodfox_yun_8",
+   "sort": 451,
+   "name": "绣云鹤",
+   "group": "0011/韵系列/VIII",
+   "i18n": {
+    "en": {
+     "name": "Celestial Crane",
+     "group": "0011/Yun/VIII"
+    },
+    "ja": {
+     "name": "繍雲鶴",
+     "group": "0011/韻/VIII"
+    },
+    "ko": {
+     "name": "구름에 수놓인 학",
+     "group": "0011/'운' 시리즈/VIII"
+    }
+   },
+   "illust": "illust_char_254_vodfox_yun#8",
+   "avatar": "char_254_vodfox_yun#8",
+   "portrait": "char_254_vodfox_yun#8",
+   "battle": "char_254_vodfox_yun#8",
+   "drawer": [
+    "下野宏铭"
+   ],
+   "tokens": {
+    "token_10006_vodfox_doll": "token_10006_vodfox_doll_yun#8"
+   }
+  },
+  {
+   "id": "char_258_podego@epoque#9",
+   "char": "char_258_podego",
+   "stem": "char_258_podego_epoque_9",
+   "sort": 46,
+   "name": "小憩初醒",
+   "group": "时代/IX",
+   "i18n": {
+    "en": {
+     "name": "Wake Up From a Nap",
+     "group": "EPOQUE/IX"
+    },
+    "ja": {
+     "name": "おひるね",
+     "group": "Epoque/IX"
+    },
+    "ko": {
+     "name": "낮잠",
+     "group": "에포크/IX"
+    }
+   },
+   "illust": "illust_char_258_podego_epoque#9",
+   "avatar": "char_258_podego_epoque#9",
+   "portrait": "char_258_podego_epoque#9",
+   "battle": "char_258_podego_epoque#9",
+   "drawer": [
+    "アシマ"
+   ]
+  },
+  {
+   "id": "char_263_skadi@summer#3",
+   "char": "char_263_skadi",
+   "stem": "char_263_skadi_summer_3",
+   "sort": 187,
+   "name": "驭浪 WR04",
+   "group": "珊瑚海岸/III",
+   "i18n": {
+    "en": {
+     "name": "Waverider WR04",
+     "group": "Coral Coast/III"
+    },
+    "ja": {
+     "name": "ウェーブライダーWR04",
+     "group": "CoralCoast/III"
+    },
+    "ko": {
+     "name": "웨이브라이더 WR04",
+     "group": "코랄코스트/III"
+    }
+   },
+   "illust": "illust_char_263_skadi_summer#3",
+   "avatar": "char_263_skadi_summer#3",
+   "portrait": "char_263_skadi_summer#3",
+   "battle": "char_263_skadi_summer#3",
+   "drawer": [
+    "alchemaniac"
+   ]
+  },
+  {
+   "id": "char_263_skadi@marthe#5",
+   "char": "char_263_skadi",
+   "stem": "char_263_skadi_marthe_5",
+   "sort": 240,
+   "name": "下一顿午茶",
+   "group": "玛尔特/V",
+   "i18n": {
+    "en": {
+     "name": "The Next Afternoon Tea",
+     "group": "MARTHE/V"
+    },
+    "ja": {
+     "name": "次のおやつは",
+     "group": "Marthe/V"
+    },
+    "ko": {
+     "name": "다음의 정오차",
+     "group": "마르트/V"
+    }
+   },
+   "illust": "illust_char_263_skadi_marthe#5",
+   "avatar": "char_263_skadi_marthe#5",
+   "portrait": "char_263_skadi_marthe#5",
+   "battle": "char_263_skadi_marthe#5",
+   "drawer": [
+    "alchemaniac"
+   ]
+  },
+  {
+   "id": "char_264_f12yin@epoque#15",
+   "char": "char_264_f12yin",
+   "stem": "char_264_f12yin_epoque_15",
+   "sort": 70,
+   "name": "读者",
+   "group": "时代/XV",
+   "i18n": {
+    "en": {
+     "name": "Book Reader",
+     "group": "EPOQUE/XV"
+    },
+    "ja": {
+     "name": "読書家",
+     "group": "Epoque/XV"
+    },
+    "ko": {
+     "name": "독서가",
+     "group": "에포크/XV"
+    }
+   },
+   "illust": "illust_char_264_f12yin_epoque#15",
+   "avatar": "char_264_f12yin_epoque#15",
+   "portrait": "char_264_f12yin_epoque#15",
+   "battle": "char_264_f12yin_epoque#15",
+   "drawer": [
+    "WincalBlanke"
+   ]
+  },
+  {
+   "id": "char_264_f12yin@marthe#13",
+   "char": "char_264_f12yin",
+   "stem": "char_264_f12yin_marthe_13",
+   "sort": 247,
+   "name": "硬派速度",
+   "group": "玛尔特/XIII",
+   "i18n": {
+    "en": {
+     "name": "The Hardcore Rider",
+     "group": "MARTHE/XIII"
+    },
+    "ja": {
+     "name": "ハードコアライダー",
+     "group": "Marthe/XIII"
+    },
+    "ko": {
+     "name": "하드코어 라이더",
+     "group": "마르트/XIII"
+    }
+   },
+   "illust": "illust_char_264_f12yin_marthe#13",
+   "avatar": "char_264_f12yin_marthe#13",
+   "portrait": "char_264_f12yin_marthe#13",
+   "battle": "char_264_f12yin_marthe#13",
+   "drawer": [
+    "WincalBlanke"
+   ]
+  },
+  {
+   "id": "char_264_f12yin@boc#3",
+   "char": "char_264_f12yin",
+   "stem": "char_264_f12yin_boc_3",
+   "sort": 353,
+   "name": "乌云",
+   "group": "斗争血脉/III",
+   "i18n": {
+    "en": {
+     "name": "Dark Cloud",
+     "group": "Bloodline of Combat/III"
+    },
+    "ja": {
+     "name": "烏雲",
+     "group": "闘争の血脈/III"
+    },
+    "ko": {
+     "name": "다크 클라우드",
+     "group": "블러드라인 오브 컴뱃/III"
+    }
+   },
+   "illust": "illust_char_264_f12yin_boc#3",
+   "avatar": "char_264_f12yin_boc#3",
+   "portrait": "char_264_f12yin_boc#3",
+   "battle": "char_264_f12yin_boc#3",
+   "drawer": [
+    "WincalBlanke"
+   ]
+  },
+  {
+   "id": "char_271_spikes@winter#2",
+   "char": "char_271_spikes",
+   "stem": "char_271_spikes_winter_2",
+   "sort": 265,
+   "name": "随性",
+   "group": "寒武纪/II",
+   "i18n": {
+    "en": {
+     "name": "Casual",
+     "group": "Cambrian/II"
+    },
+    "ja": {
+     "name": "気儘",
+     "group": "Cambrian/II"
+    },
+    "ko": {
+     "name": "캐쥬얼",
+     "group": "캠브리언/II"
+    }
+   },
+   "illust": "illust_char_271_spikes_winter#2",
+   "avatar": "char_271_spikes_winter#2",
+   "portrait": "char_271_spikes_winter#2",
+   "battle": "char_271_spikes_winter#2",
+   "drawer": [
+    "umo_yszx"
+   ]
+  },
+  {
+   "id": "char_271_spikes@unveiling#1",
+   "char": "char_271_spikes",
+   "stem": "char_271_spikes_unveiling_1",
+   "sort": 472,
+   "name": "危险邀约",
+   "group": "待予花冠/I",
+   "i18n": {
+    "en": {
+     "name": "Dangerous Invitation",
+     "group": "Unveiling of Devotion/I"
+    },
+    "ja": {
+     "name": "危険な誘い",
+     "group": "U.o.D/I"
+    },
+    "ko": {
+     "name": "위험한 초대",
+     "group": "언베일링 오브 디보션/I"
+    }
+   },
+   "illust": "illust_char_271_spikes_unveiling#1",
+   "avatar": "char_271_spikes_unveiling#1",
+   "portrait": "char_271_spikes_unveiling#1",
+   "battle": "char_271_spikes_unveiling#1",
+   "drawer": [
+    "umo_yszx"
+   ]
+  },
+  {
+   "id": "char_279_excu@boc#1",
+   "char": "char_279_excu",
+   "stem": "char_279_excu_boc_1",
+   "sort": 347,
+   "name": "无题密令",
+   "group": "斗争血脉/I",
+   "i18n": {
+    "en": {
+     "name": "Titleless Code",
+     "group": "Bloodline of Combat/I"
+    },
+    "ja": {
+     "name": "無題の密命",
+     "group": "闘争の血脈/I"
+    },
+    "ko": {
+     "name": "타이틀리스 코드",
+     "group": "블러드라인 오브 컴뱃/I"
+    }
+   },
+   "illust": "illust_char_279_excu_boc#1",
+   "avatar": "char_279_excu_boc#1",
+   "portrait": "char_279_excu_boc#1",
+   "battle": "char_279_excu_boc#1",
+   "drawer": [
+    "Skade"
+   ]
+  },
+  {
+   "id": "char_290_vigna@summer#1",
+   "char": "char_290_vigna",
+   "stem": "char_290_vigna_summer_1",
+   "sort": 180,
+   "name": "悠然假日 HD01",
+   "group": "珊瑚海岸/I",
+   "i18n": {
+    "en": {
+     "name": "Holiday HD01",
+     "group": "Coral Coast/I"
+    },
+    "ja": {
+     "name": "ホリデーHD01",
+     "group": "CoralCoast/I"
+    },
+    "ko": {
+     "name": "한가로운 휴일 HD01",
+     "group": "코랄코스트/I"
+    }
+   },
+   "illust": "illust_char_290_vigna_summer#1",
+   "avatar": "char_290_vigna_summer#1",
+   "portrait": "char_290_vigna_summer#1",
+   "battle": "char_290_vigna_summer#1",
+   "drawer": [
+    "下野宏铭"
+   ]
+  },
+  {
+   "id": "char_290_vigna@as#1",
+   "char": "char_290_vigna",
+   "stem": "char_290_vigna_as_1",
+   "sort": 383,
+   "name": "漆黑热浪",
+   "group": "音律联觉",
+   "i18n": {
+    "en": {
+     "name": "Black Wave",
+     "group": "Ambience Synesthesia"
+    },
+    "ja": {
+     "name": "漆黒の熱波",
+     "group": "音律聯覚"
+    },
+    "ko": {
+     "name": "블랙 웨이브",
+     "group": "앰비언스 시네스티시아"
+    }
+   },
+   "illust": "illust_char_290_vigna_as#1",
+   "avatar": "char_290_vigna_as#1",
+   "portrait": "char_290_vigna_as#1",
+   "battle": "char_290_vigna_as#1",
+   "drawer": [
+    "下野宏铭"
+   ]
+  },
+  {
+   "id": "char_291_aglina@summer#5",
+   "char": "char_291_aglina",
+   "stem": "char_291_aglina_summer_5",
+   "sort": 198,
+   "name": "夏卉 FA017",
+   "group": "珊瑚海岸/V",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA017",
+     "group": "Coral Coast/V"
+    },
+    "ja": {
+     "name": "夏の花弁FA017",
+     "group": "CoralCoast/V"
+    },
+    "ko": {
+     "name": "서머 그라스 FA017",
+     "group": "코랄코스트/V"
+    }
+   },
+   "illust": "illust_char_291_aglina_summer#5",
+   "avatar": "char_291_aglina_summer#5",
+   "portrait": "char_291_aglina_summer#5",
+   "battle": "char_291_aglina_summer#5",
+   "drawer": [
+    "LM7"
+   ]
+  },
+  {
+   "id": "char_291_aglina@boc#1",
+   "char": "char_291_aglina",
+   "stem": "char_291_aglina_boc_1",
+   "sort": 345,
+   "name": "质素访客",
+   "group": "斗争血脉/I",
+   "i18n": {
+    "en": {
+     "name": "Distinguished Visitor",
+     "group": "Bloodline of Combat/I"
+    },
+    "ja": {
+     "name": "要因たる訪問者",
+     "group": "闘争の血脈/I"
+    },
+    "ko": {
+     "name": "비지터 오브 팩터",
+     "group": "블러드라인 오브 컴뱃/I"
+    }
+   },
+   "illust": "illust_char_291_aglina_boc#1",
+   "avatar": "char_291_aglina_boc#1",
+   "portrait": "char_291_aglina_boc#1",
+   "battle": "char_291_aglina_boc#1",
+   "drawer": [
+    "LM7"
+   ]
+  },
+  {
+   "id": "char_293_thorns@boc#8",
+   "char": "char_293_thorns",
+   "stem": "char_293_thorns_boc_8",
+   "sort": 332,
+   "name": "锋潮",
+   "group": "斗争血脉/VIII",
+   "i18n": {
+    "en": {
+     "name": "Blade-cleaved Tides",
+     "group": "Bloodline of Combat/VIII"
+    },
+    "ja": {
+     "name": "切先の潮騒",
+     "group": "闘争の血脈/VIII"
+    },
+    "ko": {
+     "name": "칼날의 파도",
+     "group": "블러드라인 오브 컴뱃/VIII"
+    }
+   },
+   "illust": "illust_char_293_thorns_boc#8",
+   "avatar": "char_293_thorns_boc#8",
+   "portrait": "char_293_thorns_boc#8",
+   "battle": "char_293_thorns_boc#8",
+   "drawer": [
+    "Studio Montagne"
+   ]
+  },
+  {
+   "id": "char_293_thorns@it#1",
+   "char": "char_293_thorns",
+   "stem": "char_293_thorns_it_1",
+   "sort": 403,
+   "name": "惬意",
+   "group": "i.t",
+   "i18n": {
+    "en": {
+     "name": "Cómodo",
+     "group": "i.t"
+    },
+    "ja": {
+     "name": "満喫",
+     "group": "i.t"
+    },
+    "ko": {
+     "name": "코모도",
+     "group": "i.t"
+    }
+   },
+   "illust": "illust_char_293_thorns_it#1",
+   "avatar": "char_293_thorns_it#1",
+   "portrait": "char_293_thorns_it#1",
+   "battle": "char_293_thorns_it#1",
+   "drawer": [
+    "幻象黑兔"
+   ]
+  },
+  {
+   "id": "char_294_ayer@boc#3",
+   "char": "char_294_ayer",
+   "stem": "char_294_ayer_boc_3",
+   "sort": 355,
+   "name": "受验者",
+   "group": "斗争血脉/III",
+   "i18n": {
+    "en": {
+     "name": "Tested One",
+     "group": "Bloodline of Combat/III"
+    },
+    "ja": {
+     "name": "潜入者",
+     "group": "闘争の血脈/III"
+    },
+    "ko": {
+     "name": "테스티드 원",
+     "group": "블러드라인 오브 컴뱃/III"
+    }
+   },
+   "illust": "illust_char_294_ayer_boc#3",
+   "avatar": "char_294_ayer_boc#3",
+   "portrait": "char_294_ayer_boc#3",
+   "battle": "char_294_ayer_boc#3",
+   "drawer": [
+    "NoriZC"
+   ]
+  },
+  {
+   "id": "char_300_phenxi@boc#9",
+   "char": "char_300_phenxi",
+   "stem": "char_300_phenxi_boc_9",
+   "sort": 334,
+   "name": "审判日",
+   "group": "斗争血脉/IX",
+   "i18n": {
+    "en": {
+     "name": "Judgment Day",
+     "group": "Bloodline of Combat/IX"
+    },
+    "ja": {
+     "name": "裁きの日",
+     "group": "闘争の血脈/IX"
+    },
+    "ko": {
+     "name": "심판의 날",
+     "group": "블러드라인 오브 컴뱃/IX"
+    }
+   },
+   "illust": "illust_char_300_phenxi_boc#9",
+   "avatar": "char_300_phenxi_boc#9",
+   "portrait": "char_300_phenxi_boc#9",
+   "battle": "char_300_phenxi_boc#9",
+   "drawer": [
+    "嘎嘎人"
+   ]
+  },
+  {
+   "id": "char_300_phenxi@witch#4",
+   "char": "char_300_phenxi",
+   "stem": "char_300_phenxi_witch_4",
+   "sort": 455,
+   "name": "至圣誓言",
+   "group": "巫异盛宴/IV",
+   "i18n": {
+    "en": {
+     "name": "Divine Oath",
+     "group": "Witch Feast/IV"
+    },
+    "ja": {
+     "name": "至聖の誓言",
+     "group": "WitchFeast/IV"
+    },
+    "ko": {
+     "name": "지성의 맹세",
+     "group": "위치 피스트/IV"
+    }
+   },
+   "illust": "illust_char_300_phenxi_witch#4",
+   "avatar": "char_300_phenxi_witch#4",
+   "portrait": "char_300_phenxi_witch#4",
+   "battle": "char_300_phenxi_witch#4",
+   "drawer": [
+    "三目YYB"
+   ]
+  },
+  {
+   "id": "char_304_zebra@wild#6",
+   "char": "char_304_zebra",
+   "stem": "char_304_zebra_wild_6",
+   "sort": 306,
+   "name": "幽苔",
+   "group": "生命之地/VI",
+   "i18n": {
+    "en": {
+     "name": "Tranquil Moss",
+     "group": "Vitafield/VI"
+    },
+    "ja": {
+     "name": "幽谷の緑苔",
+     "group": "VitaField/VI"
+    },
+    "ko": {
+     "name": "트랭퀼 모스",
+     "group": "비타필드/VI"
+    }
+   },
+   "illust": "illust_char_304_zebra_wild#6",
+   "avatar": "char_304_zebra_wild#6",
+   "portrait": "char_304_zebra_wild#6",
+   "battle": "char_304_zebra_wild#6",
+   "drawer": [
+    "aZLing4"
+   ]
+  },
+  {
+   "id": "char_306_leizi@game#3",
+   "char": "char_306_leizi",
+   "stem": "char_306_leizi_game_3",
+   "sort": 426,
+   "name": "遗迹游学者",
+   "group": "成就之星/III",
+   "i18n": {
+    "en": {
+     "name": "The Archivist and Her Pilgrimage",
+     "group": "Achievement Star/III"
+    },
+    "ja": {
+     "name": "遺跡の遊学者",
+     "group": "A.Star/III"
+    },
+    "ko": {
+     "name": "유적지 순례자",
+     "group": "어치브먼트 스타/III"
+    }
+   },
+   "illust": "illust_char_306_leizi_game#3",
+   "avatar": "char_306_leizi_game#3",
+   "portrait": "char_306_leizi_game#3",
+   "battle": "char_306_leizi_game#3",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_308_swire@nian#2",
+   "char": "char_308_swire",
+   "stem": "char_308_swire_nian_2",
+   "sort": 146,
+   "name": "富贵荣华",
+   "group": "0011制造/II",
+   "i18n": {
+    "en": {
+     "name": "Honor and Splendor",
+     "group": "0011 Craft/II"
+    },
+    "ja": {
+     "name": "富貴栄華",
+     "group": "0011/II"
+    },
+    "ko": {
+     "name": "부귀영화",
+     "group": "0011 디자인/II"
+    }
+   },
+   "illust": "illust_char_308_swire_nian#2",
+   "avatar": "char_308_swire_nian#2",
+   "portrait": "char_308_swire_nian#2",
+   "battle": "char_308_swire_nian#2",
+   "drawer": [
+    "下野宏铭"
+   ]
+  },
+  {
+   "id": "char_311_mudrok@summer#6",
+   "char": "char_311_mudrok",
+   "stem": "char_311_mudrok_summer_6",
+   "sort": 202,
+   "name": "静谧午夜 DN06",
+   "group": "珊瑚海岸/VI",
+   "i18n": {
+    "en": {
+     "name": "Silent Night DN06",
+     "group": "Coral Coast/VI"
+    },
+    "ja": {
+     "name": "安息の午夜DN06",
+     "group": "CoralCoast/VI"
+    },
+    "ko": {
+     "name": "고요한 자정 DN06",
+     "group": "코랄코스트/VI"
+    }
+   },
+   "illust": "illust_char_311_mudrok_summer#6",
+   "avatar": "char_311_mudrok_summer#6",
+   "portrait": "char_311_mudrok_summer#6",
+   "battle": "char_311_mudrok_summer#6",
+   "drawer": [
+    "m9nokuro"
+   ],
+   "voice": "char_311_mudrok#1"
+  },
+  {
+   "id": "char_311_mudrok@wild#10",
+   "char": "char_311_mudrok",
+   "stem": "char_311_mudrok_wild_10",
+   "sort": 312,
+   "name": "砾瓦",
+   "group": "生命之地/X",
+   "i18n": {
+    "en": {
+     "name": "Rubble",
+     "group": "Vitafield/X"
+    },
+    "ja": {
+     "name": "瓦礫",
+     "group": "VitaField/X"
+    },
+    "ko": {
+     "name": "러블",
+     "group": "비타필드/X"
+    }
+   },
+   "illust": "illust_char_311_mudrok_wild#10",
+   "avatar": "char_311_mudrok_wild#10",
+   "portrait": "char_311_mudrok_wild#10",
+   "battle": "char_311_mudrok_wild#10",
+   "drawer": [
+    "Studio Montagne"
+   ],
+   "voice": "char_311_mudrok#1"
+  },
+  {
+   "id": "char_311_mudrok@ambienceSynesthesia#2",
+   "char": "char_311_mudrok",
+   "stem": "char_311_mudrok_ambienceSynesthesia_2",
+   "sort": 384,
+   "name": "黑曜石",
+   "group": "音律联觉/II",
+   "i18n": {
+    "en": {
+     "name": "Obsidian",
+     "group": "Ambience Synesthesia/II"
+    },
+    "ja": {
+     "name": "オブシディアン",
+     "group": "音律聯覚/II"
+    },
+    "ko": {
+     "name": "옵시디언",
+     "group": "앰비언스 시네스티시아/II"
+    }
+   },
+   "illust": "illust_char_311_mudrok_ambienceSynesthesia#2",
+   "avatar": "char_311_mudrok_ambienceSynesthesia#2",
+   "portrait": "char_311_mudrok_ambienceSynesthesia#2",
+   "battle": "char_311_mudrok_ambienceSynesthesia#2",
+   "drawer": [
+    "m9nokuro"
+   ],
+   "voice": "char_311_mudrok#1"
+  },
+  {
+   "id": "char_322_lmlee@whirlwind#10",
+   "char": "char_322_lmlee",
+   "stem": "char_322_lmlee_whirlwind_10",
+   "sort": 177,
+   "name": "鉴浮生",
+   "group": "0011/飙系列/X",
+   "i18n": {
+    "en": {
+     "name": "The Life Appraiser",
+     "group": "0011/Tempest/X"
+    },
+    "ja": {
+     "name": "鑑浮生",
+     "group": "0011/飆/IX"
+    },
+    "ko": {
+     "name": "삶의 감정인",
+     "group": "0011/'템페스트' 시리즈/X"
+    }
+   },
+   "illust": "illust_char_322_lmlee_whirlwind#10",
+   "avatar": "char_322_lmlee_whirlwind#10",
+   "portrait": "char_322_lmlee_whirlwind#10",
+   "battle": "char_322_lmlee_whirlwind#10",
+   "drawer": [
+    "KuroBlood"
+   ]
+  },
+  {
+   "id": "char_322_lmlee@witch#3",
+   "char": "char_322_lmlee",
+   "stem": "char_322_lmlee_witch_3",
+   "sort": 257,
+   "name": "手到牌来",
+   "group": "巫异盛宴/III",
+   "i18n": {
+    "en": {
+     "name": "Trust Your Eyes",
+     "group": "Witch Feast/III"
+    },
+    "ja": {
+     "name": "お目を拝借",
+     "group": "WitchFeast/III"
+    },
+    "ko": {
+     "name": "손은 눈보다 빠르다",
+     "group": "위치 피스트/III"
+    }
+   },
+   "illust": "illust_char_322_lmlee_witch#3",
+   "avatar": "char_322_lmlee_witch#3",
+   "portrait": "char_322_lmlee_witch#3",
+   "battle": "char_322_lmlee_witch#3",
+   "drawer": [
+    "KuroBlood"
+   ],
+   "dyn": "dyn_illust_char_322_lmlee_witch#3"
+  },
+  {
+   "id": "char_322_lmlee@sanrio#1",
+   "char": "char_322_lmlee",
+   "stem": "char_322_lmlee_sanrio_1",
+   "sort": 410,
+   "name": "坊间凉茶铺",
+   "group": "三丽鸥家族",
+   "i18n": {
+    "en": {
+     "name": "Remedy In A Cup Of Leung Cha",
+     "group": "Sanrio characters"
+    },
+    "ja": {
+     "name": "まちなか涼茶舗",
+     "group": "サンリオキャラクターズ"
+    },
+    "ko": {
+     "name": "거리의 냉찻집",
+     "group": "Sanrio characters"
+    }
+   },
+   "illust": "illust_char_322_lmlee_sanrio#1",
+   "avatar": "char_322_lmlee_sanrio#1",
+   "portrait": "char_322_lmlee_sanrio#1",
+   "battle": "char_322_lmlee_sanrio#1",
+   "drawer": [
+    "KuroBlood"
+   ]
+  },
+  {
+   "id": "char_332_archet@sale#14",
+   "char": "char_332_archet",
+   "stem": "char_332_archet_sale_14",
+   "sort": 21,
+   "name": "至虔者荣光",
+   "group": "忒斯特收藏/XV",
+   "i18n": {
+    "en": {
+     "name": "Glory of the Devout",
+     "group": "Test Collection/XV"
+    },
+    "ja": {
+     "name": "敬虔なる栄光",
+     "group": "TestCollection/XV"
+    },
+    "ko": {
+     "name": "독실한 자의 영광",
+     "group": "테스트 컬렉션/XV"
+    }
+   },
+   "illust": "illust_char_332_archet_sale#14",
+   "avatar": "char_332_archet_sale#14",
+   "portrait": "char_332_archet_sale#14",
+   "battle": "char_332_archet_sale#14",
+   "drawer": [
+    "alchemaniac"
+   ],
+   "dyn": "dyn_illust_char_332_archet_sale#14"
+  },
+  {
+   "id": "char_332_archet@shining#1",
+   "char": "char_332_archet",
+   "stem": "char_332_archet_shining_1",
+   "sort": 416,
+   "name": "宣传策略",
+   "group": "闪耀阶梯",
+   "i18n": {
+    "en": {
+     "name": "Publicity Strategy",
+     "group": "Shining Steps"
+    },
+    "ja": {
+     "name": "PR戦略",
+     "group": "ShiningSteps"
+    },
+    "ko": {
+     "name": "홍보 전략",
+     "group": "샤이닝 스텝스"
+    }
+   },
+   "illust": "illust_char_332_archet_shining#1",
+   "avatar": "char_332_archet_shining#1",
+   "portrait": "char_332_archet_shining#1",
+   "battle": "char_332_archet_shining#1",
+   "drawer": [
+    "alchemaniac"
+   ]
+  },
+  {
+   "id": "char_337_utage@epoque#15",
+   "char": "char_337_utage",
+   "stem": "char_337_utage_epoque_15",
+   "sort": 69,
+   "name": "伪装",
+   "group": "时代/XV",
+   "i18n": {
+    "en": {
+     "name": "Disguise",
+     "group": "EPOQUE/XV"
+    },
+    "ja": {
+     "name": "偽装",
+     "group": "Epoque/XV"
+    },
+    "ko": {
+     "name": "위장",
+     "group": "에포크/XV"
+    }
+   },
+   "illust": "illust_char_337_utage_epoque#15",
+   "avatar": "char_337_utage_epoque#15",
+   "portrait": "char_337_utage_epoque#15",
+   "battle": "char_337_utage_epoque#15",
+   "drawer": [
+    "釜飯轟々丸"
+   ]
+  },
+  {
+   "id": "char_337_utage@summer#4",
+   "char": "char_337_utage",
+   "stem": "char_337_utage_summer_4",
+   "sort": 196,
+   "name": "夏卉 FA661",
+   "group": "珊瑚海岸/IV",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA661",
+     "group": "Coral Coast/IV"
+    },
+    "ja": {
+     "name": "夏の花弁FA661",
+     "group": "CoralCoast/IV"
+    },
+    "ko": {
+     "name": "서머 그라스 FA661",
+     "group": "코랄코스트/IV"
+    }
+   },
+   "illust": "illust_char_337_utage_summer#4",
+   "avatar": "char_337_utage_summer#4",
+   "portrait": "char_337_utage_summer#4",
+   "battle": "char_337_utage_summer#4",
+   "drawer": [
+    "釜飯轟々丸"
+   ]
+  },
+  {
+   "id": "char_340_shwaz@snow#1",
+   "char": "char_340_shwaz",
+   "stem": "char_340_shwaz_snow_1",
+   "sort": 273,
+   "name": "厚礼",
+   "group": "冰原信使/I",
+   "i18n": {
+    "en": {
+     "name": "Presents",
+     "group": "Icefield Messenger/I"
+    },
+    "ja": {
+     "name": "ギフト",
+     "group": "I.M/I"
+    },
+    "ko": {
+     "name": "프레젠트",
+     "group": "아이스필드 메신저/I"
+    }
+   },
+   "illust": "illust_char_340_shwaz_snow#1",
+   "avatar": "char_340_shwaz_snow#1",
+   "portrait": "char_340_shwaz_snow#1",
+   "battle": "char_340_shwaz_snow#1",
+   "drawer": [
+    "Liduke"
+   ]
+  },
+  {
+   "id": "char_340_shwaz@striker#1",
+   "char": "char_340_shwaz",
+   "stem": "char_340_shwaz_striker_1",
+   "sort": 375,
+   "name": "天际线",
+   "group": "雷神推进者",
+   "i18n": {
+    "en": {
+     "name": "Skyline",
+     "group": "Raythean Striker"
+    },
+    "ja": {
+     "name": "スカイライン",
+     "group": "Striker"
+    },
+    "ko": {
+     "name": "스카이라인",
+     "group": "레이시언 스트라이커"
+    }
+   },
+   "illust": "illust_char_340_shwaz_striker#1",
+   "avatar": "char_340_shwaz_striker#1",
+   "portrait": "char_340_shwaz_striker#1",
+   "battle": "char_340_shwaz_striker#1",
+   "drawer": [
+    "Liduke"
+   ]
+  },
+  {
+   "id": "char_341_sntlla@summer#15",
+   "char": "char_341_sntlla",
+   "stem": "char_341_sntlla_summer_15",
+   "sort": 223,
+   "name": "悠然假日 HD71",
+   "group": "珊瑚海岸/XV",
+   "i18n": {
+    "en": {
+     "name": "Holiday HD71",
+     "group": "Coral Coast/XV"
+    },
+    "ja": {
+     "name": "ホリデーHD71",
+     "group": "CoralCoast/XV"
+    },
+    "ko": {
+     "name": "한가로운 휴일 HD71",
+     "group": "코랄코스트/XV"
+    }
+   },
+   "illust": "illust_char_341_sntlla_summer#15",
+   "avatar": "char_341_sntlla_summer#15",
+   "portrait": "char_341_sntlla_summer#15",
+   "battle": "char_341_sntlla_summer#15",
+   "drawer": [
+    "Studio Montagne"
+   ]
+  },
+  {
+   "id": "char_344_beewax@epoque#9",
+   "char": "char_344_beewax",
+   "stem": "char_344_beewax_epoque_9",
+   "sort": 43,
+   "name": "白沙",
+   "group": "时代/IX",
+   "i18n": {
+    "en": {
+     "name": "Weißer Sand",
+     "group": "EPOQUE/IX"
+    },
+    "ja": {
+     "name": "ホワイトサンド",
+     "group": "Epoque/IX"
+    },
+    "ko": {
+     "name": "화이트 샌드",
+     "group": "에포크/IX"
+    }
+   },
+   "illust": "illust_char_344_beewax_epoque#9",
+   "avatar": "char_344_beewax_epoque#9",
+   "portrait": "char_344_beewax_epoque#9",
+   "battle": "char_344_beewax_epoque#9",
+   "drawer": [
+    "カワグチ"
+   ],
+   "tokens": {
+    "token_10011_beewax_oblisk": "token_10011_beewax_oblisk_epoque#9"
+   }
+  },
+  {
+   "id": "char_344_beewax@summer#11",
+   "char": "char_344_beewax",
+   "stem": "char_344_beewax_summer_11",
+   "sort": 215,
+   "name": "悠然假日 HD61",
+   "group": "珊瑚海岸/XI",
+   "i18n": {
+    "en": {
+     "name": "Holiday HD61",
+     "group": "Coral Coast/XI"
+    },
+    "ja": {
+     "name": "ホリデーHD61",
+     "group": "CoralCoast/XI"
+    },
+    "ko": {
+     "name": "한가로운 휴일 HD61",
+     "group": "코랄코스트/XI"
+    }
+   },
+   "illust": "illust_char_344_beewax_summer#11",
+   "avatar": "char_344_beewax_summer#11",
+   "portrait": "char_344_beewax_summer#11",
+   "battle": "char_344_beewax_summer#11",
+   "drawer": [
+    "カワグチ"
+   ],
+   "tokens": {
+    "token_10011_beewax_oblisk": "token_10011_beewax_oblisk_summer#11"
+   }
+  },
+  {
+   "id": "char_345_folnic@wild#4",
+   "char": "char_345_folnic",
+   "stem": "char_345_folnic_wild_4",
+   "sort": 304,
+   "name": "残葛",
+   "group": "生命之地/IV",
+   "i18n": {
+    "en": {
+     "name": "Lasting Arrowroot",
+     "group": "Vitafield/IV"
+    },
+    "ja": {
+     "name": "残葛",
+     "group": "VitaField/IV"
+    },
+    "ko": {
+     "name": "라스팅 애로우루트",
+     "group": "비타필드/IV"
+    }
+   },
+   "illust": "illust_char_345_folnic_wild#4",
+   "avatar": "char_345_folnic_wild#4",
+   "portrait": "char_345_folnic_wild#4",
+   "battle": "char_345_folnic_wild#4",
+   "drawer": [
+    "m9nokuro"
+   ]
+  },
+  {
+   "id": "char_348_ceylon@summer#13",
+   "char": "char_348_ceylon",
+   "stem": "char_348_ceylon_summer_13",
+   "sort": 221,
+   "name": "悠然假日 HD49",
+   "group": "珊瑚海岸/XIII",
+   "i18n": {
+    "en": {
+     "name": "Holiday HD49",
+     "group": "Coral Coast/XIII"
+    },
+    "ja": {
+     "name": "ホリデーHD49",
+     "group": "CoralCoast/XIII"
+    },
+    "ko": {
+     "name": "한가로운 휴일 HD49",
+     "group": "코랄코스트/XIII"
+    }
+   },
+   "illust": "illust_char_348_ceylon_summer#13",
+   "avatar": "char_348_ceylon_summer#13",
+   "portrait": "char_348_ceylon_summer#13",
+   "battle": "char_348_ceylon_summer#13",
+   "drawer": [
+    "Horin"
+   ]
+  },
+  {
+   "id": "char_350_surtr@summer#9",
+   "char": "char_350_surtr",
+   "stem": "char_350_surtr_summer_9",
+   "sort": 209,
+   "name": "缤纷奇境 CW03",
+   "group": "珊瑚海岸/IX",
+   "i18n": {
+    "en": {
+     "name": "Colorful Wonderland CW03",
+     "group": "Coral Coast/IX"
+    },
+    "ja": {
+     "name": "極彩の楽園CW03",
+     "group": "CoralCoast/IX"
+    },
+    "ko": {
+     "name": "컬러풀 원더랜드 CW03",
+     "group": "코랄코스트/IX"
+    }
+   },
+   "illust": "illust_char_350_surtr_summer#9",
+   "avatar": "char_350_surtr_summer#9",
+   "portrait": "char_350_surtr_summer#9",
+   "battle": "char_350_surtr_summer#9",
+   "drawer": [
+    "Ask"
+   ],
+   "dyn": "dyn_illust_char_350_surtr_summer#9"
+  },
+  {
+   "id": "char_350_surtr@ambienceSynesthesia#6",
+   "char": "char_350_surtr",
+   "stem": "char_350_surtr_ambienceSynesthesia_6",
+   "sort": 398,
+   "name": "超然序曲",
+   "group": "音律联觉/VII",
+   "i18n": {
+    "en": {
+     "name": "Prelude to Transcendence",
+     "group": "Ambience Synesthesia/VII"
+    },
+    "ja": {
+     "name": "超然たる前奏曲",
+     "group": "音律聯覚/VII"
+    },
+    "ko": {
+     "name": "초연한 전주곡",
+     "group": "앰비언스 시네스티시아/VII"
+    }
+   },
+   "illust": "illust_char_350_surtr_ambienceSynesthesia#6",
+   "avatar": "char_350_surtr_ambienceSynesthesia#6",
+   "portrait": "char_350_surtr_ambienceSynesthesia#6",
+   "battle": "char_350_surtr_ambienceSynesthesia#6",
+   "drawer": [
+    "Ask"
+   ],
+   "dyn": "dyn_illust_char_350_surtr_ambienceSynesthesia#6"
+  },
+  {
+   "id": "char_350_surtr@it#1",
+   "char": "char_350_surtr",
+   "stem": "char_350_surtr_it_1",
+   "sort": 404,
+   "name": "自由//失效",
+   "group": "i.t",
+   "i18n": {
+    "en": {
+     "name": "Liberté//Échec",
+     "group": "i.t"
+    },
+    "ja": {
+     "name": "自由//失効",
+     "group": "i.t"
+    },
+    "ko": {
+     "name": "리베르테//에셰크",
+     "group": "i.t"
+    }
+   },
+   "illust": "illust_char_350_surtr_it#1",
+   "avatar": "char_350_surtr_it#1",
+   "portrait": "char_350_surtr_it#1",
+   "battle": "char_350_surtr_it#1",
+   "drawer": [
+    "Ask"
+   ]
+  },
+  {
+   "id": "char_355_ethan@epoque#7",
+   "char": "char_355_ethan",
+   "stem": "char_355_ethan_epoque_7",
+   "sort": 41,
+   "name": "渗透",
+   "group": "时代/VII",
+   "i18n": {
+    "en": {
+     "name": "Infiltrator",
+     "group": "EPOQUE/VII"
+    },
+    "ja": {
+     "name": "同化",
+     "group": "Epoque/VII"
+    },
+    "ko": {
+     "name": "인필트레이터",
+     "group": "에포크/VII"
+    }
+   },
+   "illust": "illust_char_355_ethan_epoque#7",
+   "avatar": "char_355_ethan_epoque#7",
+   "portrait": "char_355_ethan_epoque#7",
+   "battle": "char_355_ethan_epoque#7",
+   "drawer": [
+    "阿鬼"
+   ]
+  },
+  {
+   "id": "char_358_lisa@epoque#22",
+   "char": "char_358_lisa",
+   "stem": "char_358_lisa_epoque_22",
+   "sort": 83,
+   "name": "雪霁",
+   "group": "时代/XXII",
+   "i18n": {
+    "en": {
+     "name": "Yukibare",
+     "group": "EPOQUE/XXII"
+    },
+    "ja": {
+     "name": "雪晴",
+     "group": "Epoque/XXII"
+    },
+    "ko": {
+     "name": "유키바레",
+     "group": "에포크/XXII"
+    }
+   },
+   "illust": "illust_char_358_lisa_epoque#22",
+   "avatar": "char_358_lisa_epoque#22",
+   "portrait": "char_358_lisa_epoque#22",
+   "battle": "char_358_lisa_epoque#22",
+   "drawer": [
+    "将"
+   ]
+  },
+  {
+   "id": "char_358_lisa@wild#3",
+   "char": "char_358_lisa",
+   "stem": "char_358_lisa_wild_3",
+   "sort": 298,
+   "name": "弃土花开",
+   "group": "生命之地/III",
+   "i18n": {
+    "en": {
+     "name": "Lostlands Flowering",
+     "group": "Vitafield/III"
+    },
+    "ja": {
+     "name": "荒地に咲く花",
+     "group": "VitaField/III"
+    },
+    "ko": {
+     "name": "웨이스트랜드 블로섬",
+     "group": "비타필드/III"
+    }
+   },
+   "illust": "illust_char_358_lisa_wild#3",
+   "avatar": "char_358_lisa_wild#3",
+   "portrait": "char_358_lisa_wild#3",
+   "battle": "char_358_lisa_wild#3",
+   "drawer": [
+    "将"
+   ]
+  },
+  {
+   "id": "char_358_lisa@lxh#1",
+   "char": "char_358_lisa",
+   "stem": "char_358_lisa_lxh_1",
+   "sort": 406,
+   "name": "春之颂",
+   "group": "罗小黑战记",
+   "i18n": {
+    "en": {
+     "name": "Spring Praise",
+     "group": "The Legend of Luo Xiaohei"
+    },
+    "ja": {
+     "name": "春陽讃歌",
+     "group": "羅小黒戦記"
+    },
+    "ko": {
+     "name": "봄의 찬가",
+     "group": "나소흑전기"
+    }
+   },
+   "illust": "illust_char_358_lisa_lxh#1",
+   "avatar": "char_358_lisa_lxh#1",
+   "portrait": "char_358_lisa_lxh#1",
+   "battle": "char_358_lisa_lxh#1",
+   "drawer": [
+    "将"
+   ]
+  },
+  {
+   "id": "char_362_saga@sale#9",
+   "char": "char_362_saga",
+   "stem": "char_362_saga_sale_9",
+   "sort": 12,
+   "name": "彼有",
+   "group": "忒斯特收藏/X",
+   "i18n": {
+    "en": {
+     "name": "There They Be",
+     "group": "Test Collection/X"
+    },
+    "ja": {
+     "name": "彼有",
+     "group": "TestCollection/X"
+    },
+    "ko": {
+     "name": "그곳에 있는",
+     "group": "테스트 컬렉션/X"
+    }
+   },
+   "illust": "illust_char_362_saga_sale#9",
+   "avatar": "char_362_saga_sale#9",
+   "portrait": "char_362_saga_sale#9",
+   "battle": "char_362_saga_sale#9",
+   "drawer": [
+    "多元菌"
+   ]
+  },
+  {
+   "id": "char_373_lionhd@snow#3",
+   "char": "char_373_lionhd",
+   "stem": "char_373_lionhd_snow_3",
+   "sort": 281,
+   "name": "希望巡游",
+   "group": "冰原信使/III",
+   "i18n": {
+    "en": {
+     "name": "Hope Cruise",
+     "group": "Icefield Messenger/III"
+    },
+    "ja": {
+     "name": "希望の運び手",
+     "group": "I.M/III"
+    },
+    "ko": {
+     "name": "호프 크루즈",
+     "group": "아이스필드 메신저/III"
+    }
+   },
+   "illust": "illust_char_373_lionhd_snow#3",
+   "avatar": "char_373_lionhd_snow#3",
+   "portrait": "char_373_lionhd_snow#3",
+   "battle": "char_373_lionhd_snow#3",
+   "drawer": [
+    "野崎つばた"
+   ]
+  },
+  {
+   "id": "char_373_lionhd@wild#3",
+   "char": "char_373_lionhd",
+   "stem": "char_373_lionhd_wild_3",
+   "sort": 299,
+   "name": "宝藏行家",
+   "group": "生命之地/III",
+   "i18n": {
+    "en": {
+     "name": "Finder in the Rough",
+     "group": "Vitafield/III"
+    },
+    "ja": {
+     "name": "秘宝の専門家",
+     "group": "VitaField/III"
+    },
+    "ko": {
+     "name": "트레져 엑스퍼트",
+     "group": "비타필드/III"
+    }
+   },
+   "illust": "illust_char_373_lionhd_wild#3",
+   "avatar": "char_373_lionhd_wild#3",
+   "portrait": "char_373_lionhd_wild#3",
+   "battle": "char_373_lionhd_wild#3",
+   "drawer": [
+    "野崎つばた"
+   ]
+  },
+  {
+   "id": "char_377_gdglow@summer#12",
+   "char": "char_377_gdglow",
+   "stem": "char_377_gdglow_summer_12",
+   "sort": 218,
+   "name": "夏卉 FA394",
+   "group": "珊瑚海岸/XII",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA394",
+     "group": "Coral Coast/XII"
+    },
+    "ja": {
+     "name": "夏の花弁FA394",
+     "group": "CoralCoast/XII"
+    },
+    "ko": {
+     "name": "서머 그라스 FA394",
+     "group": "코랄코스트/XII"
+    }
+   },
+   "illust": "illust_char_377_gdglow_summer#12",
+   "avatar": "char_377_gdglow_summer#12",
+   "portrait": "char_377_gdglow_summer#12",
+   "battle": "char_377_gdglow_summer#12",
+   "drawer": [
+    "Namie"
+   ],
+   "dyn": "dyn_illust_char_377_gdglow_summer#12"
+  },
+  {
+   "id": "char_377_gdglow@snow#5",
+   "char": "char_377_gdglow",
+   "stem": "char_377_gdglow_snow_5",
+   "sort": 284,
+   "name": "喜夜侍者",
+   "group": "冰原信使/V",
+   "i18n": {
+    "en": {
+     "name": "Maiden for the Bright Night",
+     "group": "Icefield Messenger/IV"
+    },
+    "ja": {
+     "name": "しあわせの使い",
+     "group": "I.M/V"
+    },
+    "ko": {
+     "name": "기쁜 밤의 시녀",
+     "group": "아이스필드 메신저/V"
+    }
+   },
+   "illust": "illust_char_377_gdglow_snow#5",
+   "avatar": "char_377_gdglow_snow#5",
+   "portrait": "char_377_gdglow_snow#5",
+   "battle": "char_377_gdglow_snow#5",
+   "drawer": [
+    "Namie"
+   ]
+  },
+  {
+   "id": "char_377_gdglow@sanrio#1",
+   "char": "char_377_gdglow",
+   "stem": "char_377_gdglow_sanrio_1",
+   "sort": 411,
+   "name": "花房茶话会",
+   "group": "三丽鸥家族",
+   "i18n": {
+    "en": {
+     "name": "Party In The Garden",
+     "group": "Sanrio characters"
+    },
+    "ja": {
+     "name": "ハローティーパーティ",
+     "group": "サンリオキャラクターズ"
+    },
+    "ko": {
+     "name": "헬로 티파티",
+     "group": "Sanrio characters"
+    }
+   },
+   "illust": "illust_char_377_gdglow_sanrio#1",
+   "avatar": "char_377_gdglow_sanrio#1",
+   "portrait": "char_377_gdglow_sanrio#1",
+   "battle": "char_377_gdglow_sanrio#1",
+   "drawer": [
+    "Namie"
+   ]
+  },
+  {
+   "id": "char_381_bubble@marthe#11",
+   "char": "char_381_bubble",
+   "stem": "char_381_bubble_marthe_11",
+   "sort": 245,
+   "name": "迎风之轮",
+   "group": "玛尔特/XI",
+   "i18n": {
+    "en": {
+     "name": "The Wind Rider",
+     "group": "MARTHE/XI"
+    },
+    "ja": {
+     "name": "風駆るローラー",
+     "group": "Marthe/XI"
+    },
+    "ko": {
+     "name": "윈드 라이더",
+     "group": "마르트/XI"
+    }
+   },
+   "illust": "illust_char_381_bubble_marthe#11",
+   "avatar": "char_381_bubble_marthe#11",
+   "portrait": "char_381_bubble_marthe#11",
+   "battle": "char_381_bubble_marthe#11",
+   "drawer": [
+    "香煎蟹黄"
+   ]
+  },
+  {
+   "id": "char_388_mint@epoque#22",
+   "char": "char_388_mint",
+   "stem": "char_388_mint_epoque_22",
+   "sort": 84,
+   "name": "月宵",
+   "group": "时代/XXII",
+   "i18n": {
+    "en": {
+     "name": "Tsukiyoi",
+     "group": "EPOQUE/XXII"
+    },
+    "ja": {
+     "name": "月宵",
+     "group": "Epoque/XXII"
+    },
+    "ko": {
+     "name": "츠키요이",
+     "group": "에포크/XXII"
+    }
+   },
+   "illust": "illust_char_388_mint_epoque#22",
+   "avatar": "char_388_mint_epoque#22",
+   "portrait": "char_388_mint_epoque#22",
+   "battle": "char_388_mint_epoque#22",
+   "drawer": [
+    "ヌードル"
+   ]
+  },
+  {
+   "id": "char_388_mint@epoque#30",
+   "char": "char_388_mint",
+   "stem": "char_388_mint_epoque_30",
+   "sort": 101,
+   "name": "私人书房",
+   "group": "时代/XXX",
+   "i18n": {
+    "en": {
+     "name": "Private Study",
+     "group": "EPOQUE/XXX"
+    },
+    "ja": {
+     "name": "本と過ごすひと時",
+     "group": "Epoque/XXX"
+    },
+    "ko": {
+     "name": "개인 서재",
+     "group": "에포크/XXX"
+    }
+   },
+   "illust": "illust_char_388_mint_epoque#30",
+   "avatar": "char_388_mint_epoque#30",
+   "portrait": "char_388_mint_epoque#30",
+   "battle": "char_388_mint_epoque#30",
+   "drawer": [
+    "ヌードル"
+   ]
+  },
+  {
+   "id": "char_391_rosmon#2",
+   "char": "char_391_rosmon",
+   "stem": "char_391_rosmon_2",
+   "own": true,
+   "dyn": "dyn_illust_char_391_rosmon_2"
+  },
+  {
+   "id": "char_391_rosmon@sale#16",
+   "char": "char_391_rosmon",
+   "stem": "char_391_rosmon_sale_16",
+   "sort": 25,
+   "name": "轻盈一梦",
+   "group": "忒斯特收藏/XVIII",
+   "i18n": {
+    "en": {
+     "name": "An Airy Dream",
+     "group": "Test Collection/XVIII"
+    },
+    "ja": {
+     "name": "ふわり夢を駆ける",
+     "group": "TestCollection/XVIII"
+    },
+    "ko": {
+     "name": "산들바람 같은 꿈",
+     "group": "테스트 컬렉션/XVIII"
+    }
+   },
+   "illust": "illust_char_391_rosmon_sale#16",
+   "avatar": "char_391_rosmon_sale#16",
+   "portrait": "char_391_rosmon_sale#16",
+   "battle": "char_391_rosmon_sale#16",
+   "drawer": [
+    "Liyu黎"
+   ],
+   "tokens": {
+    "token_10012_rosmon_shield": "token_10012_rosmon_shield_sale#16"
+   },
+   "dyn": "dyn_illust_char_391_rosmon_sale#16"
+  },
+  {
+   "id": "char_391_rosmon@epoque#17",
+   "char": "char_391_rosmon",
+   "stem": "char_391_rosmon_epoque_17",
+   "sort": 75,
+   "name": "拥抱新生",
+   "group": "时代/XVII",
+   "i18n": {
+    "en": {
+     "name": "Become Anew",
+     "group": "EPOQUE/XVII"
+    },
+    "ja": {
+     "name": "始まりを抱く",
+     "group": "Epoque/XVII"
+    },
+    "ko": {
+     "name": "비컴 어뉴",
+     "group": "에포크/XVII"
+    }
+   },
+   "illust": "illust_char_391_rosmon_epoque#17",
+   "avatar": "char_391_rosmon_epoque#17",
+   "portrait": "char_391_rosmon_epoque#17",
+   "battle": "char_391_rosmon_epoque#17",
+   "drawer": [
+    "唯@W"
+   ],
+   "tokens": {
+    "token_10012_rosmon_shield": "token_10012_rosmon_shield_epoque#17"
+   },
+   "dyn": "dyn_illust_char_391_rosmon_epoque#17"
+  },
+  {
+   "id": "char_4004_pudd@snow#5",
+   "char": "char_4004_pudd",
+   "stem": "char_4004_pudd_snow_5",
+   "sort": 287,
+   "name": "火树灵",
+   "group": "冰原信使/V",
+   "i18n": {
+    "en": {
+     "name": "Gleaming Fey",
+     "group": "Icefield Messenger/IV"
+    },
+    "ja": {
+     "name": "煌めく精霊",
+     "group": "I.M/V"
+    },
+    "ko": {
+     "name": "글리밍 페이",
+     "group": "아이스필드 메신저/V"
+    }
+   },
+   "illust": "illust_char_4004_pudd_snow#5",
+   "avatar": "char_4004_pudd_snow#5",
+   "portrait": "char_4004_pudd_snow#5",
+   "battle": "char_4004_pudd_snow#5",
+   "drawer": [
+    "折射镜"
+   ]
+  },
+  {
+   "id": "char_4009_irene@ambienceSynesthesia#3",
+   "char": "char_4009_irene",
+   "stem": "char_4009_irene_ambienceSynesthesia_3",
+   "sort": 388,
+   "name": "飞羽",
+   "group": "音律联觉/III",
+   "i18n": {
+    "en": {
+     "name": "Voyage of Feathers",
+     "group": "Ambience Synesthesia/III"
+    },
+    "ja": {
+     "name": "飛び立つ羽",
+     "group": "音律聯覚/III"
+    },
+    "ko": {
+     "name": "날아오르는 날개",
+     "group": "앰비언스 시네스티시아/III"
+    }
+   },
+   "illust": "illust_char_4009_irene_ambienceSynesthesia#3",
+   "avatar": "char_4009_irene_ambienceSynesthesia#3",
+   "portrait": "char_4009_irene_ambienceSynesthesia#3",
+   "battle": "char_4009_irene_ambienceSynesthesia#3",
+   "drawer": [
+    "aZLing4"
+   ]
+  },
+  {
+   "id": "char_4009_irene@game#3",
+   "char": "char_4009_irene",
+   "stem": "char_4009_irene_game_3",
+   "sort": 427,
+   "name": "至高判决",
+   "group": "成就之星/III",
+   "i18n": {
+    "en": {
+     "name": "The Adjudicatrix and Her Resolve",
+     "group": "Achievement Star/III"
+    },
+    "ja": {
+     "name": "至高の判決",
+     "group": "A.Star/III"
+    },
+    "ko": {
+     "name": "지고의 판결",
+     "group": "어치브먼트 스타/III"
+    }
+   },
+   "illust": "illust_char_4009_irene_game#3",
+   "avatar": "char_4009_irene_game#3",
+   "portrait": "char_4009_irene_game#3",
+   "battle": "char_4009_irene_game#3",
+   "drawer": [
+    "aZLing4"
+   ]
+  },
+  {
+   "id": "char_400_weedy@snow#2",
+   "char": "char_400_weedy",
+   "stem": "char_400_weedy_snow_2",
+   "sort": 277,
+   "name": "糖果仙子",
+   "group": "冰原信使/II",
+   "i18n": {
+    "en": {
+     "name": "Candy Cape",
+     "group": "Icefield Messenger/II"
+    },
+    "ja": {
+     "name": "キャンディフェアリー",
+     "group": "I.M/II"
+    },
+    "ko": {
+     "name": "캔디 페어리",
+     "group": "아이스필드 메신저/II"
+    }
+   },
+   "illust": "illust_char_400_weedy_snow#2",
+   "avatar": "char_400_weedy_snow#2",
+   "portrait": "char_400_weedy_snow#2",
+   "battle": "char_400_weedy_snow#2",
+   "drawer": [
+    "下野宏铭"
+   ],
+   "tokens": {
+    "token_10009_weedy_cannon": "token_10009_weedy_cannon_snow#2"
+   }
+  },
+  {
+   "id": "char_400_weedy@sightseer#1",
+   "char": "char_400_weedy",
+   "stem": "char_400_weedy_sightseer_1",
+   "sort": 480,
+   "name": "倾听",
+   "group": "错位巡礼/I",
+   "i18n": {
+    "en": {
+     "name": "Sedjem",
+     "group": "Misaligned Sightseer/I"
+    },
+    "ja": {
+     "name": "耳を傾けて",
+     "group": "M.S/I"
+    },
+    "ko": {
+     "name": "경청",
+     "group": "미스얼라인드 사이트시어/I"
+    }
+   },
+   "illust": "illust_char_400_weedy_sightseer#1",
+   "avatar": "char_400_weedy_sightseer#1",
+   "portrait": "char_400_weedy_sightseer#1",
+   "battle": "char_400_weedy_sightseer#1",
+   "drawer": [
+    "下野宏铭"
+   ],
+   "tokens": {
+    "token_10009_weedy_cannon": "token_10009_weedy_cannon_sightseer#1"
+   }
+  },
+  {
+   "id": "char_4010_etlchi@winter#5",
+   "char": "char_4010_etlchi",
+   "stem": "char_4010_etlchi_winter_5",
+   "sort": 271,
+   "name": "耀目之蓝",
+   "group": "寒武纪/V",
+   "i18n": {
+    "en": {
+     "name": "Dazzling Blue",
+     "group": "Cambrian/V"
+    },
+    "ja": {
+     "name": "蒼き眩耀",
+     "group": "Cambrian/V"
+    },
+    "ko": {
+     "name": "눈부신 푸름",
+     "group": "캠브리언/V"
+    }
+   },
+   "illust": "illust_char_4010_etlchi_winter#5",
+   "avatar": "char_4010_etlchi_winter#5",
+   "portrait": "char_4010_etlchi_winter#5",
+   "battle": "char_4010_etlchi_winter#5",
+   "drawer": [
+    "Ask"
+   ],
+   "dyn": "dyn_illust_char_4010_etlchi_winter#5"
+  },
+  {
+   "id": "char_4011_lessng@whirlwind#7",
+   "char": "char_4011_lessng",
+   "stem": "char_4011_lessng_whirlwind_7",
+   "sort": 174,
+   "name": "幻火",
+   "group": "0011/飙系列/VII",
+   "i18n": {
+    "en": {
+     "name": "Ignis Fatuus",
+     "group": "0011/Tempest/VII"
+    },
+    "ja": {
+     "name": "幻影の炎",
+     "group": "0011/飆/VII"
+    },
+    "ko": {
+     "name": "도깨비불",
+     "group": "0011/'템페스트' 시리즈/VII"
+    }
+   },
+   "illust": "illust_char_4011_lessng_whirlwind#7",
+   "avatar": "char_4011_lessng_whirlwind#7",
+   "portrait": "char_4011_lessng_whirlwind#7",
+   "battle": "char_4011_lessng_whirlwind#7",
+   "drawer": [
+    "カワグチ"
+   ]
+  },
+  {
+   "id": "char_4013_kjera@epoque#18",
+   "char": "char_4013_kjera",
+   "stem": "char_4013_kjera_epoque_18",
+   "sort": 79,
+   "name": "灵巧侍者",
+   "group": "时代/XVIII",
+   "i18n": {
+    "en": {
+     "name": "Ingenious Servant",
+     "group": "EPOQUE/XVIII"
+    },
+    "ja": {
+     "name": "腕利き侍女",
+     "group": "Epoque/XVIII"
+    },
+    "ko": {
+     "name": "뛰어난 시녀",
+     "group": "에포크/XVIII"
+    }
+   },
+   "illust": "illust_char_4013_kjera_epoque#18",
+   "avatar": "char_4013_kjera_epoque#18",
+   "portrait": "char_4013_kjera_epoque#18",
+   "battle": "char_4013_kjera_epoque#18",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_4016_kazema@witch#3",
+   "char": "char_4016_kazema",
+   "stem": "char_4016_kazema_witch_3",
+   "sort": 259,
+   "name": "幻影轻悄",
+   "group": "巫异盛宴/III",
+   "i18n": {
+    "en": {
+     "name": "Like Illusion",
+     "group": "Witch Feast/III"
+    },
+    "ja": {
+     "name": "軽やかな幻影",
+     "group": "WitchFeast/III"
+    },
+    "ko": {
+     "name": "경쾌한 환영",
+     "group": "위치 피스트/III"
+    }
+   },
+   "illust": "illust_char_4016_kazema_witch#3",
+   "avatar": "char_4016_kazema_witch#3",
+   "portrait": "char_4016_kazema_witch#3",
+   "battle": "char_4016_kazema_witch#3",
+   "drawer": [
+    "温泉瓜"
+   ],
+   "tokens": {
+    "token_10022_kazema_shadow": "token_10022_kazema_shadow_witch#3"
+   }
+  },
+  {
+   "id": "char_4026_vulpis@epoque#55",
+   "char": "char_4026_vulpis",
+   "stem": "char_4026_vulpis_epoque_55",
+   "sort": 143,
+   "name": "失焦",
+   "group": "时代/LV",
+   "i18n": {
+    "en": {
+     "name": "Out of Focus",
+     "group": "EPOQUE/LV"
+    },
+    "ja": {
+     "name": "焦点の外に",
+     "group": "Epoque/LV"
+    },
+    "ko": {
+     "name": "아웃 포커스",
+     "group": "에포크/LV"
+    }
+   },
+   "illust": "illust_char_4026_vulpis_epoque#55",
+   "avatar": "char_4026_vulpis_epoque#55",
+   "portrait": "char_4026_vulpis_epoque#55",
+   "battle": "char_4026_vulpis_epoque#55",
+   "drawer": [
+    "轟将"
+   ]
+  },
+  {
+   "id": "char_4027_heyak@epoque#50",
+   "char": "char_4027_heyak",
+   "stem": "char_4027_heyak_epoque_50",
+   "sort": 136,
+   "name": "恒久祭礼",
+   "group": "时代/XLIX",
+   "i18n": {
+    "en": {
+     "name": "Ritual of Immortality",
+     "group": "EPOQUE/XLIX"
+    },
+    "ja": {
+     "name": "とこしえの祭礼",
+     "group": "Epoque/XLIX"
+    },
+    "ko": {
+     "name": "영원한 의식",
+     "group": "에포크/XLIX"
+    }
+   },
+   "illust": "illust_char_4027_heyak_epoque#50",
+   "avatar": "char_4027_heyak_epoque#50",
+   "portrait": "char_4027_heyak_epoque#50",
+   "battle": "char_4027_heyak_epoque#50",
+   "drawer": [
+    "LM7"
+   ]
+  },
+  {
+   "id": "char_4027_heyak@ambienceSynesthesia#4",
+   "char": "char_4027_heyak",
+   "stem": "char_4027_heyak_ambienceSynesthesia_4",
+   "sort": 391,
+   "name": "历世流风",
+   "group": "音律联觉/IV",
+   "i18n": {
+    "en": {
+     "name": "Carriage of the Winds of Time",
+     "group": "Ambience Synesthesia/IV"
+    },
+    "ja": {
+     "name": "悠久の風に吹かれ",
+     "group": "音律聯覚/IV"
+    },
+    "ko": {
+     "name": "역대의 유풍",
+     "group": "앰비언스 시네스티시아/IV"
+    }
+   },
+   "illust": "illust_char_4027_heyak_ambienceSynesthesia#4",
+   "avatar": "char_4027_heyak_ambienceSynesthesia#4",
+   "portrait": "char_4027_heyak_ambienceSynesthesia#4",
+   "battle": "char_4027_heyak_ambienceSynesthesia#4",
+   "drawer": [
+    "LM7"
+   ]
+  },
+  {
+   "id": "char_4036_forcer@epoque#20",
+   "char": "char_4036_forcer",
+   "stem": "char_4036_forcer_epoque_20",
+   "sort": 82,
+   "name": "拾翼",
+   "group": "时代/XXI",
+   "i18n": {
+    "en": {
+     "name": "Paper Wing",
+     "group": "EPOQUE/XXI"
+    },
+    "ja": {
+     "name": "不確かな翼",
+     "group": "Epoque/XXI"
+    },
+    "ko": {
+     "name": "페이퍼 윙",
+     "group": "에포크/XXI"
+    }
+   },
+   "illust": "illust_char_4036_forcer_epoque#20",
+   "avatar": "char_4036_forcer_epoque#20",
+   "portrait": "char_4036_forcer_epoque#20",
+   "battle": "char_4036_forcer_epoque#20",
+   "drawer": [
+    "Chuzenji"
+   ]
+  },
+  {
+   "id": "char_4039_horn@epoque#24",
+   "char": "char_4039_horn",
+   "stem": "char_4039_horn_epoque_24",
+   "sort": 87,
+   "name": "化花",
+   "group": "时代/XXIV",
+   "i18n": {
+    "en": {
+     "name": "To Effloresce Whitely",
+     "group": "EPOQUE/XXIV"
+    },
+    "ja": {
+     "name": "花となりて",
+     "group": "Epoque/XXIV"
+    },
+    "ko": {
+     "name": "꽃이 되어",
+     "group": "에포크/XXIV"
+    }
+   },
+   "illust": "illust_char_4039_horn_epoque#24",
+   "avatar": "char_4039_horn_epoque#24",
+   "portrait": "char_4039_horn_epoque#24",
+   "battle": "char_4039_horn_epoque#24",
+   "drawer": [
+    "m9nokuro"
+   ]
+  },
+  {
+   "id": "char_4040_rockr@lxh#1",
+   "char": "char_4040_rockr",
+   "stem": "char_4040_rockr_lxh_1",
+   "sort": 407,
+   "name": "欢唱之前",
+   "group": "罗小黑战记",
+   "i18n": {
+    "en": {
+     "name": "Before Singing",
+     "group": "The Legend of Luo Xiaohei"
+    },
+    "ja": {
+     "name": "歌の前に",
+     "group": "羅小黒戦記"
+    },
+    "ko": {
+     "name": "노래하기 전에",
+     "group": "나소흑전기"
+    }
+   },
+   "illust": "illust_char_4040_rockr_lxh#1",
+   "avatar": "char_4040_rockr_lxh#1",
+   "portrait": "char_4040_rockr_lxh#1",
+   "battle": "char_4040_rockr_lxh#1",
+   "drawer": [
+    "Cenm0"
+   ]
+  },
+  {
+   "id": "char_4042_lumen@ambienceSynesthesia#3",
+   "char": "char_4042_lumen",
+   "stem": "char_4042_lumen_ambienceSynesthesia_3",
+   "sort": 387,
+   "name": "灿海浮梦",
+   "group": "音律联觉/III",
+   "i18n": {
+    "en": {
+     "name": "Golden Dream",
+     "group": "Ambience Synesthesia/III"
+    },
+    "ja": {
+     "name": "輝ける夢の海",
+     "group": "音律聯覚/III"
+    },
+    "ko": {
+     "name": "빛나는 꿈의 바다",
+     "group": "앰비언스 시네스티시아/III"
+    }
+   },
+   "illust": "illust_char_4042_lumen_ambienceSynesthesia#3",
+   "avatar": "char_4042_lumen_ambienceSynesthesia#3",
+   "portrait": "char_4042_lumen_ambienceSynesthesia#3",
+   "battle": "char_4042_lumen_ambienceSynesthesia#3",
+   "drawer": [
+    "一千"
+   ]
+  },
+  {
+   "id": "char_4042_lumen@sanrio#2",
+   "char": "char_4042_lumen",
+   "stem": "char_4042_lumen_sanrio_2",
+   "sort": 415,
+   "name": "雨霓行游客",
+   "group": "三丽鸥家族/II",
+   "i18n": {
+    "en": {
+     "name": "Wanderer in the Rain",
+     "group": "Sanrio characters/II"
+    },
+    "ja": {
+     "name": "雨に虹を望んで",
+     "group": "サンリオ\nキャラクターズII"
+    },
+    "ko": {
+     "name": "비와 무지개 속 여행객",
+     "group": "Sanrio characters/II"
+    }
+   },
+   "illust": "illust_char_4042_lumen_sanrio#2",
+   "avatar": "char_4042_lumen_sanrio#2",
+   "portrait": "char_4042_lumen_sanrio#2",
+   "battle": "char_4042_lumen_sanrio#2",
+   "drawer": [
+    "一千"
+   ]
+  },
+  {
+   "id": "char_4045_heidi@epoque#24",
+   "char": "char_4045_heidi",
+   "stem": "char_4045_heidi_epoque_24",
+   "sort": 88,
+   "name": "书信零落",
+   "group": "时代/XXIV",
+   "i18n": {
+    "en": {
+     "name": "A Thousand Correspondences",
+     "group": "EPOQUE/XXIV"
+    },
+    "ja": {
+     "name": "溢れ落ちる手紙",
+     "group": "Epoque/XXIV"
+    },
+    "ko": {
+     "name": "흩날리는 편지",
+     "group": "에포크/XXIV"
+    }
+   },
+   "illust": "illust_char_4045_heidi_epoque#24",
+   "avatar": "char_4045_heidi_epoque#24",
+   "portrait": "char_4045_heidi_epoque#24",
+   "battle": "char_4045_heidi_epoque#24",
+   "drawer": [
+    "熊太"
+   ]
+  },
+  {
+   "id": "char_4046_ebnhlz@boc#6",
+   "char": "char_4046_ebnhlz",
+   "stem": "char_4046_ebnhlz_boc_6",
+   "sort": 327,
+   "name": "变奏",
+   "group": "斗争血脉/VI",
+   "i18n": {
+    "en": {
+     "name": "Eine Variation",
+     "group": "Bloodline of Combat/VI"
+    },
+    "ja": {
+     "name": "変奏",
+     "group": "闘争の血脈/VI"
+    },
+    "ko": {
+     "name": "변주",
+     "group": "블러드라인 오브 컴뱃/VI"
+    }
+   },
+   "illust": "illust_char_4046_ebnhlz_boc#6",
+   "avatar": "char_4046_ebnhlz_boc#6",
+   "portrait": "char_4046_ebnhlz_boc#6",
+   "battle": "char_4046_ebnhlz_boc#6",
+   "drawer": [
+    "竜崎いち"
+   ],
+   "tokens": {
+    "token_10024_ebnhlz_rcube": "token_10024_ebnhlz_rcube_boc#6"
+   }
+  },
+  {
+   "id": "char_4048_doroth@witch#4",
+   "char": "char_4048_doroth",
+   "stem": "char_4048_doroth_witch_4",
+   "sort": 454,
+   "name": "命运主宰",
+   "group": "巫异盛宴/IV",
+   "i18n": {
+    "en": {
+     "name": "Hand of Destiny",
+     "group": "Witch Feast/IV"
+    },
+    "ja": {
+     "name": "運命の支配者",
+     "group": "WitchFeast/IV"
+    },
+    "ko": {
+     "name": "운명의 지배자",
+     "group": "위치 피스트/IV"
+    }
+   },
+   "illust": "illust_char_4048_doroth_witch#4",
+   "avatar": "char_4048_doroth_witch#4",
+   "portrait": "char_4048_doroth_witch#4",
+   "battle": "char_4048_doroth_witch#4",
+   "drawer": [
+    "Jacknife"
+   ],
+   "tokens": {
+    "token_10025_doroth_recttp": "token_10025_doroth_recttp_witch#4"
+   }
+  },
+  {
+   "id": "char_4054_malist@summer#14",
+   "char": "char_4054_malist",
+   "stem": "char_4054_malist_summer_14",
+   "sort": 222,
+   "name": "悠然假日 HDm74",
+   "group": "珊瑚海岸/XIV",
+   "i18n": {
+    "en": {
+     "name": "Holiday HDm74",
+     "group": "Coral Coast/XIV"
+    },
+    "ja": {
+     "name": "ホリデーHDm74",
+     "group": "CoralCoast/XIV"
+    },
+    "ko": {
+     "name": "한가로운 휴일 HDm74",
+     "group": "코랄코스트/XIV"
+    }
+   },
+   "illust": "illust_char_4054_malist_summer#14",
+   "avatar": "char_4054_malist_summer#14",
+   "portrait": "char_4054_malist_summer#14",
+   "battle": "char_4054_malist_summer#14",
+   "drawer": [
+    "〇亻"
+   ]
+  },
+  {
+   "id": "char_4055_bgsnow@wild#7",
+   "char": "char_4055_bgsnow",
+   "stem": "char_4055_bgsnow_wild_7",
+   "sort": 307,
+   "name": "字句中的雪原",
+   "group": "生命之地/VII",
+   "i18n": {
+    "en": {
+     "name": "Snowy Plains in Words",
+     "group": "Vitafield/VII"
+    },
+    "ja": {
+     "name": "行間にある雪原",
+     "group": "VitaField/Ⅶ"
+    },
+    "ko": {
+     "name": "글귀 속 설원",
+     "group": "비타필드/VII"
+    }
+   },
+   "illust": "illust_char_4055_bgsnow_wild#7",
+   "avatar": "char_4055_bgsnow_wild#7",
+   "portrait": "char_4055_bgsnow_wild#7",
+   "battle": "char_4055_bgsnow_wild#7",
+   "drawer": [
+    "Chuzenji"
+   ],
+   "tokens": {
+    "token_10026_bgsnow_subbow": "token_10026_bgsnow_subbow_wild#7"
+   },
+   "dyn": "dyn_illust_char_4055_bgsnow_wild#7"
+  },
+  {
+   "id": "char_4055_bgsnow@yun#7",
+   "char": "char_4055_bgsnow",
+   "stem": "char_4055_bgsnow_yun_7",
+   "sort": 448,
+   "name": "行梦侧畔",
+   "group": "0011/韵系列/VII",
+   "i18n": {
+    "en": {
+     "name": "Beside Dreams",
+     "group": "0011/Yun/VII"
+    },
+    "ja": {
+     "name": "夢境行",
+     "group": "0011/韻/VII"
+    },
+    "ko": {
+     "name": "꿈결 곁에서",
+     "group": "0011/'운' 시리즈/VII"
+    }
+   },
+   "illust": "illust_char_4055_bgsnow_yun#7",
+   "avatar": "char_4055_bgsnow_yun#7",
+   "portrait": "char_4055_bgsnow_yun#7",
+   "battle": "char_4055_bgsnow_yun#7",
+   "drawer": [
+    "Chuzenji"
+   ],
+   "tokens": {
+    "token_10026_bgsnow_subbow": "token_10026_bgsnow_subbow_yun#7"
+   }
+  },
+  {
+   "id": "char_4058_pepe#2",
+   "char": "char_4058_pepe",
+   "stem": "char_4058_pepe_2",
+   "own": true,
+   "dyn": "dyn_illust_char_4058_pepe_2"
+  },
+  {
+   "id": "char_4058_pepe@sightseer#2",
+   "char": "char_4058_pepe",
+   "stem": "char_4058_pepe_sightseer_2",
+   "sort": 481,
+   "name": "星移",
+   "group": "错位巡礼/II",
+   "i18n": {
+    "en": {
+     "name": "Nuit of the Nightsky",
+     "group": "Misaligned Sightseer/II"
+    },
+    "ja": {
+     "name": "星巡りの調べ",
+     "group": "M.S/II"
+    },
+    "ko": {
+     "name": "흘러간 별",
+     "group": "미스얼라인드 사이트시어/II"
+    }
+   },
+   "illust": "illust_char_4058_pepe_sightseer#2",
+   "avatar": "char_4058_pepe_sightseer#2",
+   "portrait": "char_4058_pepe_sightseer#2",
+   "battle": "char_4058_pepe_sightseer#2",
+   "drawer": [
+    "Namie"
+   ],
+   "dyn": "dyn_illust_char_4058_pepe_sightseer#2"
+  },
+  {
+   "id": "char_4064_mlynar@epoque#28",
+   "char": "char_4064_mlynar",
+   "stem": "char_4064_mlynar_epoque_28",
+   "sort": 94,
+   "name": "远路",
+   "group": "时代/XXVIII",
+   "i18n": {
+    "en": {
+     "name": "W Dali",
+     "group": "EPOQUE/XXVIII"
+    },
+    "ja": {
+     "name": "遠き道のり",
+     "group": "Epoque/XXVIII"
+    },
+    "ko": {
+     "name": "먼 길",
+     "group": "에포크/XXVIII"
+    }
+   },
+   "illust": "illust_char_4064_mlynar_epoque#28",
+   "avatar": "char_4064_mlynar_epoque#28",
+   "portrait": "char_4064_mlynar_epoque#28",
+   "battle": "char_4064_mlynar_epoque#28",
+   "drawer": [
+    "竜崎いち"
+   ],
+   "voice": "char_4064_mlynar_epoque#28",
+   "dyn": "dyn_illust_char_4064_mlynar_epoque#28"
+  },
+  {
+   "id": "char_4064_mlynar@iteration#3",
+   "char": "char_4064_mlynar",
+   "stem": "char_4064_mlynar_iteration_3",
+   "sort": 465,
+   "name": "苍茫怒号",
+   "group": "命途迭代/III",
+   "i18n": {
+    "en": {
+     "name": "Roar Against the Wilds",
+     "group": "Iteration Provident/III"
+    },
+    "ja": {
+     "name": "反逆の咆哮",
+     "group": "I.P/III"
+    },
+    "ko": {
+     "name": "창망한 노호",
+     "group": "이터레이션 프로비던트/III"
+    }
+   },
+   "illust": "illust_char_4064_mlynar_iteration#3",
+   "avatar": "char_4064_mlynar_iteration#3",
+   "portrait": "char_4064_mlynar_iteration#3",
+   "battle": "char_4064_mlynar_iteration#3",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_4065_judge@epoque#33",
+   "char": "char_4065_judge",
+   "stem": "char_4065_judge_epoque_33",
+   "sort": 109,
+   "name": "记叙",
+   "group": "时代/XXXIII",
+   "i18n": {
+    "en": {
+     "name": "Scribing",
+     "group": "Epoque/XXXIII"
+    },
+    "ja": {
+     "name": "書き記す者",
+     "group": "Epoque/XXXIII"
+    },
+    "ko": {
+     "name": "스크라이빙",
+     "group": "에포크/XXXIII"
+    }
+   },
+   "illust": "illust_char_4065_judge_epoque#33",
+   "avatar": "char_4065_judge_epoque#33",
+   "portrait": "char_4065_judge_epoque#33",
+   "battle": "char_4065_judge_epoque#33",
+   "drawer": [
+    "IRIS_呓"
+   ]
+  },
+  {
+   "id": "char_4065_judge@snow#6",
+   "char": "char_4065_judge",
+   "stem": "char_4065_judge_snow_6",
+   "sort": 288,
+   "name": "偶尔醉陶",
+   "group": "冰原信使/VI",
+   "i18n": {
+    "en": {
+     "name": "Occasionally Flushed",
+     "group": "Icefield Messenger/VI"
+    },
+    "ja": {
+     "name": "たまの深酒",
+     "group": "I.M/VI"
+    },
+    "ko": {
+     "name": "간만의 취기",
+     "group": "아이스필드 메신저/VI"
+    }
+   },
+   "illust": "illust_char_4065_judge_snow#6",
+   "avatar": "char_4065_judge_snow#6",
+   "portrait": "char_4065_judge_snow#6",
+   "battle": "char_4065_judge_snow#6",
+   "drawer": [
+    "IRIS_呓"
+   ]
+  },
+  {
+   "id": "char_4072_ironmn@summer#11",
+   "char": "char_4072_ironmn",
+   "stem": "char_4072_ironmn_summer_11",
+   "sort": 214,
+   "name": "沙滩护卫 GT003",
+   "group": "珊瑚海岸/XI",
+   "i18n": {
+    "en": {
+     "name": "Beach Guard GT003",
+     "group": "Coral Coast/XI"
+    },
+    "ja": {
+     "name": "砂浜の番人GT003",
+     "group": "CoralCoast/XI"
+    },
+    "ko": {
+     "name": "비치 가드 GT003",
+     "group": "코랄코스트/XI"
+    }
+   },
+   "illust": "illust_char_4072_ironmn_summer#11",
+   "avatar": "char_4072_ironmn_summer#11",
+   "portrait": "char_4072_ironmn_summer#11",
+   "battle": "char_4072_ironmn_summer#11",
+   "drawer": [
+    "一千"
+   ],
+   "tokens": {
+    "token_10027_ironmn_pile1": "token_10027_ironmn_pile1_summer#11",
+    "token_10027_ironmn_pile2": "token_10027_ironmn_pile2_summer#11",
+    "token_10027_ironmn_pile3": "token_10027_ironmn_pile3_summer#11"
+   }
+  },
+  {
+   "id": "char_4072_ironmn@ambienceSynesthesia#5",
+   "char": "char_4072_ironmn",
+   "stem": "char_4072_ironmn_ambienceSynesthesia_5",
+   "sort": 394,
+   "name": "空心王冠",
+   "group": "音律联觉/V",
+   "i18n": {
+    "en": {
+     "name": "Empty Crown",
+     "group": "Ambience Synesthesia/V"
+    },
+    "ja": {
+     "name": "空っぽの王冠",
+     "group": "音律聯覚/V"
+    },
+    "ko": {
+     "name": "공허한 왕관",
+     "group": "앰비언스 시네스티시아/V"
+    }
+   },
+   "illust": "illust_char_4072_ironmn_ambienceSynesthesia#5",
+   "avatar": "char_4072_ironmn_ambienceSynesthesia#5",
+   "portrait": "char_4072_ironmn_ambienceSynesthesia#5",
+   "battle": "char_4072_ironmn_ambienceSynesthesia#5",
+   "drawer": [
+    "一千"
+   ],
+   "tokens": {
+    "token_10027_ironmn_pile1": "token_10027_ironmn_pile1_ambienceSynesthesia#5",
+    "token_10027_ironmn_pile2": "token_10027_ironmn_pile2_ambienceSynesthesia#5",
+    "token_10027_ironmn_pile3": "token_10027_ironmn_pile3_ambienceSynesthesia#5"
+   }
+  },
+  {
+   "id": "char_4079_haini@epoque#45",
+   "char": "char_4079_haini",
+   "stem": "char_4079_haini_epoque_45",
+   "sort": 128,
+   "name": "翻涌",
+   "group": "时代/XLIV",
+   "i18n": {
+    "en": {
+     "name": "Tidal Bore",
+     "group": "EPOQUE/XLIV"
+    },
+    "ja": {
+     "name": "潮波",
+     "group": "Epoque/XLIV"
+    },
+    "ko": {
+     "name": "요동",
+     "group": "에포크/XLIV"
+    }
+   },
+   "illust": "illust_char_4079_haini_epoque#45",
+   "avatar": "char_4079_haini_epoque#45",
+   "portrait": "char_4079_haini_epoque#45",
+   "battle": "char_4079_haini_epoque#45",
+   "drawer": [
+    "色塩"
+   ]
+  },
+  {
+   "id": "char_4080_lin@nian#10",
+   "char": "char_4080_lin",
+   "stem": "char_4080_lin_nian_10",
+   "sort": 57,
+   "name": "列瑶台",
+   "group": "0011制造/IX",
+   "i18n": {
+    "en": {
+     "name": "Heavenly Mirage",
+     "group": "0011 Craft/IX"
+    },
+    "ja": {
+     "name": "列瑶台",
+     "group": "0011/IX"
+    },
+    "ko": {
+     "name": "신선 누각",
+     "group": "0011 디자인/IX"
+    }
+   },
+   "illust": "illust_char_4080_lin_nian#10",
+   "avatar": "char_4080_lin_nian#10",
+   "portrait": "char_4080_lin_nian#10",
+   "battle": "char_4080_lin_nian#10",
+   "drawer": [
+    "三目YYB"
+   ],
+   "dyn": "dyn_illust_char_4080_lin_nian#10"
+  },
+  {
+   "id": "char_4080_lin@summer#19",
+   "char": "char_4080_lin",
+   "stem": "char_4080_lin_summer_19",
+   "sort": 231,
+   "name": "夏卉 FA137",
+   "group": "珊瑚海岸/XIX",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA137",
+     "group": "Coral Coast/XIX"
+    },
+    "ja": {
+     "name": "夏の花弁FA137",
+     "group": "CoralCoast/XIX"
+    },
+    "ko": {
+     "name": "서머 그라스 FA137",
+     "group": "코랄코스트/XIX"
+    }
+   },
+   "illust": "illust_char_4080_lin_summer#19",
+   "avatar": "char_4080_lin_summer#19",
+   "portrait": "char_4080_lin_summer#19",
+   "battle": "char_4080_lin_summer#19",
+   "drawer": [
+    "三目YYB"
+   ],
+   "dyn": "dyn_illust_char_4080_lin_summer#19"
+  },
+  {
+   "id": "char_4082_qiubai@epoque#31",
+   "char": "char_4082_qiubai",
+   "stem": "char_4082_qiubai_epoque_31",
+   "sort": 103,
+   "name": "礼遇",
+   "group": "时代/XXXI",
+   "i18n": {
+    "en": {
+     "name": "Courtesy",
+     "group": "EPOQUE/XXXI"
+    },
+    "ja": {
+     "name": "礼をもって",
+     "group": "Epoque/XXXI"
+    },
+    "ko": {
+     "name": "예우",
+     "group": "에포크/XXXI"
+    }
+   },
+   "illust": "illust_char_4082_qiubai_epoque#31",
+   "avatar": "char_4082_qiubai_epoque#31",
+   "portrait": "char_4082_qiubai_epoque#31",
+   "battle": "char_4082_qiubai_epoque#31",
+   "drawer": [
+    "温泉瓜"
+   ]
+  },
+  {
+   "id": "char_4082_qiubai@ncg#1",
+   "char": "char_4082_qiubai",
+   "stem": "char_4082_qiubai_ncg_1",
+   "sort": 439,
+   "name": "霜林醉",
+   "group": "国家地理",
+   "i18n": {
+    "en": {
+     "name": "Wine-flushed is Woods of Rime",
+     "group": "Chinese National Geography"
+    },
+    "ja": {
+     "name": "霜林酔",
+     "group": "中国国家地理"
+    },
+    "ko": {
+     "name": "서리 숲에 취하다",
+     "group": "국가 지리"
+    }
+   },
+   "illust": "illust_char_4082_qiubai_ncg#1",
+   "avatar": "char_4082_qiubai_ncg#1",
+   "portrait": "char_4082_qiubai_ncg#1",
+   "battle": "char_4082_qiubai_ncg#1",
+   "drawer": [
+    "温泉瓜"
+   ]
+  },
+  {
+   "id": "char_4087_ines@boc#8",
+   "char": "char_4087_ines",
+   "stem": "char_4087_ines_boc_8",
+   "sort": 331,
+   "name": "燃烧天穹下",
+   "group": "斗争血脉/VIII",
+   "i18n": {
+    "en": {
+     "name": "Under the Flaming Dome",
+     "group": "Bloodline of Combat/VIII"
+    },
+    "ja": {
+     "name": "燃ゆる蒼穹の下",
+     "group": "闘争の血脈/VIII"
+    },
+    "ko": {
+     "name": "불타는 하늘 아래",
+     "group": "블러드라인 오브 컴뱃/VIII"
+    }
+   },
+   "illust": "illust_char_4087_ines_boc#8",
+   "avatar": "char_4087_ines_boc#8",
+   "portrait": "char_4087_ines_boc#8",
+   "battle": "char_4087_ines_boc#8",
+   "drawer": [
+    "板板"
+   ],
+   "dyn": "dyn_illust_char_4087_ines_boc#8"
+  },
+  {
+   "id": "char_4087_ines@ambienceSynesthesia#5",
+   "char": "char_4087_ines",
+   "stem": "char_4087_ines_ambienceSynesthesia_5",
+   "sort": 393,
+   "name": "蝶舞华章",
+   "group": "音律联觉/V",
+   "i18n": {
+    "en": {
+     "name": "Melodic Flutter",
+     "group": "Ambience Synesthesia/V"
+    },
+    "ja": {
+     "name": "胡蝶の舞",
+     "group": "音律聯覚/V"
+    },
+    "ko": {
+     "name": "흩날리는 운율",
+     "group": "앰비언스 시네스티시아/V"
+    }
+   },
+   "illust": "illust_char_4087_ines_ambienceSynesthesia#5",
+   "avatar": "char_4087_ines_ambienceSynesthesia#5",
+   "portrait": "char_4087_ines_ambienceSynesthesia#5",
+   "battle": "char_4087_ines_ambienceSynesthesia#5",
+   "drawer": [
+    "板板"
+   ],
+   "dyn": "dyn_illust_char_4087_ines_ambienceSynesthesia#5"
+  },
+  {
+   "id": "char_4088_hodrer@sightseer#1",
+   "char": "char_4088_hodrer",
+   "stem": "char_4088_hodrer_sightseer_1",
+   "sort": 479,
+   "name": "沉思之庭",
+   "group": "错位巡礼/I",
+   "i18n": {
+    "en": {
+     "name": "Courtyard of Neka",
+     "group": "Misaligned Sightseer/I"
+    },
+    "ja": {
+     "name": "思索の庭",
+     "group": "M.S/I"
+    },
+    "ko": {
+     "name": "사색의 정원",
+     "group": "미스얼라인드 사이트시어/I"
+    }
+   },
+   "illust": "illust_char_4088_hodrer_sightseer#1",
+   "avatar": "char_4088_hodrer_sightseer#1",
+   "portrait": "char_4088_hodrer_sightseer#1",
+   "battle": "char_4088_hodrer_sightseer#1",
+   "drawer": [
+    "树豚"
+   ]
+  },
+  {
+   "id": "char_4098_vvana@epoque#40",
+   "char": "char_4098_vvana",
+   "stem": "char_4098_vvana_epoque_40",
+   "sort": 119,
+   "name": "寄自奥格尼斯科",
+   "group": "时代/XXXIX",
+   "i18n": {
+    "en": {
+     "name": "Sent from Ognisko",
+     "group": "EPOQUE/XXXIX"
+    },
+    "ja": {
+     "name": "オグニスコより",
+     "group": "Epoque/XXXIX"
+    },
+    "ko": {
+     "name": "오그니스코에서 보냄",
+     "group": "에포크/XXXIX"
+    }
+   },
+   "illust": "illust_char_4098_vvana_epoque#40",
+   "avatar": "char_4098_vvana_epoque#40",
+   "portrait": "char_4098_vvana_epoque#40",
+   "battle": "char_4098_vvana_epoque#40",
+   "drawer": [
+    "Chuzenji"
+   ]
+  },
+  {
+   "id": "char_4100_caper@summer#18",
+   "char": "char_4100_caper",
+   "stem": "char_4100_caper_summer_18",
+   "sort": 230,
+   "name": "夏卉 FA083",
+   "group": "珊瑚海岸/XVIII",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA083",
+     "group": "Coral Coast/XVIII"
+    },
+    "ja": {
+     "name": "夏の花弁FA083",
+     "group": "CoralCoast/XVIII"
+    },
+    "ko": {
+     "name": "서머 그라스 FA083",
+     "group": "코랄코스트/XVIII"
+    }
+   },
+   "illust": "illust_char_4100_caper_summer#18",
+   "avatar": "char_4100_caper_summer#18",
+   "portrait": "char_4100_caper_summer#18",
+   "battle": "char_4100_caper_summer#18",
+   "drawer": [
+    "臼"
+   ]
+  },
+  {
+   "id": "char_4114_harold@snow#7",
+   "char": "char_4114_harold",
+   "stem": "char_4114_harold_snow_7",
+   "sort": 291,
+   "name": "邀雪",
+   "group": "冰原信使/VII",
+   "i18n": {
+    "en": {
+     "name": "Inviting Snow",
+     "group": "Icefield Messenger/VII"
+    },
+    "ja": {
+     "name": "冬ごもり",
+     "group": "I.M/IV"
+    },
+    "ko": {
+     "name": "눈의 초대",
+     "group": "아이스필드 메신저/VII"
+    }
+   },
+   "illust": "illust_char_4114_harold_snow#7",
+   "avatar": "char_4114_harold_snow#7",
+   "portrait": "char_4114_harold_snow#7",
+   "battle": "char_4114_harold_snow#7",
+   "drawer": [
+    "一千"
+   ]
+  },
+  {
+   "id": "char_4116_blkkgt@witch#5",
+   "char": "char_4116_blkkgt",
+   "stem": "char_4116_blkkgt_witch_5",
+   "sort": 458,
+   "name": "暗月的影子",
+   "group": "巫异盛宴/V",
+   "i18n": {
+    "en": {
+     "name": "The Shadow of the Dark Moon",
+     "group": "Witch Feast/V"
+    },
+    "ja": {
+     "name": "暗月の影",
+     "group": "WitchFeast/V"
+    },
+    "ko": {
+     "name": "어두운 달의 그림자",
+     "group": "위치 피스트/V"
+    }
+   },
+   "illust": "illust_char_4116_blkkgt_witch#5",
+   "avatar": "char_4116_blkkgt_witch#5",
+   "portrait": "char_4116_blkkgt_witch#5",
+   "battle": "char_4116_blkkgt_witch#5",
+   "drawer": [
+    "竜崎いち"
+   ],
+   "dyn": "dyn_illust_char_4116_blkkgt_witch#5"
+  },
+  {
+   "id": "char_4117_ray@shining#2",
+   "char": "char_4117_ray",
+   "stem": "char_4117_ray_shining_2",
+   "sort": 420,
+   "name": "梦幻高空",
+   "group": "闪耀阶梯/II",
+   "i18n": {
+    "en": {
+     "name": "Dreaming High",
+     "group": "Shining Steps/II"
+    },
+    "ja": {
+     "name": "夢の高みへ",
+     "group": "ShiningSteps/II"
+    },
+    "ko": {
+     "name": "드리밍 하이",
+     "group": "샤이닝 스텝스/II"
+    }
+   },
+   "illust": "illust_char_4117_ray_shining#2",
+   "avatar": "char_4117_ray_shining#2",
+   "portrait": "char_4117_ray_shining#2",
+   "battle": "char_4117_ray_shining#2",
+   "drawer": [
+    "Cenm0"
+   ],
+   "tokens": {
+    "token_10034_ray_sndbst": "token_10034_ray_sndbst_shining#2"
+   }
+  },
+  {
+   "id": "char_4119_wanqin@epoque#41",
+   "char": "char_4119_wanqin",
+   "stem": "char_4119_wanqin_epoque_41",
+   "sort": 122,
+   "name": "万顷阳光",
+   "group": "时代/XL",
+   "i18n": {
+    "en": {
+     "name": "Tons of Sunshine",
+     "group": "EPOQUE/XL"
+    },
+    "ja": {
+     "name": "万頃に注ぐ陽光",
+     "group": "Epoque/XL"
+    },
+    "ko": {
+     "name": "만경의 햇빛",
+     "group": "에포크/XL"
+    }
+   },
+   "illust": "illust_char_4119_wanqin_epoque#41",
+   "avatar": "char_4119_wanqin_epoque#41",
+   "portrait": "char_4119_wanqin_epoque#41",
+   "battle": "char_4119_wanqin_epoque#41",
+   "drawer": [
+    "三目YYB"
+   ]
+  },
+  {
+   "id": "char_4121_zuole@sale#16",
+   "char": "char_4121_zuole",
+   "stem": "char_4121_zuole_sale_16",
+   "sort": 26,
+   "name": "无息破局",
+   "group": "忒斯特收藏/XVIII",
+   "i18n": {
+    "en": {
+     "name": "Quiet Move",
+     "group": "Test Collection/XVIII"
+    },
+    "ja": {
+     "name": "静かなる一手",
+     "group": "TestCollection/XVIII"
+    },
+    "ko": {
+     "name": "적막의 파국",
+     "group": "테스트 컬렉션/XVIII"
+    }
+   },
+   "illust": "illust_char_4121_zuole_sale#16",
+   "avatar": "char_4121_zuole_sale#16",
+   "portrait": "char_4121_zuole_sale#16",
+   "battle": "char_4121_zuole_sale#16",
+   "drawer": [
+    "九日九号"
+   ]
+  },
+  {
+   "id": "char_4121_zuole@nian#11",
+   "char": "char_4121_zuole",
+   "stem": "char_4121_zuole_nian_11",
+   "sort": 62,
+   "name": "少年游",
+   "group": "0011制造/XI",
+   "i18n": {
+    "en": {
+     "name": "Youthful Journey",
+     "group": "0011 Craft/XI"
+    },
+    "ja": {
+     "name": "少年游",
+     "group": "0011/XI"
+    },
+    "ko": {
+     "name": "소년의 여행",
+     "group": "0011 디자인/XI"
+    }
+   },
+   "illust": "illust_char_4121_zuole_nian#11",
+   "avatar": "char_4121_zuole_nian#11",
+   "portrait": "char_4121_zuole_nian#11",
+   "battle": "char_4121_zuole_nian#11",
+   "drawer": [
+    "九日九号"
+   ],
+   "dyn": "dyn_illust_char_4121_zuole_nian#11"
+  },
+  {
+   "id": "char_4122_grabds@yun#3",
+   "char": "char_4122_grabds",
+   "stem": "char_4122_grabds_yun_3",
+   "sort": 444,
+   "name": "步芳兰",
+   "group": "0011/韵系列/III",
+   "i18n": {
+    "en": {
+     "name": "Fragrant Pace",
+     "group": "0011/Yun/III"
+    },
+    "ja": {
+     "name": "歩芳蘭",
+     "group": "0011/韻/III"
+    },
+    "ko": {
+     "name": "프레그런트 페이스",
+     "group": "0011/'운' 시리즈/III"
+    }
+   },
+   "illust": "illust_char_4122_grabds_yun#3",
+   "avatar": "char_4122_grabds_yun#3",
+   "portrait": "char_4122_grabds_yun#3",
+   "battle": "char_4122_grabds_yun#3",
+   "drawer": [
+    "YUJI"
+   ]
+  },
+  {
+   "id": "char_4132_ascln@iteration#4",
+   "char": "char_4132_ascln",
+   "stem": "char_4132_ascln_iteration_4",
+   "sort": 466,
+   "name": "趋光之暗",
+   "group": "命途迭代/IV",
+   "i18n": {
+    "en": {
+     "name": "Phototaxis",
+     "group": "Iteration Provident/IV"
+    },
+    "ja": {
+     "name": "光を払う闇",
+     "group": "I.P/IV"
+    },
+    "ko": {
+     "name": "빛을 향한 어둠",
+     "group": "이터레이션 프로비던트/IV"
+    }
+   },
+   "illust": "illust_char_4132_ascln_iteration#4",
+   "avatar": "char_4132_ascln_iteration#4",
+   "portrait": "char_4132_ascln_iteration#4",
+   "battle": "char_4132_ascln_iteration#4",
+   "drawer": [
+    "Cenm0"
+   ],
+   "dyn": "dyn_illust_char_4132_ascln_iteration#4"
+  },
+  {
+   "id": "char_4133_logos@ambienceSynesthesia#6",
+   "char": "char_4133_logos",
+   "stem": "char_4133_logos_ambienceSynesthesia_6",
+   "sort": 396,
+   "name": "辉煌的静谧",
+   "group": "音律联觉/VI",
+   "i18n": {
+    "en": {
+     "name": "Radiant Serenity",
+     "group": "Ambience Synesthesia/VI"
+    },
+    "ja": {
+     "name": "輝耀なる静謐",
+     "group": "音律聯覚/VI"
+    },
+    "ko": {
+     "name": "찬란한 평온",
+     "group": "앰비언스 시네스티시아/VI"
+    }
+   },
+   "illust": "illust_char_4133_logos_ambienceSynesthesia#6",
+   "avatar": "char_4133_logos_ambienceSynesthesia#6",
+   "portrait": "char_4133_logos_ambienceSynesthesia#6",
+   "battle": "char_4133_logos_ambienceSynesthesia#6",
+   "drawer": [
+    "Skade"
+   ],
+   "dyn": "dyn_illust_char_4133_logos_ambienceSynesthesia#6"
+  },
+  {
+   "id": "char_4134_cetsyr@epoque#50",
+   "char": "char_4134_cetsyr",
+   "stem": "char_4134_cetsyr_epoque_50",
+   "sort": 134,
+   "name": "追悼",
+   "group": "时代/XLIX",
+   "i18n": {
+    "en": {
+     "name": "Condolence",
+     "group": "EPOQUE/XLIX"
+    },
+    "ja": {
+     "name": "追悼",
+     "group": "Epoque/XLIX"
+    },
+    "ko": {
+     "name": "애도",
+     "group": "에포크/XLIX"
+    }
+   },
+   "illust": "illust_char_4134_cetsyr_epoque#50",
+   "avatar": "char_4134_cetsyr_epoque#50",
+   "portrait": "char_4134_cetsyr_epoque#50",
+   "battle": "char_4134_cetsyr_epoque#50",
+   "drawer": [
+    "Chuzenji"
+   ],
+   "voice": "char_4134_cetsyr_epoque#50",
+   "dyn": "dyn_illust_char_4134_cetsyr_epoque#50"
+  },
+  {
+   "id": "char_4137_udflow@epoque#46",
+   "char": "char_4137_udflow",
+   "stem": "char_4137_udflow_epoque_46",
+   "sort": 130,
+   "name": "层流",
+   "group": "时代/XLV",
+   "i18n": {
+    "en": {
+     "name": "Laminar Flow",
+     "group": "EPOQUE/XLV"
+    },
+    "ja": {
+     "name": "層流",
+     "group": "Epoque/XLV"
+    },
+    "ko": {
+     "name": "층류",
+     "group": "에포크/XLV"
+    }
+   },
+   "illust": "illust_char_4137_udflow_epoque#46",
+   "avatar": "char_4137_udflow_epoque#46",
+   "portrait": "char_4137_udflow_epoque#46",
+   "battle": "char_4137_udflow_epoque#46",
+   "drawer": [
+    "〇亻"
+   ]
+  },
+  {
+   "id": "char_4138_narant@breaker#1",
+   "char": "char_4138_narant",
+   "stem": "char_4138_narant_breaker_1",
+   "sort": 493,
+   "name": "链锯陪护者",
+   "group": "破格视界",
+   "i18n": {
+    "en": {
+     "name": "The Chainsaw Nurse",
+     "group": "Storyboard Breaker"
+    },
+    "ja": {
+     "name": "チェーンソーナース",
+     "group": "StoryboardBreaker"
+    },
+    "ko": {
+     "name": "전기톱 간호사",
+     "group": "스토리보드 브레이커"
+    }
+   },
+   "illust": "illust_char_4138_narant_breaker#1",
+   "avatar": "char_4138_narant_breaker#1",
+   "portrait": "char_4138_narant_breaker#1",
+   "battle": "char_4138_narant_breaker#1",
+   "drawer": [
+    "板板"
+   ]
+  },
+  {
+   "id": "char_4139_papyrs@game#8",
+   "char": "char_4139_papyrs",
+   "stem": "char_4139_papyrs_game_8",
+   "sort": 435,
+   "name": "下一个任务",
+   "group": "成就之星/VIII",
+   "i18n": {
+    "en": {
+     "name": "The Next Side Quest",
+     "group": "Achievement Star/VIII"
+    },
+    "ja": {
+     "name": "ネクストクエスト",
+     "group": "A.Star/VIII"
+    },
+    "ko": {
+     "name": "다음 임무",
+     "group": "어치브먼트 스타/VIII"
+    }
+   },
+   "illust": "illust_char_4139_papyrs_game#8",
+   "avatar": "char_4139_papyrs_game#8",
+   "portrait": "char_4139_papyrs_game#8",
+   "battle": "char_4139_papyrs_game#8",
+   "drawer": [
+    "温泉瓜"
+   ]
+  },
+  {
+   "id": "char_4145_ulpia@epoque#48",
+   "char": "char_4145_ulpia",
+   "stem": "char_4145_ulpia_epoque_48",
+   "sort": 132,
+   "name": "注目深渊",
+   "group": "时代/XLVII",
+   "i18n": {
+    "en": {
+     "name": "Staring into the Abyss",
+     "group": "EPOQUE/XLVII"
+    },
+    "ja": {
+     "name": "深淵をのぞく者",
+     "group": "Epoque/XLVII"
+    },
+    "ko": {
+     "name": "심연을 향한 시선",
+     "group": "에포크/XLVII"
+    }
+   },
+   "illust": "illust_char_4145_ulpia_epoque#48",
+   "avatar": "char_4145_ulpia_epoque#48",
+   "portrait": "char_4145_ulpia_epoque#48",
+   "battle": "char_4145_ulpia_epoque#48",
+   "drawer": [
+    "Skade"
+   ],
+   "tokens": {
+    "token_10039_ulpia_block": "token_10039_ulpia_block_epoque#48"
+   }
+  },
+  {
+   "id": "char_4146_nymph@epoque#42",
+   "char": "char_4146_nymph",
+   "stem": "char_4146_nymph_epoque_42",
+   "sort": 123,
+   "name": "甜美配方",
+   "group": "时代/XLI",
+   "i18n": {
+    "en": {
+     "name": "Sweetness to the Heart",
+     "group": "EPOQUE/XLI"
+    },
+    "ja": {
+     "name": "甘美な真心",
+     "group": "Epoque/XLI"
+    },
+    "ko": {
+     "name": "달콤한 진심",
+     "group": "에포크/XLI"
+    }
+   },
+   "illust": "illust_char_4146_nymph_epoque#42",
+   "avatar": "char_4146_nymph_epoque#42",
+   "portrait": "char_4146_nymph_epoque#42",
+   "battle": "char_4146_nymph_epoque#42",
+   "drawer": [
+    "YUJI"
+   ]
+  },
+  {
+   "id": "char_4146_nymph@ambienceSynesthesia#6",
+   "char": "char_4146_nymph",
+   "stem": "char_4146_nymph_ambienceSynesthesia_6",
+   "sort": 399,
+   "name": "繁花梦幻谈",
+   "group": "音律联觉/VII",
+   "i18n": {
+    "en": {
+     "name": "Blooming Reverie",
+     "group": "Ambience Synesthesia/VII"
+    },
+    "ja": {
+     "name": "爛漫たる幻想曲",
+     "group": "音律聯覚/VII"
+    },
+    "ko": {
+     "name": "찬란한 환상곡",
+     "group": "앰비언스 시네스티시아/VII"
+    }
+   },
+   "illust": "illust_char_4146_nymph_ambienceSynesthesia#6",
+   "avatar": "char_4146_nymph_ambienceSynesthesia#6",
+   "portrait": "char_4146_nymph_ambienceSynesthesia#6",
+   "battle": "char_4146_nymph_ambienceSynesthesia#6",
+   "drawer": [
+    "YUJI"
+   ]
+  },
+  {
+   "id": "char_4148_philae@nian#12",
+   "char": "char_4148_philae",
+   "stem": "char_4148_philae_nian_12",
+   "sort": 67,
+   "name": "花绸曲",
+   "group": "0011制造/XII",
+   "i18n": {
+    "en": {
+     "name": "An Opera of Flowers",
+     "group": "0011 Craft/XII"
+    },
+    "ja": {
+     "name": "花旦舞",
+     "group": "0011/XII"
+    },
+    "ko": {
+     "name": "꽃으로 엮은 노래",
+     "group": "0011 디자인/XII"
+    }
+   },
+   "illust": "illust_char_4148_philae_nian#12",
+   "avatar": "char_4148_philae_nian#12",
+   "portrait": "char_4148_philae_nian#12",
+   "battle": "char_4148_philae_nian#12",
+   "drawer": [
+    "Horin"
+   ]
+  },
+  {
+   "id": "char_4151_tinman@sale#11",
+   "char": "char_4151_tinman",
+   "stem": "char_4151_tinman_sale_11",
+   "sort": 15,
+   "name": "相位面容",
+   "group": "忒斯特收藏/XII",
+   "i18n": {
+    "en": {
+     "name": "Phase Face",
+     "group": "Test Collection/XII"
+    },
+    "ja": {
+     "name": "フェーズフェイス",
+     "group": "TestCollection/XII"
+    },
+    "ko": {
+     "name": "페이즈 페이스",
+     "group": "테스트 컬렉션/XII"
+    }
+   },
+   "illust": "illust_char_4151_tinman_sale#11",
+   "avatar": "char_4151_tinman_sale#11",
+   "portrait": "char_4151_tinman_sale#11",
+   "battle": "char_4151_tinman_sale#11",
+   "drawer": [
+    "树豚"
+   ]
+  },
+  {
+   "id": "char_4163_rosesa@game#7",
+   "char": "char_4163_rosesa",
+   "stem": "char_4163_rosesa_game_7",
+   "sort": 432,
+   "name": "冒险启程",
+   "group": "成就之星/VII",
+   "i18n": {
+    "en": {
+     "name": "The Starting Point",
+     "group": "Achievement Star/VII"
+    },
+    "ja": {
+     "name": "いざ冒険へ",
+     "group": "A.Star/VII"
+    },
+    "ko": {
+     "name": "모험의 시작",
+     "group": "어치브먼트 스타/VII"
+    }
+   },
+   "illust": "illust_char_4163_rosesa_game#7",
+   "avatar": "char_4163_rosesa_game#7",
+   "portrait": "char_4163_rosesa_game#7",
+   "battle": "char_4163_rosesa_game#7",
+   "drawer": [
+    "二开"
+   ]
+  },
+  {
+   "id": "char_416_zumama@boc#3",
+   "char": "char_416_zumama",
+   "stem": "char_416_zumama_boc_3",
+   "sort": 354,
+   "name": "熔锻铸匠",
+   "group": "斗争血脉/III",
+   "i18n": {
+    "en": {
+     "name": "Forgemaster",
+     "group": "Bloodline of Combat/III"
+    },
+    "ja": {
+     "name": "熔冶工匠",
+     "group": "闘争の血脈/III"
+    },
+    "ko": {
+     "name": "포지마스터",
+     "group": "블러드라인 오브 컴뱃/III"
+    }
+   },
+   "illust": "illust_char_416_zumama_boc#3",
+   "avatar": "char_416_zumama_boc#3",
+   "portrait": "char_416_zumama_boc#3",
+   "battle": "char_416_zumama_boc#3",
+   "drawer": [
+    "Liduke"
+   ]
+  },
+  {
+   "id": "char_4179_monstr@boc#11",
+   "char": "char_4179_monstr",
+   "stem": "char_4179_monstr_boc_11",
+   "sort": 337,
+   "name": "锋锐",
+   "group": "斗争血脉/XI",
+   "i18n": {
+    "en": {
+     "name": "Sharpened Claws",
+     "group": "Bloodline of Combat/XI"
+    },
+    "ja": {
+     "name": "尖鋭",
+     "group": "闘争の血脈/XI"
+    },
+    "ko": {
+     "name": "날카로운 발톱",
+     "group": "블러드라인 오브 컴뱃/XI"
+    }
+   },
+   "illust": "illust_char_4179_monstr_boc#11",
+   "avatar": "char_4179_monstr_boc#11",
+   "portrait": "char_4179_monstr_boc#11",
+   "battle": "char_4179_monstr_boc#11",
+   "drawer": [
+    "伍秋秋秋秋"
+   ],
+   "tokens": {
+    "token_10050_monstr_prosts": "token_10050_monstr_prosts_boc#11"
+   },
+   "dyn": "dyn_illust_char_4179_monstr_boc#11"
+  },
+  {
+   "id": "char_4193_lemuen@ambienceSynesthesia#7",
+   "char": "char_4193_lemuen",
+   "stem": "char_4193_lemuen_ambienceSynesthesia_7",
+   "sort": 401,
+   "name": "暮星安魂曲",
+   "group": "音律联觉/VIII",
+   "i18n": {
+    "en": {
+     "name": "Requiem Vesperis",
+     "group": "Ambience Synesthesia/VIII"
+    },
+    "ja": {
+     "name": "夕星の鎮魂歌",
+     "group": "音律聯覚/VIII"
+    },
+    "ko": {
+     "name": "저녁별의 위령곡",
+     "group": "앰비언스 시네스티시아/VIII"
+    }
+   },
+   "illust": "illust_char_4193_lemuen_ambienceSynesthesia#7",
+   "avatar": "char_4193_lemuen_ambienceSynesthesia#7",
+   "portrait": "char_4193_lemuen_ambienceSynesthesia#7",
+   "battle": "char_4193_lemuen_ambienceSynesthesia#7",
+   "drawer": [
+    "IRIS_呓"
+   ]
+  },
+  {
+   "id": "char_4194_rmixer@boc#12",
+   "char": "char_4194_rmixer",
+   "stem": "char_4194_rmixer_boc_12",
+   "sort": 339,
+   "name": "天穹肇始",
+   "group": "斗争血脉/XII",
+   "i18n": {
+    "en": {
+     "name": "Caelum Aeternum",
+     "group": "Bloodline of Combat/XII"
+    },
+    "ja": {
+     "name": "蒼穹の黎明",
+     "group": "闘争の血脈/XII"
+    },
+    "ko": {
+     "name": "천공의 여명",
+     "group": "블러드라인 오브 컴뱃/XII"
+    }
+   },
+   "illust": "illust_char_4194_rmixer_boc#12",
+   "avatar": "char_4194_rmixer_boc#12",
+   "portrait": "char_4194_rmixer_boc#12",
+   "battle": "char_4194_rmixer_boc#12",
+   "drawer": [
+    "九日九号"
+   ]
+  },
+  {
+   "id": "char_4195_radian@game#8",
+   "char": "char_4195_radian",
+   "stem": "char_4195_radian_game_8",
+   "sort": 434,
+   "name": "乱数法则",
+   "group": "成就之星/VIII",
+   "i18n": {
+    "en": {
+     "name": "Lorem Ipsum",
+     "group": "Achievement Star/VIII"
+    },
+    "ja": {
+     "name": "乱数を司る者",
+     "group": "A.Star/VIII"
+    },
+    "ko": {
+     "name": "난수의 법칙",
+     "group": "어치브먼트 스타/VIII"
+    }
+   },
+   "illust": "illust_char_4195_radian_game#8",
+   "avatar": "char_4195_radian_game#8",
+   "portrait": "char_4195_radian_game#8",
+   "battle": "char_4195_radian_game#8",
+   "drawer": [
+    "嘎嘎人"
+   ],
+   "tokens": {
+    "token_10051_radian_tower1": "token_10051_radian_tower1_game#8",
+    "token_10052_radian_tower2": "token_10052_radian_tower2_game#8",
+    "token_10053_radian_tower3": "token_10053_radian_tower3_game#8"
+   }
+  },
+  {
+   "id": "char_4202_haruka@iteration#6",
+   "char": "char_4202_haruka",
+   "stem": "char_4202_haruka_iteration_6",
+   "sort": 469,
+   "name": "常世之幻",
+   "group": "命途迭代/VI",
+   "i18n": {
+    "en": {
+     "name": "Stranded in Utopia",
+     "group": "Iteration Provident/VI"
+    },
+    "ja": {
+     "name": "常世ノ幻",
+     "group": "I.P/VI"
+    },
+    "ko": {
+     "name": "상세의 환상",
+     "group": "이터레이션 프로비던트/VI"
+    }
+   },
+   "illust": "illust_char_4202_haruka_iteration#6",
+   "avatar": "char_4202_haruka_iteration#6",
+   "portrait": "char_4202_haruka_iteration#6",
+   "battle": "char_4202_haruka_iteration#6",
+   "drawer": [
+    "温泉瓜"
+   ],
+   "dyn": "dyn_illust_char_4202_haruka_iteration#6"
+  },
+  {
+   "id": "char_4207_branch@yun#10",
+   "char": "char_4207_branch",
+   "stem": "char_4207_branch_yun_10",
+   "sort": 453,
+   "name": "撷香霭",
+   "group": "0011/韵系列/X",
+   "i18n": {
+    "en": {
+     "name": "Scent of the Mist",
+     "group": "0011/Yun/X"
+    },
+    "ja": {
+     "name": "摘芳霧",
+     "group": "0011/韻/Ⅹ"
+    },
+    "ko": {
+     "name": "향기를 머금은 안개",
+     "group": "0011/'운' 시리즈/X"
+    }
+   },
+   "illust": "illust_char_4207_branch_yun#10",
+   "avatar": "char_4207_branch_yun#10",
+   "portrait": "char_4207_branch_yun#10",
+   "battle": "char_4207_branch_yun#10",
+   "drawer": [
+    "斑雀"
+   ]
+  },
+  {
+   "id": "char_420_flamtl@game#2",
+   "char": "char_420_flamtl",
+   "stem": "char_420_flamtl_game_2",
+   "sort": 423,
+   "name": "小健将",
+   "group": "成就之星/II",
+   "i18n": {
+    "en": {
+     "name": "Sport For All",
+     "group": "Achievement Star/II"
+    },
+    "ja": {
+     "name": "サイバー闘技者",
+     "group": "A.Star/II"
+    },
+    "ko": {
+     "name": "스포트 포 올",
+     "group": "어치브먼트 스타/II"
+    }
+   },
+   "illust": "illust_char_420_flamtl_game#2",
+   "avatar": "char_420_flamtl_game#2",
+   "portrait": "char_420_flamtl_game#2",
+   "battle": "char_420_flamtl_game#2",
+   "drawer": [
+    "NoriZC"
+   ]
+  },
+  {
+   "id": "char_422_aurora@boc#4",
+   "char": "char_422_aurora",
+   "stem": "char_422_aurora_boc_4",
+   "sort": 320,
+   "name": "极昼捕手",
+   "group": "斗争血脉/IV",
+   "i18n": {
+    "en": {
+     "name": "Polar Catcher",
+     "group": "Bloodline of Combat/IV"
+    },
+    "ja": {
+     "name": "白夜踏破",
+     "group": "闘争の血脈/IV"
+    },
+    "ko": {
+     "name": "폴라 캐처",
+     "group": "블러드라인 오브 컴뱃 /IV"
+    }
+   },
+   "illust": "illust_char_422_aurora_boc#4",
+   "avatar": "char_422_aurora_boc#4",
+   "portrait": "char_422_aurora_boc#4",
+   "battle": "char_422_aurora_boc#4",
+   "drawer": [
+    "LAL!ROLE"
+   ]
+  },
+  {
+   "id": "char_423_blemsh@witch#2",
+   "char": "char_423_blemsh",
+   "stem": "char_423_blemsh_witch_2",
+   "sort": 253,
+   "name": "异月灾裔",
+   "group": "巫异盛宴/II",
+   "i18n": {
+    "en": {
+     "name": "Moon Catastrborn",
+     "group": "Witch Feast/II"
+    },
+    "ja": {
+     "name": "異月の災裔",
+     "group": "WitchFeast/II"
+    },
+    "ko": {
+     "name": "문 카타스트로본",
+     "group": "위치 피스트/II"
+    }
+   },
+   "illust": "illust_char_423_blemsh_witch#2",
+   "avatar": "char_423_blemsh_witch#2",
+   "portrait": "char_423_blemsh_witch#2",
+   "battle": "char_423_blemsh_witch#2",
+   "drawer": [
+    "竜崎いち"
+   ]
+  },
+  {
+   "id": "char_426_billro@summer#8",
+   "char": "char_426_billro",
+   "stem": "char_426_billro_summer_8",
+   "sort": 206,
+   "name": "灿阳朝露 SD08",
+   "group": "珊瑚海岸/VIII",
+   "i18n": {
+    "en": {
+     "name": "Shining Dew SD08",
+     "group": "Coral Coast/VIII"
+    },
+    "ja": {
+     "name": "炎陽煌く露SD08",
+     "group": "CoralCoast/VIII"
+    },
+    "ko": {
+     "name": "샤이닝 듀 SD08",
+     "group": "코랄코스트/VIII"
+    }
+   },
+   "illust": "illust_char_426_billro_summer#8",
+   "avatar": "char_426_billro_summer#8",
+   "portrait": "char_426_billro_summer#8",
+   "battle": "char_426_billro_summer#8",
+   "drawer": [
+    "カワグチ"
+   ]
+  },
+  {
+   "id": "char_426_billro@snow#3",
+   "char": "char_426_billro",
+   "stem": "char_426_billro_snow_3",
+   "sort": 280,
+   "name": "霍恩洛厄的寒沙",
+   "group": "冰原信使/III",
+   "i18n": {
+    "en": {
+     "name": "Hohenlohe Chillysand",
+     "group": "Icefield Messenger/III"
+    },
+    "ja": {
+     "name": "ホーエンローエの氷砂",
+     "group": "I.M/III"
+    },
+    "ko": {
+     "name": "호엔로에의 칠리샌드",
+     "group": "아이스필드 메신저/III"
+    }
+   },
+   "illust": "illust_char_426_billro_snow#3",
+   "avatar": "char_426_billro_snow#3",
+   "portrait": "char_426_billro_snow#3",
+   "battle": "char_426_billro_snow#3",
+   "drawer": [
+    "カワグチ"
+   ]
+  },
+  {
+   "id": "char_427_vigil@epoque#27",
+   "char": "char_427_vigil",
+   "stem": "char_427_vigil_epoque_27",
+   "sort": 92,
+   "name": "叙拉古的彼面",
+   "group": "时代/XXVII",
+   "i18n": {
+    "en": {
+     "name": "The Other Side of Siracusa",
+     "group": "EPOQUE/XXVII"
+    },
+    "ja": {
+     "name": "シラクーザの別の顔",
+     "group": "Epoque/XXVII"
+    },
+    "ko": {
+     "name": "시라쿠사의 다른 면",
+     "group": "에포크/XXVII"
+    }
+   },
+   "illust": "illust_char_427_vigil_epoque#27",
+   "avatar": "char_427_vigil_epoque#27",
+   "portrait": "char_427_vigil_epoque#27",
+   "battle": "char_427_vigil_epoque#27",
+   "drawer": [
+    "hou"
+   ],
+   "tokens": {
+    "token_10028_vigil_wolf": "token_10028_vigil_wolf_epoque#27"
+   }
+  },
+  {
+   "id": "char_430_fartth@whirlwind#5",
+   "char": "char_430_fartth",
+   "stem": "char_430_fartth_whirlwind_5",
+   "sort": 170,
+   "name": "捉风",
+   "group": "0011/飙系列/Ⅴ",
+   "i18n": {
+    "en": {
+     "name": "Hear the Wind Sing",
+     "group": "0011/Tempest/V"
+    },
+    "ja": {
+     "name": "風をとらえて",
+     "group": "0011/飆/V"
+    },
+    "ko": {
+     "name": "움켜쥔 바람",
+     "group": "0011/'템페스트' 시리즈/V"
+    }
+   },
+   "illust": "illust_char_430_fartth_whirlwind#5",
+   "avatar": "char_430_fartth_whirlwind#5",
+   "portrait": "char_430_fartth_whirlwind#5",
+   "battle": "char_430_fartth_whirlwind#5",
+   "drawer": [
+    "NoriZC"
+   ]
+  },
+  {
+   "id": "char_431_ashlok@epoque#28",
+   "char": "char_431_ashlok",
+   "stem": "char_431_ashlok_epoque_28",
+   "sort": 97,
+   "name": "卡利斯卡群枪",
+   "group": "时代/XXVIII",
+   "i18n": {
+    "en": {
+     "name": "Lances of Kaliskas",
+     "group": "EPOQUE/XXVIII"
+    },
+    "ja": {
+     "name": "カリスカの槍先",
+     "group": "Epoque/XXVIII"
+    },
+    "ko": {
+     "name": "칼리스카스의 창",
+     "group": "에포크/XXVIII"
+    }
+   },
+   "illust": "illust_char_431_ashlok_epoque#28",
+   "avatar": "char_431_ashlok_epoque#28",
+   "portrait": "char_431_ashlok_epoque#28",
+   "battle": "char_431_ashlok_epoque#28",
+   "drawer": [
+    "NoriZC"
+   ]
+  },
+  {
+   "id": "char_437_mizuki@sale#7",
+   "char": "char_437_mizuki",
+   "stem": "char_437_mizuki_sale_7",
+   "sort": 10,
+   "name": "夏日餮宴",
+   "group": "忒斯特收藏/VIII",
+   "i18n": {
+    "en": {
+     "name": "Summer Feast",
+     "group": "Test Collection/VIII"
+    },
+    "ja": {
+     "name": "真夏の饗宴",
+     "group": "TestCollection/VIII"
+    },
+    "ko": {
+     "name": "서머 피스트",
+     "group": "테스트 컬렉션/VIII"
+    }
+   },
+   "illust": "illust_char_437_mizuki_sale#7",
+   "avatar": "char_437_mizuki_sale#7",
+   "portrait": "char_437_mizuki_sale#7",
+   "battle": "char_437_mizuki_sale#7",
+   "drawer": [
+    "Namie"
+   ],
+   "dyn": "dyn_illust_char_437_mizuki_sale#7"
+  },
+  {
+   "id": "char_437_mizuki@game#6",
+   "char": "char_437_mizuki",
+   "stem": "char_437_mizuki_game_6",
+   "sort": 431,
+   "name": "永恒玩家",
+   "group": "成就之星/VI",
+   "i18n": {
+    "en": {
+     "name": "A Player Forever",
+     "group": "Achievement Star/VI"
+    },
+    "ja": {
+     "name": "果てなき遊び心",
+     "group": "A.Star/VI"
+    },
+    "ko": {
+     "name": "영원한 플레이어",
+     "group": "어치브먼트 스타/VI"
+    }
+   },
+   "illust": "illust_char_437_mizuki_game#6",
+   "avatar": "char_437_mizuki_game#6",
+   "portrait": "char_437_mizuki_game#6",
+   "battle": "char_437_mizuki_game#6",
+   "drawer": [
+    "Namie"
+   ]
+  },
+  {
+   "id": "char_440_pinecn@epoque#31",
+   "char": "char_440_pinecn",
+   "stem": "char_440_pinecn_epoque_31",
+   "sort": 106,
+   "name": "远行的季节",
+   "group": "时代/XXXI",
+   "i18n": {
+    "en": {
+     "name": "Season of Travel",
+     "group": "EPOQUE/XXXI"
+    },
+    "ja": {
+     "name": "遠出の季節",
+     "group": "Epoque/XXXI"
+    },
+    "ko": {
+     "name": "여행의 계절",
+     "group": "에포크/XXXI"
+    }
+   },
+   "illust": "illust_char_440_pinecn_epoque#31",
+   "avatar": "char_440_pinecn_epoque#31",
+   "portrait": "char_440_pinecn_epoque#31",
+   "battle": "char_440_pinecn_epoque#31",
+   "drawer": [
+    "TrNyteal"
+   ]
+  },
+  {
+   "id": "char_440_pinecn@shining#1",
+   "char": "char_440_pinecn",
+   "stem": "char_440_pinecn_shining_1",
+   "sort": 418,
+   "name": "倾声歌唱",
+   "group": "闪耀阶梯",
+   "i18n": {
+    "en": {
+     "name": "Sing a Song",
+     "group": "Shining Steps"
+    },
+    "ja": {
+     "name": "歌声よ届け",
+     "group": "ShiningSteps"
+    },
+    "ko": {
+     "name": "싱 어 송",
+     "group": "샤이닝 스텝스"
+    }
+   },
+   "illust": "illust_char_440_pinecn_shining#1",
+   "avatar": "char_440_pinecn_shining#1",
+   "portrait": "char_440_pinecn_shining#1",
+   "battle": "char_440_pinecn_shining#1",
+   "drawer": [
+    "TrNyteal"
+   ]
+  },
+  {
+   "id": "char_446_aroma@epoque#54",
+   "char": "char_446_aroma",
+   "stem": "char_446_aroma_epoque_54",
+   "sort": 142,
+   "name": "舒心野趣",
+   "group": "时代/LIV",
+   "i18n": {
+    "en": {
+     "name": "Picnic Times",
+     "group": "EPOQUE/LIV"
+    },
+    "ja": {
+     "name": "ピクニックタイム",
+     "group": "Epoque/LⅣ"
+    },
+    "ko": {
+     "name": "피크닉 타임",
+     "group": "에포크/LIV"
+    }
+   },
+   "illust": "illust_char_446_aroma_epoque#54",
+   "avatar": "char_446_aroma_epoque#54",
+   "portrait": "char_446_aroma_epoque#54",
+   "battle": "char_446_aroma_epoque#54",
+   "drawer": [
+    "ヌードル"
+   ]
+  },
+  {
+   "id": "char_449_glider@nian#10",
+   "char": "char_449_glider",
+   "stem": "char_449_glider_nian_10",
+   "sort": 59,
+   "name": "洇灵雨",
+   "group": "0011制造/IX",
+   "i18n": {
+    "en": {
+     "name": "Saturated Within Rain",
+     "group": "0011 Craft/IX"
+    },
+    "ja": {
+     "name": "霊雨朦朧",
+     "group": "0011/IX"
+    },
+    "ko": {
+     "name": "번진 빗물",
+     "group": "0011 디자인/IX"
+    }
+   },
+   "illust": "illust_char_449_glider_nian#10",
+   "avatar": "char_449_glider_nian#10",
+   "portrait": "char_449_glider_nian#10",
+   "battle": "char_449_glider_nian#10",
+   "drawer": [
+    "Liyu黎"
+   ]
+  },
+  {
+   "id": "char_449_glider@epoque#17",
+   "char": "char_449_glider",
+   "stem": "char_449_glider_epoque_17",
+   "sort": 76,
+   "name": "荒野之后",
+   "group": "时代/XVII",
+   "i18n": {
+    "en": {
+     "name": "Wildness Behind",
+     "group": "EPOQUE/XVII"
+    },
+    "ja": {
+     "name": "荒野のあとに",
+     "group": "Epoque/XVII"
+    },
+    "ko": {
+     "name": "와일드니스 비하인드",
+     "group": "에포크/XVII"
+    }
+   },
+   "illust": "illust_char_449_glider_epoque#17",
+   "avatar": "char_449_glider_epoque#17",
+   "portrait": "char_449_glider_epoque#17",
+   "battle": "char_449_glider_epoque#17",
+   "drawer": [
+    "Liyu黎"
+   ]
+  },
+  {
+   "id": "char_450_necras@summer#20",
+   "char": "char_450_necras",
+   "stem": "char_450_necras_summer_20",
+   "sort": 233,
+   "name": "夏卉 FA161",
+   "group": "珊瑚海岸/XX",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA161",
+     "group": "Coral Coast/XX"
+    },
+    "ja": {
+     "name": "夏の花弁FA161",
+     "group": "CoralCoast/XX"
+    },
+    "ko": {
+     "name": "서머 그라스 FA161",
+     "group": "코랄코스트/XX"
+    }
+   },
+   "illust": "illust_char_450_necras_summer#20",
+   "avatar": "char_450_necras_summer#20",
+   "portrait": "char_450_necras_summer#20",
+   "battle": "char_450_necras_summer#20",
+   "drawer": [
+    "STAR影法师"
+   ],
+   "tokens": {
+    "token_10043_necras_skeltn": "token_10043_necras_skeltn_summer#20"
+   },
+   "dyn": "dyn_illust_char_450_necras_summer#20"
+  },
+  {
+   "id": "char_450_necras@ambienceSynesthesia#7",
+   "char": "char_450_necras",
+   "stem": "char_450_necras_ambienceSynesthesia_7",
+   "sort": 402,
+   "name": "晶化信念",
+   "group": "音律联觉/VIII",
+   "i18n": {
+    "en": {
+     "name": "As Clear As Crystal",
+     "group": "Ambience Synesthesia/VIII"
+    },
+    "ja": {
+     "name": "澄みゆく意志",
+     "group": "音律聯覚/VIII"
+    },
+    "ko": {
+     "name": "수정 같은 신념",
+     "group": "앰비언스 시네스티시아/VIII"
+    }
+   },
+   "illust": "illust_char_450_necras_ambienceSynesthesia#7",
+   "avatar": "char_450_necras_ambienceSynesthesia#7",
+   "portrait": "char_450_necras_ambienceSynesthesia#7",
+   "battle": "char_450_necras_ambienceSynesthesia#7",
+   "drawer": [
+    "STAR影法师"
+   ],
+   "tokens": {
+    "token_10043_necras_skeltn": "token_10043_necras_skeltn_ambienceSynesthesia#7"
+   }
+  },
+  {
+   "id": "char_469_indigo@nian#7",
+   "char": "char_469_indigo",
+   "stem": "char_469_indigo_nian_7",
+   "sort": 159,
+   "name": "待晴日",
+   "group": "0011制造/VI",
+   "i18n": {
+    "en": {
+     "name": "Serene Day",
+     "group": "0011 Craft/VI"
+    },
+    "ja": {
+     "name": "待晴日",
+     "group": "0011/VI"
+    },
+    "ko": {
+     "name": "평화로운 날",
+     "group": "0011 디자인/VI"
+    }
+   },
+   "illust": "illust_char_469_indigo_nian#7",
+   "avatar": "char_469_indigo_nian#7",
+   "portrait": "char_469_indigo_nian#7",
+   "battle": "char_469_indigo_nian#7",
+   "drawer": [
+    "织布机loom"
+   ]
+  },
+  {
+   "id": "char_472_pasngr@epoque#17",
+   "char": "char_472_pasngr",
+   "stem": "char_472_pasngr_epoque_17",
+   "sort": 73,
+   "name": "今昔须臾之梦",
+   "group": "时代/XVII",
+   "i18n": {
+    "en": {
+     "name": "Dream In A Moment",
+     "group": "EPOQUE/XVII"
+    },
+    "ja": {
+     "name": "玉響の今在",
+     "group": "Epoque/XVII"
+    },
+    "ko": {
+     "name": "드림 인 어 모먼트",
+     "group": "에포크/XVII"
+    }
+   },
+   "illust": "illust_char_472_pasngr_epoque#17",
+   "avatar": "char_472_pasngr_epoque#17",
+   "portrait": "char_472_pasngr_epoque#17",
+   "battle": "char_472_pasngr_epoque#17",
+   "drawer": [
+    "Skade"
+   ],
+   "voice": "char_472_pasngr_epoque#17",
+   "dyn": "dyn_illust_char_472_pasngr_epoque#17"
+  },
+  {
+   "id": "char_473_mberry@epoque#14",
+   "char": "char_473_mberry",
+   "stem": "char_473_mberry_epoque_14",
+   "sort": 55,
+   "name": "植药",
+   "group": "时代/XIV",
+   "i18n": {
+    "en": {
+     "name": "Plant Crude Drug",
+     "group": "EPOQUE/XIV"
+    },
+    "ja": {
+     "name": "薬師",
+     "group": "Epoque/XIV"
+    },
+    "ko": {
+     "name": "플랜트 크루드 드러그",
+     "group": "에포크/XIV"
+    }
+   },
+   "illust": "illust_char_473_mberry_epoque#14",
+   "avatar": "char_473_mberry_epoque#14",
+   "portrait": "char_473_mberry_epoque#14",
+   "battle": "char_473_mberry_epoque#14",
+   "drawer": [
+    "Jacknife"
+   ]
+  },
+  {
+   "id": "char_473_mberry@nian#9",
+   "char": "char_473_mberry",
+   "stem": "char_473_mberry_nian_9",
+   "sort": 164,
+   "name": "照冰轮",
+   "group": "0011制造/VIII",
+   "i18n": {
+    "en": {
+     "name": "Reflection That of the Moons",
+     "group": "0011 Craft/VIII"
+    },
+    "ja": {
+     "name": "照氷輪",
+     "group": "0011/VIII"
+    },
+    "ko": {
+     "name": "차가운 달빛",
+     "group": "0011 디자인/VIII"
+    }
+   },
+   "illust": "illust_char_473_mberry_nian#9",
+   "avatar": "char_473_mberry_nian#9",
+   "portrait": "char_473_mberry_nian#9",
+   "battle": "char_473_mberry_nian#9",
+   "drawer": [
+    "Jacknife"
+   ]
+  },
+  {
+   "id": "char_474_glady@epoque#33",
+   "char": "char_474_glady",
+   "stem": "char_474_glady_epoque_33",
+   "sort": 108,
+   "name": "我即潮汐",
+   "group": "时代/XXXIII",
+   "i18n": {
+    "en": {
+     "name": "I Am the Tides",
+     "group": "Epoque/XXXIII"
+    },
+    "ja": {
+     "name": "我即ち潮汐",
+     "group": "Epoque/XXXIII"
+    },
+    "ko": {
+     "name": "내가 곧 파도일지니",
+     "group": "에포크/XXXIII"
+    }
+   },
+   "illust": "illust_char_474_glady_epoque#33",
+   "avatar": "char_474_glady_epoque#33",
+   "portrait": "char_474_glady_epoque#33",
+   "battle": "char_474_glady_epoque#33",
+   "drawer": [
+    "Chuzenji"
+   ]
+  },
+  {
+   "id": "char_474_glady@boc#5",
+   "char": "char_474_glady",
+   "stem": "char_474_glady_boc_5",
+   "sort": 323,
+   "name": "返航",
+   "group": "斗争血脉/V",
+   "i18n": {
+    "en": {
+     "name": "Return",
+     "group": "Bloodline of Combat/V"
+    },
+    "ja": {
+     "name": "帰航",
+     "group": "闘争の血脈/V"
+    },
+    "ko": {
+     "name": "리턴",
+     "group": "블러드라인 오브 컴뱃 /V"
+    }
+   },
+   "illust": "illust_char_474_glady_boc#5",
+   "avatar": "char_474_glady_boc#5",
+   "portrait": "char_474_glady_boc#5",
+   "battle": "char_474_glady_boc#5",
+   "drawer": [
+    "Chuzenji"
+   ]
+  },
+  {
+   "id": "char_479_sleach@epoque#14",
+   "char": "char_479_sleach",
+   "stem": "char_479_sleach_epoque_14",
+   "sort": 54,
+   "name": "识芳",
+   "group": "时代/XIV",
+   "i18n": {
+    "en": {
+     "name": "Appreciate Fragrance",
+     "group": "EPOQUE/XIV"
+    },
+    "ja": {
+     "name": "満開",
+     "group": "Epoque/XIV"
+    },
+    "ko": {
+     "name": "어프리시에이트 프레이그런스",
+     "group": "에포크/XIV"
+    }
+   },
+   "illust": "illust_char_479_sleach_epoque#14",
+   "avatar": "char_479_sleach_epoque#14",
+   "portrait": "char_479_sleach_epoque#14",
+   "battle": "char_479_sleach_epoque#14",
+   "drawer": [
+    "下野宏铭"
+   ]
+  },
+  {
+   "id": "char_479_sleach@summer#11",
+   "char": "char_479_sleach",
+   "stem": "char_479_sleach_summer_11",
+   "sort": 213,
+   "name": "夏卉 FA317",
+   "group": "珊瑚海岸/XI",
+   "i18n": {
+    "en": {
+     "name": "Summer Flowers FA317",
+     "group": "Coral Coast/XI"
+    },
+    "ja": {
+     "name": "夏の花弁FA317",
+     "group": "CoralCoast/XI"
+    },
+    "ko": {
+     "name": "서머 그라스 FA317",
+     "group": "코랄코스트/XI"
+    }
+   },
+   "illust": "illust_char_479_sleach_summer#11",
+   "avatar": "char_479_sleach_summer#11",
+   "portrait": "char_479_sleach_summer#11",
+   "battle": "char_479_sleach_summer#11",
+   "drawer": [
+    "下野宏铭"
+   ]
+  },
+  {
+   "id": "char_485_pallas@epoque#12",
+   "char": "char_485_pallas",
+   "stem": "char_485_pallas_epoque_12",
+   "sort": 50,
+   "name": "传承",
+   "group": "时代/XII",
+   "i18n": {
+    "en": {
+     "name": "Heritage",
+     "group": "EPOQUE/XII"
+    },
+    "ja": {
+     "name": "伝承",
+     "group": "Epoque/XII"
+    },
+    "ko": {
+     "name": "헤리티지",
+     "group": "에포크/XII"
+    }
+   },
+   "illust": "illust_char_485_pallas_epoque#12",
+   "avatar": "char_485_pallas_epoque#12",
+   "portrait": "char_485_pallas_epoque#12",
+   "battle": "char_485_pallas_epoque#12",
+   "drawer": [
+    "aZLing4"
+   ]
+  },
+  {
+   "id": "char_485_pallas@epoque#19",
+   "char": "char_485_pallas",
+   "stem": "char_485_pallas_epoque_19",
+   "sort": 80,
+   "name": "山川的酿造",
+   "group": "时代/XIX",
+   "i18n": {
+    "en": {
+     "name": "A Drip of Orea and Potamous",
+     "group": "EPOQUE/XIX"
+    },
+    "ja": {
+     "name": "山川の醸造",
+     "group": "Epoque/XIX"
+    },
+    "ko": {
+     "name": "산천의 양조",
+     "group": "에포크/XIX"
+    }
+   },
+   "illust": "illust_char_485_pallas_epoque#19",
+   "avatar": "char_485_pallas_epoque#19",
+   "portrait": "char_485_pallas_epoque#19",
+   "battle": "char_485_pallas_epoque#19",
+   "drawer": [
+    "aZLing4"
+   ]
+  },
+  {
+   "id": "char_491_humus@marthe#10",
+   "char": "char_491_humus",
+   "stem": "char_491_humus_marthe_10",
+   "sort": 244,
+   "name": "烈阳街景",
+   "group": "玛尔特/X",
+   "i18n": {
+    "en": {
+     "name": "Blazing Street View",
+     "group": "MARTHE/X"
+    },
+    "ja": {
+     "name": "陽炎ストリート",
+     "group": "Marthe/IX"
+    },
+    "ko": {
+     "name": "작열하는 거리",
+     "group": "마르트/X"
+    }
+   },
+   "illust": "illust_char_491_humus_marthe#10",
+   "avatar": "char_491_humus_marthe#10",
+   "portrait": "char_491_humus_marthe#10",
+   "battle": "char_491_humus_marthe#10",
+   "drawer": [
+    "我妻洛酱"
+   ]
+  },
+  {
+   "id": "char_494_vendla@game#10",
+   "char": "char_494_vendla",
+   "stem": "char_494_vendla_game_10",
+   "sort": 437,
+   "name": "蔷薇之谜",
+   "group": "成就之星/X",
+   "i18n": {
+    "en": {
+     "name": "The Enigma of Roses",
+     "group": "Achievement Star/IX"
+    },
+    "ja": {
+     "name": "謎抱く薔薇",
+     "group": "A.Star/X"
+    },
+    "ko": {
+     "name": "장미의 수수께끼",
+     "group": "어치브먼트 스타/X"
+    }
+   },
+   "illust": "illust_char_494_vendla_game#10",
+   "avatar": "char_494_vendla_game#10",
+   "portrait": "char_494_vendla_game#10",
+   "battle": "char_494_vendla_game#10",
+   "drawer": [
+    "熊太"
+   ]
+  },
+  {
+   "id": "char_496_wildmn@epoque#16",
+   "char": "char_496_wildmn",
+   "stem": "char_496_wildmn_epoque_16",
+   "sort": 72,
+   "name": "正义缔造者",
+   "group": "时代/XVI",
+   "i18n": {
+    "en": {
+     "name": "Justice Maker",
+     "group": "EPOQUE/XVI"
+    },
+    "ja": {
+     "name": "ジャスティスメーカー",
+     "group": "Epoque/XVI"
+    },
+    "ko": {
+     "name": "저스티스 메이커",
+     "group": "에포크/XVI"
+    }
+   },
+   "illust": "illust_char_496_wildmn_epoque#16",
+   "avatar": "char_496_wildmn_epoque#16",
+   "portrait": "char_496_wildmn_epoque#16",
+   "battle": "char_496_wildmn_epoque#16",
+   "drawer": [
+    "NoriZC"
+   ]
+  },
+  {
+   "id": "char_498_inside@kitchen#2",
+   "char": "char_498_inside",
+   "stem": "char_498_inside_kitchen_2",
+   "sort": 361,
+   "name": "甜品大奖",
+   "group": "罗德厨房/II",
+   "i18n": {
+    "en": {
+     "name": "Sweet Jackpot",
+     "group": "Rhodes Kitchen/II"
+    },
+    "ja": {
+     "name": "スイーツ大賞",
+     "group": "R.Kitchen/II"
+    },
+    "ko": {
+     "name": "스윗 잭팟",
+     "group": "로도스 키친/II"
+    }
+   },
+   "illust": "illust_char_498_inside_kitchen#2",
+   "avatar": "char_498_inside_kitchen#2",
+   "portrait": "char_498_inside_kitchen#2",
+   "battle": "char_498_inside_kitchen#2",
+   "drawer": [
+    "umo_yszx"
+   ]
+  }
+ ]
+}

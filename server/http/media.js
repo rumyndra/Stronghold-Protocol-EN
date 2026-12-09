@@ -22,9 +22,18 @@ import { hashedFileOpts } from './assetIndex.js';
  * @param {{ urlHash?: string | null, assetIndex?: ReturnType<typeof import('./assetIndex.js').createAssetIndex> | null }} [hashing]
  */
 export async function serveMedia(req, res, rest, query, publicDir, gzipCache, log, { urlHash = null, assetIndex = null } = {}) {
-  const root = path.join(path.resolve(publicDir), 'assets', 'audio');
-  const segments = String(rest || '').split('/').filter((s) => s.length > 0);
+  let root = path.join(path.resolve(publicDir), 'assets', 'audio');
+  let segments = String(rest || '').split('/').filter((s) => s.length > 0);
   if (!segments.length || rest.endsWith('/')) { sendError(req, res, 404, '页面不存在 · Not found'); return; }
+  // [CUSTOM 2026-11-28] (owner: "Continue with voice and sound effects that accompany the outfits") /media/local/… →
+  // public/assets/local/audio/…: the audio the local-client extraction adds (the outfits' voices and sounds,
+  // tools/local-extract/skin_audio.py), asked for without its extension like the rest (public/js/media.js)
+  let base = ['assets', 'audio'];
+  if (segments[0] === 'local' && segments.length > 1) {
+    root = path.join(path.resolve(publicDir), 'assets', 'local', 'audio');
+    base = ['assets', 'local', 'audio'];
+    segments = segments.slice(1);
+  }
   if (segments.some((s) => s === '..' || s === '.')) { sendError(req, res, 403, '禁止访问 · Forbidden'); return; }
   // A leading or trailing dot would address something else (dotfiles, "x..mp3") — and the client never asks for it.
   if (segments.some((s) => s.startsWith('.') || s.endsWith('.'))) { sendError(req, res, 404, '页面不存在 · Not found'); return; }
@@ -51,9 +60,9 @@ export async function serveMedia(req, res, rest, query, publicDir, gzipCache, lo
     // serveFile decides Content-Type from the resolved name (`.mp3` → audio/mpeg) — Range/ETag handling is shared.
     // Cache policy is that of the public path the client would otherwise have asked for (`/assets/audio/…`, 1 day),
     // or that of its content-hashed form.
-    const rel = ['assets', 'audio', ...segments.slice(0, -1), stem + ext].join('/');
+    const rel = [...base, ...segments.slice(0, -1), stem + ext].join('/');
     // eslint-disable-next-line no-await-in-loop
-    await serveFile(req, res, absPath, stat, 'public', ['assets', 'audio', ...segments], query, gzipCache, log, hashedFileOpts(assetIndex, rel, stat, urlHash));
+    await serveFile(req, res, absPath, stat, 'public', [...base, ...segments], query, gzipCache, log, hashedFileOpts(assetIndex, rel, stat, urlHash));
     return;
   }
   sendError(req, res, 404, '页面不存在 · Not found');

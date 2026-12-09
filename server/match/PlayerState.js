@@ -147,6 +147,12 @@ export class PlayerState {
     this.seat = seat.seat;
     this.name = seat.name;
     this.isBot = !!seat.isBot;
+    /**
+     * [CUSTOM 2026-12-03] (owner: "I want different bot styles") an AI seat's own strategy id (lobby room.setBotStyle →
+     * seat.botStrategy: 'recruit' | 'tactician' …), null = the match's (m.bot). A human under AI 托管
+     * keeps the match's.
+     */
+    this.botStrategyId = this.isBot && typeof seat.botStrategy === 'string' && seat.botStrategy ? seat.botStrategy : null;
     this.connected = this.isBot ? true : !!seat.connected;
     this.left = false;
     this.autoplay = false;
@@ -157,6 +163,11 @@ export class PlayerState {
     this.pendingFunds = 0;
     this.ready = false;
     this.infoReady = this.isBot;
+    /**
+     * [CUSTOM 2026-12-04] (owner: "each player can star the main alliance they plan to go for") the 主盟约 star: a core
+     * bond id or null (m.public players[].star; a human's g.star in INFO_CHECK, an AI seat's from botStar.js)
+     */
+    this.star = null;
     this.lastEmoteAt = -Infinity;
     /** operator loadout (DESIGN §16): frozen { [baseChessId]: { skill, module } }, {} = every chess on its defaults */
     this.loadout = Object.freeze({});
@@ -205,6 +216,8 @@ export class PlayerState {
     this.board = new Map();
     /** persistent bond layers */
     this.layers = {};
+    // ([CUSTOM 2026-11-30] owner: "dropdown list simplify to damage dealt, damage taken, healing done … get rid of stale code
+    // for other calculations this tracks") no out-of-battle layer log any more (was this.prepLayers, for the analytics' stacks)
     /** computed bond states */
     this.bonds = {};
     /**

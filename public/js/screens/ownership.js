@@ -9,7 +9,7 @@
 // player's own pieces). The list lives in ui/loadoutSync.js (localStorage + room.ownership); the model is
 // ui/ownershipModel.js. Styles: css/screens/loadout.css (own-*).
 
-import { useMemo, useState } from '../../vendor/hooks.module.js';
+import { useMemo } from '../../vendor/hooks.module.js';
 import { html, TierChip, Icon } from '../ui/components.js';
 import { OperatorImage } from '../ui/gameComponents.js';
 import { data } from '../data.js';
@@ -34,19 +34,22 @@ export function OwnCard({ m, chess, backups, owned, onToggle }) {
   return html`<button type="button" role="switch" aria-checked=${owned ? 'true' : 'false'} aria-label=${label} data-chess=${chess.chessId}
       class=${cx('own-card', `own-card--t${chess.tier}`, !owned && 'is-off')} onClick=${() => onToggle(chess.chessId, !owned)}
       title=${owned ? t('点击标记为未持有：由 {standIn} 上场', { standIn: si?.name || t('替补干员') }) : t('点击恢复为持有')}>
-    <span class="own-card__op">
-      <span class="own-card__ava"><${OperatorImage} m=${m} chess=${chess} fallback=${html`<b>${[...(chess.name || '?')][0]}</b>`} /></span>
-      <span class="own-card__txt">
-        <b class="own-card__name">${chess.name}</b>
-        <small>${t(PROF_NAME[chess.profession] || '')}${chess.subProfessionName ? ` · ${chess.subProfessionName}` : ''}</small>
-      </span>
-    </span>
-    <span class="own-card__arrow" aria-hidden="true"><${Icon} name="chevronRight" /></span>
+    ${/* [CUSTOM 2026-11-23] (owner: "swap that position of the reserve operator and the operator ... so that the owned
+         slider matches the operator") the stand-in at the left, the operator at the right beside the switch: the knob sits
+         on the operator's side when owned, on the stand-in's when not */ null}
     <span class="own-card__sub" data-standin=${si?.charId || ''}>
       <span class="own-card__ava own-card__ava--sub">${si ? html`<${OperatorImage} m=${m} chess=${si.record} fallback=${html`<b>${[...(si.name || '?')][0]}</b>`} />` : null}</span>
       <span class="own-card__txt">
         <b class="own-card__name">${si ? si.name : '—'}</b>
         <small>${si ? `${t(PROF_NAME[si.profession] || '')}${slot ? ` · ${slot} ${skill.name || ''}` : ''}` : t('无替补数据')}</small>
+      </span>
+    </span>
+    <span class="own-card__arrow" aria-hidden="true"><${Icon} name="chevronLeft" /></span>
+    <span class="own-card__op">
+      <span class="own-card__ava"><${OperatorImage} m=${m} chess=${chess} fallback=${html`<b>${[...(chess.name || '?')][0]}</b>`} /></span>
+      <span class="own-card__txt">
+        <b class="own-card__name">${chess.name}</b>
+        <small>${t(PROF_NAME[chess.profession] || '')}${chess.subProfessionName ? ` · ${chess.subProfessionName}` : ''}</small>
       </span>
     </span>
     <span class="own-card__state"><i class="own-switch" aria-hidden="true"><i></i></i>${owned ? t('持有') : t('未持有')}</span>
@@ -57,24 +60,20 @@ export function OwnCard({ m, chess, backups, owned, onToggle }) {
  * The tab's body.
  * @param {{ m: any, roster: any[], notOwned: string[], onToggle: (chessId: string, owned: boolean) => void }} props
  */
-export function OwnershipPanel({ m, roster, notOwned, onToggle }) {
-  const [offOnly, setOffOnly] = useState(false);
+// [CUSTOM 2026-11-23] (owner: the bottom row the same on every tab) `roster` arrives filtered — the bottom row's filters and
+// its 仅看已调整 (here: the operators marked 未持有; `filtered` says one of them is on)
+export function OwnershipPanel({ m, roster, notOwned, onToggle, filtered = false }) {
   const backups = data.get('backups');
-  const list = offOnly ? roster.filter((c) => !isOwned(notOwned, c.chessId)) : roster;
-  const groups = rosterByTier(list);
+  const groups = rosterByTier(roster);
   return html`<main class="own" data-testid="ownership">
-    <div class="own__bar">
-      <p class="own__lead">${t('未持有的干员由官方指定的替补干员上场：商店、整备区、作战区与结算都显示替补干员（模型、技能、天赋、攻击范围），盟约、特质、阶级、价格与合成仍按原干员。预设干员无论是否持有都由本人上场，不在此列。')}</p>
-      <button type="button" class=${cx('lo-toggle', offOnly && 'is-on')} aria-pressed=${offOnly ? 'true' : 'false'} onClick=${() => setOffOnly(!offOnly)}>
-        <i class="lo-toggle__box"><${Icon} name="check" /></i>${t('仅看未持有')}</button>
-    </div>
+    ${/* [CUSTOM 2026-11-23] (owner: "remove the top two lines at the top of operator roster") no lead paragraph */ null}
     <div class="own__list">
       ${groups.length ? groups.map((g) => html`<section key=${g.tier} class="own-tier" data-tier=${g.tier} aria-label=${t('{tier}阶', { tier: g.tier })}>
         <h3 class="own-tier__head"><${TierChip} tier=${g.tier} size="sm" />${tParts('{tier}阶', { tier: html`<span class="num">${ROMAN[g.tier]}</span>` })}<span class="num t-dim">${g.list.length}</span></h3>
         <div class="own-grid">
           ${g.list.map((c) => html`<${OwnCard} key=${c.chessId} m=${m} chess=${c} backups=${backups} owned=${isOwned(notOwned, c.chessId)} onToggle=${onToggle} />`)}
         </div>
-      </section>`) : html`<p class="lo-empty t-dim">${offOnly ? t('全部持有：没有由替补干员上场的棋子') : t('没有可下掉的干员')}</p>`}
+      </section>`) : html`<p class="lo-empty t-dim">${filtered ? t('没有符合条件的干员') : t('没有可下掉的干员')}</p>`}
     </div>
   </main>`;
 }

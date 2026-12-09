@@ -146,13 +146,18 @@ function remnantKit(owner) {
         if (!battle.foesInRadius(t.x, t.y, REMNANT_RADIUS, true).some((e) => !e.isFlying && canTargetEnemy(t, e, GROUND))) return;
         t.mem.flashback = true;
         const seq = t.deploySeq;
-        battle.fx('aoe', { x: t.x, y: t.y, radius: REMNANT_RADIUS, id: t.id, dmgType: 'arts', skill: 'ebnhlz:flashback', t: REMNANT_DELAY });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 闪回 is the token's own S2 effects (doc token_ebnhlz, the
+        // remnant's only action): token_ebnhlz_skill_02_start_01 on it now, token_ebnhlz_skill_02_range on its tile and
+        // token_ebnhlz_skill_02_hit on each enemy struck at the blast — not the generic delayed blast
+        battle.fx('ofx', { x: t.x, y: t.y, id: t.id, name: 'token_ebnhlz_skill_02_start_01' });
         battle.after(REMNANT_DELAY, () => {
           if (!t.alive || t.deploySeq !== seq) return;
           const atk = owner && owner.s ? owner.s.atk : t.s.atk;
+          battle.fx('ofx', { x: t.x, y: t.y, id: t.id, at: 'spot', name: 'token_ebnhlz_skill_02_range' });
           for (const e of battle.foesInRadius(t.x, t.y, REMNANT_RADIUS, true)) {
             if (e.isFlying || !canTargetEnemy(t, e, GROUND)) continue;
             battle.dealDamage(t, e, { amount: atk * scale, type: 'arts', isSkill: true, tags: ['summon', 'ebnhlz:flashback'] });
+            battle.fx('ofx', { x: e.x, y: e.y, id: t.id, on: e.id, name: 'token_ebnhlz_skill_02_hit', mount: 'hit' });
             if (e.alive && battle.push(e, force, { from: t, inward: true }) > 0) battle.fx('pull', { x: e.x, y: e.y, id: e.id, src: t.id });
           }
           battle.retreat(t, { reason: 'expired', permanent: true });
@@ -252,7 +257,9 @@ export default {
             v.n -= Math.min(v.n, spend);
             for (const [r, c] of tiles.slice(0, count)) {
               const t = battle.spawnToken(unit, REMNANT, r, c, { kit: remnantKit(unit) });
-              if (t) battle.fx('summon', { x: t.x, y: t.y, id: t.id, token: REMNANT });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the remnant's own birth effect plays (bindings
+              // chars.token_10024_ebnhlz_rcube.birth token_ebnhlz_birth_01_start, its aura token_ebnhlz_buff / _buff_02)
+              if (t) battle.fx('summon', { x: t.x, y: t.y, id: t.id, token: REMNANT, nofx: true });
             }
           },
         },
@@ -300,7 +307,17 @@ export default {
             if (i === 0) {
               rec.n = v.n; v.n = 0;
               if (eliteOrLeader(tg)) { rec.e = v.e; v.e = 0; }
-              if (rec.n + rec.e > 0) battle.fx('volley', { x: unit.x, y: unit.y, id: unit.id, target: tg.id, n: rec.n + rec.e });
+              if (rec.n + rec.e > 0) {
+                // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the released energies fly as the game's charge
+                // projectiles (his Trait/Charge group's store abilities, render/vfx/skills.js CHARGE_EMITTERS): normal ones
+                // projectile_chr_ebnhlz_charge / _s1_charge, elite ones projectile_chr_ebnhlz_elite / _s1_elite, during S3
+                // every one projectile_chr_ebnhlz_s3_elite_charge — each with its trail and its hit on the target. The
+                // 'volley' stays (the client's charge signal) with nothing procedural (`nofx`).
+                const pj = rec.s3 ? ['projectile_chr_ebnhlz_s3_elite_charge', 'projectile_chr_ebnhlz_s3_elite_charge']
+                  : rec.s1 ? ['projectile_chr_ebnhlz_s1_charge', 'projectile_chr_ebnhlz_s1_elite'] : ['projectile_chr_ebnhlz_charge', 'projectile_chr_ebnhlz_elite'];
+                for (let k = 0; k < rec.n + rec.e; k++) battle.fx('shot', { x: tg.x, y: tg.y, id: unit.id, to: tg.id, proj: pj[k < rec.n ? 0 : 1] });
+                battle.fx('volley', { x: unit.x, y: unit.y, id: unit.id, target: tg.id, n: rec.n + rec.e, nofx: true });
+              }
             }
             const list = v.q.get(tg.id) ?? [];
             list.push(rec);

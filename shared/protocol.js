@@ -31,6 +31,14 @@ const isMap = (v, max, key, val) => {
 const isList = (v, max, item) => Array.isArray(v) && v.length <= max && v.every(item);
 const isScalar = (v) => isStr(v, 64) || isNum(v) || isBool(v);
 /** An official version id (shared/versions.js: the activity id, `@<sub-version>` for a sub-version) — structural only; the lobby answers VERSION_UNKNOWN for one this server does not enable (DESIGN §35.23). */
+/**
+ * [CUSTOM 2026-12-04] (owner: "three different choices for bots, recruit, tactician, strategist") the difficulty levels an
+ * AI seat can play: each AI teammate's (room.setBotStyle) and the room's AI 托管 (room.setAiTakeoverLevel) — the match
+ * strategy of that id (server/match/botStyles.js). A new AI teammate and a new room play DEFAULT_BOT_STYLE.
+ */
+export const BOT_STYLES = Object.freeze(['recruit', 'tactician']);
+export const DEFAULT_BOT_STYLE = 'tactician';
+
 export const isVersionId = (v) => typeof v === 'string' && v.length <= 40 && /^[a-z0-9]{1,32}(?:@[A-Za-z0-9_]{1,16})?$/.test(v);
 
 // ---- client-side combat (DESIGN §14): b.progress / b.result payloads -------------------------------------------
@@ -295,6 +303,11 @@ export const isSkinId = (v) => typeof v === 'string' && v.length > 0 && v.length
  */
 export const CHAR_ID = /^char_(?:x_[A-Za-z0-9_-]+|[0-9]+_[A-Za-z0-9_]+)$/;
 export const isCharId = (v) => typeof v === 'string' && v.length <= SKIN_LIMITS.charIdLen && CHAR_ID.test(v);
+/** A player avatar id (display_meta_table playerAvatarData avatarId, e.g. avatar_def_01 / avatar_activity_RL1_1). */
+export const isAvatarId = (v) => typeof v === 'string' && /^avatar_[A-Za-z0-9_]{1,40}$/.test(v);
+/** [CUSTOM 2026-11-22] A name card banner key (tools/local-extract/namecards.py: the install's skin id, `__<tmpl>` after a
+ *  later template — nc_rhodes_default, nc_as2024_dreamer__2). */
+export const isNameCardId = (v) => typeof v === 'string' && /^nc_[A-Za-z0-9_]{1,60}$/.test(v);
 /**
  * Structural check of `room.skins.skins`: a plain object of ≤ 256 entries, keyed by an operator charId, each value a
  * skinId. Anything else — an array, a null-prototype object, a chess id, a bad skin id, one more entry — is refused
@@ -527,6 +540,13 @@ export const C2S = {
   'room.aiVote': { voteId: (v) => typeof v === 'string' && v.length <= 16, approve: isBool },
   'room.addBot': {},
   'room.removeBot': { seat: (v) => isInt(v, 0, MAX_SEATS - 1) },
+  // [CUSTOM 2026-11-20] the host gives an AI teammate another operator (its name and seat card)
+  'room.rerollBot': { seat: (v) => isInt(v, 0, MAX_SEATS - 1) },
+  // [CUSTOM 2026-12-03] the host sets an AI teammate's difficulty level (BOT_STYLES: the strategy id its match seat
+  // plays, server/match/botStrategies.js); room.state seats[].botStyle
+  'room.setBotStyle': { seat: (v) => isInt(v, 0, MAX_SEATS - 1), style: (v) => BOT_STYLES.includes(v) },
+  // [CUSTOM 2026-12-04] the host sets the level a human seat under AI 托管 plays (BOT_STYLES); room.state aiTakeoverLevel
+  'room.setAiTakeoverLevel': { level: (v) => BOT_STYLES.includes(v) },
   // the host removes another human before the match (server/lobby.js kick; community report #17); playerId = the one the
   // host confirmed — a seat that changed hands meanwhile is refused
   'room.kick': { seat: (v) => isInt(v, 0, MAX_SEATS - 1), playerId: isId },
@@ -547,6 +567,12 @@ export const C2S = {
   // 名片干员 (PR #643 split 6): the operator whose portrait fills the player's seat card in the waiting room — an
   // operator charId ('' for none; the server keeps only a visible charId of the room's chess.json); cosmetic, any room phase
   'room.card': { charId: (v) => v === '' || isCharId(v) },
+  // [CUSTOM 2026-11-20] the player avatar (头像) on the seat's name plate — an avatar id of the official list ('' for
+  // none: the letter avatar); cosmetic, any room phase, the art is the client's own
+  'room.avatar': { avatarId: (v) => v === '' || isAvatarId(v) },
+  // [CUSTOM 2026-11-22] the name card banner (名片) behind the seat's name plate — a banner key ('' for the default);
+  // cosmetic, any room phase, the art is the client's own
+  'room.nameCard': { nameCardId: (v) => v === '' || isNameCardId(v) },
   // operator ownership (干员持有, 0.2.0 补位): stored per session / seat; a match takes the list its seat had when it
   // started (an out-of-match setting — during a match it is stored for the next one: ROOM_STARTED)
   'room.ownership': { notOwned: isNotOwnedList },
@@ -583,6 +609,8 @@ export const C2S = {
   // the strategy highlighted in the draft screen (user playtest #4 item 4): a turn that runs out takes it while it is
   // free (Match.timeoutBand); absent / null clears it
   'g.bandFocus': { bandId: nullable(isId), $optional: ['bandId'] },
+  // [CUSTOM 2026-12-04] the player's 主盟约 star in INFO_CHECK (a core bond id; absent / null clears it) — server/match/botStar.js
+  'g.star': { bondId: nullable(isId), $optional: ['bondId'] },
   'g.buy': { slot: (v) => isInt(v, 0, 15) },
   'g.refresh': {},
   'g.freeze': {},
@@ -634,13 +662,22 @@ export const C2S = {
     leaks: (v) => isNum(v, 0, 1e6), bossDmg: (v) => isNum(v, 0, BIG),
     by: (v) => isMap(v, RESULT_LIMITS.players, isId, (x) => isNum(x, 0, BIG)), done: isBool,
     left: (v) => isMap(v, RESULT_LIMITS.players, isId, (x) => isInt(x, 0, 1e5)),
+    through: (v) => isMap(v, RESULT_LIMITS.players, isId, (x) => isInt(x, 0, 1e5)),
     leaksBy: (v) => isMap(v, RESULT_LIMITS.players, isId, (x) => isNum(x, 0, 1e6)),
-    $optional: ['resolved', 'leaks', 'bossDmg', 'by', 'done', 'left', 'leaksBy'],
+    $optional: ['resolved', 'leaks', 'bossDmg', 'by', 'done', 'left', 'through', 'leaksBy'],
   },
   // `cs` (DESIGN §32, optional): the content hash the reporting browser ran the battle on — its spec's `cs`. In a room
   // with gameplay plugins (P1c, DESIGN §32.6) the match refuses a result without it or with another one (and runs the
   // battle itself); a vanilla room's browser sends none
   'b.result': { battleId: isId, result: isBattleResult, cs: isContentHash, $optional: ['cs'] },
+  // [CUSTOM 2026-11-28] (owner: "battle analytics should be server based, not local") the field's authority reports its
+  // battle's analytics record (public/js/battle/metrics.js read(): { owners, seconds, rows }) about once a second and as
+  // it ends; checked by shared/combatRecord.js cleanCombatRecord (a malformed row is dropped) — analytics only, never
+  // an outcome. Anything not from the field's current authority is ignored.
+  'b.metrics': { battleId: isId, record: isPlain },
+  // [CUSTOM 2026-11-28] the battle analytics panel is open (on) or closed: while on, the server sends this seat every
+  // battle record of the match (S2C m.combat), the full set at once and the changed ones after. Spectator seats too.
+  'g.metricsSub': { on: isBool },
   // A delegated bot layout rehearsal (DESIGN §14): the match's current host answers the candidates it was handed with
   // the S2C 'b.rehearsal' frame. `choice` is the index of the candidate its browser picked, in the order the task sent
   // them — a malicious or buggy client can only name one of the server's own candidate layouts, never a layout or a
@@ -664,12 +701,17 @@ export const S2C = [
   'welcome', 'ok', 'error', 'pong',
   'room.state', 'room.closed',
   'm.public', 'm.private', 'm.field', 'm.toast', 'm.ticker', 'm.emote', 'm.result',
-  // m.layer { playerId, bondId, add } — own live prep layer gain; ephemeral, never replayed on resync.
+  // m.layer { playerId, bondId, add, uid? } — own live prep layer gain (uid: the garrison piece that gave it, for its
+  // effect); ephemeral, never replayed on resync.
   'm.layer',
   // m.unitStats { seq, round, units: [unitStatsEntry] } — the answer to g.unitStats (the requester only)
   'm.unitStats',
+  // [CUSTOM 2026-11-28] m.combat { records: [{ battleId, round, kind, fieldId, record }], full? } — battle analytics
+  // records (shared/combatRecord.js) to a seat subscribed with g.metricsSub: `full` = the match's whole set (the
+  // client replaces what it had), else the records that changed
+  'm.combat',
   // client-side combat (DESIGN §14): b.start { battleId, fieldId, kind, spec, authoritative, startAt, serverNow, elapsed,
-  // speed, watch? } · b.pool { hp, max, teamLp, acked: { [fieldId]: cumulative boss damage counted } } ·
+  // speed, watch? } · b.pool { hp, max, teamLp, acked: { [fieldId]: cumulative boss damage counted }, lpAcked?: { [fieldId]: LP charged } } ·
   // b.end { battleId, fieldId, reason }
   'b.start', 'b.pool', 'b.end',
   // a delegated bot layout rehearsal (DESIGN §14): b.rehearsal { taskId, playerId, cap, specs } — the host's browser
@@ -713,6 +755,8 @@ export const EV = Object.freeze({
   // snapshots do not refresh it). Display
   // only: the renderer paces the attack clip over it (render/attackRate.js) instead of waiting to measure two attacks,
   // which is what made the first swing of a skill / buff change slow-motion for a while.
+  // [CUSTOM 2026-12-06] ['rate', id, seconds, k]: the change landed while an attack was under way — the cooldown kept its
+  // progress (sim Unit.markDirty, the game's OnAttackTimeChanged), so the clip playing now runs k × as long from here.
   RATE: 'rate',
 });
 

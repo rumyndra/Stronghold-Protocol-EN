@@ -60,13 +60,54 @@ function skadi2(bb, chess, def) {
     if (unit.rangeKeySet?.has(k)) return true;
     return seaborns(battle, unit).some((t) => t.rangeKeySet?.has(k));
   };
+  // [CUSTOM 2026-12-04] (owner: "Audit skadi alter thoroughly") S3 on the skill's own clock, as the install's buffs run
+  // it (skchr_skadi2_3 / sktok_skadi2_3; global-metadata enums): the enemies in her range take skadi2_s_3[damage]
+  // (AdvancedApplyDamage PURE atk_scale) every 1 s from 0.9 s after the start, each 海嗣's range its own copy from 0.85 s
+  // after the 海嗣 joins (an enemy in both is hit by both: "自身与海嗣造成的伤害可叠加"), and she bleeds
+  // periodic_damage_by_hp_ratio[skip_modifier] (DamageViaMaxHpRatio PURE hp_ratio of her max HP, `_isUndeadable: false`)
+  // every 1 s from 0.95 s — a 流失 that CAN knock her out: 20 × 5 % over the 20 s skill is her whole max HP, so S3 needs
+  // healing ("一定要为她配上足够的医疗"). Until this audit: a 0.5 s battle-wide pulse not aligned to the start, and the
+  // drain stopped at 1 HP.
+  const startTide = (battle, unit) => {
+    const sk = unit.skill;
+    if (!sk || !isDef) return;
+    const act = sk.activations;
+    const running = () => live(unit) && sk.active && sk.activations === act;
+    const loop = (first, fn, more = () => true) => {
+      const step = () => { if (!running() || !more()) return; fn(); battle.after(1, step, { owner: unit }); };
+      battle.after(first, step, { owner: unit });
+    };
+    const hit = (src) => {
+      const dmg = unit.s.atk * num(bb.atk_scale);
+      // ('noHitFx': skadi2_s_3[damage] is AdvancedApplyDamage IS_CONTINUOUS with no CreateEffect — no hit effect, client)
+      if (dmg > 0) for (const e of enemiesIn(battle, src)) battle.dealDamage(unit, e, { amount: dmg, type: 'true', isSkill: true, tags: ['skill', 'tide', 'noHitFx'] });
+    };
+    loop(0.9, () => hit(unit));
+    loop(0.95, () => {
+      const loss = unit.s.maxHp * num(bb.hp_ratio);
+      if (loss > 0) battle.loseHp(unit, loss, { source: unit, silent: true });
+    });
+    const joined = new Set();
+    const joinSeaborns = () => {
+      for (const t of seaborns(battle, unit)) {
+        const key = `${t.id}:${t.deploySeq}`, seq = t.deploySeq;
+        if (joined.has(key)) continue;
+        joined.add(key);
+        loop(0.85, () => hit(t), () => live(t) && t.deploySeq === seq);
+      }
+    };
+    unit.mem.tide = { act, seaborns: joinSeaborns };
+    joinSeaborns();
+  };
   const skills = {
     // S1 同归殊途之吟 (SP_FULL): full self heal, max HP +max_hp, trait attack@atk_to_hp_recovery_ratio, and
     // damage_resistance of the damage taken by every ally of her (+ 海嗣) range is transferred to her (install)
     skchr_skadi2_1: {
       kind: 'duration',
       mods: { hpPct: num(bb.max_hp) },
-      onStart({ battle, unit }) { unit.hp = unit.s.maxHp; battle.fx('heal', { x: unit.x, y: unit.y, id: unit.id }); },
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the full heal draws nothing generic (`nofx`): the skill's own
+      // effects play on her as it starts (bindings skchr_skadi2_1 aura skadi2_skill_01_buff / skadi2_skill_01_buff_02)
+      onStart({ battle, unit }) { unit.hp = unit.s.maxHp; battle.fx('heal', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
     },
     // S2 同葬无光之愿 (toggle): 鼓舞 ATK / DEF = atk / def × her ATK / DEF on every other ally of her (+ 海嗣) range,
     // trait attack@atk_to_hp_recovery_ratio (trait pulse). 自动触发 with effects on her allies only (nothing to target):
@@ -77,8 +118,8 @@ function skadi2(bb, chess, def) {
   return {
     skills,
     skill: {
-      kind: 'duration', // effects run in the trait pulse below ("特性变为…")
-      onStart({ battle, unit }) { battle.fx('tide', { x: unit.x, y: unit.y, id: unit.id }); },
+      kind: 'duration', // 鼓舞 runs in the trait pulse below ("特性变为…"); the damage and the drain on the skill's own clock
+      onStart({ battle, unit }) { battle.fx('tide', { x: unit.x, y: unit.y, id: unit.id }); startTide(battle, unit); },
     },
     trait: {
       install(battle, unit) { // replaces the bard aura: 生命回复速度 normally, tide (true damage + 鼓舞 + self drain) during S3
@@ -86,11 +127,9 @@ function skadi2(bb, chess, def) {
         const isInspire = (b) => b.key === 'inspire' || b.status === 'inspire' || b.key.startsWith('inspire:') || b.key.endsWith(':inspire');
         // "海嗣的攻击范围视为自身攻击范围的延伸": an enemy in a 海嗣's range also satisfies her DEFAULT trigger
         if (unit.skill) unit.skill.addTriggerRange(() => seaborns(battle, unit));
-        let n = 0;
         battle.every(0.5, () => {
           if (!live(unit)) return; // the continuous trait (including its skill conversion) survives stun
           for (let i = unit.buffs.length - 1; i >= 0; i--) if (isInspire(unit.buffs[i])) battle.removeBuff(unit, unit.buffs[i]);
-          n++;
           const toks = seaborns(battle, unit);
           const allies = covered(battle, unit, toks);
           const sk = unit.skill;
@@ -98,14 +137,7 @@ function skadi2(bb, chess, def) {
           if (on && isDef) {
             const val = unit.s.atk * num(bb.atk);
             for (const a of allies) if (a !== unit) inspire(battle, a, val, unit);
-            if (n % 2 === 0) {
-              const dmg = unit.s.atk * num(bb.atk_scale);
-              if (dmg > 0) for (const src of [unit, ...toks]) for (const e of enemiesIn(battle, src)) {
-                battle.dealDamage(unit, e, { amount: dmg, type: 'true', isSkill: true, tags: ['skill', 'tide'] });
-              }
-              const loss = unit.s.maxHp * num(bb.hp_ratio);
-              if (loss > 0) { if (unit.hp - loss >= 1) battle.loseHp(unit, loss, { source: unit, silent: true }); else unit.hp = Math.min(unit.hp, 1); }
-            }
+            if (unit.mem.tide && unit.mem.tide.act === sk.activations) unit.mem.tide.seaborns(); // a 海嗣 deployed mid-skill
             return;
           }
           if (on && sid === 'skchr_skadi2_2') {
@@ -137,6 +169,10 @@ function skadi2(bb, chess, def) {
             battle.dealHPLose({ source: ctx.source, credit: ctx.credit, target: unit, amount,
               type: 'true', origin: ctx.dmg, tags });
           });
+          // [CUSTOM 2026-12-04] (owner: "Not just server side, client vfx sfx timings") skadi2_s_1[protect] on each hit it
+          // splits: CreateEffect skadi2_skill_01_hit on her (BUFF_SOURCE) and skadi2_skill_01_hit_02 on the ally (BUFF_OWNER)
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'skadi2_skill_01_hit' });
+          battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, name: 'skadi2_skill_01_hit_02' });
         }, { owner: unit, priority: -2000 });
       }
       // PRTS 伤害减免: per-type strongest flat reduction, at the aura buff's acquisition position.
@@ -153,12 +189,42 @@ function skadi2(bb, chess, def) {
     },
     talents: [
       { install(battle, unit) { // 远古血亲: the seaborn is an inert range extension with a limited life
+        // [CUSTOM 2026-12-04] (owner: "Not just server side, client vfx sfx timings") the 海嗣's look follows her skill as
+        // the game's skadi2_s[trigger_token] runs it: while a skill of hers runs, each 海嗣 casts its hidden sktok_skadi2_N
+        // ("Skill": its Skill clip once), whose switch_mode puts it in its mode S<N> (no range look; its Default mode
+        // keeps token_skadi2_buff_01_range) and whose Aura loops token_skadi2_skill_0N_buff on it; the skill's end
+        // (InterruptTokenSkill) takes both back. Sent as an 'ofx' with the mode as its `form` (render/units.js FORMS,
+        // ofx battle.js _formMode, render/app.js CLIP_ON_FX).
+        const skillNo = () => (isDef ? 3 : sid === 'skchr_skadi2_1' ? 1 : sid === 'skchr_skadi2_2' ? 2 : 0);
+        const seaKey = (t) => `skadi2:sea:${t.id}:${t.deploySeq}`;
+        const seaSync = (t, on) => {
+          const n = on ? skillNo() : 0;
+          if (!n || !live(t)) {
+            if (t.mem.skadiSea) { t.mem.skadiSea = 0; t.form = null; battle.fx('ofx', { x: t.x, y: t.y, id: t.id, key: seaKey(t), stop: true, form: null }); }
+            return;
+          }
+          if (t.mem.skadiSea === n) return;
+          t.mem.skadiSea = n;
+          t.form = `S${n}`;
+          battle.fx('ofx', { x: t.x, y: t.y, id: t.id, on: t.id, name: `token_skadi2_skill_0${n}_buff`, key: seaKey(t), form: t.form });
+        };
+        battle.on('skillStart', ({ unit: u }) => { if (u === unit) for (const t of seaborns(battle, unit)) seaSync(t, true); }, { owner: unit });
+        battle.on('skillEnd', ({ unit: u }) => { if (u === unit) for (const t of seaborns(battle, unit)) seaSync(t, false); }, { owner: unit });
         battle.on('deploy', ({ unit: t }) => {
           if (!isTok(t, tokId, unit)) return;
           if (t.profile) t.profile.noAttack = true;
+          t.mem.skadiSea = 0;
+          if (unit.skill?.active) battle.after(0, () => seaSync(t, true), { owner: t }); // a 海嗣 deployed mid-skill
           const dur = num(t.def?.talents?.[0]?.bb?.duration, parseN(tdesc(def, 0), /持续(\d+(?:\.\d+)?)秒/, 25));
           const seq = t.deploySeq, r = t.tileR, c = t.tileC;
           startCountdown(battle, t, dur); // a countdown summon: 无敌, 禁疗, its bar = the life left (content/tokens.js)
+          // [CUSTOM 2026-12-04] (owner: "Audit skadi alter thoroughly") her passive skadi2_c[die_to_kill_token]: on her
+          // finish (ON_OWNER_FINISH — knocked out or withdrawn) KillTokens removes her 海嗣; until this audit it stayed
+          // out its 25 s / 30 s life with nobody to extend. Its redeploy waits for her (`again` below needs her live).
+          battle.on('death', (ctx) => {
+            if (ctx.unit === unit && t.alive && t.deploySeq === seq) battle.retreat(t, { reason: 'expired', permanent: true });
+            if (ctx.unit === t && t.deploySeq === seq) seaSync(t, false); // its skill look leaves with it
+          }, { owner: t });
           battle.after(dur, () => {
             if (!t.alive || t.deploySeq !== seq) return;
             battle.retreat(t, { reason: 'expired', permanent: true });
@@ -188,6 +254,10 @@ function skadi2(bb, chess, def) {
           const total = val + (own >= mCnt ? mAtk : 0);
           const dPct = ops.length ? d1 : 0;
           if (total > 0 || dPct > 0) battle.addBuff(unit, { key: 'skadi2:predator', mods: { atkPct: total, defPct: dPct }, duration: 0.75, refresh: 'replace' });
+          // [CUSTOM 2026-12-04] (owner: "Not just server side, client vfx sfx timings") with a 深海猎人 covered the game's
+          // skadi2_t_2 makes skadi2_t_2[atk][2] on her, whose effect skadi2_buff_01_eye shows while it holds (bindings
+          // talentFx; the client's 'tfx')
+          if (ops.some(isAbyssal)) battle.addBuff(unit, { key: 'skadi2:eye', official: 'skadi2_t_2[atk][2]', duration: 0.75, refresh: 'extend' });
         });
         // "我方干员部署于自身或海嗣范围内后，自身立刻获得3点技力"
         if (sp > 0) battle.on('deploy', ({ unit: u }) => {

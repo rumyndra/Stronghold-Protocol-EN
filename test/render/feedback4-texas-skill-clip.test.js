@@ -56,8 +56,10 @@ test('德克萨斯 S2 剑雨: an instant skill with no Begin clip plays its Skil
   assert.deepEqual(names(a), ['Skill', 'Idle'], 'no end clip, no base flash before it');
 });
 
-test('the other instant skills with the same clip shape play their clip too (char_140_whitew S1 日晷, char_206_gnosis S2 零度爆发, 德克萨斯 S1)', () => {
-  for (const [charId, idx, clip] of [['char_140_whitew', 0, 'Skill'], ['char_206_gnosis', 1, 'Skill_2'], ['char_102_texas', 0, 'Skill']]) {
+// (拉普兰德 S1 left this list 2026-10-17: the game's skchr_whitew_1 has no mode and plays no clip of its own — "Skill" is
+// her S2 mode's attack clip — so she attacks as without it: tools/assets/skillclips.mjs, anims.skills[0] via 'attack')
+test('the other instant skills with the same clip shape play their clip too (char_206_gnosis S2 零度爆发, 德克萨斯 S1)', () => {
+  for (const [charId, idx, clip] of [['char_206_gnosis', 1, 'Skill_2'], ['char_102_texas', 0, 'Skill']]) {
     const a = actor(charId, idx);
     assert.equal(a.roles.skill.begin, null, `${charId} S${idx + 1}: no Begin clip`);
     assert.equal(a.roles.skill.idle, null, `${charId} S${idx + 1}: no own Idle`);
@@ -118,4 +120,15 @@ test('a skill clip that IS the normal attack clip is not played as a skill anima
   a.setSkill(true);
   assert.deepEqual(a.log, [['set', 'Idle', true]], 'falls through to the base clip, as before');
   assert.equal(a.current, 'Idle');
+});
+
+test('a skill that attacks as without it (雷蛇 S1, via attack) neither raises nor lowers anything as it starts / ends', () => {
+  const a = actor('char_107_liskam', 0);
+  assert.equal(a.roles.skill.via, 'attack');
+  a.setSkill(true);
+  assert.ok(!a.log.some((x) => x[1] === a.roles.attack.begin), 'no Attack_Begin as the skill starts');
+  a.attack(1.2);
+  a.log.length = 0;
+  a.setSkill(false);
+  assert.ok(!a.log.some((x) => x[1] === a.roles.attack.end), 'no Attack_End as the skill ends');
 });

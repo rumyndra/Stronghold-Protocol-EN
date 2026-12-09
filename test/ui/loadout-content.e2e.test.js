@@ -56,7 +56,7 @@ test('mounted rosters follow the room content without a language switch', { skip
       await guest.click('[data-testid="loadout-open"]', null, { timeout: WAIT });
       await guest.click('[data-tab="loadout"]', null, { timeout: WAIT });
       await guest.page.waitForSelector('.lo-card');
-      await guest.click('.lo-chip--t3[aria-pressed="false"]', null, { optional: true, timeout: 500 });
+      await guest.page.select('[data-filter="tier"]', '3').catch(() => {});
       return guest.page.$('.lo');
     };
     const close = async (overlay) => {

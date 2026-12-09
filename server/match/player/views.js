@@ -4,7 +4,7 @@
 // the player state).
 
 import { PHASE } from '../../../shared/constants.js';
-import { boardOrder, pieceDir } from '../board.js';
+import { boardOrder, pieceDir, pieceFace } from '../board.js';
 import { bondList, offBondCounts } from '../bondsMeta.js';
 import { bountyText, bountyCard } from '../choices.js';
 
@@ -26,14 +26,33 @@ export class PlayerViews {
       // the deploy wheel's preview matches the model that will actually fight
       ...(skinId ? { skin: skinId } : {}),
     };
-    if (rc) { v.row = rc[0]; v.col = rc[1]; v.dir = pieceDir(p); }
+    if (rc) { v.row = rc[0]; v.col = rc[1]; v.dir = pieceDir(p); v.face = pieceFace(p); }
     return v;
+  }
+
+  /** Whether the strategy makes the player's next manual refresh a special one (its band hook `specialRefresh`). */
+  specialRefreshNext() {
+    if (!this.bandId) return false;
+    const h = this.m?.registry?.get?.(`band:${this.bandId}`);
+    if (!h || typeof h.specialRefresh !== 'function') return false;
+    try { return !!h.specialRefresh(this); } catch { return false; }
   }
 
   effectsView() {
     const out = [];
     const band = this.bandId ? this.gd.band(this.bandId) : null;
-    if (band) out.push({ id: band.effectId || band.bandId, name: band.effectName || band.name, desc: band.desc || '', iconKind: 'band', iconId: band.iconId || band.bandId });
+    if (band) {
+      const v = { id: band.effectId || band.bandId, name: band.effectName || band.name, desc: band.desc || '', iconKind: 'band', iconId: band.iconId || band.bandId };
+      // [CUSTOM] (user request 2026-10-13) a strategy that counts something shows it as the icon's badge, like a 悬赏
+      // (杜遥夜's special refreshes left this round, 贾维's refreshes to the next operator, 佩佩's waiting special refreshes)
+      const h = this.m?.registry?.get?.(`band:${this.bandId}`);
+      if (h && typeof h.counter === 'function') {
+        let n = null;
+        try { n = h.counter(this); } catch { n = null; }
+        if (Number.isFinite(n) && n > 0) v.counter = n;
+      }
+      out.push(v);
+    }
     for (const e of this.effects) {
       if (e.hidden) continue;
       const v = { id: e.id, name: e.name || e.id, desc: e.desc || '', iconKind: e.iconKind || 'choice', iconId: e.iconId || e.id };
@@ -85,6 +104,9 @@ export class PlayerViews {
         upgradePrice: this.shop.level >= this.gd.maxShopLevel ? 0 : this.shop.upgradePrice,
         refreshPrice: free ? 0 : this.gd.refreshPrice,
         freeRefreshes: this.shop.freeRefreshes,
+        // [CUSTOM] (owner's report 2026-11-07) the next manual refresh is a strategy's special one (佩佩 / 杜遥夜 / 梓兰):
+        // the bar lights the refresh button like the game's (btn_refresh root_fx)
+        specialRefresh: this.specialRefreshNext(),
         frozen: this.shop.frozen,
         layout: { ...(this.shop.layout || this.gd.shopSlots(this.shop.level)) },
         slots,

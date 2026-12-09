@@ -203,12 +203,17 @@ export default {
               m.last = k;
               const dist = Math.abs(Math.floor(k / COLS) - m.r) + Math.abs((k % COLS) - m.c);
               if (dist < far - 1e-9) continue;
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's shu_s_3[enemy][mark] (buff templates):
+              // CreateEffect shu_teleport_hit on the enemy where it stands, the move, then shu_teleport_hit_02 on it —
+              // not the generic blink
+              battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, at: 'spot', name: 'shu_teleport_hit' });
               e.x = m.c;
               e.y = m.r;
               battle._unblock(e);
               if (e.route) e.route.pts = null;
               m.last = m.r * COLS + m.c;
-              battle.fx('teleport', { x: m.c, y: m.r, id: e.id, src: unit.id });
+              battle.fx('teleport', { x: m.c, y: m.r, id: e.id, src: unit.id, nofx: true });
+              battle.fx('ofx', { x: m.c, y: m.r, id: unit.id, on: e.id, name: 'shu_teleport_hit_02' });
             }
             // no enemy to attack: her attack heals the most injured allied unit of her range (herself included)
             if (unit.atkCd > 0 || !unit.canAct || unit.s.flags.disarm || !unit.profile) return;

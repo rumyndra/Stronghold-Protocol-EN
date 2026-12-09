@@ -269,7 +269,7 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
     assert.deepEqual(problems, []);
   });
 
-  test('#4.1 battle: allies by the tile under the pointer, enemies by their ground position or drawn body', async () => {
+  test('#4.1 battle: allies by the tile under the pointer, enemies by their drawn model\'s box', async () => {
     const { page, problems } = await open('phase=PREP');
     await setPhase(page, 'COMBAT');
     await sleep(6000); // several enemies spawned (one every 0.9 s)
@@ -288,7 +288,9 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
         if (!v.info || !v.alive || v.culled || v.info.kind === 'device') continue;
         const g = R.debug.cam.project(v.x, v.y, v.z);
         out.push({ id, side: v.info.side, x: v.x, y: v.y, row: Math.round(v.y), col: Math.round(v.x), fly: !!v.flying, feet: { x: cv.left + g.x, y: cv.top + g.y },
-          body: { x: cv.left + v.screen.x, top: cv.top + v.screen.top, feet: cv.top + v.screen.y, s: v.screen.s } });
+          body: { x: cv.left + v.screen.x, top: cv.top + v.screen.top, feet: cv.top + v.screen.y, s: v.screen.s },
+          // [CUSTOM 2026-11-27] its drawn model's screen box (client px), the enemy's tap area (UnitView.drawnBox)
+          box: (() => { const b = v.drawnBox?.(); return b ? { x0: cv.left + b.x0, x1: cv.left + b.x1, y0: cv.top + b.y0, y1: cv.top + b.y1 } : null; })() });
       }
       return out;
     });
@@ -296,38 +298,35 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
     assert.ok(allies.length >= 7 && foes.length >= 3, `premise: allies ${allies.length}, walking enemies ${foes.length}`);
     await listenClicks(page);
     const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-    /** Tiles between a client point and an enemy's drawn body (the line from its feet up to its head). */
-    const bodyDist = (b, pt) => Math.hypot(pt.x - b.x, pt.y - Math.max(b.top, Math.min(b.feet, pt.y))) / b.s;
-    // the rule (render/pick.js), from the spot's own ground coordinates and client point: the ally on the tile, unless
-    // an enemy's ground position or drawn body is nearer (within 0.6 tile)
-    const expected = (a, g, pt) => {
-      let best = a, bd = near(a, g);
-      for (const f of foes) { const d = Math.min(near(f, g), bodyDist(f.body, pt)); if (d <= 0.6 && d < bd - 1e-6) { best = f; bd = d; } }
-      return best.id;
-    };
-    let byEnemy = 0;
+    // the rule (render/pick.js): the ally on the tile — [CUSTOM 2026-11-26] an operator / summon outranks every enemy
+    // (PICK_PRIO) —, and [CUSTOM 2026-11-27] (owner: "enemy tap hitbox is a little bit bigger than their drawings …
+    // Decrease to 1x") an enemy only inside its drawn model's box
+    const inBox = (B, pt) => !!B && pt.x >= B.x0 && pt.x <= B.x1 && pt.y >= B.y0 && pt.y <= B.y1;
     for (const a of allies) {
       for (const [u, v] of SPOTS) {
         const pt = await tileSpot(page, a.row, a.col, u, v);
-        const g = await page.evaluate((x, y) => { const R = globalThis.__SP_VIEW__.raw, cv = R.debug.app.view.getBoundingClientRect(); return R.debug.pick.groundTile(x - cv.left, y - cv.top); }, pt.x, pt.y);
-        const want = expected(a, g, pt);
-        if (want !== a.id) byEnemy++;
-        assert.equal(await pickAt(page, pt, true), want, `ally ${a.id} on (${a.row},${a.col}) at (${u}, ${v})`);
+        assert.equal(await pickAt(page, pt, true), a.id, `ally ${a.id} on (${a.row},${a.col}) at (${u}, ${v})`);
       }
-      if (expected(a, { x: a.col, y: a.row }, await tileSpot(page, a.row, a.col)) === a.id) assert.deepEqual((await clickAt(page, await tileSpot(page, a.row, a.col))).slice(-1), [a.id], `click on ally ${a.id}`);
+      assert.deepEqual((await clickAt(page, await tileSpot(page, a.row, a.col))).slice(-1), [a.id], `click on ally ${a.id}`);
     }
-    assert.ok(byEnemy < allies.length * SPOTS.length / 3, `most spots of the allies' tiles are the allies' (${byEnemy} went to an enemy standing nearer)`);
-    for (const f of foes) {
-      // at its feet, and on its drawn torso / head (a tall enemy's body is drawn over the ground a tile behind it)
-      for (const [k, pt] of [['feet', f.feet], ['torso', { x: f.body.x, y: (f.body.top + f.body.feet) / 2 }], ['head', { x: f.body.x, y: f.body.top + 0.1 * f.body.s }]]) {
+    const allyAt = (got) => units.find((u) => u.id === got)?.side === 'ally';
+    for (const f of foes.filter((x) => x.box)) {
+      const B = f.box, cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2;
+      // on its drawing: it, another enemy drawn there too, or an operator standing on the pressed tile (outranks it)
+      for (const [k, pt] of [['centre', { x: cx, y: cy }], ['body line', { x: f.body.x, y: Math.max(B.y0 + 1, f.body.top) }]]) {
+        if (!inBox(B, pt)) continue;
         const got = await pickAt(page, pt, true);
         const other = units.find((u) => u.id === got);
-        assert.ok(got === f.id || (other && other.side === 'enemy' && near(other, f) < 0.3), `enemy ${f.id} at its ${k} (got ${got})`);
+        assert.ok(got === f.id || allyAt(got) || (other && other.side === 'enemy' && inBox(other.box, pt)), `enemy ${f.id} at its ${k} (got ${got})`);
+      }
+      // a pixel and a half outside its box on each side: never it
+      for (const [k, pt] of [['left', { x: B.x0 - 1.5, y: cy }], ['right', { x: B.x1 + 1.5, y: cy }], ['above', { x: cx, y: B.y0 - 1.5 }], ['below', { x: cx, y: B.y1 + 1.5 }]]) {
+        assert.notEqual(await pickAt(page, pt, true), f.id, `enemy ${f.id} not picked ${k} its drawing`);
       }
     }
-    const f = foes.find((x) => !foes.some((y) => y !== x && near(x, y) < 0.3)) || foes[0];
-    const got = await clickAt(page, f.feet);
-    assert.ok(got.length === 1 && units.find((u) => u.id === got[0])?.side === 'enemy', `a click at an enemy's feet selects an enemy (${got})`);
+    const f = foes.find((x) => x.box && !foes.some((y) => y !== x && near(x, y) < 0.3)) || foes.find((x) => x.box);
+    const got = await clickAt(page, { x: (f.box.x0 + f.box.x1) / 2, y: (f.box.y0 + f.box.y1) / 2 });
+    assert.ok(got.length === 1 && units.find((u) => u.id === got[0]), `a click on an enemy's drawing selects a unit (${got})`);
     await page.screenshot({ path: path.join(OUT, 'models-pick-battle.png') });
     await page.close();
     assert.deepEqual(problems, []);

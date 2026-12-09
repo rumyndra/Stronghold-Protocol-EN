@@ -5,9 +5,20 @@ import { COLS } from '../../../constants.js';
 import { frontOf } from '../../../dir.js';
 import { isHpLoss } from '../../../attack.js';
 import {
-  RING1, num, on, inRange, talent, traitBb, skillGrid, mods, dist, isAbyssal, isOp, selectedId, lazySkills, instantKind,
+  RING1, num, on, talent, traitBb, skillGrid, mods, dist, isAbyssal, isOp, selectedId, lazySkills, instantKind,
   permBuff, enemiesInGrid,
 } from '../shared/tier5.js';
+
+/** [CUSTOM 2026-11-22] S3's mode after the anchor (the client's `form`: render/units.js FORMS, render/ofx battle.js). */
+const ULPIA_S3_FORM = 'S3_Respawn_A';
+/** [CUSTOM 2026-11-22] The mode he returns in at S3's end (its Born clip: Skill_3_Back). */
+const ULPIA_RESTORE_FORM = 'S3_Restore';
+/** [CUSTOM 2026-11-22] S3's official sound banks (audio_data): the throw (AOEAttack start / on) and the anchor's landing. */
+const ULPIA_S3_THROW_SFX = Object.freeze(['battle.ON_ABILITY_START.skchr_ulpia_3.2', 'battle.ON_ABILITY_ON.skchr_ulpia_3.2']);
+const ULPIA_S3_REACH_SFX = 'battle.ON_PROJECTILE_REACH.projectile_chr_ulpia_s3';
+/** [CUSTOM 2026-11-22] S3's timing (game s): Skill_3_Begin's length and its OnAttack (the throw), Skill_3_End's length
+ *  (data/assets.json char_4145_ulpia: animations / hits — the skeleton's clips), the anchor's speed (tiles/s, _proj.json). */
+const ULPIA_S3_BEGIN = 1, ULPIA_S3_THROW = 0.433, ULPIA_S3_END = 0.333, ULPIA_S3_PROJ_SPEED = 15;
 
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -38,19 +49,24 @@ export default {
         skchr_ulpia_1: () => ({
           kind: instantKind(chess, def),
           onStart({ battle, unit }) {
-            // "向前方扔出船锚": the anchor goes beyond his own reach first (pulling what he already hits is moot), then
-            // unblocked ground enemies, then the usual target order
-            const list = enemiesInGrid(battle, unit, skillGrid(chess, def) ?? unit.rangeGrid);
-            const reach = (e) => inRange(unit, e);
+            // "向前方扔出船锚": the ability's selector (charpack skchr_ulpia_1) is ground-only (_targetMotion 1) with
+            // DIST_TO_SOURCE_DES (_postFilter 10): the farthest ground enemy in the skill grid (until r282: a heuristic —
+            // beyond his reach, then unblocked, then his usual order)
+            const list = enemiesInGrid(battle, unit, skillGrid(chess, def) ?? unit.rangeGrid)
+              .sort((a, b) => dist(b, unit) - dist(a, unit) || a.spawnSeq - b.spawnSeq);
             // the anchor is a 捕网 (PRTS 备注 "实际效果为捕网而非拖拽"); 雪雉's 捕网 is "不对空" (PRTS 雪雉 备注) — [ASSUMED] the same
             // for this one: it never lands on or catches air units (FLY, 近地悬浮, 浮空)
-            const main = list.find((e) => !reach(e) && !e.blockedBy && !e.isFlying) ?? list.find((e) => !e.blockedBy && !e.isFlying) ?? list.find((e) => !e.isFlying);
+            const main = list.find((e) => !e.isFlying);
             if (!main) return;
             const near = battle.foesInRadius(main.x, main.y, RING1).filter((e) => !e.isFlying && !e.s.flags.untargetable && !e.s.flags.sleep)
               .sort((a, b) => (a === main ? -1 : b === main ? 1 : 0) || dist(a, main) - dist(b, main) || a.spawnSeq - b.spawnSeq)
               .slice(0, Math.max(1, num(bb.max_target, 2)));
             const force = num(bb.force, 1);
-            battle.fx('anchor', { x: main.x, y: main.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: RING1 });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the anchor is the skill's official projectile
+            // projectile_chr_ulpia_s1 (bindings skills.skchr_ulpia_1.abilities proj: flight ulpia_skill_01_trail_01, reached
+            // ulpia_skill_01_range_02) flown onto the enemy; 'anchor' stays as the landing marker, `nofx`
+            battle.fx('shot', { x: main.x, y: main.y, id: unit.id, proj: 'projectile_chr_ulpia_s1', to: main.id });
+            battle.fx('anchor', { x: main.x, y: main.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: RING1, nofx: true });
             for (const e of near) {
               // "中等力度地拖拽至面前": the 捕网's pull uses the 拖拽 rules (PRTS 推与拉 §捕网 "力的大小：同拖拽") —
               // Battle.pullToFront, the official 力度 − 重量 pull
@@ -83,42 +99,97 @@ export default {
             }
           }
           const [sr, sc] = frontOf(unit.tileR, unit.tileC, unit.dir, stop);
-          const fromX = unit.x, fromY = unit.y;
-          battle.fx('anchor', { x: sc, y: sr, id: unit.id, fromX, fromY, r: radius });
-          for (const e of battle.foesInRadius(sc, sr, radius)) {
-            battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchor'] });
-            if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
-          }
-          // ③ 【移动】 — only a change of tile moves him and leaves the 从不混淆的方向 ("若目标地块不为当前地块，会在原地部署"): an
-          // anchor on his own tile leaves him where he stands, no marker, nothing to return from [ASSUMED: the "tile one
-          // beyond the landing" is not tried when the landing is his own tile]
-          if (stop === 0 || !unit.alive) return;
-          // PRTS 备注: landing tile > the tile one beyond it > his own tile (a deployable, free, unreserved melee tile).
-          // "可部署" is a tile his player may deploy on: his own board (Battle.onOwnBoard) — never the other half of a 联防 or
-          // boss field nor a boss field's hand / 临时整备区 rows; a teammate's half stays closed to him even where the 突袭
-          // landing may take it (Battle.onFieldBoard, DESIGN §26.1). Community report of 2026-10-06 (item 27) 「乌尔比安使用3技能会在
-          // 联防阶段跳到红门后」: in a one-helper 联防 (escaped_single's enemies come out of the middle gate at col 10) an anchor
-          // that met no enemy flew on to the right half, where no enemy ever walks, and he moved there for the whole skill
-          const ok = ([r, c]) => (r !== unit.tileR || c !== unit.tileC) && battle.grid.inRect(r, c) && battle.onOwnBoard(unit.player, r, c) && battle.grid.canStand(r, c) && !battle.grid.isObstacle(r, c) && !battle.isReservedTile(r, c);
-          const dest = [[sr, sc], frontOf(unit.tileR, unit.tileC, unit.dir, stop + 1)].find(ok);
-          if (dest == null) return;
-          const home = [unit.tileR, unit.tileC];
-          // the 【移动】 is a redeploy on the new tile (Battle.moveRedeploy: a new deployment, deploy effects fire again,
-          // no exit) that keeps the running skill — "【移动】后仅继承下列效果：技能进度、第二天赋叠加层数"; the rest of
-          // his buffs are kept too (owner's deviation, DESIGN §22.3). The marker is deployed after the move (备注 ③)
-          if (!battle.moveRedeploy(unit, dest[0], dest[1]) || !unit.alive || !unit.skill?.active) return;
-          // knocked out while moved, he lies and redeploys on his deployment tile (Battle._layBody) — the owner's decision
-          // of 2026-10-07 (community report 28 「乌尔比安3技能期间死亡…应回到初始部署位复活」), a deliberate deviation from
-          // PRTS's "where it fell" (帮助 「原地留下一个“倒地干员”」), for this 【移动】 only; the return or his next
-          // deployment clears it
-          unit.downAtHome = true;
-          const marker = battle.spawnToken(unit, tokenId, home[0], home[1], { untargetable: true, kit: { skill: null, trait: { noAttack: true } } });
-          unit.mem.anchorHome = { r: home[0], c: home[1], marker };
-          battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the anchor is the skill's official projectile
+          // projectile_chr_ulpia_s3 (bindings skills.skchr_ulpia_3.abilities AOEAttack proj: flight ulpia_skill_03_trail_01,
+          // reached ulpia_skill_03_range_01; 15 tiles/s, _proj.json mv) flown to the landing tile; 'anchor' stays as the
+          // landing marker, `nofx`
+          // [CUSTOM 2026-11-22] (owner: "do both", the game's timing) skchr_ulpia_3 (battle/prefabs/[uc]skills.ab) is a combo
+          // of two abilities: AOEAttack — clip Skill_3_Begin (1 s), the anchor thrown at its OnAttack (0.433 s), flying at
+          // 15 tiles/s, its blast and stun where it lands — then RespawnEnd — clip Skill_3_End (0.333 s) under
+          // ulpia_respawn_end (INVINCIBLE, SP_RECOVER_STOPPED, SKILL_NOT_ACTIVATABLE, BLOCK_FREE; immune to STUNNED /
+          // FROZEN), whose cast end (event 3) redeploys him (RespawnCharacter). He makes no attack meanwhile.
+          // Sounds: ON_ABILITY_START.skchr_ulpia_3.2 (p_atk_wtrbatnchr_s) as the throw begins, ON_ABILITY_ON (…fr_s) as it
+          // flies, ON_PROJECTILE_REACH.projectile_chr_ulpia_s3 (p_imp_wtrbatnchr_s) as it lands
+          const cast = (unit.mem.ulpiaCast = {});
+          const live = () => unit.mem.ulpiaCast === cast && unit.alive && unit.deployed && unit.skill?.active;
+          const flight = stop / ULPIA_S3_PROJ_SPEED;
+          battle.addBuff(unit, { key: 'ulpia:s3cast', duration: ULPIA_S3_BEGIN + ULPIA_S3_END, flags: { disarm: true } });
+          battle.fx('anchorThrow', { x: unit.x, y: unit.y, id: unit.id, nofx: true, sfx: ULPIA_S3_THROW_SFX[0] });
+          battle.after(ULPIA_S3_THROW, () => {
+            if (!live()) return;
+            battle.fx('shot', { x: sc, y: sr, id: unit.id, proj: 'projectile_chr_ulpia_s3', t: flight, sfx: ULPIA_S3_THROW_SFX[1] });
+          }, { owner: unit });
+          battle.after(ULPIA_S3_THROW + flight, () => {
+            if (!live()) return;
+            battle.fx('anchor', { x: sc, y: sr, id: unit.id, fromX: unit.x, fromY: unit.y, r: radius, nofx: true, sfx: ULPIA_S3_REACH_SFX });
+            for (const e of battle.foesInRadius(sc, sr, radius)) {
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchor'] });
+              if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
+            }
+          }, { owner: unit });
+          battle.after(ULPIA_S3_BEGIN, () => {
+            if (!live()) return;
+            // RespawnEnd: Skill_3_End (the client's 'anchorLeave' clip, render/app.js CLIP_ON_FX) under ulpia_respawn_end
+            battle.fx('anchorLeave', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
+            battle.addBuff(unit, { key: 'ulpia:respawnEnd', duration: ULPIA_S3_END, flags: { invulnerable: true, noSp: true, noBlock: true } });
+            battle.releaseBlocked(unit);
+          }, { owner: unit });
+          battle.after(ULPIA_S3_BEGIN + ULPIA_S3_END, () => { if (live()) respawn(); }, { owner: unit });
+          const respawn = () => {
+            // ③ 【移动】 — only a change of tile moves him and leaves the 从不混淆的方向 ("若目标地块不为当前地块，会在原地部署"): an
+            // anchor on his own tile leaves him where he stands, no marker, nothing to return from [ASSUMED: the "tile one
+            // beyond the landing" is not tried when the landing is his own tile]
+            // [CUSTOM 2026-11-22] the anchor on his own tile: skchr_ulpia_3's RespawnEnd still redeploys him — RespawnCharacter
+            // _canRespawnInPlace — in his S3_Respawn_A mode (its start effect ulpia_skill_03_bith_01, his official attacks of
+            // that mode: `form`, render/ofx battle.js _formMode); the sim keeps him where he stands (nothing moves)
+            if (stop === 0 && unit.alive) {
+              unit.form = ULPIA_S3_FORM;
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'ulpia_skill_03_bith_01', form: ULPIA_S3_FORM });
+            }
+            if (stop === 0 || !unit.alive) return;
+            // PRTS 备注: landing tile > the tile one beyond it > his own tile (a deployable, free, unreserved melee tile).
+            // "可部署" is a tile his player may deploy on: his own board (Battle.onOwnBoard) — never the other half of a 联防 or
+            // boss field nor a boss field's hand / 临时整备区 rows; a teammate's half stays closed to him even where the 突袭
+            // landing may take it (Battle.onFieldBoard, DESIGN §26.1). Community report of 2026-10-06 (item 27) 「乌尔比安使用3技能会在
+            // 联防阶段跳到红门后」: in a one-helper 联防 (escaped_single's enemies come out of the middle gate at col 10) an anchor
+            // that met no enemy flew on to the right half, where no enemy ever walks, and he moved there for the whole skill
+            const ok = ([r, c]) => (r !== unit.tileR || c !== unit.tileC) && battle.grid.inRect(r, c) && battle.onOwnBoard(unit.player, r, c) && battle.grid.canStand(r, c) && !battle.grid.isObstacle(r, c) && !battle.isReservedTile(r, c);
+            const dest = [[sr, sc], frontOf(unit.tileR, unit.tileC, unit.dir, stop + 1)].find(ok);
+            if (dest == null) return;
+            const home = [unit.tileR, unit.tileC];
+            // the 【移动】 is a redeploy on the new tile (Battle.moveRedeploy: a new deployment, deploy effects fire again,
+            // no exit) that keeps the running skill — "【移动】后仅继承下列效果：技能进度、第二天赋叠加层数"; the rest of
+            // his buffs are kept too (owner's deviation, DESIGN §22.3). The marker is deployed after the move (备注 ③)
+            const fromX = unit.x, fromY = unit.y;
+            if (!battle.moveRedeploy(unit, dest[0], dest[1]) || !unit.alive || !unit.skill?.active) return;
+            // knocked out while moved, he lies and redeploys on his deployment tile (Battle._layBody) — the owner's decision
+            // of 2026-10-07 (community report 28 「乌尔比安3技能期间死亡…应回到初始部署位复活」), a deliberate deviation from
+            // PRTS's "where it fell" (帮助 「原地留下一个“倒地干员”」), for this 【移动】 only; the return or his next
+            // deployment clears it
+            unit.downAtHome = true;
+            const marker = battle.spawnToken(unit, tokenId, home[0], home[1], { untargetable: true, kit: { skill: null, trait: { noAttack: true } } });
+            // [CUSTOM 2026-12-09] (owner: "Audit every token against game install and wiki" — "Ok" to its fixes) 无敌, as
+            // the game's token holds it (ulpia_block_passive: abnormal flags INVINCIBLE + ALLY_TARGET_FREE): no splash or
+            // other damage reaches the marker
+            if (marker) battle.addBuff(marker, { key: 'token:ulpiaBlock', flags: { invulnerable: true }, persist: true, allowDead: true });
+            unit.mem.anchorHome = { r: home[0], c: home[1], marker };
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the move is his S3_Respawn_A mode, whose begin effect is
+            // ulpia_skill_03_bith_01 (bindings chars.char_4145_ulpia.modes.S3_Respawn_A.begin); 'teleport' stays `nofx`
+            unit.form = ULPIA_S3_FORM;   // [CUSTOM 2026-11-22] (the in-place case above: his S3_Respawn_A mode)
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'ulpia_skill_03_bith_01', form: ULPIA_S3_FORM });
+            battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY, nofx: true });
+          };
         },
         onEnd({ battle, unit }) {
           const h = unit.mem.anchorHome;
           unit.mem.anchorHome = null;
+          unit.mem.ulpiaCast = null;   // (a throw still under way: its later steps do nothing)
+          // [CUSTOM 2026-11-22] out of his S3_Respawn_A mode with the skill (the return below, or knocked out)
+          // (cleared on the next tick: the skill's own end event comes after onEnd, and the client must still see his form
+          // then — its skill role has no Skill_3_End closing clip, render/units.js FORMS)
+          const clear = () => { if (unit.form === ULPIA_S3_FORM || unit.form === ULPIA_RESTORE_FORM) { unit.form = null; battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, form: null, nofx: true }); } };
+          const unform = () => { if (unit.alive) battle.after(0, clear, { owner: unit }); else clear(); };
+          if (!h || !unit.alive || !unit.deployed) unform();
           // the skill over with him standing: no longer moved by it (knocked out, the flag stays for Battle._layBody)
           if (unit.alive) unit.downAtHome = false;
           if (!h) return;
@@ -129,7 +200,19 @@ export default {
             // effects after it: 迅捷). Here in onEnd the skill's mods are still on (skills.js end) [ASSUMED: officially the
             // return comes "技能结束后"; none of the deploy effects that can reach him reads his stats]
             const fromX = unit.x, fromY = unit.y;
-            if (battle.moveRedeploy(unit, h.r, h.c, { clearSp: true })) battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the return is his S3_Restore mode, begin effect
+            // ulpia_skill_03_bith_01 (bindings chars.char_4145_ulpia.modes.S3_Restore.begin); 'teleport' stays `nofx`
+            // [CUSTOM 2026-11-22] (owner: "do both") the return comes in his S3_Restore mode: its animator hooker swaps Born
+            // for Skill_3_Back (charpack char_4145_ulpia) — the `form` the client's deploy clip reads (ofx deployClip)
+            unit.form = ULPIA_RESTORE_FORM;
+            battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, form: ULPIA_RESTORE_FORM, nofx: true });
+            if (battle.moveRedeploy(unit, h.r, h.c, { clearSp: true })) {
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'ulpia_skill_03_bith_01' });
+              battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY, nofx: true });
+            }
+            unform();
+          } else {
+            unform();
           }
         },
       },
@@ -160,6 +243,10 @@ export default {
         } },
       ],
       install(battle, unit) {
+        // [CUSTOM 2026-11-22] S3's ulpia_respawn_end (the Skill_3_End before the redeploy): abnormalImmunes STUNNED, FROZEN
+        battle.on('beforeStatus', (c) => {
+          if (c.target === unit && (c.status === 'stun' || c.status === 'freeze') && unit.findBuff('ulpia:respawnEnd')) c.cancel = true;
+        }, { owner: unit });
         // CRU-Y: all his damage against a blocked enemy is scaled, including anchor hits.
         const blockedScale = num(tb.damage_scale, 1);
         if (blockedScale !== 1) battle.on('hit', (c) => {

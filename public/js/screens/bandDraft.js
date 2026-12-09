@@ -33,9 +33,12 @@
 // inert, before 协议启动！.
 // [ASSUMED] the corner badge, the count and the name card's trophy medal read this browser's records (ui/stats.js,
 // read once after the screen is up) in place of the event's account data — there are no accounts here.
+// [CUSTOM 2026-12-04] (owner: "persists through the strategy choosing") a player's 主盟约 star (m.public players[].star,
+// set in the briefing) shows beside their name on the order row — the bond's small disc with the bookmark (StarChip) —
+// and on the bond discs of the 本局信息 dialog.
 
 import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, Button, Icon, useTicker, secondsLeft } from '../ui/components.js';
+import { html, Button, Icon, useTicker, secondsLeft, BondDisc, BondMarks } from '../ui/components.js';
 import { useGameData, BandIcon, RichText, PlayerAvatar, Sprite, Img } from '../ui/gameComponents.js';
 import { StepHeader, ExitModal } from '../ui/matchChrome.js';
 import { MatchInfoDialog, matchInfoModel } from '../ui/matchInfo.js';
@@ -51,8 +54,9 @@ import { reducedMotion } from '../ui/device.js';
 import { useRise } from '../ui/transitions.js';
 import { CARD_KEY, cardStore, cardOperators, cardContext, seatOperator, seatCardSkin, seatArtSrc } from '../ui/seatArt.js';
 import { skinsStore, SKINS_KEY } from '../ui/skins.js';
+import { nameCardStore, NAMECARD_KEY, nameCardEntry, botNameCard } from '../ui/nameCardPick.js';
 import { settingsStore } from '../ui/settingsStore.js';
-import { chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
+import { chessPortraitUrl, uiUrl, bondIconUrl } from '../ui/assetUrls.js';
 import { aggregateStats, peekStatsRecords, strategyBadgeIds, trophyMedalOf } from '../ui/stats.js';
 import { modeOffBonds, bandOffBonds, bandOffLine } from '../ui/gameLogic.js';
 import { t, tParts, tName } from '../../../shared/i18n.js';
@@ -209,10 +213,22 @@ export function draftRecords(records, bands) {
   } catch { return NO_RECORDS; }
 }
 
-/** 「【effect】 description」 of a strategy (the data's description usually opens with the 【effect】 already). */
+/**
+ * 「【effect】 description」 of a strategy (the data's description usually opens with the 【effect】 already).
+ * [CUSTOM 2026-11-22] (owner: "the description of the strategy says the strategy name twice … remove the repeat. also
+ * there appears to be a space in front of that") the translated descriptions tag it as `[Effect]` (EN / JA / KO packs),
+ * so a description already tagged in either bracket style gets no second 【effect】 (whose full-width 【 also drew the gap
+ * before it); leading white space goes too.
+ */
+export function bandDescText(band) {
+  const text = String(band?.descRaw || band?.desc || '').replace(/^\s+/, '');
+  const name = band?.effectName ? String(band.effectName) : '';
+  const tagged = /^[【[]/.test(text) || (name && (text.includes(`【${name}】`) || text.includes(`[${name}]`)));
+  return { head: name && !tagged ? `【${name}】` : '', text };
+}
+
 function BandText({ band, class: cls }) {
-  const text = band.descRaw || band.desc || '';
-  const head = band.effectName && !String(text).includes(`【${band.effectName}】`) ? `【${band.effectName}】` : '';
+  const { head, text } = bandDescText(band);
   return html`<p class=${cls}>${head}<${RichText} text=${text} /></p>`;
 }
 
@@ -222,20 +238,37 @@ function BandText({ band, class: cls }) {
  * `arts`: the 名片干员 pictures in order of preference (the outfit's, then the operator's default — an outfit file that fails
  * to load falls back to the default as on the seat cards, §35.51), null for none.
  * @param {{ p: any, i: number, picked: string|null, cur: boolean, self: boolean, arts: (string|null)[]|null, medal: string|null,
- *   gd: any, onPeek: (bandId: string) => void }} props
+ *   nameCard?: string|null, gd: any, onPeek: (bandId: string) => void }} props
+ * [CUSTOM 2026-11-23] (owner: "on the choose strategy page make the banner like on the banner we worked on, instead of
+ * showing assistant") `nameCard`: the doctor's name card banner (the room's seat plate: ui/nameCardPick.js) behind the
+ * row, in place of the 名片干员 art (which stays the fallback without the local name card pack)
  */
-function OrderRow({ p, i, picked, cur, self, arts, medal, gd, onPeek }) {
+/**
+ * [CUSTOM 2026-12-04] (owner: "the star will be a little bookmark on the top right of the circle, persists through the
+ * strategy choosing") the player's 主盟约 beside their name: the bond's disc with the bookmark in their seat colour.
+ */
+function StarChip({ p, bond, myId }) {
+  const tip = t('主盟约：{name}', { name: bond.name || '' });
+  return html`<span class="dorder__star" title=${tip} aria-label=${tip}>
+    <${BondDisc} name=${bond.name} icon=${bondIconUrl(data.get('assets'), bond.bondId)} active=${true} tier=${1} maxTier=${1} size="sm" showName=${false}
+      title=${tip} mark=${html`<${BondMarks} players=${[p]} myId=${myId} />`} />
+  </span>`;
+}
+
+function OrderRow({ p, i, picked, cur, self, arts, nameCard = null, medal, gd, onPeek, myId = null }) {
+  const star = p.star ? gd.bond(p.star) : null;
   const flash = useRise(!!picked, 1100);
   const [badArt, setBadArt] = useState([]);
   const art = seatArtSrc(arts, badArt);
   const pband = picked ? gd.band(picked) : null;
   return html`<div class=${cx('dorder', cur && 'is-cur', picked && 'is-done', self && 'is-self', flash && 'is-flash')} style=${`--i:${i}`}>
-    <div class="dorder__card">
-      ${art ? html`<img key=${art} class="dorder__art" src=${art} alt="" aria-hidden="true" draggable=${false}
+    <div class=${cx('dorder__card', nameCard && 'has-namecard')}>
+      ${nameCard ? html`<img class="dorder__namecard" src=${nameCard} alt="" aria-hidden="true" draggable=${false} />`
+      : art ? html`<img key=${art} class="dorder__art" src=${art} alt="" aria-hidden="true" draggable=${false}
         onError=${() => setBadArt((b) => (b.includes(art) ? b : [...b, art]))} />` : null}
-      <span class="dorder__face"><${PlayerAvatar} player=${p} self=${self} />${self ? html`<span class="dorder__me" title=${t('你')}><${Icon} name="user" /></span>` : null}</span>
+      <span class="dorder__face"><${PlayerAvatar} player=${p} self=${self} animated=${true} />${self ? html`<span class="dorder__me" title=${t('你')}><${Icon} name="user" /></span>` : null}</span>
       <div class="dorder__text">
-        <b class="dorder__name">${medal ? html`<${Img} src=${medal} class="dorder__medal" />` : null}<span>${p.name || t('博士')}</span>${p.isBot ? html`<span class="dorder__ai">AI</span>` : null}</b>
+        <b class="dorder__name">${medal ? html`<${Img} src=${medal} class="dorder__medal" />` : null}<span>${p.name || t('博士')}</span>${p.isBot ? html`<span class="dorder__ai">AI</span>` : null}${star ? html`<${StarChip} p=${p} bond=${star} myId=${myId} />` : null}</b>
         <span class="dorder__state">${picked ? html`<span class="t-mint">${pband?.name || t('已选择')}</span>`
           : cur ? html`<span class="t-gold">${t('决策中')}</span>` : html`<span class="t-dim">${t('等待中')}</span>`}</span>
       </div>
@@ -367,12 +400,22 @@ export function BandDraftScreen({ held = null } = {}) {
   const myCard = useStore((s) => s[CARD_KEY], Object.is, cardStore);
   const localSkins = useStore((s) => s[SKINS_KEY], Object.is, skinsStore);
   const otherSkins = useStore((s) => s.otherSkins !== false, Object.is, settingsStore);
+  const myNameCard = useStore((s) => s[NAMECARD_KEY], Object.is, nameCardStore);
+  const nameCardOf = (p) => {
+    const found = Array.isArray(roomSeats) ? roomSeats.find((x) => x && x.playerId === p.playerId) : null;
+    const id = p.isBot ? botNameCard(data.get('local'), found || p) : p.playerId === myId ? myNameCard : found?.nameCard || '';
+    return nameCardEntry(data.get('local'), id)?.path || null;
+  };
   const artOf = (p) => {
-    if (p.isBot) return null;
-    const seat = (Array.isArray(roomSeats) && roomSeats.find((x) => x && x.playerId === p.playerId)) || { playerId: p.playerId };
+    const found = Array.isArray(roomSeats) ? roomSeats.find((x) => x && x.playerId === p.playerId) : null;
+    if (p.isBot && !found) return null;
+    const seat = found || { playerId: p.playerId };
     const op = seatOperator(seat, cards, { myId, myCard });
     const skin = op ? seatCardSkin(p, op.chess.charId, { myId, localSkins, players, otherSkins }) : null;
-    return op ? [chessPortraitUrl(data.get('assets'), op.chess, { skin }), skin ? chessPortraitUrl(data.get('assets'), op.chess) : null] : null;
+    // [CUSTOM 2026-11-30] (owner: "for the team picking part, always use elite art") the elite picture (portraitE2), as the
+    // room's seat cards; the default outfit only (owner: "of course don't override outfits")
+    const elite = { ...op?.chess, isGolden: true };
+    return op ? [chessPortraitUrl(data.get('assets'), skin ? op.chess : elite, { skin }), skin ? chessPortraitUrl(data.get('assets'), elite) : null] : null;
   };
   // this browser's records (up to the stats store's size): read once, after the screen and its entry are up, not while
   // it mounts
@@ -423,7 +466,7 @@ export function BandDraftScreen({ held = null } = {}) {
             const picked = draft.picks.get(p.playerId) || (p.playerId === myId ? myPick : p.bandId) || null;
             const cur = !picked && !allPicked && (solo || draft.turnPid === p.playerId);
             return html`<${OrderRow} key=${p.playerId} p=${p} i=${i} picked=${picked} cur=${cur} self=${p.playerId === myId}
-              arts=${artOf(p)} medal=${p.playerId === myId ? myMedal : null} gd=${gd} onPeek=${peekBand} />`;
+              arts=${artOf(p)} nameCard=${nameCardOf(p)} medal=${p.playerId === myId ? myMedal : null} gd=${gd} onPeek=${peekBand} myId=${myId} />`;
           })}
         </div>
         ${!solo ? html`<p class="draft-order__tip" data-testid="draft-tip">${draftTip({ timed, turnSeconds: turnLen, autoName: myPick ? null : autoName, selected: open && autoId === sel })}</p>` : null}
@@ -484,7 +527,7 @@ export function BandDraftScreen({ held = null } = {}) {
         </aside>` : null}`}
     </main>
     <${ExitModal} open=${exit} onClose=${() => setExit(false)} solo=${solo} />
-    <${MatchInfoDialog} open=${infoOpen} onClose=${() => setInfoOpen(false)} model=${info}
+    <${MatchInfoDialog} open=${infoOpen} onClose=${() => setInfoOpen(false)} model=${info} myId=${myId}
       enemies=${infoOpen ? html`<${MatchEnemies} pub=${pub} gd=${gd} idScope="minfo" />` : null}
       status=${infoStatus ? html`<span class=${cx('minfo-dlg__turn', `is-${infoStatus.tone}`)}>
         <${Icon} name=${infoStatus.tone === 'mint' ? 'check' : 'hourglass'} />${infoStatus.text}${infoStatus.secs != null ? html`<b class="num">${infoStatus.secs}s</b>` : null}

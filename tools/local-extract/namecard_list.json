@@ -1,0 +1,186 @@
+{
+ "source": "Arknights EN (Yostar) gamedata/excel/display_meta_table.json nameCardV2Data.skinData (name, sortId, type)",
+ "default": "nc_rhodes_default",
+ "skins": [
+  {
+   "id": "nc_rhodes_default",
+   "name": "Default Skin",
+   "sortId": 1,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_rhodes_light",
+   "name": "Determination",
+   "sortId": 2,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_sports_1",
+   "name": "Athlete",
+   "sortId": 3,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_sandbox_1",
+   "name": "Critical Contentions",
+   "sortId": 4,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_as2024_dreamer",
+   "name": "The Dreamer",
+   "sortId": 5,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2024_pilgrim",
+   "name": "The Pilgrim",
+   "sortId": 6,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2024_throne",
+   "name": "The Throne",
+   "sortId": 7,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2024_novafive",
+   "name": "☆Supernova☆",
+   "sortId": 8,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_landscape_1",
+   "name": "Vista",
+   "sortId": 9,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_moon_1",
+   "name": "An Invitation to Moons",
+   "sortId": 10,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_undertides_1",
+   "name": "Recall",
+   "sortId": 11,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_5d5_1",
+   "name": "Theater Curtain",
+   "sortId": 12,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_movie_1",
+   "name": "Highlights",
+   "sortId": 13,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_sweetness_1",
+   "name": "Sweetness",
+   "sortId": 14,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_as2025_EchoesoftheLegends",
+   "name": "Echoes of the Legends",
+   "sortId": 15,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2025_DivineReverie",
+   "name": "Divine Reverie",
+   "sortId": 16,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2025_GlazedGrace",
+   "name": "Glazed Grace",
+   "sortId": 17,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2025_TheWildEra",
+   "name": "The Wild Era",
+   "sortId": 18,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2025_BloomsofTime",
+   "name": "Blooms of Time",
+   "sortId": 19,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_dragonboat_1",
+   "name": "Raindrops Wishes",
+   "sortId": 20,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_taiko_1",
+   "name": "Taiko Festival",
+   "sortId": 21,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_avemujica_1",
+   "name": "The Eternal Show",
+   "sortId": 22,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_6d5_1",
+   "name": "Sacred Realm",
+   "sortId": 24,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_rilakkuma_1",
+   "name": "Warmth",
+   "sortId": 25,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2026_TheCongregation",
+   "name": "The Congregation",
+   "sortId": 26,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2026_TheScripted",
+   "name": "The Scripted",
+   "sortId": 27,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2026_NightWatcher",
+   "name": "Night Watcher",
+   "sortId": 28,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_as2026_TheAphasic",
+   "name": "The Aphasic",
+   "sortId": 29,
+   "type": "SPECIAL"
+  },
+  {
+   "id": "nc_sandbox2_1",
+   "name": "Algorithm",
+   "sortId": 30,
+   "type": "BASE"
+  },
+  {
+   "id": "nc_mh_1",
+   "name": "Happy Hunting!",
+   "sortId": 31,
+   "type": "SPECIAL"
+  }
+ ]
+}

@@ -25,6 +25,8 @@
 // which then always fights in the pair.
 // SP_STAGE=<stageId>: every match is played on this stage instead of the drawn one (test/ui/feedback1-placement.e2e.test.js:
 // 战场#08's pool).
+// SP_START_FUNDS=<n>: the starter kit's funds (default 20).
+// SP_START_LAYERS=<JSON { bondId: layers }>: the starter kit also sets these bond stacks (e.g. {"siracusaShip":400}).
 // SP_START_LEVEL=<1..6>: the starter kit also puts every human's 调度中心 at this level (and rerolls its shop there, before
 // SP_START_SHOP stocks its first slots) — test/ui/diy.e2e.test.js: a tier-5 自选 piece is sold from level 5.
 // SP_FINISH_AFTER=<round>: the match ends (a defeat: m.result, the RESULT screen) once that round has settled, instead
@@ -50,6 +52,9 @@ if (!process.env.NODE_TEST_CONTEXT) {
   // enemies' whole walk, so a human's quick battle ends first and the human can observe a still running AI field
   const idleBots = process.env.SP_IDLE_BOTS === '1';
   const kitIds = String(process.env.SP_START_CHESS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const startFunds = Number.isFinite(Number(process.env.SP_START_FUNDS)) && process.env.SP_START_FUNDS !== '' ? Math.max(0, Number(process.env.SP_START_FUNDS)) : 20;
+  let startLayers = {};
+  try { startLayers = JSON.parse(process.env.SP_START_LAYERS || '{}') || {}; } catch { startLayers = {}; }
   const kitItems = String(process.env.SP_START_ITEMS || '').split(',').map((x) => x.trim()).filter(Boolean);
   const kitShop = String(process.env.SP_START_SHOP || '').split(',').map((x) => x.trim()).filter(Boolean);
   let humanKits = [];
@@ -205,7 +210,10 @@ if (!process.env.NODE_TEST_CONTEXT) {
       kitShop.forEach((id, i) => {
         if (i < ps.shop.slots.length && this.gd.chess(id)) ps.shop.slots[i] = { kind: 'chess', id, basePrice: this.gd.chessPrice(id), frozen: false, sold: false };
       });
-      ps.addFunds(20, { reason: 'income' });
+      ps.addFunds(startFunds, { reason: 'income' });   // ([CUSTOM 2026-11-28] SP_START_FUNDS, default 20)
+      // [CUSTOM 2026-11-28] SP_START_LAYERS=<JSON { bondId: layers }>: the kit also sets these bond stacks (a boss fight with
+      // 6 叙拉古 at 400 stacks — the owner's slow boss fight, profiled in a browser)
+      for (const [id, n] of Object.entries(startLayers)) if (Number.isFinite(Number(n))) { ps.layers = ps.layers || {}; ps.layers[id] = Number(n); }
       ps.recompute();
     }
   }

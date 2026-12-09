@@ -218,6 +218,10 @@ export default {
             const [r, c] = s2Tile(battle, unit, X1);
             unit.mem.sleachFlag = { r, c };
             Object.assign(unit.mem, { sleachS2T: 0, sleachS2Next: 0, sleachS2Regen: null, sleachS2On: null });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the flag is S2's projectile_chr_sleach_s2 (bindings
+            // skills.skchr_sleach_2 FlagBuff; _proj.json: its flag sleach_skill_02_flag_01 flies there, its reached
+            // sleach_skill_02_ground_01 holds for the zone's life — client lob / zoneLanded) — not the generic zone
+            battle.fx('lob', { x: c, y: r, id: unit.id, proj: 'projectile_chr_sleach_s2' });
             battle.fx('zone', { x: c, y: r, radius: 0.5, dur: num(s2?.duration, 15), id: unit.id, skill: 'sleach:flag' });
             s2Effect(battle, unit);
           },
@@ -242,14 +246,25 @@ export default {
             const seq = (unit.mem.sleachThrow ?? 0) + 1;
             unit.mem.sleachThrow = seq;
             unit.mem.sleachFlag = { r, c, s3: true };
-            battle.fx('zone', { x: c, y: r, radius: 1.5, dur: num(s3?.duration, 10), id: unit.id, skill: 'sleach:flag' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the flag is S3's projectile_chr_sleach_s3 (Debuff; its flag
+            // sleach_skill_03_flag_01 flies there, its target-start sleach_skill_03_range_loop_01 / _02 hold there) and the
+            // strike projectile_chr_sleach_s3_2 (Damage; target-start sleach_skill_03_range_start_01 / _02, their own 1 s
+            // delay = FLAG_FLIGHT) — bindings skills.skchr_sleach_3, _proj.json. The zone after the lob draws nothing
+            // generic (its projectile names no reached effect)
+            const s3dur = num(s3?.duration, 10);
+            battle.fx('lob', { x: c, y: r, id: unit.id, proj: 'projectile_chr_sleach_s3', t: FLAG_FLIGHT });
+            battle.fx('zone', { x: c, y: r, radius: 1.5, dur: s3dur, id: unit.id, skill: 'sleach:flag' });
+            battle.fx('ofx', { x: c, y: r, id: unit.id, at: 'spot', name: ['sleach_skill_03_range_loop_01', 'sleach_skill_03_range_loop_02'], dur: s3dur });
+            battle.fx('ofx', { x: c, y: r, id: unit.id, at: 'spot', name: ['sleach_skill_03_range_start_01', 'sleach_skill_03_range_start_02'] });
             unit.mem.sleachS3Acc = AURA_IV; // the 停顿 / 脆弱 start at once (before the flag lands)
             // the strike: FLAG_FLIGHT s later on the flag's 3×3 (ground and air), with her ATK of the throw
             const atk = unit.s.atk, scale = num(b3.atk_scale, 1), stun = num(b3.stun);
             battle.after(FLAG_FLIGHT, () => {
               if (battle.finished) return;
               const keys = [...areaKeys(unit, r, c)];
-              battle.fx('aoe', { x: c, y: r, radius: 1.5, id: unit.id, skill: 'sleach:strike' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the strike's own effects are sleach_skill_03_range_start_01 /
+              // _02, sent with the throw (above) — nothing generic here
+              battle.fx('aoe', { x: c, y: r, radius: 1.5, id: unit.id, skill: 'sleach:strike', nofx: true });
               for (const e of battle.enemiesInKeys(keys, unit, ANY)) {
                 if (!e.alive) continue;
                 battle.dealDamage(unit, e, { amount: atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'sleach:strike'] });
@@ -373,7 +388,8 @@ export default {
         }
         // BEA-Y “友谊万岁”: 迷彩 while a skill of hers runs
         if (camou) {
-          battle.on('skillStart', (ctx) => { if (ctx.unit === unit) battle.addBuff(unit, { key: CAMOU_KEY, flags: { camou: true }, tags: ['trait'] }); }, { owner: unit });
+          // [CUSTOM 2026-11-26] the BEA-Y 迷彩 (sleach_e_003[tr][cam]) wears common_buff_micai_01 (snapshot.js stealthFxView)
+          battle.on('skillStart', (ctx) => { if (ctx.unit === unit) battle.addBuff(unit, { key: CAMOU_KEY, flags: { camou: true }, tags: ['trait'], data: { stealthFx: 'common_buff_micai_01' } }); }, { owner: unit });
           battle.on('skillEnd', (ctx) => { if (ctx.unit === unit) battle.removeBuff(unit, CAMOU_KEY); }, { owner: unit });
         }
       },

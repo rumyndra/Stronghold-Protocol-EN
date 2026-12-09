@@ -65,21 +65,37 @@ function sbell2(bb, chess, def) {
     const ice = battle.spawnToken(unit, iceId, r, c);
     if (!ice) return false;
     unit.mem.snow.delete(k);
-    battle.fx('summon', { x: c, y: r, id: ice.id, src: unit.id });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the gate's ice is its own effect — bindings chars
+    // token_10058_sbell2_icetgt aura / icetgt_a[effect] sbell2_tile_frozen, looping while it stands. As it goes, its
+    // icetgt_a[effect] (event 4 ON_OWNER_FINISH) creates sbell2_tile_defrost on its tile (token_sbell2.json): played at
+    // the spot for its 0.5 s fade clip (the prefab is marked looping; its animation ends at 0.5 s).
+    battle.fx('summon', { x: c, y: r, id: ice.id, src: unit.id, nofx: true });
+    battle.on('death', (ctx) => {
+      if (ctx.unit !== ice || battle.finished) return;
+      battle.fx('ofx', { x: c, y: r, id: unit.id, at: 'spot', name: 'sbell2_tile_defrost', dur: 0.5 });   // (sbell2.json holds it too)
+    }, { owner: ice });
     return true;
   };
   const talents = [
     { install(battle, unit) { // 无垠的雪景 (+ S2 snow rules)
       const ivN = num(t0.interval, 5.5), ivS = num(bb.interval, ivN);
       const slow = num(t0.move_speed), scale = num(t0.talent_magic_scale);
+      // (a Map that notes its changes: the client draws each tile's layers — fx 'snowTiles' below)
+      let dirty = false;
       const snow = new Map();
+      const set0 = snow.set.bind(snow), del0 = snow.delete.bind(snow), clr0 = snow.clear.bind(snow);
+      snow.set = (k, v) => { dirty = true; return set0(k, v); };
+      snow.delete = (k) => { const had = del0(k); if (had) dirty = true; return had; };
+      snow.clear = () => { if (snow.size) dirty = true; return clr0(); };
       unit.mem.snow = snow;
       const last = new WeakMap();
       let acc = 0, dotAcc = 0;
       const lay = () => {
         let n = 0;
         for (const k of unit.rangeKeys || []) if (addSnow(battle, unit, k)) n++;
-        if (n) battle.fx('snow', { x: unit.x, y: unit.y, id: unit.id, tiles: n });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the snow is drawn by the game's SnowAccumulation
+        // effects on each tile (fx 'snowTiles' below: sbell2_ground_01 / _02 / _03)
+        if (n) battle.fx('snow', { x: unit.x, y: unit.y, id: unit.id, tiles: n, nofx: true });
       };
       battle.on('deploy', ({ unit: u }) => {
         if (u !== unit) return;
@@ -87,6 +103,10 @@ function sbell2(bb, chess, def) {
         acc = 0;
         if (num(t0.first_snow) > 0) lay();
       }, { owner: unit });
+      // [CUSTOM] (owner's report 2026-11-10 "pramanix the prerita's talent effects should go away when she dies") her snow
+      // goes with her: the layers (their slow, their damage, S2's cold and DoT) and the drawn SnowAccumulation effects
+      // (the next tick sends fx 'snowTiles' with no tiles)
+      battle.on('death', (ctx) => { if (ctx.unit === unit) snow.clear(); }, { owner: unit });
       battle.on('tick', ({ dt }) => {
         if (!live(unit)) return;
         acc += dt;
@@ -115,6 +135,16 @@ function sbell2(bb, chess, def) {
           if (e.alive && !e.hidden && !e.isFlying && bodyInKeys(e, snow)) battle.dealDamage(unit, e, { amount: unit.s.atk * S2.dot, type: 'arts', isSkill: true, tags: ['skill', 'snow'] });
         }
       }, { owner: unit });
+      // [CUSTOM] (user report 2026-10-17) the snow on the field, for the client: fx 'snowTiles' { id, tiles: [[row, col,
+      // layers], …] } whenever it changed this tick (render/ofx/battle.js snowTiles draws the game's SnowAccumulation
+      // effects: 1 layer sbell2_ground_01, 2–4 _02, 5 _03)
+      battle.on('tick', () => {
+        if (!dirty) return;
+        dirty = false;
+        const tiles = [];
+        for (const [k, L] of snow) tiles.push([(k / COLS) | 0, k % COLS, L]);
+        battle.fx('snowTiles', { id: unit.id, tiles });
+      }, { owner: unit });
     } },
     { install(battle, unit) { // 圣山的祝福
       const cold = num(t1.cold), selfFreeze = num(t1.freeze), eFreeze = num(t1.c2e_freeze), hr = num(t1.hp_ratio, 1);
@@ -131,7 +161,14 @@ function sbell2(bb, chess, def) {
         unit.hp = Math.max(1, unit.s.maxHp * hr);
         if (selfFreeze > 0) battle.applyStatus(unit, 'freeze', { duration: selfFreeze, source: unit, force: true });
         if (eFreeze > 0) for (const e of enemiesIn(battle, unit)) battle.applyStatus(e, 'freeze', { duration: eFreeze, source: unit });
-        battle.fx('blessing', { x: unit.x, y: unit.y, id: unit.id });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's 圣山的祝福 is sbell2_t2[escape_dead] → its
+        // sbell2_t2[heal], which plays sbell2_revive on her as it ends (CreateEffect with its heal; the e2c_freeze
+        // between shows the game's frozen state): that effect, one run of its clip (1.5 s, sbell2.json), as she thaws —
+        // instead of the generic blessing ring (the sim's heal stays immediate)
+        const dep = unit.deploySeq;
+        battle.after(Math.max(0, selfFreeze), () => {
+          if (unit.alive && unit.deploySeq === dep) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'sbell2_revive', dur: 1.5 });
+        }, { owner: unit });
       }, { owner: unit, priority: -50 });
     } },
   ];
@@ -171,7 +208,9 @@ function sbell2(bb, chess, def) {
           if (!battle.grid.inRect(r, c)) break;
           if (addSnow(battle, unit, r * COLS + c)) laid++;
         }
-        battle.fx('frostNova', { x: unit.x, y: unit.y, id: unit.id, tiles: laid });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's ability (bindings skills.skchr_sbell2_1:
+        // cast sbell2_skill_01_start_01, hit sbell2_skill_01_hit) and the snow it lays (fx 'snowTiles') stand for it
+        battle.fx('frostNova', { x: unit.x, y: unit.y, id: unit.id, tiles: laid, nofx: true });
       },
     },
     // S2 霜涛覆岭 (toggle, 持续时间无限): group attacks at attack@atk_scale_s2 × ATK + the S2 snow rules (addSnow / talent)
@@ -203,9 +242,15 @@ function sbell2(bb, chess, def) {
         for (const e of enemiesIn(battle, unit)) {
           if (e.isFlying || e.isBoss || !e.alive) continue;
           const goal = lureGoal(battle, unit, e);
-          if (goal && battle.applyStatus(e, 'attract', { duration: dur, source: unit, point: goal })) n++;
+          if (goal && battle.applyStatus(e, 'attract', { duration: dur, source: unit, point: goal })) {
+            n++;
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's lure mark: sbell2_s3[attract_effect]
+            // (buff_template_holder, overrideEffectKey sbell2_skill_03_hint) on each lured enemy for the lure's time
+            battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'sbell2_skill_03_hint', dur });
+          }
         }
-        battle.fx('lure', { x: unit.x, y: unit.y, id: unit.id, n });
+        // ([CUSTOM] `nofx`: her S3's own effects — bindings skills.skchr_sbell2_3 buffs / range — stand for it)
+        battle.fx('lure', { x: unit.x, y: unit.y, id: unit.id, n, nofx: true });
       },
     },
     talents,

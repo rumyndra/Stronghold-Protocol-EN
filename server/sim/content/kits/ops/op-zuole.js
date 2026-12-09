@@ -129,12 +129,17 @@ export default {
             const cap = unit.s.maxHp * num(b2.max_scale, 2);
             const add = Math.min(cap, unit.s.maxHp * num(b2.scale));
             const cur = unit.findBuff(S2_BARRIER);
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the barrier is the game's zuole_s_2[shield_core] (buff
+            // templates: overrideEffectKey zuole_shield_front_01 (+ its back) and zuole_shield_02): those loops on him while
+            // it holds — not the generic shield
+            const fxKey = `zuole:barrier2:${unit.id}`, fxStop = () => battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: fxKey, stop: true });
             if (cur) { cur.shield = Math.min(cap, cur.shield + add); unit.markDirty(); }
             else if (add > 0) {
               battle.addBuff(unit, { key: S2_BARRIER, shield: add, interval: S2_DECAY_EVERY, onTick: s2Decay, visible: true, tags: ['skill'],
-                data: { createdAt: battle.time } });
+                data: { createdAt: battle.time }, onRemove: fxStop, onExpire: fxStop });
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: ['zuole_shield_front_01', 'zuole_shield_02'], key: fxKey });
             }
-            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
             // SBL-X: 行险 resets the 庇护, which is judged again PROTECT_RESET s later (after the barrier) — his own held 庇护
             // goes now (another source's comes back with its next refresh)
             P.since = null;
@@ -150,7 +155,9 @@ export default {
             const keys = absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0);
             // [ASSUMED] DESIGN §32.5: a bypass that never ran validateData still cannot loop 1e9 times. Official is 7.
             const times = Math.min(bbCap('times'), Math.max(1, Math.floor(num(b3.times, 7))));
-            battle.fx('aoe', { x: unit.x + 1.5 * unit.fwd.x, y: unit.y + 1.5 * unit.fwd.y, radius: 1, id: unit.id, skill: 'zuole:slash' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no generic blast: S3's casts zuole_skill_03_range_01_<dir>_01 /
+            // _start_01 / _start_02 (bindings skills.skchr_zuole_3.cast) play as it starts (skill())
+            battle.fx('aoe', { x: unit.x + 1.5 * unit.fwd.x, y: unit.y + 1.5 * unit.fwd.y, radius: 1, id: unit.id, skill: 'zuole:slash', nofx: true });
             unit.mem.zuoleS3 = true;
             try {
               for (let i = 1; i <= times && up(unit); i++) {
@@ -207,6 +214,8 @@ export default {
         } },
       ],
       install(battle, unit) {
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) S2's barrier effect (above) ends as he leaves
+        battle.on('death', (c) => { if (c.unit === unit) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `zuole:barrier2:${unit.id}`, stop: true }); }, { owner: unit });
         unit.mem.zuoleProtect = P;
         // S3: the trait's heal turns into barrier while the slashes run (every damage instance he outputs)
         battle.on('heal', (c) => {
@@ -238,7 +247,10 @@ export default {
             c.prevented = true;
             usedSeq = unit.deploySeq;
             battle.heal(unit, unit, unit.s.maxHp * revive, { self: true, ignoreHealFree: true, tags: ['trait'] });
-            battle.fx('revive', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own: SBL-Y's zuole_e_003_trait[heal]
+            // (HealViaMaxHpRatio) CreateEffect uniequip_002_musha_02 on him (uniequip.json, loc 4 head). The prefab is a
+            // loop (_isLoop, no max lifetime) the node gives no length: held 1 s, its one-shot parts' length [ASSUMED].
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'uniequip_002_musha_02', dur: 1 });
           }, { owner: unit, priority: -60 });
         }
       },

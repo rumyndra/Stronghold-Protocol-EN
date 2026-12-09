@@ -2,7 +2,7 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import {
-  AURA, num, tbb, grid, batFlat, enemyHasTag, targetsInGrid, whileDeployed, pulse, toggleBuff, alt, lonely,
+  AURA, num, tbb, grid, enemyHasTag, targetsInGrid, whileDeployed, pulse, toggleBuff, alt, lonely,
   withDefaults,
 } from '../shared/tier4.js';
 
@@ -29,7 +29,10 @@ export default withDefaults({
             unit.mem.mudS3 = { awake: false, t: 0 };
             // 闭锁: 强制缴械 + 无敌 + 不可阻挡 (her blocked enemies are released: ai.js lets go of a noBlock blocker)
             battle.addBuff(unit, { key: 'mudrok:dormant', duration: sleep + 1, flags: { invulnerable: true, disarm: true, noBlock: true }, visible: true });
-            battle.fx('stone', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S3 effects stand for the generic one: the
+            // dormant shell mudrok_skill_03_sleep (skill cast) and mudrok_s_3 → mudrok_skill_03_buff, aura
+            // mudrok_skill_03_range (bindings skchr_mudrok_3, played by ofx skill())
+            battle.fx('stone', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
           },
           onTick({ battle, unit, dt }) {
             const M = unit.mem.mudS3;
@@ -40,8 +43,11 @@ export default withDefaults({
             M.awake = true;
             battle.removeBuff(unit, 'mudrok:dormant');
             for (const e of targetsInGrid(battle, unit, g)) if (!e.isFlying && e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 3), source: unit });
-            battle.addBuff(unit, { key: 'mudrok:awake', mods: { atkPct: num(bb.atk), defPct: num(bb.def), batPct: batFlat(def, bb.base_attack_time) } });
-            battle.fx('rockfall', { x: unit.x, y: unit.y, id: unit.id });
+            // mudrok_s_3: BASE_ATTACK_TIME MULTIPLIER — interval ×(1 + base_attack_time) (until r280: +base_attack_time s)
+            battle.addBuff(unit, { key: 'mudrok:awake', mods: { atkPct: num(bb.atk), defPct: num(bb.def), batPct: Math.max(-0.9, num(bb.base_attack_time)) } });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) her waking is the game's own: the skill's cast effects
+            // mudrok_skill_03_awake (on her) and mudrok_skill_03_awake_02 (ground), start event 6 (bindings skchr_mudrok_3)
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: ['mudrok_skill_03_awake', 'mudrok_skill_03_awake_02'] });
           },
           onEnd({ battle, unit }) {
             unit.mem.mudS3 = null;
@@ -88,7 +94,9 @@ export default withDefaults({
             battle.heal(unit, unit, unit.s.maxHp * num(t0.hp_ratio, 0.2) * broken, { self: true });
             // 第一期精英「沃土予身」returns `sp` per broken layer. Today's record has no such key (num → 0).
             if (num(t0.sp) > 0) unit.skill?.gainSp(num(t0.sp) * broken, 'talent');
-            battle.fx('shieldBreak', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) a broken layer is the game's own: the talent's layer buffs
+            // mudrok_t_1[shield_a/b/c] (buff_template_holder.ab) CreateEffect common_heal_hit_01 on her as one breaks
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, on: unit.id, name: 'common_heal_hit_01' });
           }, { owner: unit });
         } },
         { install(battle, unit) { // 手足相惜: −30 % damage from 萨卡兹 enemies

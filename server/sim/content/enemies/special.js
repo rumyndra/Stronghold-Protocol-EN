@@ -5,8 +5,8 @@ import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { periodicDamage } from '../../attack.js';
 import {
-  BOOM_RADIUS, nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
-  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, castSlot, grantHitShield, attackSkillOf,
+  nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
+  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, castSlot, grantHitShield, attackSkillOf, setForm,
 } from './helpers.js';
 import {
   unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, nthAttackPower, lowHpBuff, deathBoom, setFloat, float,
@@ -17,6 +17,16 @@ import { passengerBus } from './passengers.js';
 import { boundedCount, PLUGIN_TIMES_MAX } from '../../../../shared/plugins/limits.js';
 import { bbCap } from '../../../../shared/plugins/officialBounds.js';
 import { stepOf, STEP_PER_TICK } from '../../../../shared/plugins/steps.js';
+
+/** projectile_enemy_mncrer_heal _lifeTime (battle/prefabs/[uc]projectiles.ab): 新手祭司学徒's death heal lands this long after. */
+const MNCRER_HEAL_DELAY = 0.7;
+
+/** projectile_snslime's CircleCollider2D radius ([uc]projectiles.ab): 冰爆源石虫's death blast (until r278 its undefined
+ *  enemy rangeRadius 1.75). 高能源石虫's projectile_bslime is 1.25 = BOOM_RADIUS. */
+const SNSLIME_BOOM_RADIUS = 1.65;
+
+/** “帝国的甲胄” entrance barrage timing (projectile_enemy_vtsk_s `_delayToStart`, `_interval`). */
+const VTSK_BARRAGE_DELAY = 0.8, VTSK_BARRAGE_GAP = 0.5333;
 
 // ---------------------------------------------------------------------------------------------------------------
 // constants (numbers that exist nowhere in the data)
@@ -42,14 +52,21 @@ const BARREL_RADIUS = 1.5;
 // kits
 
 /** 源石污染区 (act1 m04 infection tiles). */
+/**
+ * 源石感染 state of a unit for the 枯朽 family's mode switch (enemy_lrsldr / lrnazg / lrcmra [switchMode][toOrig]: any of
+ * buff_originum[tile] — standing on 源石污染区 —, enemy_lrcmra[originum][mark] — inside an active 奇美拉's aura, either side
+ * (its validator targetSide 3, ground) — or enemy_bigstorm[mark], a map storm this mode has none of).
+ */
+const inOriginium = (b, u) => onTerrain(b, u, 'infection') || (u.mem.originMarkUntil ?? -Infinity) > b.time;
+
 function infectionArts() {
-  return { hitOut(c, b, e) { if (c.dmg.isAttack && onTerrain(b, e, 'infection')) c.dmg.type = 'arts'; } };
+  return { hitOut(c, b, e) { if (c.dmg.isAttack && inOriginium(b, e)) c.dmg.type = 'arts'; } };
 }
 
 function kitChimera(ab) {
   const dmg = T(ab, 'OrigAura.damage') ?? 0, spr = T(ab, 'OrigAura.sp_recover_ratio') ?? 0;
   const activate = (b, e, a) => {
-    if (a.on || !onTerrain(b, e, 'infection')) return;
+    if (a.on || !inOriginium(b, e)) return;
     a.on = true;
     e.mem.ab.atkType = 'arts';
     castSlot(b, e, ab.sk.triggerAnim);   // its activation (triggerAnim): the skill slot for the client, display only
@@ -74,6 +91,17 @@ function kitChimera(ab) {
         u.mem.chimeraAt = b.time;
         b.dealDamage(e, u, { ...periodicDamage(dmg), tags: ['dot', 'pollution'] });
       }
+      for (const u of b.alliesInRadius(e.x, e.y, CHIMERA_AURA_RADIUS)) u.mem.originMarkUntil = b.time + 0.3;
+      // the aura's validator is targetSide 3 (both sides, ground, professionMask 767): the ground enemies inside carry
+      // enemy_lrcmra[originum][mark] too — 枯朽前锋 attack with arts, 灵幛 widens, another 奇美拉 wakes — and take the same
+      // enemy_lrcmra[originum][dmg] (FixedValueDamage PURE, 无来源) [the aura's own unit: `_selfOption` 2, left out]
+      for (const o of b.enemiesInRadius(e.x, e.y, CHIMERA_AURA_RADIUS)) {
+        if (o === e || o.isFlying || !o.alive) continue;
+        o.mem.originMarkUntil = b.time + 0.3;
+        if (!pulse || !(dmg > 0) || b.time - (o.mem.chimeraAt ?? -Infinity) < CHIMERA_AURA_EVERY - 1e-6) continue;
+        o.mem.chimeraAt = b.time;
+        b.dealDamage(null, o, { ...periodicDamage(dmg), tags: ['dot', 'pollution'] });
+      }
     },
   }];
 }
@@ -83,7 +111,7 @@ function kitNazg(ab, e) {
   return [{
     before(c, b, e2) {
       const l = targetsNear(b, e2, r);
-      if (onTerrain(b, e2, 'infection')) for (const u of b.allies()) if (!l.includes(u) && onTerrain(b, u, 'infection') && canTargetAlly(e2, u, true)) l.push(u);
+      if (inOriginium(b, e2)) for (const u of b.allies()) if (!l.includes(u) && inOriginium(b, u) && canTargetAlly(e2, u, true)) l.push(u);
       if (l.length) c.targets = byPriority(e2, l);
     },
   }];
@@ -191,13 +219,21 @@ function kitFirstAoe(ab) {
   return [blockWeight(3), {
     // the splashing first attack is its AOEAttack: the skill slot for the client (castSlot, display only)
     before(c, b, e, a) { if (!a.done && !a.cast) { a.cast = true; castSlot(b, e, ab.sk.AOEAttack); } },
-    dealt(c, b, e, a) {
-      if (a.done) return;
+    // enemy_wdrrl[AOE_attack] (ON_BEFORE_DEAL_DAMAGE, while enemy_wdrrl[first_attack_flag]): the first attack's own damage is
+    // cancelled (CancelModifier) and an AOEDamage of ATK × atk_scale, physical, range x-5 (its target's tile and the 4
+    // beside it), ground units, hits instead — the target too (until r278: the target took a plain hit and the others
+    // within 1.0 the ×1.5)
+    hitOut(c, b, e, a) {
+      if (a.done || !c.dmg.isAttack) return;
       a.done = true;
-      b.fx('explode', { x: c.target.x, y: c.target.y, r: 1, kind: 'aoeAttack' });
-      for (const u of b.alliesInRadius(c.target.x, c.target.y, 1)) {
-        if (u !== c.target) hurt(b, e, u, e.s.atk * scale, 'phys', { ignoreSelect: true, tags: ['aoeAttack'] });
-      }
+      c.dmg.cancel = true;
+      const t = c.target;
+      b.fx('explode', { x: t.x, y: t.y, r: 1, kind: 'aoeAttack' });
+      // PRTS 暴击 "对目标和周围4格…（无视无法选择，无视迷彩）": no selection rules (an airborne 起飞 or 隐匿 unit is hit); the
+      // AOEDamage's WALK_ONLY leaves out flying units (the 炎佑 dragon)
+      const inCross = (u) => Math.abs(u.tileR - t.tileR) + Math.abs(u.tileC - t.tileC) <= 1;
+      const hit = [t, ...b.allies().filter((u) => u !== t && u.deployed && !u.hidden && u.kind !== 'device' && inCross(u))];
+      for (const u of hit) if (!u.isFlying && u.alive) hurt(b, e, u, e.s.atk * scale, 'phys', { ignoreSelect: true, tags: ['aoeAttack'] });
     },
   }];
 }
@@ -253,16 +289,35 @@ function catapultStone(b, e, aim, radius, forcePrimary, inPlay, bound) {
     const span = bound > 0 ? bound : 0;
     x += (b.rng() * 2 - 1) * span;
     y += (b.rng() * 2 - 1) * span;
-    catapultSplash(b, e, x, y, radius, null);
+    catapultThrow(b, e, x, y, CATAPULT_PROJ_OFFSET, () => catapultSplash(b, e, x, y, radius, null));
     return;
   }
   if (t && t.alive) { x = t.x; y = t.y; aim.x = x; aim.y = y; }
-  let skip = null;
-  if (forcePrimary && t && t.alive && canTargetAlly(e, t, true)) {
-    b.dealDamage(e, t, { amount: e.s.atk, type: 'phys', isAttack: true, tags: [CATAPULT_STONE] });
-    skip = t;
-  }
-  catapultSplash(b, e, x, y, radius, skip);
+  catapultThrow(b, e, x, y, CATAPULT_PROJ, () => {
+    let skip = null;
+    if (forcePrimary && t && t.alive && canTargetAlly(e, t, true)) {
+      b.dealDamage(e, t, { amount: e.s.atk, type: 'phys', isAttack: true, tags: [CATAPULT_STONE] });
+      skip = t;
+    }
+    catapultSplash(b, e, x, y, radius, skip);
+  });
+}
+
+/**
+ * [CUSTOM] (owner's report 2026-11-03: its three stones and their splashes were not drawn) a stone is the official
+ * projectile of its ability (bindings: Normal → projectile_enemy_mnctpt, 入戏's Special → projectile_enemy_mnctpt_offset;
+ * _proj.json mv speed 8, an arc) flying from the catapult to the spot: the sim names it (fx 'lob' `land`: the client draws
+ * its flight and its arrival effect enemy_mnctpt_attack_hit as it lands) and the stone's damage lands with it, as a
+ * projectile's does on reaching (until 2026-11-03 each stone struck at its throw).
+ */
+const CATAPULT_PROJ = 'projectile_enemy_mnctpt';
+const CATAPULT_PROJ_OFFSET = 'projectile_enemy_mnctpt_offset';
+export const CATAPULT_STONE_SPEED = 8;
+
+function catapultThrow(b, e, x, y, proj, land) {
+  const t = hypot(x - e.x, y - e.y) / CATAPULT_STONE_SPEED;
+  b.fx('lob', { x, y, id: e.id, proj, t, land: 1 });
+  if (t > 0) b.after(t, land); else land();
 }
 
 function catapultVolley(ab, b, e, aim) {
@@ -319,6 +374,22 @@ export const SPECIAL_KITS = Object.freeze({
   enemy_1329_cbshld_2: kitDefDecay,                                  // 弧光镜卫长 · same
   enemy_1249_lysdb_2: (ab) => [{ spawn(b, e) { grantHitShield(b, e, T(ab, 'Shield.max_block_damage_cnt') ?? 0); } }], // 莱茵生命防卫科高级成员 · blocks one phys/arts hit
   enemy_1402_tgshd_2: kitExposeOnHit,                                // 重装侦察兵 · exposes its attackers 5 s
+  // 访问团持盾者 · mode Default's ColdShield (enemy_winshd_t[cold], every ColdShield.interval s): one more
+  // enemy_winshd_t[stack_shield] layer, DEF ×(1 + ColdShield.def) (MULTIPLIER) and RES +ColdShield.magic_resistance, up to
+  // ColdShield.max_stack_cnt. Its Burn mode (供暖器 range: MeltShield, a layer off every 3 s) needs a heater this game has
+  // none of. (until r278: no layers at all)
+  enemy_1387_winshd: (ab) => {
+    const iv = T(ab, 'ColdShield.interval') ?? 3, max = T(ab, 'ColdShield.max_stack_cnt') ?? 0;
+    const def = T(ab, 'ColdShield.def') ?? 0, res = T(ab, 'ColdShield.magic_resistance') ?? 0;
+    return [{
+      iv,
+      tick(b, e, a) {
+        if (!(max > 0) || (a.n ?? 0) >= max) return;
+        a.n = (a.n ?? 0) + 1;
+        b.addBuff(e, { key: 'ab:coldShield', persist: true, visible: true, refresh: 'replace', mods: { defPct: def * a.n, resFlat: res * a.n } });
+      },
+    }];
+  },
   enemy_1081_sotisd: (ab) => [taunt(T(ab, 'taunt.taunt_level') ?? 0)], // 游击队盾卫 · taunt +1
   enemy_1427_lrnazg: kitNazg,                                        // “灵幛” · attack hits everyone around it (+ on infection tiles)
   enemy_1422_lrsldr: () => [infectionArts()],                        // 萨卡兹枯朽前锋 · arts attacks on 源石污染区 (infection tiles)
@@ -331,7 +402,7 @@ export const SPECIAL_KITS = Object.freeze({
   }],
   enemy_1025_reveng: (ab) => [lowHpBuff(0.5, { atkPct: T(ab, 'atkup.atk') ?? 0 })],     // 寻仇者 · ATK up below half HP
   enemy_1021_bslime: (ab) => [deathBoom({ scale: T(ab, 'boom.atk_scale') ?? 0 })],       // 高能源石虫 · death: phys blast
-  enemy_1067_snslime: (ab, e) => [deathBoom({ scale: T(ab, 'boom.atk_scale') ?? 0, r: (e.def.raw.stats && e.def.raw.stats.rawRangeRadius) || BOOM_RADIUS, status: { key: 'cold', dur: T(ab, 'boom.freeze') ?? 0 } })], // 冰爆源石虫 · death: phys blast + cold
+  enemy_1067_snslime: (ab) => [deathBoom({ scale: T(ab, 'boom.atk_scale') ?? 0, r: SNSLIME_BOOM_RADIUS, status: { key: 'cold', dur: T(ab, 'boom.freeze') ?? 0 } })], // 冰爆源石虫 · death: phys blast + cold
   enemy_1069_icebrk_2: (ab) => [{ hitOut(c, b, e) { if (c.dmg.isAttack && c.target.s.flags.freeze) c.dmg.amount *= T(ab, 'atkup.atk_scale') ?? 1; } }], // 雪怪小队破冰者 · ×3 vs frozen
   enemy_1026_aghost: () => [unblockable()],                          // 幽灵组长 · unblockable
   enemy_1062_rager_2: (ab) => [{ iv: 1, tick(b, e) { const v = T(ab, 'periodic_damage.damage') ?? 0; if (v > 0) b.dealDamage(null, e, periodicDamage(v)); } }], // 狂暴宿主组长 · "自身每秒受到500无来源真实伤害" (damage, not 流失)
@@ -369,7 +440,9 @@ export const SPECIAL_KITS = Object.freeze({
       spawnChildren(b, e, key, n, { route: stayRoute(e), countInTotal: false, mods: null });
     },
   }, {
-    spawn(b, e) { watchDeaths(b, e); },
+    // [CUSTOM] (owner's report 2026-11-15) its ranged Attack ability fires no projectile (battle prefab: Attack_2 with a hit
+    // effect on the target — enemy_spnaxe_attack_1_hit): a ranged hit that lands at once, no generic bolt
+    spawn(b, e) { watchDeaths(b, e); e.profile.noProjectile = true; },
     otherDeath(c, b, e) {
       const u = c.unit;
       if (!u || u === e || c.reason !== 'killed' || hypot(u.x - e.x, u.y - e.y) > (T(ab, 'Attack.range_radius') ?? TORTURER_RADIUS) + 1e-9) return;
@@ -392,7 +465,12 @@ export const SPECIAL_KITS = Object.freeze({
       if (r > 0) b.loseHp(e, e.s.maxHp * r);
     },
   }],
-  enemy_1501_demonk: () => [maxTargets(2)],                          // 萨卡兹百夫长 · attacks 2 targets
+  // 萨卡兹百夫长 · attacks 2 targets; [CUSTOM] its sword slam strikes at once (no projectile): the damage at the impact
+  enemy_1501_demonk: () => [maxTargets(2), { spawn(b, e) { e.profile.noProjectile = true; } }],
+  // [CUSTOM] (owner's report 2026-11-03: 威龙 drew a fallback projectile) 妖怪MKII / 威龙's official attack ability fires no
+  // projectile (battle prefab: Attack, a hit effect on the target only — common_enemy_hit_01): a ranged hit that lands at once
+  enemy_1005_yokai_2: () => [{ spawn(b, e) { e.profile.noProjectile = true; } }],
+  enemy_1005_yokai_3: () => [{ spawn(b, e) { e.profile.noProjectile = true; } }],
   enemy_10018_sgrobh: () => [maxTargets(2)],                         // “独轮车玩具” · attacks 2 targets
   enemy_2001_duckmi: (ab) => [unblockable(), runWhenHit(T(ab, 'run.attack@move_speed') ?? 0)],   // 鸭爵 · unblockable, no attack; runs +400 % once hurt
   enemy_2001_duckmi_2: (ab) => [unblockable(), runWhenHit(T(ab, 'run.attack@move_speed') ?? 0)], // 鸭爵 (鸭爵 strategy) · same, +300 %
@@ -400,6 +478,8 @@ export const SPECIAL_KITS = Object.freeze({
   enemy_2009_csaudc: kitEp('neural', 'combat.attack@ep_damage_ratio'), // 骇笑看客 · neural on hit
   enemy_2010_csdcr: (ab) => [ep('neural', T(ab, 'attack.attack@ep_damage_ratio') ?? 0), { // 绯红歌伶 · neural on hit; every 20 hits taken: global enemy ASPD up
     taken(c, b, e, a) {
+      // csdcr_t (ON_APPLIED_MODIFIER): IsDamage + IfNot IsIgnoreForSp — a DoT / 持续 tick (`_ignoreForSp`) does not count
+      if (c.dmg?.noSp || c.dmg?.tags?.includes('dot')) return;
       a.n = (a.n ?? 0) + 1;
       if (a.n < (T(ab, 'AttackSpeedUp.stack_cnt') ?? Infinity)) return;
       a.n = 0;
@@ -409,7 +489,10 @@ export const SPECIAL_KITS = Object.freeze({
   }],
   enemy_10001_trslim: (ab) => [skill(ab.sk.StartRun, (b, e) => {    // 简饲源石虫 · below half: runs (faster, unblockable 3 s)
     const s = ab.sk.StartRun.bb;
-    b.addBuff(e, { key: 'ab:run', duration: s.block_free_time ?? 0, mods: { moveMul: 1 + (s.move_speed ?? 0) }, flags: { unblockable: true }, visible: true });
+    // prefab: trslim_t[skill] switches it to its run mode for good with move speed FINAL_SCALER (formulaItem 3) ×move_speed
+    // (1.5, not +150 %), and trslim_t[block_free] makes it unblockable only for block_free_time (until r276: ×2.5 for 3 s)
+    b.addBuff(e, { key: 'ab:run', persist: true, mods: { moveMul: s.move_speed ?? 1 }, visible: true });
+    b.addBuff(e, { key: 'ab:runFree', duration: s.block_free_time ?? 0, flags: { unblockable: true } });
   }, { sil: true, cond: (b, e) => e.hpRatio < 0.5 })],
   enemy_10027_vtsk: (ab) => {                                        // “帝国的甲胄” · entrance barrage on the highest-HP unit; ranged ×0.8; 3-hit charge attack
     const ap = ab.sk.Appear, mc = ab.sk.MultiCombat;
@@ -422,12 +505,15 @@ export const SPECIAL_KITS = Object.freeze({
           if (!lock) return;
           castSlot(b, e, ap);   // the entrance barrage is its Appear skill (display only)
           b.fx('telegraph', { x: lock.x, y: lock.y, r: 1, kind: 'barrage', id: e.id });
-          for (let i = 0; i < n; i++) {
-            // "对碰撞范围内的1名当前生命值最高的我方单位" — an area selection: never an airborne 起飞 ally nor an unblocking
-            // 隐匿 one (PRTS “帝国的甲胄”; areaAlliesInTiles)
+          // projectile_enemy_vtsk_s (prefab): `_delayToStart` 0.8 s, then one strike every `_interval` 0.5333 s (Skill_1's
+          // MultiRangedAttack: 1 + `_additionalTimes` 7) — until r274 all the strikes landed at once
+          for (let i = 0; i < n; i++) b.after(VTSK_BARRAGE_DELAY + i * VTSK_BARRAGE_GAP, () => {
+            if (!e.alive) return;
+            // "对碰撞范围内的1名当前生命值最高的我方单位" — its x-4 selector (HP_DES, 1): an area selection: never an airborne
+            // 起飞 ally nor an unblocking 隐匿 one (PRTS “帝国的甲胄”; areaAlliesInTiles)
             const t = areaAlliesInTiles(b, e, lock.tileR, lock.tileC, 'box', 1).sort((p, q) => q.hp - p.hp)[0];
             if (t) hurt(b, e, t, e.s.atk, 'phys');
-          }
+          }, { owner: e });
         }, { owner: e });
       },
       hitOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'range.attack@atk_scale_range') ?? 1; },
@@ -454,10 +540,17 @@ export const SPECIAL_KITS = Object.freeze({
         a.done = true;
         b.removeBuff(e, 'ab:barrel');
         const x = e.x, y = e.y, life = s.fixed_duration ?? 0;
-        b.fx('zone', { x, y, r: BARREL_RADIUS, dur: life, kind: 'barrel' });
+        // [CUSTOM 2026-11-22] (owner: "garum gourmet is missing some effects") its battle prefab (battle/enm_pfb_1.ab): the
+        // blow's wintun_m1_s1[real_damage] plays enemy_wintun_attack_1_hit on the unit it hits (`id` / `tgt`: render/ofx
+        // battle.js boomZone, the zone's enemy_wintun_range — projectile_enemy_wintun_range's arrival effect — and the hit);
+        // then M2 (wintun_m0_t[switch_mode]): its B_ clips and B_Attack's enemy_wintun_attack_2_hit (render/units.js FORMS,
+        // ofx enemyForm)
+        b.fx('zone', { x, y, r: BARREL_RADIUS, dur: life, kind: 'barrel', id: e.id, tgt: c.targets?.[0]?.id ?? null });
+        setForm(b, e, 'M2', 'wintunBarrel', { nofx: true });
         let left = life;
         const h = b.every(0.5, () => {
-          for (const o of b.enemiesInRadius(x, y, BARREL_RADIUS)) auraBuff(b, o, 'ab:barrelZone', 0.5, { aspd: s.attack_speed ?? 0, dodgePhys: s.prob ?? 0 });
+          // (visible, with its source: the zone buff's effect enemy_wintun_range_buff on each enemy in it — wintun_t[…])
+          for (const o of b.enemiesInRadius(x, y, BARREL_RADIUS)) auraBuff(b, o, 'ab:barrelZone', 0.5, { aspd: s.attack_speed ?? 0, dodgePhys: s.prob ?? 0 }, null, true, { source: e });
           left -= 0.5;
           if (left <= 0) h.cancel();
         });
@@ -465,14 +558,18 @@ export const SPECIAL_KITS = Object.freeze({
     }];
   },
   enemy_10045_parrot: kitParrot,                                     // 吉兆飞鳞 · 近地悬浮 (grounded 8 s when stunned); sprints when first hit
-  enemy_10087_hlchgr: (ab) => [{                                     // 圣堂剑士 · spends ammo (every 6 s, max 5) for permanent speed/ATK
+  enemy_10087_hlchgr: (ab) => [{                                     // 圣堂剑士 · spends ammo (every 6 s, max 10) for permanent speed/ATK
     iv: T(ab, 'SkillTrigger.interval') ?? 6,
     tick(b, e, a) {
+      // hlchgr_t[skill_trigger]: casts while hlchgr_t[stack_mark] < SkillTrigger.max_stack_cnt (10; until r276 capped at 5)
+      if ((a.n ?? 0) >= (T(ab, 'SkillTrigger.max_stack_cnt') ?? 10)) return;
       a.n = (a.n ?? 0) + 1;
-      if (a.n > 5) return;
       castSlot(b, e, ab.sk.ForeverEnhance);   // each enhancement is its ForeverEnhance (display only)
       const s = ab.sk.ForeverEnhance ? ab.sk.ForeverEnhance.bb : {};
-      b.addBuff(e, { key: 'ab:enhance', refresh: 'stack', stacks: 1, maxStacks: 5, persist: true, mods: { moveFlat: (s.move_speed_add ?? 0) * e.base.moveSpeed, atkPct: s.atk_add ?? 0 } });
+      // hlchgr_t[attribute_storage]: move_speed (from AttributeStorage.move_speed 1) += move_speed_add → MOVE_SPEED FINAL_SCALER;
+      // atk (AttributeStorage.atk 0) += atk_add → ATK MULTIPLIER
+      const mv = (T(ab, 'AttributeStorage.move_speed') ?? 1) + (s.move_speed_add ?? 0) * a.n, atk = (T(ab, 'AttributeStorage.atk') ?? 0) + (s.atk_add ?? 0) * a.n;
+      b.addBuff(e, { key: 'ab:enhance', refresh: 'replace', persist: true, visible: true, mods: { moveMul: mv, atkPct: atk } });
     },
   }],
   enemy_10094_crstf: kitEp('neural', 'ep.ep_damage_ratio'),          // 临时收音师 · neural on hit (filming zones n/a → always)
@@ -486,7 +583,7 @@ export const SPECIAL_KITS = Object.freeze({
   enemy_10116_ymgtop: (ab) => {                                     // 水遁忍者 · spinning phase (SILENCE): phys AoE every s; 失衡 stops it
     const spin = {
       sil: true, cd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.cd : 60, icd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.icd : 10,
-      fire(b, e, a) { a.until = b.time + (T(ab, 'EndRotate.rotate_duration') ?? 0); b.fx('telegraph', { x: e.x, y: e.y, r: 1, kind: 'spin', id: e.id }); },
+      fire(b, e, a) { a.from = b.time; a.until = b.time + (T(ab, 'EndRotate.rotate_duration') ?? 0); b.fx('telegraph', { x: e.x, y: e.y, r: 1, kind: 'spin', id: e.id, dur: a.until - a.from }); },
       iv: T(ab, 'RotateDamage.interval') ?? 1,
       // "每秒对半径1.0范围内的所有我方单位造成…（无视迷彩，不可对空），自身受阻止攻击类异常效果影响期间无法造成此伤害": an area
       // selection, skipped while 晕眩 / 冻结 / 浮空 (flag stun), 沉睡 or 缴械 hold it (PRTS 异常效果 §阻止攻击; until 0.1.3 it spun on);
@@ -498,23 +595,36 @@ export const SPECIAL_KITS = Object.freeze({
     };
     // 漩涡形态 "不进行普通攻击" (PRTS 天赋): no blocked attack while it spins (until 0.1.3 its blocker took both)
     const noAtk = { tick(b, e) { e.profile.noAttack = spin.until > b.time; } };
-    return [spin, noAtk, unbalanced((b, e) => { if (spin.until > b.time) { spin.until = 0; b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'spinStop' }); } })];
+    // ymgtop_a[switch_mode] (失衡 → M0 + EndAnim) is skipped while ymgtop_t[protection] holds: the first
+    // ProtectionTime.protection_duration (1) s of the M1 spin (until r277 a 失衡 at once stopped it)
+    const prot = T(ab, 'ProtectionTime.protection_duration') ?? 0;
+    return [spin, noAtk, unbalanced((b, e) => { if (spin.until > b.time && b.time - (spin.from ?? -Infinity) >= prot) { spin.until = 0; b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'spinStop' }); } })];
   },
   enemy_10118_ymgprc: (ab) => {                                      // 澪 · double hits; 寒晖: every 4th attack (spCost 3) is a ×1.5 double hit
     const scale = (ab.sk.PowerAttack && ab.sk.PowerAttack.bb.atk_scale) || 1;
     const pw = nthAttackPower(nthOf(ab.sk.PowerAttack), scale, null, 0, ab.sk.PowerAttack);
     return [pw, { dealt(c, b, e) { hurt(b, e, c.target, e.s.atk * (pw.power ? scale : 1), 'phys', { isSkill: false }); } }];
   },
-  enemy_10127_rkmbst_2: (ab) => [taunt(1), { spawn(b, e) {           // 异质裂兽·α · M0 shield (damage ×0.5, ASPD +100, barrier)
-    b.addBuff(e, { key: 'ab:m0', persist: true, visible: true, mods: { dmgTakenMul: 1 - (T(ab, 'M0Shield.damage_resistance') ?? 0), aspd: T(ab, 'M0Shield.attack_speed') ?? 0 } });
-    const sh = e.s.maxHp * (T(ab, 'M0Shield.init_shield_hp_ratio') ?? 0);
-    if (sh > 0) b.addBuff(e, { key: 'ab:m0barrier', shield: sh, persist: true });
-  } }],
+  // 异质裂兽·α · M0 (rkmbst_m0_t[shield] / [atk_speed]): TAUNT_LEVEL +1, ASPD +M0Shield.attack_speed, and physical / arts damage
+  // ×(1 − M0Shield.damage_resistance). Its init_shield_hp_ratio shield (BlockDamage) takes only PHYSICAL damage from units
+  // with enemy_mcreep_self_mark — the 主线16 creeps this roster has none of — and breaking it is the only way to M1, so here
+  // it stays in M0. (until r277: every damage type ×0.5 and a 5 % max-HP barrier against everything)
+  enemy_10127_rkmbst_2: (ab) => {
+    const cut = T(ab, 'M0Shield.damage_resistance') ?? 0;
+    return [taunt(1), {
+      spawn(b, e) { b.addBuff(e, { key: 'ab:m0', persist: true, visible: true, mods: { aspd: T(ab, 'M0Shield.attack_speed') ?? 0 } }); },
+      hitIn(c) { if (c.dmg.type === 'phys' || c.dmg.type === 'arts') c.dmg.mul *= Math.max(0, 1 - cut); },
+    }];
+  },
   enemy_10156_mncrer: (ab) => [{ sil: true, death(c, b, e) {         // 新手祭司学徒 · death: heals nearby enemies
     if (c.reason !== 'killed') return;
-    const r = T(ab, 'Boom.projectile_range') ?? 1, amt = e.s.atk * (T(ab, 'Boom.heal_scale') ?? 0);
-    b.fx('explode', { x: e.x, y: e.y, r, kind: 'heal' });
-    for (const o of b.enemiesInRadius(e.x, e.y, r)) if (o !== e) b.heal(e, o, amt);
+    // enemy_mncrer_heal emits projectile_enemy_mncrer_heal (enemy side, ground and air; collider r 1.0 × projectile_range, scaleble),
+    // which lands when its _lifeTime 0.7 s ends (_onlyCheckHitWhenStop) — until r277 the heal was instant
+    const r = T(ab, 'Boom.projectile_range') ?? 1, amt = e.s.atk * (T(ab, 'Boom.heal_scale') ?? 0), x = e.x, y = e.y;
+    b.after(MNCRER_HEAL_DELAY, () => {
+      b.fx('explode', { x, y, r, kind: 'heal' });
+      for (const o of b.enemiesInRadius(x, y, r)) if (o !== e && o.alive) b.heal(e, o, amt);
+    });
   } }],
   enemy_10162_mnctpt: (ab) => [{                                     // 自制投石机 · 3 physical attacks, 1.5 splash; 索敌不受阻挡影响
     // PRTS 天赋 「索敌不受阻挡影响，且不会因丢失目标而结束攻击」: its target selection ignores its block — a 隐匿 blocker (an

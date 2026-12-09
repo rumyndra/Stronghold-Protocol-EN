@@ -428,7 +428,7 @@ test('real product path: a BattleSpec (S3 by loadout) on act2 m01 with a real wa
       { uid: 1, kind: 'chess', chessId: BLAZE, row: 11, col: 6, dir: 'RIGHT', skillIndex: 2 },
       { uid: 2, kind: 'chess', chessId: 'chess_char_3_12_a', row: 10, col: 8, dir: 'RIGHT' },
       { uid: 3, kind: 'chess', chessId: 'chess_char_1_10_a', row: 11, col: 8, dir: 'RIGHT' },
-    ] }], spawns, routes: tpl.routes, flags: {}, waveId: 'act1autochess_05',
+    ] }], spawns, routes: tpl.routes, flags: { allyWindup: false }, waveId: 'act1autochess_05',
   });
   const b = createBattleFromSpec(spec, ds, { recordEvents: false, quiet: true });
   const u = b.allyUnits.find((x) => x.uid === 1);
@@ -460,7 +460,7 @@ test('real product path: 信仰搅拌机 精锐 with SPT-Y and S3 by loadout (Ba
     battleId: 'fb1e-rmixer', fieldId: 'n:p1', kind: 'normal', seed: 7, modeId: 'mode_multi_hard', round: 5, stageId: 'act2autochess_m01',
     timeLimit: 110, players: [{ playerId: 'p1', seat: 0, side: 'L', colOffset: 0, bonds: {}, playerEffects: [], units: [
       { uid: 1, kind: 'chess', chessId: 'chess_char_4_01_b', row: 11, col: 7, dir: 'RIGHT', skillIndex: 2, moduleId: 'uniequip_003_rmixer' },
-    ] }], spawns, routes: tpl.routes, flags: {}, waveId: 'act1autochess_05',
+    ] }], spawns, routes: tpl.routes, flags: { allyWindup: false }, waveId: 'act1autochess_05',
   });
   const b = createBattleFromSpec(spec, ds, { recordEvents: false, quiet: true });
   const u = b.allyUnits.find((x) => x.uid === 1);

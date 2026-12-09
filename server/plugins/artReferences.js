@@ -25,6 +25,8 @@ export function mergeLocalChars(base, local) {
     const existing = chars[id] || {};
     chars[id] = { ...art, ...existing };
     if (art.spine || existing.spine) chars[id].spine = { ...art.spine, ...existing.spine };
+    // [CUSTOM 2026-11-28] the install's extracted outfits (tools/local-extract/skins.py) next to any the base lists
+    if (isObj(art.skins) && isObj(existing.skins)) chars[id].skins = { ...art.skins, ...existing.skins };
   }
   return { ...base, chars };
 }

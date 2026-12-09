@@ -309,15 +309,13 @@ describe('§20.15 the bonds: views + live layers', () => {
     ] };
     const head = (bondId) => {
       const v = BondPopup({ bondId, entry: bond(bondId, 0, 0, 0), priv: ownerBoard(field, 'p2'), owner: '阿米娅', onClose() {} });
-      const h4 = [...walk(v)].find((x) => x.type === 'h4' && /成员/.test(textOf(x)));
+      // ([CUSTOM 2026-11-21] the owner had the 成员 x/y header removed: the members' marks carry the count)
       const members = [...walk(v)].filter((x) => hasClass(x, 'bpop__member'));
-      return { head: textOf(h4).replace(/\s+/g, ''), on: members.filter((x) => hasClass(x, 'is-on')).length, owned: members.filter((x) => hasClass(x, 'is-owned')).length };
+      return { on: members.filter((x) => hasClass(x, 'is-on')).length, owned: members.filter((x) => hasClass(x, 'is-owned')).length };
     };
     const visi = head('visiShip');
-    assert.match(visi.head, /^成员2\//, '远见: the board member and the hand member (含整备区), not the temp one');
     assert.deepEqual([visi.on, visi.owned], [1, 2], 'only 赫默 is 在场; 初雪 and 伊内丝 are owned');
     const yan = head('yanShip');
-    assert.match(yan.head, /^成员1\//, '炎: the board member only');
     assert.deepEqual([yan.on, yan.owned], [1, 2]);
   });
   test('ownerBoard: under client-side combat the battle on screen\'s operators join (the runner\'s meta predates their deploy)', () => {
@@ -335,7 +333,7 @@ describe('§20.15 the bonds: views + live layers', () => {
 
 describe('§20.15 the strip and the popup say whose bonds they show', () => {
   const ids = Object.keys(data.get('bonds') || {}).slice(0, 2);
-  test('a teammate\'s strip: the amber "👁 name" tag, data-owner, aria-label; your own: none', () => {
+  test('a teammate\'s strip: data-owner, aria-label, no name tag (user request 2026-10-30); your own: neither', () => {
     assert.equal(ids.length, 2, 'bonds.json loaded');
     const list = ids.map((id, i) => bond(id, 2 + i, 10 * (i + 1), 1));
     const other = BondStrip({ bonds: list, owner: '阿米娅', onOpen() {} });
@@ -343,19 +341,15 @@ describe('§20.15 the strip and the popup say whose bonds they show', () => {
     assert.ok(root && hasClass(root, 'is-other'));
     assert.equal(root.props['data-owner'], '阿米娅');
     assert.equal(root.props['aria-label'], '阿米娅 的盟约');
-    const tag = [...walk(other)].find((v) => hasClass(v, 'bstrip__owner'));
-    assert.ok(tag, 'the owner tag');
-    assert.match(textOf(tag), /阿米娅/);
+    assert.ok(![...walk(other)].some((v) => hasClass(v, 'bstrip__owner')), 'no owner tag: the name and its space are gone');
     assert.deepEqual([...walk(other)].filter((v) => hasClass(v, 'bslot')).map((v) => v.props['data-bond']).sort(), [...ids].sort(), 'one slot per bond (data-bond)');
     const mine = BondStrip({ bonds: list, owner: null, onOpen() {} });
     const r2 = [...walk(mine)].find((v) => hasClass(v, 'bstrip'));
     assert.ok(!hasClass(r2, 'is-other') && r2.props['data-owner'] == null);
     assert.ok(![...walk(mine)].some((v) => hasClass(v, 'bstrip__owner')));
   });
-  test('a teammate without bonds: "name 尚未激活盟约" with the tag', () => {
-    const v = BondStrip({ bonds: [], owner: 'AI·煌', onOpen() {} });
-    assert.match(textOf(v), /AI·煌 尚未激活盟约/);
-    assert.ok([...walk(v)].some((x) => hasClass(x, 'bstrip__owner')));
+  test('a teammate without bonds: nothing at all (user request 2026-10-30: no name, no space)', () => {
+    assert.equal(BondStrip({ bonds: [], owner: 'AI·煌', onOpen() {} }), null);
     assert.match(textOf(BondStrip({ bonds: [], onOpen() {} })), /部署干员以激活盟约/);
   });
   test('the popup of a teammate\'s bond: "👁 name 的盟约", their count / layers, members from their board', () => {
@@ -383,7 +377,8 @@ test('§20.15 wiring: the game screen feeds the strip, the popup and the detail 
   assert.match(src, /const bondPop = popupView\(\{ open: bondOpen, pub, priv, myId, field, units: popOps, live: liveLayers \}\)/);
   assert.match(src, /battleRunner\.ownerOps\(bondOpen\.ownerId, field\.fieldId\)/, 'a teammate\'s members in play: the battle on screen\'s operators');
   assert.match(src, /<\$\{BondPopup\} bondId=\$\{bondPop\.bondId\} entry=\$\{bondPop\.entry\} priv=\$\{bondPop\.priv\}[^>]*owner=\$\{bondPop\.name\}/);
-  assert.match(src, /onOpen=\$\{\(id\) => openBond\(id, strip\.ownerId, 'strip'\)\}/, 'the strip opens its owner\'s bond');
+  // [CUSTOM 2026-11-26] (owner: "When I view enemies upcoming … I can still open the alliance banner") refused while the pen is up
+  assert.match(src, /onOpen=\$\{\(id\) => \{ if \(penRef\.current\.on\) return; openBond\(id, strip\.ownerId, 'strip'\); \}\}/, 'the strip opens its owner\'s bond');
   assert.match(src, /const detailOwner = detailBondOwner\(detailTarget, \{ pub, myId, stripOwnerId: strip\.ownerId \}\)/);
   assert.match(src, /onBond=\$\{\(id\) => openBond\(id, detailOwner, 'detail'\)\}/, 'a card\'s chip opens the same owner\'s bond as its chips show');
   assert.match(src, /onMember=\$\{\(id, items, standInFor, diy\) => setDetail\(\{ kind: 'chess', id, owner: bondPop\.ownerId, items: items \|\| null, standInFor: standInFor \|\| null, diy: diy \|\| null \}\)\}/,

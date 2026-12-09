@@ -108,7 +108,9 @@ export default {
         key: BUBBLE, source: u, visible: true, mods: protectMods(v), tags: ['talent'],
         data: { v, atk: u.s.atk, heal: t2Heal, prob: t2Prob, sp: t2Sp, boom: false },
       });
-      battle.fx('shield', { x: a.x, y: a.y, id: a.id, kind: 'bubble' });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no generic 'shield': the bubble is a visible buff with
+      // its source, whose official look is her talent's haruka_talent_01_buff (client KIT_STATUS_FX entry
+      // ['haruka:bubble', 'haruka_talent_01_buff'])
     }
     /** One bubble grant of `u` on her current range: up to grantCount allies. Returns how many got one. */
     function grant(battle, u) {
@@ -147,7 +149,10 @@ export default {
           b.dealDamage(u, tgt, { amount: lastAtk * scale, type: 'arts', canDodge: false, isSkill: true, sourceless: !here, tags: ['skill', 'dot', 'haruka:float'] });
         },
       });
-      battle.fx('levitate', { x: e.x, y: e.y, id: e.id });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) S3's float: haruka_skill_03_hit on the enemy, then
+      // haruka_skill_03_hit_buff (looping) for the levitation's length, instead of the generic lift
+      battle.fx('ofx', { x: e.x, y: e.y, id: u.id, on: e.id, name: 'haruka_skill_03_hit' });
+      battle.fx('ofx', { x: e.x, y: e.y, id: u.id, on: e.id, name: 'haruka_skill_03_hit_buff', dur });
     }
     /** A bubble of `u` on `a` breaks (the delay is over): T2's heal and SP, S1's next bubble. */
     function burst(battle, u, a, buff) {
@@ -155,7 +160,9 @@ export default {
       const d = buff.data;
       if (d.heal > 0) {
         battle.heal(u, a, d.atk * d.heal);
-        battle.fx('heal', { x: a.x, y: a.y, id: a.id });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) talent 2's heal: haruka_talent_02_hit on the ally, not
+        // the generic heal glow
+        battle.fx('ofx', { x: a.x, y: a.y, id: u.id, on: a.id, name: 'haruka_talent_02_hit' });
         if (d.prob > 0 && d.sp > 0 && battle.rng.chance(d.prob)) giveSp(a, d.sp);
       }
       if (skillOn(u, S1) && up(u)) {
@@ -208,6 +215,9 @@ export default {
             if (skillOn(unit, S3) && up(unit)) levitate(battle, unit, src);
             if (b.data.boom) return;
             b.data = { ...b.data, boom: true };
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the bubble struck (its break begins): its buff's hit
+            // effect haruka_talent_01_buff_hit on the ally
+            battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, on: a.id, name: 'haruka_talent_01_buff_hit' });
             battle.after(breakDelay, () => { if (a.alive && a.findBuff(BUBBLE) === b) burst(battle, unit, a, b); }, { owner: a });
           }, { owner: unit });
           battle.on('deploy', (c) => { if (c.unit === unit) { unit.mem.harukaS2Uses = 0; unit.mem.harukaS2Endless = false; } }, { owner: unit });
@@ -223,7 +233,12 @@ export default {
             foes.sort((x, y) => hypot(x.x - t.x, x.y - t.y) - hypot(y.x - t.x, y.y - t.y) || x.spawnSeq - y.spawnSeq);
             const amount = c.amount * scale;
             for (const e of foes.slice(0, n)) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', 'haruka:s2'] });
-            if (foes.length) battle.fx('aoe', { x: t.x, y: t.y, radius: r, id: unit.id, skill: 'haruka:s2' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) S2's burst around the healed unit: the skill's own
+            // range effect haruka_skill_02_hit_range (skchr_haruka_2 made) there and haruka_skill_02_hit on each enemy struck
+            if (foes.length) {
+              battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, at: 'spot', name: 'haruka_skill_02_hit_range' });
+              for (const e of foes.slice(0, n)) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'haruka_skill_02_hit' });
+            }
           }, { owner: unit, priority: -1000 });
         } },
       ],

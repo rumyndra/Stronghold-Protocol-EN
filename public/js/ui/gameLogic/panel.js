@@ -49,7 +49,9 @@ export const PANEL_RIGHT_BOTTOM = 1.02;
 export const PANEL_RIGHT_BOTTOM_SHOP = 3.78;
 
 /** Bond popup geometry (rem; keep in sync with css/screens/game-panels.css .bpop / .bpop--*). */
-export const BPOP = Object.freeze({ width: 5.4, top: 2.1, bottomGap: 0.3, left: 2.3, beside: 7.32, besideR: 5.92, right: 0.9 });
+// [CUSTOM 2026-11-26] (owner: "aligning left of it with the exit button's left border") `left` .26rem: the docked place
+// starts at the exit button's left edge (.gtop padding-left); ui/bondStrip.js dockPopup sets the exact px.
+export const BPOP = Object.freeze({ width: 5.4, top: 2.1, bottomGap: 0.3, left: 0.26, beside: 7.32, besideR: 5.92, right: 0.9 });
 
 /**
  * Where the bond popup opens (css .bpop--<place>) so it neither hides the open detail card nor covers the selected
@@ -77,7 +79,10 @@ export function bondPopupPlace(uf, vp, rem, card = null) {
     return { left, right: left + R * BPOP.width, top, bottom };
   };
   // last resort: over the card it was opened from (closing the popup shows the card again)
-  const order = card === 'left' ? ['beside', 'right', 'left'] : card === 'right' ? ['besideR', 'left', 'right'] : ['left', 'right'];
+  // [CUSTOM 2026-11-26] (owner: "make alliance banner open like the image shown") without a card it always docks left
+  // (the selected unit's underframe is drawn above it), never jumps to the right edge
+  if (card !== 'left' && card !== 'right') return 'left';
+  const order = card === 'left' ? ['beside', 'right', 'left'] : ['besideR', 'left', 'right'];
   if (!isObj(uf)) return order[0];
   const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   return order.find((p) => !hit(uf, rectOf(p))) || order[0];

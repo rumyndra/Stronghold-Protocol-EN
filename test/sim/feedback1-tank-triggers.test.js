@@ -3,9 +3,9 @@
 // TAKE_DAMAGE. A deliberate, documented deviation (DESIGN §21.29): 深巡 S2 行动能力剥夺, 雷蛇 S2 反击电弧, 号角 S2 暴风号令
 // and S3 终极防线, 灰毫 S1 攻击力强化·γ型 and S2 专注轰击. It lives in the data (tools/build-data.mjs TRIGGER_DEVIATIONS,
 // keyed per chess: 灰毫 S1 is the generic skcom_atk_up[3] other chess carry too), `rawRule` keeps the official TAKE_DAMAGE.
-// Every other MANUAL 重装 skill — 深巡 S1 侵袭破坏应对 among them — still waits for a hit. One kit carries its own
-// DEFAULT line since 2026-10-18 (the owner's decision, KIT_DEFAULT below): 瑕光 S3 先贤化身 opens with an attackable
-// target in range, at full HP too — "能攻击到人时就会开技能"; the data keeps the official row in `rawRule`.
+// Since 2026-10-24 (the owner's decision, user report: 瑕光 / 星熊 waited until they were hit) every other MANUAL 重装 skill
+// — 深巡 S1 侵袭破坏应对 among them — casts with an enemy in range too (DEFAULT; ACTIVE_RANGE where its running range is
+// larger: 圣聆初雪 S3), `rawRule` still TAKE_DAMAGE (tools/build-data.mjs resolveTrigger, the 重装 exception).
 // One more since 2026-10-04 (the owner's decision after GitHub issue #32 item 1, DESIGN §22.10): 余 S2 厚礼上宾 casts with an
 // enemy on its own 技能范围 x-1 — SKILL_RANGE, customRangeGrid its range (his attack range is his own tile, so the basic
 // strategy could not see an enemy he can pull); `rawRule` keeps TAKE_DAMAGE.
@@ -112,16 +112,20 @@ test('data: the six deviated 重装 skills are DEFAULT (深巡 S2: ACTIVE_RANGE 
       assert.deepEqual(def.skill.trigger.grid, s.rangeGrid, `${id} ${skillId}: the trigger grid is its x-1`);
     }
   }
-  // nothing else changed: every other MANUAL 重装 skill keeps the row (深巡 S1 included), and the generic
+  // every other MANUAL 重装 skill (深巡 S1 included): the 重装 rule of 2026-10-24 — the basic strategy, rawRule the row
+  // (ACTIVE_RANGE where the running range is larger); no chess skill is TAKE_DAMAGE any more. The generic
   // skcom_atk_up[3] keeps each other carrier's own rule (the deviation is keyed per chess, never per skill id)
   for (const c of Object.values(CHESS)) {
     for (const s of c.skills || []) {
+      assert.notEqual(s.trigger.rule, 'TAKE_DAMAGE', `${c.chessId} ${s.skillId}`);
       if (isDeviated(c, s.skillId)) continue;
-      if (s.trigger.rawRule === 'TAKE_DAMAGE') assert.equal(s.trigger.rule, 'TAKE_DAMAGE', `${c.chessId} ${s.skillId}`);
-      if (c.profession === 'TANK' && s.skillType === 'MANUAL' && s.trigger.rawRule !== 'CUSTOM_RANGE_SEARCH_ENEMY') assert.equal(s.trigger.rule, 'TAKE_DAMAGE', `${c.chessId} ${s.skillId}`);
+      if (s.trigger.rawRule === 'TAKE_DAMAGE') {
+        assert.equal(c.profession, 'TANK', `${c.chessId} ${s.skillId}`);
+        assert.ok(['DEFAULT', 'ACTIVE_RANGE'].includes(s.trigger.rule), `${c.chessId} ${s.skillId}: ${s.trigger.rule}`);
+      }
     }
   }
-  for (const id of both('chess_char_1_04_a')) assert.equal(CHESS[id].skills.find((s) => s.skillId === 'skchr_udflow_1').trigger.rule, 'TAKE_DAMAGE', `${id} 深巡 S1`);
+  for (const id of both('chess_char_1_04_a')) assert.equal(CHESS[id].skills.find((s) => s.skillId === 'skchr_udflow_1').trigger.rule, 'DEFAULT', `${id} 深巡 S1`);
   const others = Object.values(CHESS).filter((c) => c.baseId !== 'chess_char_2_18_a' && c.skills?.some((s) => s.skillId === 'skcom_atk_up[3]'));
   assert.ok(others.length >= 10, 'skcom_atk_up[3] is shared');
   for (const c of others) assert.deepEqual(c.skills.find((s) => s.skillId === 'skcom_atk_up[3]').trigger, { rule: 'DEFAULT', rawRule: 'DEFAULT', customRangeGrid: null }, c.chessId);
@@ -177,36 +181,21 @@ test('real battle: 余 S2 casts once the walker steps onto its x-1, before anyth
   }
 });
 
-test('real battle: 深巡 S1 and every other MANUAL 重装 skill still wait for a hit (TAKE_DAMAGE); 瑕光 S3 is the kit\'s DEFAULT', () => {
+test('real battle: 深巡 S1 and every other MANUAL 重装 skill cast with an enemy in range, not waiting for a hit (the 重装 rule of 2026-10-24)', () => {
   let n = 0;
   for (const c of Object.values(CHESS)) {
     if (c.profession !== 'TANK' || c.isDiy) continue;
     for (const s of c.skills) {
-      if (s.skillType !== 'MANUAL' || s.trigger.rule !== 'TAKE_DAMAGE') continue;
-      if (isKitDefault(c, s.skillId)) continue; // 瑕光 S3: the kit's trigger: 'DEFAULT' (KIT_DEFAULT above)
-      const r = firstCast(c.chessId, s.skillId);
+      if (s.skillType !== 'MANUAL' || s.trigger.rawRule !== 'TAKE_DAMAGE' || isDeviated(c, s.skillId)) continue;
+      const r = firstCast(c.chessId, s.skillId, { spawnAt: 3 });
       const where = `${c.chessId} ${c.name} ${s.skillId}: ${JSON.stringify(r)}`;
-      assert.equal(r.rule, 'TAKE_DAMAGE', where);
-      assert.ok(r.hurt != null && r.cast != null, `hit and cast — ${where}`);
-      assert.equal(r.reason, 'TAKE_DAMAGE', where);
-      assert.equal(r.cast, r.hurt, `cast by the first hit, not before — ${where}`);
+      assert.equal(r.rule, s.trigger.rule, where);
+      assert.ok(r.cast != null && r.cast >= 3, `cast once an enemy is on the field — ${where}`);
+      assert.equal(r.reason, s.trigger.rule, where);
+      // (no range check at skillStart: the cast's own onStart may already have moved / slept the enemy — 瑕光 S2)
+      assert.ok(r.hurt == null || r.hurt >= r.cast, `not waiting for the first hit — ${where}`);
       n++;
     }
   }
-  assert.ok(n >= 38, `${n} TAKE_DAMAGE records checked`);
-  // the kit's deviation: she casts with an enemy in range at full HP, before anything hits her
-  for (const [normalId, skillId] of KIT_DEFAULT) {
-    for (const id of both(normalId)) {
-      const r = firstCast(id, skillId, { spawnAt: 3 });
-      const where = `${id} ${skillId}: ${JSON.stringify(r)}`;
-      assert.equal(r.rule, 'DEFAULT', where);
-      assert.ok(r.cast != null && r.cast >= 3, `cast with an enemy in range — ${where}`);
-      assert.equal(r.reason, 'DEFAULT', where);
-      // an attackable target: an enemy on her range tiles, or the enemy she blocks (its block radius is off her 1-1 tile)
-      assert.ok(r.enemyInRange || r.blocking, `an attackable target at the cast — ${where}`);
-      assert.ok(r.hurt == null || r.hurt > r.cast, `cast before the first hit — ${where}`);
-    }
-  }
-  const udflowS1 = firstCast('chess_char_1_04_a', 'skchr_udflow_1');
-  assert.ok(udflowS1.cast > 10, `深巡 S1 waits for the enemy to reach and hit her: ${JSON.stringify(udflowS1)}`);
+  assert.ok(n >= 40, `${n} records checked`);
 });

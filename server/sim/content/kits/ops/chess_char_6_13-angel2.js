@@ -6,13 +6,22 @@ import { summonToken, TOKEN_IDS } from '../../tokens.js';
 import { num, bv, tbb, live, hasBond, ANY, isTok, selectedSkill, batOf, aura } from '../shared/tier6.js';
 
 /** Barrier of `total` HP decaying linearly to 0 over `dur` seconds. */
-function decayingShield(battle, u, key, total, dur) {
+// [CUSTOM] (owner's request 2026-11-03: no fallbacks) `fx`: { src, name } — the barrier's official effect, looped on
+// its holder while it lasts (sim fx 'ofx', stopped when the barrier goes)
+function decayingShield(battle, u, key, total, dur, fx = null) {
   if (!(total > 0)) return null;
   const decays = dur > 0;
-  return battle.addBuff(u, {
+  const fxKey = fx ? `${key}:${u.id}:${battle.time}` : null;
+  // (a barrier it replaces takes its effect along: a replaced buff calls no onRemove)
+  const prev = fx ? u.findBuff(key) : null;
+  if (prev?.data?.fxKey) battle.fx('ofx', { id: fx.src.id, key: prev.data.fxKey, stop: true });
+  const b = battle.addBuff(u, {
     key, shield: total, duration: decays ? dur : Infinity, visible: true, interval: decays ? 0.5 : 0,
     onTick: decays ? ({ unit, buff }) => { buff.shield = Math.max(0, buff.shield - (total * 0.5) / dur); unit.markDirty(); } : null,
+    ...(fx ? { data: { fxKey }, onRemove: ({ battle: bt }) => bt.fx('ofx', { id: fx.src.id, key: fxKey, stop: true }) } : {}),
   });
+  if (b && fx) battle.fx('ofx', { x: u.x, y: u.y, id: fx.src.id, on: u.id, name: fx.name, ...(decays ? { dur } : {}), key: fxKey });
+  return b;
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -79,7 +88,10 @@ function angel2(bb, chess, def) {
         const c = coord(battle, unit);
         if (!c) return;
         const r = c.tileR, col = c.tileC;
-        battle.fx('airstrike', { x: col, y: r, id: unit.id, r: AIRSTRIKE_RADIUS });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the delivery strike: her official projectile
+        // projectile_chr_angel2_s3_start (the delivery ability's _projectileKey) onto the coordinate, its reached
+        // angel2_skill_3_begin_range_01 there
+        battle.fx('shot', { x: col, y: r, id: unit.id, proj: 'projectile_chr_angel2_s3_start', r: AIRSTRIKE_RADIUS });
         for (const e of battle.foesInRadius(col, r, AIRSTRIKE_RADIUS)) {
           if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['attack@cannon_atk_scale'], 1), type: 'phys', isSkill: true, isSplash: true, tags: ['skill', 'delivery'] });
         }
@@ -91,7 +103,9 @@ function angel2(bb, chess, def) {
         battle.retreat(c, { reason: 'expired', permanent: true });
         if (battle.redeploy(a, { free: true, tile: [r, col] })) {
           if (a.skill) a.skill.gainSp(num(bb['attack@sp']), 'skill');
-          battle.fx('appear', { x: col, y: r, id: a.id, src: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing generic (`nofx`): the redeployed operator's own
+          // deploy (birth) effect plays with its 'deploy' event
+          battle.fx('appear', { x: col, y: r, id: a.id, src: unit.id, nofx: true });
         }
       },
       onAttack({ battle, unit, skill }) { // bullets 2..5 of the 5 连击 (the engine spends the 1st)
@@ -127,13 +141,18 @@ function angel2(bb, chess, def) {
         cands.sort(aggroCmp);
         const victim = steal > 0 ? cands[0] ?? null : null;
         unit.mem.angelVictim = victim;
-        decayingShield(battle, unit, 'angel2:barrier', unit.s.maxHp * shieldRatio, shieldDur);
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the barriers' official effects (buff_template_holder:
+        // angel2_s_2[shield][trigger] → angel2_s_2[shield] overrideEffectKey angel2_skill_2_buff_01 on her,
+        // angel2_s_2[select_target] → angel2_skill_2_buff_02 on the selected ally)
+        decayingShield(battle, unit, 'angel2:barrier', unit.s.maxHp * shieldRatio, shieldDur, { src: unit, name: 'angel2_skill_2_buff_01' });
         if (victim) {
           battle.addBuff(victim, { key: 'angel2:stolen', mods: { aspd: -steal }, source: unit, visible: true });
           battle.addBuff(unit, { key: 'angel2:steal', mods: { aspd: steal } });
-          decayingShield(battle, victim, 'angel2:barrier', victim.s.maxHp * shieldRatio, shieldDur);
+          decayingShield(battle, victim, 'angel2:barrier', victim.s.maxHp * shieldRatio, shieldDur, { src: unit, name: 'angel2_skill_2_buff_02' });
           if (extra > 0) skill.addAmmo(extra);
-          battle.fx('steal', { x: victim.x, y: victim.y, id: victim.id, src: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the theft draws nothing generic (`nofx`): the game shows
+          // the ally's barrier angel2_skill_2_buff_02 (above) and nothing else for it
+          battle.fx('steal', { x: victim.x, y: victim.y, id: victim.id, src: unit.id, nofx: true });
         }
       },
       onEnd({ battle, unit }) {
@@ -163,7 +182,9 @@ function angel2(bb, chess, def) {
           if (!live(unit)) return;
           const t = r.target;
           if (t.alive) { r.x = t.x; r.y = t.y; }
-          battle.fx('airstrike', { x: r.x, y: r.y, id: unit.id, r: BOMB_RADIUS, talent: true });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the bombing: the hit effect of her TalentBomb ability
+          // (charpack: _hitEffects angel2_buff_01_trail_01, projectile_chr_angel2_t1) at the spot
+          battle.fx('ofx', { x: r.x, y: r.y, id: unit.id, name: 'angel2_buff_01_trail_01', at: 'spot', r: BOMB_RADIUS, talent: true });
           for (const e of battle.foesInRadius(r.x, r.y, BOMB_RADIUS, true)) { // splash around the target: 中点判定
             if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: r.amount, type: 'phys', isSkill: true, isSplash: true, tags: ['talent', 'airstrike'] });
           }

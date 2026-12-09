@@ -18,10 +18,12 @@
 //     of its own — the tier's pool copies, 8 at tier 5 and 5 at tier 6 [ASSUMED: research 0.2.0 §2.5, the excel has no
 //     stock field] — drawn by this player only; it never enters the shared pool (PR #71's shared shop was the mistake to
 //     avoid); in co-op its copies double like the shared pool's (gamedata.js poolCopies × coopPoolMultiplier: 16 / 10 —
-//     the maintainer's decision of 2026-10-15, GitHub #650, DESIGN §32.14.31). A piece all of whose bonds are switched
-//     off this match (本局禁用: the drawn bans and the mode's static list)
-//     gets no stock and so leaves the shop, like a preset chess whose bonds are all off (PRTS 卫戍协议：盟约 "禁用盟约有可能
-//     影响自选的支援干员"); 协防 (emptyShip) is never banned, so a prototype always stays. poolOf(baseId) routes every copy
+//     the maintainer's decision of 2026-10-15, GitHub #650, DESIGN §32.14.31). A 自选 piece is never banned, whatever
+//     bonds are switched off this match: the game's own ban list (AutoChessUtil.CalculateBannedChessIdList) bans a chess
+//     only when it has bonds and all of them are off, and every DIY slot's record has none (activity_table
+//     charChessDataDict chess_char_*_diy*: bondIds []) — the owner's play matches it (2026-11-17: with most 炎 operators
+//     banned, a 自选 炎 operator still comes). (The earlier rule, from PRTS 卫戍协议：盟约 "禁用盟约有可能影响自选的支援
+//     干员", took a piece whose bonds were all off out of the shop.) poolOf(baseId) routes every copy
 //     taken or returned for a slotted slot to that stock (buy, reward picks, merges, promotions, sells, temp, elimination).
 //   * the shop's draws (diyRollEntries): the stock of each slotted slot joins this player's copy-weighted shop rolls,
 //     weighted like any chess of its tier, once the 调度中心 has reached the slot's shopLevel (activity_table
@@ -179,8 +181,8 @@ export class PlayerDiy {
   }
 
   /**
-   * The stock of each slotted DIY piece (see the header), once the match has drawn its bans: `off` = the bonds switched
-   * off this match (drawn + the mode's static list). A piece all of whose bonds are off gets none (`diyBanned`).
+   * The stock of each slotted DIY piece (see the header), once the match has drawn its bans. `off` (the bonds switched
+   * off this match) does not ban a 自选 piece (header); `banned` stays empty — kept for the views that read diyBanned.
    * @param {Set<string>} off
    */
   initDiyStock(off = new Set()) {
@@ -198,8 +200,6 @@ export class PlayerDiy {
       const rec = this._diyRecords.get(slotId);
       const slot = diySlot(slotId, gd.raw);
       if (!rec || !slot) continue;
-      const bonds = Array.isArray(rec.bonds) ? rec.bonds : [];
-      if (bonds.length > 0 && bonds.every((b) => off.has(b))) { banned.push(slotId); continue; }
       const cap = gd.poolCopies(slotId);
       if (!(cap > 0)) continue;
       stock.entries.set(slotId, { cap, left: cap, tier: gd.tierOf(slotId), shopLevel: slot.shopLevel });

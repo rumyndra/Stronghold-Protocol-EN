@@ -5,7 +5,10 @@
 // cannot import this module. A unit test fails if the two copies disagree.
 //
 // The worker serves only same-origin GET of a content-hashed /assets/, /fonts/ or /media/ URL. A hit comes from
-// this cache. A miss goes to the network and is not written here. HTML, scripts, /data/, /sim/ and /ws are never
+// this cache. A miss goes to the network and is not written here — [CUSTOM 2026-12-01] (owner: card pictures blank on
+// an unstable connection though seen many times) but a hashed /assets/ or /fonts/ answer is kept in a second cache
+// (RUNTIME_ASSET_CACHE, capped), answered from there before the network, so art seen once shows with no network.
+// HTML, scripts, /data/, /sim/ and /ws are never
 // matched. A Range request is left to the network so audio seeking still reaches the server. What an import stored is
 // also listed in one index entry of the cache (IMPORTED_INDEX_URL): Chrome cannot list a cache that large.
 
@@ -14,6 +17,11 @@ export const IMPORTED_ASSET_CACHE = 'sp-imported-assets-v1';
 
 /** Prefix of every version of this cache. Activation deletes other names that start with it. */
 export const IMPORTED_ASSET_CACHE_PREFIX = 'sp-imported-assets-';
+
+/** [CUSTOM 2026-12-01] The worker's keep of hashed art the game loaded (public/sw.js, same sync rule). */
+export const RUNTIME_ASSET_CACHE = 'sp-runtime-assets-v1';
+export const RUNTIME_ASSET_CACHE_PREFIX = 'sp-runtime-assets-';
+export const RUNTIME_ASSET_PATH = /^\/(?:assets|fonts)\/~[0-9a-f]{16}\//;
 
 /** Pathname of a URL this cache may answer. The hash is the same 16 hex digits as shared/assetPaths.js. */
 export const IMPORTED_ASSET_PATH = /^\/(?:assets|fonts|media)\/~[0-9a-f]{16}\//;

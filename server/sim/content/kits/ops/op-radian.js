@@ -119,7 +119,11 @@ function barrier(battle, u, owner, ratio) {
   const left = owner.skill?.active ? owner.skill.timeLeft : 0;
   if (!(left > 0)) return;
   battle.addBuff(u, { key: KEY_BARRIER, shield: u.s.maxHp * ratio, shieldType: SHIELD_TYPES, duration: left, tags: ['skill'] });
-  battle.fx('shield', { x: u.x, y: u.y, id: u.id });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own: on a summon, S1's summon part (skill prefab
+  // skchr_radian_1 `_buffs`: radian_s_1[shield] → token_raidian_tower1_buff_01, radian.json, looping) for the skill's
+  // rest; on her, her S1's own effects (bindings skills.skchr_radian_1 aura raidian_skill1_buff_01) play by themselves
+  if (u === owner) battle.fx('shield', { x: u.x, y: u.y, id: u.id, nofx: true });
+  else battle.fx('ofx', { x: u.x, y: u.y, id: u.id, src: owner.id, name: 'token_raidian_tower1_buff_01', dur: left });
 }
 
 /** 协同攻击: every 桑特拉 of the field that can answer `asker` shoots its link and asks the others in turn (see the header). */
@@ -135,7 +139,14 @@ function relayLink(battle, asker, target, seen) {
       from: r, target: asker, speed: LINK_SPEED, visual: 'bolt', source: r, hitDead: true,
       onHit: () => { if (target.alive) battle.dealDamage(r, target, { amount, type: 'arts', isAttack: true, tags: [TAG_LINK] }); },
     });
-    battle.fx('link', { x: r.x, y: r.y, id: r.id, to: asker.id });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own link: token_radian_tower3_t[link_buff] emits
+    // projectile_chr_radian_link (the token in its Default mode, mode 0) else projectile_chr_radian_link2 (S3's) from
+    // the answering 桑特拉 to the asking one (its hit raidian_skill3_tk_hit_01 there) — from 电弧's document (radian.json)
+    const owner = r.ownerUnit;
+    if (owner) {
+      battle.fx('shot', { x: asker.x, y: asker.y, id: owner.id, from: r.id, to: asker.id,
+        proj: skillOn(owner, S3) ? 'projectile_chr_radian_link2' : 'projectile_chr_radian_link', t: hypot(asker.x - r.x, asker.y - r.y) / LINK_SPEED });
+    }
     relayLink(battle, r, target, seen);
   }
 }
@@ -146,10 +157,16 @@ function fireVolley(battle, t, owner) {
   const life = s2 ? num(t.def.skill?.bb?.['attack@projectile_life_time'], BULLET_LIFE) : BULLET_LIFE;
   const [fr, fc] = dirVec(t.dir);
   const list = (t.mem.radianBullets ??= []);
-  for (const [dx, dy] of s2 ? BULLET_OFFSETS : [[0, 0]]) {
+  (s2 ? BULLET_OFFSETS : [[0, 0]]).forEach(([dx, dy], i) => {
     list.push({ x: t.x + dx, y: t.y + dy, vx: fc * BULLET_SPEED, vy: fr * BULLET_SPEED, life, atk: t.s.atk });
-  }
-  battle.fx(s2 ? 'volley' : 'strike', { x: t.x, y: t.y, id: t.id, n: s2 ? BULLET_OFFSETS.length : 1 });
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) each bullet flies as the game's own projectile (radian.json):
+    // projectile_chr_radian_tower2 (trail token_raidian_tower2_trail_01); S2's two more as radian_tower2_s_2[emit_projectile]
+    // emits them, projectile_chr_radian_tower2_s2 (trail _02) — to the end of its flight (its hit: flyBullets)
+    if (owner) {
+      battle.fx('shot', { x: t.x + dx + fc * BULLET_SPEED * life, y: t.y + dy + fr * BULLET_SPEED * life, id: owner.id, from: t.id,
+        proj: i > 0 ? 'projectile_chr_radian_tower2_s2' : 'projectile_chr_radian_tower2', t: life });
+    }
+  });
 }
 
 /** Move 赛柯's bullets one tick: the first selectable ground enemy within the radius takes the hit; expired ones vanish. */
@@ -162,6 +179,8 @@ function flyBullets(battle, t, dt) {
       const near = battle.foesInRadius(b.x, b.y, BULLET_RADIUS).filter((e) => e.alive && !e.isFlying);
       if (!near.length) return false;
       near.sort((p, q) => hypot(p.x - b.x, p.y - b.y) - hypot(q.x - b.x, q.y - b.y) || p.spawnSeq - q.spawnSeq);
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the projectile's hit token_raidian_tower2_hit_01 on the enemy
+      if (t.ownerUnit) battle.fx('ofx', { x: near[0].x, y: near[0].y, id: t.ownerUnit.id, on: near[0].id, name: 'token_raidian_tower2_hit_01' });
       battle.dealDamage(t, near[0], { amount: b.atk, type: 'phys', isAttack: true, tags: [TAG_BULLET] });
       return true;
     };

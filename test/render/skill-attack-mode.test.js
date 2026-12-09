@@ -208,3 +208,12 @@ test('enemy abilities and token controllers keep their no-event skill clips', as
     } finally { v.destroy(); }
   }
 });
+
+// [CUSTOM 2026-11-30] (owner: "Vendela s2 attacks look very fast, too fast") 刺玫's S2 keeps her normal Attack clip: its
+// Skill clip is the cast, not the attack ([CUSTOM 2026-12-01] confirmed by the owner's clip of the game, restored after r637)
+test('刺玫 (char_494_vendla) S2 attacks with her normal Attack role, not the Skill cast clip', async () => {
+  const { readFileSync } = await import('node:fs');
+  const chess = JSON.parse(readFileSync(new URL('../../data/chess.json', import.meta.url), 'utf8'));
+  const rec = chess.chess_char_1_06_a;
+  assert.deepEqual(skillAttackMode({ units: {} }, { info: { spine: 'char_494_vendla', skillIndex: 1 }, rec }), { animKey: 'Attack' });
+});

@@ -46,22 +46,29 @@ const U2B = (() => { const m = mat4(); m[10] = -1; m[12] = 10; m[13] = 9; return
  * Camera.project's pinhole with an OpenGL depth range [near, far] along the view axis.
  */
 export function boardViewProj(cam, W, H, near = 0.5, far = 80, out = mat4()) {
-  const t = cam.tilt * Math.PI / 180, s = Math.sin(t), c = Math.cos(t);
+  const { r, u, f } = camBasis(cam);
   const k = cam.scale * cam.dist;
   const P = cam.position();
   const ax = 2 * cam.cx / W - 1, ay = 1 - 2 * cam.cy / H;
   const A = (far + near) / (far - near), B = -2 * far * near / (far - near);
-  // rows: x = (2k/W)·r + ax·f, y = (2k/H)·u + ay·f, z = A·f (+B), w = f; with r = (1,0,0), u = (0,c,s), f = (0,s,−c)
-  const rx = [2 * k / W, ax * s, -ax * c];
-  const ry = [0, (2 * k / H) * c + ay * s, (2 * k / H) * s - ay * c];
-  const rz = [0, A * s, -A * c];
-  const rw = [0, s, -c];
+  // rows: x = (2k/W)·r + ax·f, y = (2k/H)·u + ay·f, z = A·f (+B), w = f (the camera's view basis: Camera.basis)
+  const rx = [0, 1, 2].map((i) => (2 * k / W) * r[i] + ax * f[i]);
+  const ry = [0, 1, 2].map((i) => (2 * k / H) * u[i] + ay * f[i]);
+  const rz = [0, 1, 2].map((i) => A * f[i]);
+  const rw = [f[0], f[1], f[2]];
   const dot = (r) => r[0] * P.x + r[1] * P.y + r[2] * P.z;
   out[0] = rx[0]; out[4] = rx[1]; out[8] = rx[2]; out[12] = -dot(rx);
   out[1] = ry[0]; out[5] = ry[1]; out[9] = ry[2]; out[13] = -dot(ry);
   out[2] = rz[0]; out[6] = rz[1]; out[10] = rz[2]; out[14] = -dot(rz) + B;
   out[3] = rw[0]; out[7] = rw[1]; out[11] = rw[2]; out[15] = -dot(rw);
   return out;
+}
+
+/** A camera's view basis (board frame): Camera.basis, else the plain pitched camera of `tilt`. */
+function camBasis(cam) {
+  if (typeof cam.basis === 'function') { const b = cam.basis(); if (b && b.r) return b; }
+  const t = cam.tilt * Math.PI / 180, s = Math.sin(t), c = Math.cos(t);
+  return { r: [1, 0, 0], u: [0, c, s], f: [0, s, -c] };
 }
 
 /** The same for points in the Unity battle frame. */
@@ -341,6 +348,13 @@ export class OfficialFx {
     const P = cam.position();
     this.camU[0] = P.x - 10; this.camU[1] = P.y - 9; this.camU[2] = -P.z;
     const basis = cameraBasis(cam.tilt, this.camU, H, 2 * Math.atan(H / 2 / Math.max(1e-6, cam.scale * cam.dist)));
+    // the side-by turn (projection.js SIDE_BY): the camera's own basis, board → Unity (x, y, −z)
+    if (cam.sb > 0) {
+      const b = camBasis(cam);
+      basis.right = [b.r[0], b.r[1], -b.r[2]];
+      basis.up = [b.u[0], b.u[1], -b.u[2]];
+      basis.fwd = [b.f[0], b.f[1], -b.f[2]];
+    }
     const fd = this.fd;
     fd.reset();
     const g = this.items.ground, o = this.items.over;

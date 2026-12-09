@@ -37,12 +37,20 @@
 // moveFeared; a self-inflicted fear flutters inside its own tile); an `attract` (诱导) status walks it to the status
 // point instead (moveAttracted); both re-plan the route when released (恐惧 outranks 诱导).
 
+/** [CUSTOM 2026-12-08] 麻痹震颤: buff_table palsying, blackboard duration. */
+const PALSYING_DURATION = 0.5;
 import { ATTACK_PAUSE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS } from './constants.js';
 import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf } from './targeting.js';
 import { straightClear } from './grid.js';
+import { GEO } from '../../shared/constants.js';
 import { moveFeared, endFear } from './fear.js';
 import { hypot, powi } from './detmath.js';
+import { ALLY_ATTACK_CLIPS } from '../../shared/allyAttackClips.js';
+import { officialClipSpeed } from '../../shared/animScale.js';
+import { ALLY_ATTACK_RULES } from '../../shared/allyAttackRules.js';
 import { PLUGIN_TIMES_MAX } from '../../shared/plugins/limits.js';
+import { HEAL_SHOTS } from './content/healShots.js';
+import { palsyChanged } from './attack/element.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // profiles
@@ -89,9 +97,170 @@ export function attackCountdown(cd, dt) {
   return left > 1e-9 ? left : 0;
 }
 
+/**
+ * [CUSTOM] The wind-up of an operator's attack (s): the time from the start of its attack clip to the strike frame,
+ * the clip played at the speed the client plays it (the game's own rule, shared/animScale.js — else, for a clip with no
+ * official limits, duration / attack interval within 0.35–4) — the
+ * skill's own attack clip while a skill that has one runs. 0 (the attack lands at once, as before) for a model with
+ * no clip known (shared/allyAttackClips.js).
+ */
+export function allyWindup(u, b = null, melee = false) {
+  const d = u.def || {};
+  const rec = ALLY_ATTACK_CLIPS[d.spine ?? d.charId ?? u.defId];
+  if (!rec) {
+    // an ally built from an enemy record (炎佑 enemy_9012_acloon): its enemies.json attack clip, played one clip per
+    // attack at its own speed — faster only when the attacks come quicker than it — as enemies (attackWindup)
+    const a = d.attackAnim ?? (b && /^enemy_/.test(String(u.defId)) ? b.data?.rawEnemy?.(u.defId)?.attackAnim : null);
+    if (!a || !(a.dur > 0)) return 0;
+    const iv = u.s.interval;
+    const speed = iv > 0 && iv < a.dur ? a.dur / iv : 1;
+    const hit = Number.isFinite(a.hit) ? Math.min(a.dur, Math.max(0, a.hit)) : a.dur / 2;
+    return Math.min(hit / speed, iv > 0 ? iv * 0.95 : Infinity);
+  }
+  // [CUSTOM 2026-11-20] a melee strike of a model that also shoots (灰毫 blocking: BlockedMeleeAttack's Attack02) winds up
+  // on its own clip (shared/allyAttackClips.js `m`), the one the client plays for it (render/ofx/battle.js meleeAnim)
+  const useMelee = melee && Array.isArray(rec.m) && !(u.skill?.active && u.skill.kind !== 'passive' && rec.s?.[u.def?.skill?.index]);
+  const c = useMelee ? rec.m : attackClipOf(u, rec);
+  if (!c) return 0;
+  const dur = c[0], hit = c[1], iv = u.s.interval;
+  if (!(iv > 0) || !(dur > 0) || !(hit > 0)) return 0;
+  // the game's own speed of the clip (shared/animScale.js: its limits from the prefab — 水月 never slower than 1×), else
+  // the old display window
+  const ts = officialClipSpeed(useMelee ? rec.k?.m ?? null : attackRangeOf(u, rec), dur, iv) ?? Math.min(4, Math.max(0.35, dur / iv));
+  return Math.min(hit / ts, iv * 0.95);
+}
+
+/** [CUSTOM] The game's speed limits of the clip attackClipOf picks (shared/allyAttackClips.js `k`). */
+function attackRangeOf(u, rec) {
+  const k = rec.k;
+  if (!k) return null;
+  const d = u.def || {};
+  const sk = u.skill;
+  const idx = Number.isInteger(d.skill?.index) ? d.skill.index : null;
+  if (sk && sk.active && sk.kind !== 'passive' && idx != null && rec.s && rec.s[idx]) return k.s?.[idx] ?? null;
+  return k.a ?? null;
+}
+
+/** [CUSTOM] The attack clip record (shared/allyAttackClips.js) an operator attacks with now: its running skill's own,
+ *  else its attack's. */
+function attackClipOf(u, rec) {
+  const d = u.def || {};
+  let c = rec.a;
+  const sk = u.skill;
+  const idx = Number.isInteger(d.skill?.index) ? d.skill.index : null;
+  if (sk && sk.active && sk.kind !== 'passive' && idx != null && rec.s && rec.s[idx]) c = rec.s[idx];
+  return c || null;
+}
+
+/**
+ * [CUSTOM] (user request 2026-10-17) When each of an attack's `n` hits lands, in s after the first — the official
+ * ability's rounds (tools/gen-attack-clips.mjs from the charpack: `_additionalTimes` / a skill's `times`): each round on
+ * the attack clip's next attack event (`_waitAttackEventForAllAttacks`: 风笛 S3's 3 strikes at 0.467 / 0.567 / 0.667 s of
+ * Skill_2_Loop, played at the clip speed of allyWindup) or `_triggerDelta` s after the last (空弦 S3's arrows, 0.18 s).
+ * Null — every hit at once, as before — with no official rule, a single hit, or battle flag hitRounds false (the test
+ * harness default).
+ */
+export function hitRounds(b, u, n) {
+  if (!(n > 1) || b.flags.hitRounds === false) return null;
+  const d = u.def || {};
+  const rec = ALLY_ATTACK_CLIPS[d.spine ?? d.charId ?? u.defId];
+  const c = rec ? attackClipOf(u, rec) : null;
+  if (!c || c.length < 3) return null;
+  const out = [0];
+  if (c[2] > 0) {
+    for (let k = 1; k < n; k++) out.push(k * c[2]);
+  } else if (Array.isArray(c[3]) && c[3].length > 1) {
+    const iv = u.s.interval, dur = c[0];
+    const ts = iv > 0 && dur > 0 ? (officialClipSpeed(attackRangeOf(u, rec), dur, iv) ?? Math.min(4, Math.max(0.35, dur / iv))) : 1;
+    // (more hits than the clip has attack events: the rest with its last one)
+    for (let k = 1; k < n; k++) out.push(Math.max(0, c[3][Math.min(k, c[3].length - 1)] - c[3][0]) / ts);
+  } else return null;
+  return out.some((t) => t > 1e-6) ? out : null;
+}
+
+/**
+ * [CUSTOM] A committed attack (`u.swing`, battle flag allyWindup — on in matches, off in the test harness): the
+ * targets are taken as the swing starts and the attack lands at the strike frame whatever they did meanwhile — out of
+ * range included; one that died or left the field is dropped. A stun / freeze / sleep or 缴械 during the wind-up cuts
+ * the swing, as for enemies.
+ * (owner's report 2026-11-17: 灰毫 played her whole attack and nothing came out) a target lost before the strike follows
+ * the game's own rules for that attack (shared/allyAttackRules.js, from its battle prefab — swing.rule):
+ *   _selectTargetTiming 1: the targets are taken again at the strike; 2: again when none is left;
+ *   _allowNoTarget: with none left it still fires — at its main target's last spot (灰毫's shell lands and bursts there);
+ *   _interuptIfTargetDead: with none left the swing stops then and there ('swingCut', the client stops its clip) —
+ *   [ASSUMED] its attack interval keeps running;
+ * otherwise nothing lands and the attack interval runs as usual (the game plays the attack out).
+ */
+function resolveSwing(b, u) {
+  const s = u.swing;
+  if (!s) return false;
+  if (!u.canAct || u.s.flags.disarm || u.deploySeq !== s.seq || !u.alive) { u.swing = null; return false; }
+  const left = s.targets.filter(swingTargetLeft);
+  const [timing, noTarget, interrupt] = s.rule || NO_RULE;
+  if (!left.length && interrupt) { u.swing = null; b._ev(['swingCut', u.id]); return true; }
+  if (b.time + 1e-9 < s.at) return true;
+  u.swing = null;
+  let targets = left;
+  if (timing === 1 || (timing === 2 && !left.length)) {
+    const again = acquireTargets(b, u, s.prof);
+    if (again.length) targets = again;
+  }
+  if (targets.length) performAttack(b, u, s.prof, targets);
+  else if (noTarget && s.targets[0]) fireAtSpot(b, u, s.prof, s.targets[0]);
+  u.atkCdKeep = false;   // (the swing's cooldown was set as it started; a cast's end already gave it back — skills.js)
+  return true;
+}
+
+const NO_RULE = Object.freeze([0, 0, 0]);
+
+/**
+ * [CUSTOM] The official target rule of the attack `u` is about to swing (ALLY_ATTACK_RULES: its running skill's mode,
+ * else the Default mode; the projectile attack or the one without, as this attack is) → [timing, allowNoTarget, interrupt].
+ */
+function attackRule(u, prof, melee) {
+  const d = u.def || {};
+  const rec = ALLY_ATTACK_RULES[d.charId ?? d.spine ?? u.defId];
+  if (!rec) return NO_RULE;
+  const sk = u.skill;
+  const idx = Number.isInteger(d.skill?.index) ? d.skill.index : null;
+  const mode = (sk && sk.active && sk.kind !== 'passive' && idx != null && rec.s && rec.s[idx]) || rec.a;
+  if (!mode) return NO_RULE;
+  const shot = !melee && prof.attack === 'ranged' && prof.projectile && prof.projectile !== 'none';
+  return (shot ? mode.r || mode.m : mode.m || mode.r) || NO_RULE;
+}
+
+/**
+ * [CUSTOM] An attack whose official ability fires with no target (`_allowNoTarget`) and whose targets all went before
+ * its strike: it fires at `t`'s last spot — a shot flies there (hitDead) and bursts, a splash without a projectile
+ * strikes there; nothing more (no attack hooks: no target was attacked [ASSUMED]).
+ */
+function fireAtSpot(b, u, prof, t) {
+  if (!(prof.splashRadius > 0)) return;
+  u.lastAttackAt = b.time;
+  const info = { isSkill: !!prof.isSkill, index: 0, attackId: ++b._attackSeq, fortressMelee: false, energy: 0 };
+  const ranged = prof.attack === 'ranged' && prof.projectile && prof.projectile !== 'none' && prof.projectile !== 'beam';
+  b._ev(['atk', u.id, t.id, prof.projectile || 'none']);
+  if (ranged) {
+    const speed = PROJECTILE_SPEEDS[prof.projectile] ?? PROJECTILE_SPEED;
+    b.addProjectile({ from: u, target: t, speed, visual: prof.projectile, source: u, hitDead: true,
+      onHit: (c) => resolveHit(b, u, prof, c.target && c.target.alive ? c.target : null, info, c.x, c.y) });
+  } else resolveHit(b, u, prof, null, info, t.x, t.y);
+}
+
+/** A swing's target still there to be hit (alive, on the field, not hidden). */
+function swingTargetLeft(t) { return !!(t && t.alive && t.deployed !== false && !t.hidden); }
+
 export function updateAlly(b, u, dt) {
   if (u.atkCd > 0 && u.canAct) u.atkCd = attackCountdown(u.atkCd, dt);
+  if (!(u.atkCd > 0)) u.atkCdFixed = false;
+  // [CUSTOM 2026-12-06] the attack interval moved since the last tick (Unit.markDirty: the game's OnAttackTimeChanged):
+  // the swing short of its strike keeps its progress too — its clip re-fitted, the strike as much later / sooner
+  if (u._swingScale) {
+    if (u.swing && u.swing.at > b.time) u.swing.at = b.time + (u.swing.at - b.time) * u._swingScale;
+    u._swingScale = 0;
+  }
   if (u.blocking.length) enforceBlockCapacity(b, u);
+  if (u.swing && resolveSwing(b, u)) return;
   if (!u.canAct || !u.profile) return;
   // a rangeExtend change (buff added / expired) rebuilds the range — also for units that never attack (auras)
   if (b.rangeChanged(u)) b._refreshRange(u);
@@ -101,6 +270,7 @@ export function updateAlly(b, u, dt) {
   if (prof.noAttackUnlessSkill && !(sk && sk.active)) return;
   if (u.s.flags.disarm) return;
   if (u.atkCd > 0) return;
+  if (u.bornUntil > b.time + 1e-9) return;   // [CUSTOM] still landing (battle/deploy.js bornUntil)
   // (a 秘术师's `canAttack` is its own target rule: false = no valid target — 深靛's bound enemies, 维伊's marked ones)
   if (prof.canAttack && !prof.canAttack(b, u)) { if (prof.storeEnergy) { u.trait.hadTarget = false; storeEnergy(b, u, prof); } return; }
   let targets = acquireTargets(b, u, prof);
@@ -108,24 +278,58 @@ export function updateAlly(b, u, dt) {
   // Run after cooldown/control checks so silence, disarm and the exact attack cadence still apply (#406).
   if (!targets.length && sk?.triggerAllies && sk.onAboutToAttack()) {
     prof = effectiveProfile(u);
-    if (prof.noAttack || !u.alive) return;
+    if (prof.noAttack || !u.alive || !u.canAct || u.s.flags.disarm) return;
     targets = acquireTargets(b, u, prof);
   } else if (!targets.length) {
     // The enemy phase already ran. A target that was in range when this cooldown reached 0 (noteAttackCommit,
     // before that phase) is still this attack: the projectile chases them. A cast that found nobody is not one.
     const committed = committedAttackTargets(b, u, prof);
     if (committed.length) targets = committed;
+    // [CUSTOM 2026-12-06] an attack that holds its targets past its range (profile `heldTargets`, professions.js header):
+    // none of them is the unit's own — its drones strike them on its attack clock, with no swing of its own (no wind-up,
+    // no clip; the kit's beforeAttack names no shot)
+    else if (prof.heldTargets) {
+      const held = (prof.heldTargets(b, u) || []).filter((t) => t && t.alive);
+      if (held.length) {
+        performAttack(b, u, prof, held);
+        u.atkCd = Math.max(u.atkCd, u.s.interval);
+        return;
+      }
+    }
   }
   if (!targets.length) { u.trait.hadTarget = false; storeEnergy(b, u, prof); return; }
   u.trait.hadTarget = true;
   if (sk && sk.onAboutToAttack()) {
     prof = effectiveProfile(u);
-    if (prof.noAttack || !u.alive) return;
+    // [CUSTOM] (owner's report 2026-11-20: 锡人 S2's throw cut by an attack that never landed) a skill that took the unit
+    // out of its attacks as it started (锡人's flask cast: disarmed for the clip) — no swing commits in the same check
+    if (prof.noAttack || !u.alive || !u.canAct || u.s.flags.disarm) return;
     targets = acquireTargets(b, u, prof);
     if (!targets.length) { storeEnergy(b, u, prof); return; }   // the cast left none (a range change): still this check
   }
+  // [CUSTOM] the attack commits as its clip starts and lands at the strike frame (resolveSwing)
+  const melee = !!(prof._fortressMelee || lordMelee(u, targets[0], prof));
+  // ([CUSTOM 2026-11-27] + a begin clip the profession plays first: a 猎手's Reload_Break after a reload — professions.js)
+  const wind = b.flags.allyWindup === false ? 0 : allyWindup(u, b, melee) + (prof.windupExtra ? prof.windupExtra(b, u) || 0 : 0);
+  if (wind > 1e-6) {
+    u.swing = { at: b.time + wind, targets: targets.slice(), prof, seq: u.deploySeq, rule: attackRule(u, prof, melee) };
+    // ([CUSTOM] 2026-11-15 and a 要塞's melee strike on the enemy it blocks — 灰毫's BlockedMeleeAttack: its clip and sound)
+    // [CUSTOM 2026-12-04] (owner: "when she uses s1 and attacking, sometimes s1 animation has two animations") e[5] 1: the
+    // swing carries an instant / charge skill's attack (snapshot.js skillOnAttack: 古米 备用军粮's heal throw) — the client
+    // plays that skill's clip for it whether or not the snapshot that turns the skill on has reached it yet
+    const sk = u.skill;
+    const carried = !!(sk && sk.active && (sk.kind === 'instant' || sk.kind === 'charges') && sk.spec?.attack);
+    const ev = ['swing', u.id, targets[0].id, Math.round(wind * 1000) / 1000];
+    if (melee || carried) ev.push(melee ? 1 : 0);
+    if (carried) ev.push(1);
+    b._ev(ev);
+    u.atkCd = Math.max(u.atkCd, u.s.interval);
+    return;
+  }
   performAttack(b, u, prof, targets);
-  u.atkCd = Math.max(u.atkCd, u.s.interval);
+  // ([CUSTOM 2026-12-06] a SKILL-state cast's attack gave the attack cooldown back as it was — skills.js end)
+  if (u.atkCdKeep) u.atkCdKeep = false;
+  else u.atkCd = Math.max(u.atkCd, u.s.interval);
 }
 
 /**
@@ -166,6 +370,7 @@ export function noteAttackCommit(b, dt) {
     if (!u.alive || !u.deployed || !u.canAct || !u.profile) continue;
     if (u.s.flags.disarm) continue;
     if (u.atkCd > dt + 1e-9) continue;
+    if (u.bornUntil > b.time + dt + 1e-9) continue;   // [CUSTOM] still landing (battle/deploy.js bornUntil)
     // ready since an earlier tick and its last search (after that tick's enemy moves, the positions seen now) found
     // nobody: nothing to keep, and no second search per idle ally per tick
     if (u.atkCd <= 0 && u.trait && u.trait.hadTarget === false) continue;
@@ -269,14 +474,21 @@ function targetCount(u, prof) {
   return Math.max(1, Math.floor(base + u.s.maxTargets));
 }
 
-/** Perform an attack/heal with profile `prof` against `targets`. opts: { noAmmo } (Battle.forceAttack). */
+/**
+ * Perform an attack/heal with profile `prof` against `targets`. opts: { noAmmo } (Battle.forceAttack).
+ * [CUSTOM 2026-12-06] A `beforeAttack` handler may set `ctx.shot`: the one enemy the unit's own shot goes to — the 'atk'
+ * events say so, the client draws the unit's swing / shot from them — while every target still takes the attack (its
+ * drones' strikes: 荒芜拉普兰德 S2); `null`: no shot of its own (its drones alone). Unset: one 'atk' per target, as before.
+ */
 export function performAttack(b, u, prof, targets, opts = null) {
   const isSkill = !!prof.isSkill;
+  let shot;
   if (b._hooks.beforeAttack) {
     const ctx = { attacker: u, targets, isSkill, profile: prof };
     b.emit('beforeAttack', ctx);
     targets = (ctx.targets || []).filter((t) => t && t.alive);
     if (!targets.length || !u.alive) return;
+    if (Object.hasOwn(ctx, 'shot')) shot = ctx.shot && ctx.shot.alive ? ctx.shot : null;
   }
   u.lastAttackAt = b.time;
   u.stats.attacks++;
@@ -289,16 +501,69 @@ export function performAttack(b, u, prof, targets, opts = null) {
     b._ev(['engage', u.id]);
   }
   const ranged = !prof._fortressMelee && prof.attack === 'ranged' && prof.projectile && prof.projectile !== 'none' && prof.projectile !== 'beam';
-  const vis = prof._fortressMelee ? 'none' : (prof.projectile || 'none');
+  const vis = prof._fortressMelee || lordMelee(u, targets[0], prof) ? 'none' : (prof.projectile || 'none');
   // 秘术师: the stored energies leave with this attack, at its main target (professions.js installMystic)
   const energy = !isHeal && prof.releaseEnergy ? prof.releaseEnergy(b, u) : 0;
+  // [CUSTOM] (user report 2026-10-31: 纯烬艾雅法拉 S3 "治疗变为…的5连发" healed all five at once) a heal burst whose
+  // profile says so (`healRounds`: one heal per target, the kit's burst list) lands target by target at the official
+  // rounds of the clip (hitRounds: her Skill_3_Loop rounds 0.2 s apart), each with its own 'atk' (e[5] = the round)
+  const healOffs = isHeal && prof.healRounds && targets.length > 1 ? hitRounds(b, u, targets.length) : null;
+  // (a shot of the unit's own at an enemy none of its drones strikes — ctx.shot above: that enemy is one more target, its
+  // own hit alone)
+  const shotOnly = shot && !targets.includes(shot) ? shot : null;
+  if (shotOnly) targets = targets.concat([shotOnly]);
   for (let i = 0; i < targets.length; i++) {
     const t = targets[i];
-    b._ev(['atk', u.id, t.id, vis]);
-    if (isHeal) { doHeal(b, u, prof, t); continue; }
+    if (healOffs && i > 0) { healRound(b, u, prof, t, vis, i, healOffs[i]); continue; }
+    if (healOffs) { b._ev(['atk', u.id, t.id, vis, 1, 0]); doHeal(b, u, prof, t); continue; }
     // Target acquisition mutates the fortress profile. Keep this shot's mode while its shell is in flight.
     const info = { isSkill, index: i, attackId, fortressMelee: !!prof._fortressMelee, energy: i === 0 ? energy : 0 };
+    // [CUSTOM 2026-12-06] a drone-only attack (funnelBodyHits 0) whose unit shoots too (ctx.shot): its own hit on that
+    // enemy, once a volley (resolveHit `shotBody`); the enemy only it shoots takes no drone hit (`shotOnly`)
+    if (shot && t === shot && targets.indexOf(t) === i) info.shotBody = true;
+    if (shotOnly && t === shotOnly && i === targets.length - 1) info.shotOnly = true;
+    // [CUSTOM] (user report 2026-10-17) an attack of several hits on one target (空弦 S3's 3) says how many: the client
+    // rings one impact per hit (audio.js) instead of one for the whole volley. Only when > 1 (older tuples unchanged).
+    // (the fixed count only: a `hitsFn` may draw on the battle's RNG — calling it here would change the fight)
+    const nh = !isHeal && !prof.hitsFn ? Math.max(1, Math.floor(prof.hits || 1)) || 1 : 1;
     const foe = t.side === 'enemy' || b.isAllyTarget(t);
+    // [CUSTOM] (user request 2026-10-17) the hits land round by round at the official times (hitRounds): this round
+    // carries the first, the later ones follow (performRounds); 'atk' e[5] = the round (0 here)
+    const offs = foe && !isHeal && prof.sub !== 'funnel' && prof.projectile !== 'boomerang' ? hitRounds(b, u, nh) : null;
+    if (offs) info.rounds = { n: nh, left: nh, extra: 0, fin: null };
+    // [CUSTOM] (user report 2026-10-24) e[6] 1: an attack made at once (Battle.forceAttack — a counter, an extra attack),
+    // with no wind-up before it: the client starts its cast effects now instead of a strike time early
+    if (shot !== undefined && (t !== shot || targets.indexOf(t) !== i)) { /* a drone's strike: no shot of the unit's own ('dmg' 'd' draws it) */ }
+    else if (opts?.forced) b._ev(['atk', u.id, t.id, vis, Math.min(nh, 10), 0, 1]);
+    else b._ev(nh > 1 ? (offs ? ['atk', u.id, t.id, vis, Math.min(nh, 10), 0] : ['atk', u.id, t.id, vis, Math.min(nh, 10)]) : ['atk', u.id, t.id, vis]);
+    // [CUSTOM] (owner's report 2026-11-03: 哈洛德's heals landed before his projectile reached the ally; the owner's
+    // request: every healer whose heal draws a projectile, none whose heal draws none — 白面鸮) a heal carried by the
+    // operator's official projectile (healShotSpeed: content/healShots.js, its _proj.json speed) lands when it reaches
+    // the ally, as the game's projectile heals do; on itself, or with no projectile drawn, at once
+    const shotSpeed = isHeal && t !== u ? healShotSpeed(u, prof) : 0;
+    if (shotSpeed > 0) {
+      // the heal is this attack's: an instant skill it carries ("the next heal …" — 莎草 S1, 流明 S1) is spent as the
+      // attack ends, before the projectile lands, so its state is put back for the landing heal (its onHit, the kit's
+      // heal hooks that read `skill.active && skill.pending`), as if it landed at once; the profile is the attack's own
+      const sk = u.skill, carried = !!(sk && sk.active && sk.pending && !sk.isTimed);
+      b.addProjectile({ from: u, target: t, speed: shotSpeed, visual: prof.projectile, source: u,
+        // hook `healShot` { attacker, target, profile }: the heal of an attack landed with its projectile (content that
+        // acts on the attack's heal — 医疗单元's own chain, op-monstr.js — starts there, not at the attack)
+        onHit: (c) => {
+          if (!c.target || !c.target.alive) return;
+          const land = () => {
+            doHeal(b, u, prof, c.target);
+            if (b._hooks.healShot) b.emit('healShot', { attacker: u, target: c.target, profile: prof });
+          };
+          if (!carried || sk.active) { land(); return; }
+          const a0 = sk.active, p0 = sk.pending;
+          sk.active = true; sk.pending = true;
+          try { land(); } finally { sk.active = a0; sk.pending = p0; }
+        } });
+      continue;
+    }
+    if (isHeal) { doHeal(b, u, prof, t); continue; }
+    if (offs) performRounds(b, u, prof, t, info, offs, ranged, vis);
     if (ranged && foe && prof.projectile === 'boomerang') {
       throwBoomerang(b, u, prof, t, info);
     } else if (ranged && foe) {
@@ -369,13 +634,14 @@ export function resolveHit(b, u, prof, target, info, x, y) {
   // per-victim callbacks (main target, every splash / chain victim): profile `onEachHit(b, u, victim, hctx)` and
   // SkillSpec `attack.onEachHit(ctx)` — `attack.onHit` stays once per attack with the main target
   const each = prof.onEachHit || prof.skillOnEachHit ? (victim, dealt, kind) => {
-    const hc = { dealt, kind, isSplash: kind === 'splash', isChain: kind === 'chain', main: target, attackId, isSkill: info.isSkill };
+    const hc = { dealt, kind, isSplash: kind === 'splash', isChain: kind === 'chain', main: target, attackId, isSkill: info.isSkill, shotOnly: !!info.shotOnly };
     if (prof.onEachHit) b._safe(() => prof.onEachHit(b, u, victim, hc), 'profile.onEachHit', u);
     if (prof.skillOnEachHit && u.skill) {
       const fn = prof.skillOnEachHit;
       b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: u.skill.bb, target: victim, ...hc }), 'skill.attack.onEachHit', u);
     }
   } : null;
+  let mainDone = null;
   if (target && target.alive) {
     let mulT = skillMul;
     if (prof.dmgMul) { const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, u, target) : prof.dmgMul; if (Number.isFinite(m)) mulT *= m; }
@@ -386,6 +652,14 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     // A volley shares one talent roll and attackId; extra drones never duplicate the body.
     // [ASSUMED] Body instances precede additions at the existing projectile impact; a multi-hit volley keeps one ramp.
     const attachedFunnel = !!prof.funnelMul && prof.funnelBodyHits !== 0;
+    // [CUSTOM 2026-12-06] (owner: "Why would her own attack not do dmg") a drone-only attack's own shot (performAttack
+    // ctx.shot — 荒芜拉普兰德 S2: M2FunnelRemoteAttack fires her projectile_chr_whitw2_s2 at _atkScale 1 beside the drones):
+    // one 100 % ATK hit of hers, a normal attack (isAttack), without the drones' ramp or their 'drone' tag
+    let dealtMain = 0;
+    if (!attachedFunnel && info.shotBody && target.alive) {
+      dealtMain += b.dealDamage(u, target, { amount: atk * scale * mulT, type: baseType,
+        isAttack: true, isSkill: info.isSkill, tags: [...(prof.tags || []).filter((t) => t !== 'drone'), 'casterHit'], attackId });
+    }
     if (!attachedFunnel) mulT *= funnelMul;
     // (a count from a kit, a trait or text is capped here too: an attack of a target that takes no damage would otherwise
     // loop as often as it says — DESIGN §32.5; official counts stay far below PLUGIN_TIMES_MAX)
@@ -393,23 +667,32 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     // `hitDmgMul` (professions.js header): each instance's 伤害倍率 — the DamageInfo `mul`, after DEF / RES — and only the
     // first instance may give 受击回复 (砾's two 50 % hits, PRTS 砾 特性备注)
     const split = Number.isFinite(prof.hitDmgMul) && prof.hitDmgMul > 0 ? prof.hitDmgMul : null;
-    let dealtMain = 0;
     if (attachedFunnel && info.index === 0) {
       const bodyHits = Math.min(PLUGIN_TIMES_MAX, Math.max(1, prof.funnelBodyHits > 0 ? prof.funnelBodyHits : 1));
       for (let h = 0; h < bodyHits && target.alive; h++) { // loop-cap: funnelBodyHits ≤ PLUGIN_TIMES_MAX
         dealtMain += b.dealDamage(u, target, { amount: atk * scale * mulT, type: baseType,
-          isAttack: true, isSkill: info.isSkill, tags: prof.tags || [], attackId });
+          isAttack: true, isSkill: info.isSkill, tags: [...(prof.tags || []), 'casterHit'], attackId });
       }
     }
-    for (let h = 0; h < hits && target.alive; h++) { // loop-cap: hits ≤ PLUGIN_TIMES_MAX
+    // [CUSTOM] a skill whose drones are all out (`noDrone`: 荒芜拉普兰德 S3 — the owner's account of the official game)
+    // attacks with her own hit only, no drone addition
+    // (an attack in rounds: this is its first round — one hit; performRounds lands the others)
+    const droneHits = (attachedFunnel && prof.noDrone) || info.shotOnly ? 0 : info.rounds ? Math.min(1, hits) : hits;
+    for (let h = 0; h < droneHits && target.alive; h++) { // loop-cap: hits ≤ PLUGIN_TIMES_MAX
+      // ([CUSTOM] tag 'drone': the client rings the drone's own hit sound — attack/health.js 'dmg' 7th 'd')
       const d = { amount: atk * scale * mulT * (attachedFunnel ? funnelMul : 1), type: baseType,
-        isAttack: !attachedFunnel, isSkill: info.isSkill, tags: attachedFunnel ? [...(prof.tags || []), 'addition', 'funnel'] : (prof.tags || []), attackId };
+        isAttack: !attachedFunnel, isSkill: info.isSkill, tags: attachedFunnel ? [...(prof.tags || []), 'addition', 'funnel', 'drone'] : (prof.tags || []), attackId };
       if (split != null) { d.mul = split; if (h > 0) d.noSp = true; }
       dealtMain += b.dealDamage(u, target, d);
     }
     dealtTotal += dealtMain;
-    if (prof.onHitStatus && target.alive) b.applyStatus(target, prof.onHitStatus.key, { duration: prof.onHitStatus.duration, source: u, value: prof.onHitStatus.value });
-    if (each) each(target, dealtMain, 'main');
+    mainDone = (more) => {
+      if (prof.onHitStatus && target.alive) b.applyStatus(target, prof.onHitStatus.key, { duration: prof.onHitStatus.duration, source: u, value: prof.onHitStatus.value });
+      if (each) each(target, dealtMain + more, 'main');
+    };
+    // (a plain attack: now, in its old place before the splash / chain victims — and only once; an attack in rounds:
+    // after its last round, `finish`)
+    if (!info.rounds) { mainDone(0); mainDone = null; }
     x = target.x; y = target.y;
   }
   // splash: a 中点判定 radius around the target's position — a huge enemy counts by its 判定中心 (Battle.enemiesInRadius)
@@ -449,16 +732,88 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     }
     if (prof.chain.sluggish && target.alive) b.applyStatus(target, 'sluggish', { duration: prof.chain.sluggish, source: u });
   }
-  const hctx = { dealt: dealtTotal, x, y, isSkill: info.isSkill };
-  if (prof.afterHit) b._safe(() => prof.afterHit(b, u, target, hctx), 'profile.afterHit', u);
-  if (prof.skillOnHit && u.skill) {
-    const fn = prof.skillOnHit;
-    b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: u.skill.bb, target, dealt: dealtTotal, x, y }), 'skill.attack.onHit', u);
+  // the attack's once-per-attack callbacks: now — or, for an attack in rounds, once its last round has landed (or was
+  // dropped), with the damage of every round (as the whole attack was before: kits count on one call per attack)
+  const finish = (more) => {
+    if (mainDone) mainDone(more);
+    const dealt = dealtTotal + more;
+    const hctx = { dealt, x, y, isSkill: info.isSkill };
+    if (prof.afterHit) b._safe(() => prof.afterHit(b, u, target, hctx), 'profile.afterHit', u);
+    if (prof.skillOnHit && u.skill) {
+      const fn = prof.skillOnHit;
+      b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: u.skill.bb, target, dealt, x, y }), 'skill.attack.onHit', u);
+    }
+    if (u.skill && u.skill.active && u.skill.spec.onHit) {
+      const fn = u.skill.spec.onHit;
+      b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: u.skill.bb, target, dealt, x, y }), 'skill.onHit', u);
+    }
+  };
+  const R = info.rounds;
+  if (!R) { finish(0); return; }
+  R.fin = finish;
+  roundDone(R);
+}
+
+/** One round of an attack in rounds landed or was dropped: after the last, the attack's callbacks (resolveHit). */
+function roundDone(R) {
+  if (--R.left > 0) return;
+  const f = R.fin;
+  R.fin = null;
+  if (f) f(R.extra);
+}
+
+/**
+ * [CUSTOM] The later rounds of an attack in rounds (hitRounds `offs`, s after the first): each its own 'atk' (e[5] = the
+ * round) and — ranged — its own projectile, one hit on the main target as it lands (the first round's splash / chain /
+ * callbacks stay once per attack, resolveHit). A round is dropped when its time comes with the attacker no longer able
+ * to attack (down, withdrawn, stunned, disarmed: the official ability is interrupted) or the target gone; a projectile
+ * whose target died meanwhile lands on nothing.
+ */
+function performRounds(b, u, prof, t, info, offs, ranged, vis) {
+  const R = info.rounds, seq = u.deploySeq;
+  for (let k = 1; k < offs.length; k++) {
+    b.after(offs[k], () => {
+      const able = u.alive && u.deployed !== false && u.deploySeq === seq && u.canAct && !u.s.flags.disarm;
+      if (!able || !t.alive || t.hidden) { roundDone(R); return; }
+      b._ev(['atk', u.id, t.id, vis, Math.min(R.n, 10), k]);
+      if (ranged) {
+        const speed = PROJECTILE_SPEEDS[prof.projectile] ?? PROJECTILE_SPEED;
+        b.addProjectile({ from: u, target: t, speed, visual: prof.projectile, source: u, hitDead: true,
+          onHit: (c) => { roundHit(b, u, prof, c.target, info, k); roundDone(R); } });
+      } else {
+        roundHit(b, u, prof, t, info, k);
+        roundDone(R);
+      }
+    }, { owner: u });
   }
-  if (u.skill && u.skill.active && u.skill.spec.onHit) {
-    const fn = u.skill.spec.onHit;
-    b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: u.skill.bb, target, dealt: dealtTotal, x, y }), 'skill.onHit', u);
-  }
+}
+
+/**
+ * [CUSTOM] Round `k` (≥ 1) of a heal burst (performAttack `healOffs`): its heal on `t`, `at` s after the first, with its
+ * own 'atk' (e[5] = k: the client rings the ability's hit and draws its hit effect). Dropped, like performRounds, when
+ * the healer can no longer act then or the target is gone.
+ */
+function healRound(b, u, prof, t, vis, k, at) {
+  const seq = u.deploySeq;
+  b.after(at, () => {
+    const able = u.alive && u.deployed !== false && u.deploySeq === seq && u.canAct && !u.s.flags.disarm;
+    if (!able || !t.alive || t.hidden || t.deployed === false) return;
+    b._ev(['atk', u.id, t.id, vis, 1, k]);
+    doHeal(b, u, prof, t);
+  }, { owner: u });
+}
+
+/** Round `k` (≥ 1) of an attack in rounds: one hit on the main target (resolveHit's main hit). */
+function roundHit(b, u, prof, target, info, k) {
+  if (!target || !target.alive) return;
+  const scale = (prof.atkScale ?? 1) * u.s.atkScaleMul;
+  const baseType = prof.dmgType === 'heal' || prof.dmgType === 'none' ? 'phys' : prof.dmgType;
+  let mulT = prof.skillDmgMul ?? 1;
+  if (prof.dmgMul) { const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, u, target) : prof.dmgMul; if (Number.isFinite(m)) mulT *= m; }
+  const split = Number.isFinite(prof.hitDmgMul) && prof.hitDmgMul > 0 ? prof.hitDmgMul : null;
+  const d = { amount: u.s.atk * scale * mulT, type: baseType, isAttack: true, isSkill: info.isSkill, tags: prof.tags || [], attackId: info.attackId ?? 0 };
+  if (split != null) { d.mul = split; if (k > 0) d.noSp = true; }
+  info.rounds.extra += b.dealDamage(u, target, d);
 }
 
 /**
@@ -475,11 +830,27 @@ export function chainHealNext(b, healer, prev, seen) {
   let best = null;
   for (const a of b.allyUnits) {
     if (!a.alive || !a.deployed || a.hidden || a.kind === 'device' || seen.has(a.id)) continue;
+    // [CUSTOM] (owner's report 2026-11-07: "papyrus healing should be arcing between allies when healing multiple allies,
+    // and not all arcing towards her") the healer is no bounce target: a chain started on an ally next to her bounced
+    // back onto her (full HP, healed for nothing) — the projectile's selector (projectile_chr_papyrs: targetSide ally,
+    // HP_RATIO_ASC_CREATED_TIME_DES_FIRST, maxTarget 3) names no self rule either way [ASSUMED]
+    if (a === healer) continue;
     if (Math.abs(a.tileR - r0) > 1 || Math.abs(a.tileC - c0) > 1) continue;
-    if (a !== healer && (a.s.flags.isolated || (a.s.flags.noHeal && !(through && through(healer, a))) || (a.profile && a.profile.noHeal))) continue;
+    if ((a.s.flags.isolated || (a.s.flags.noHeal && !(through && through(healer, a))) || (a.profile && a.profile.noHeal))) continue;
     if (!best || a.hpRatio < best.hpRatio - 1e-12 || (Math.abs(a.hpRatio - best.hpRatio) <= 1e-12 && a.aggroSeq > best.aggroSeq)) best = a;
   }
   return best;
+}
+
+/** Speed (tiles/s) of the projectile an ally's heal rides (0: none drawn — it heals at once): the profile's own
+ *  `healShotSpeed`, else its operator's official projectile for the skill running (content/healShots.js). */
+export function healShotSpeed(u, prof) {
+  if (prof.healShotSpeed != null) return Math.max(0, Number(prof.healShotSpeed) || 0);
+  const row = HEAL_SHOTS[u.def?.charId ?? u.defId];
+  if (!row) return 0;
+  const m = u.skill && u.skill.active && /_(\d)$/.exec(String(u.skill.id || ''));
+  // (a skill whose mode fires no flying projectile — 纯烬艾雅法拉 S3's streak falls onto the ally — has no entry: at once)
+  return row[m ? Number(m[1]) : 0] ?? 0;
 }
 
 function doHeal(b, u, prof, t) {
@@ -551,17 +922,26 @@ const tileKey = (b, e) => {
 
 /**
  * Build the waypoint list (world points) for the current move leg. Ground legs: the smoothed flow-field chain from
- * the enemy's tile (next[tile], next[next[tile]], …, the target) — straight to the target when no field reaches it.
+ * the enemy's tile (next[tile], next[next[tile]], …, the target).
+ * [CUSTOM 2026-12-08] (owner: "not sure why there exists a fallback where enemies can go straight line to blue box" —
+ * "Our standin must go") A ground enemy whose tile no field reaches (`R.noPath`) has no waypoints and stands where it
+ * is until the grid changes or something moves it — the game's own rule: DirectionCursor.GetNextDirection reads the
+ * next-map node of the enemy's tile (GridPosition.FromVectorPosition) and a node SPFA never reached (distance < 0: a
+ * wall, a fence, a tile cut off — SPFA._GenerateNextMapImpl only enters a tile that Tile.IsPassableGoTo lets it leave)
+ * gives the zero direction (MoveCheckpoint.GetNextDirection / the final target's node → Vector2.zero). Before, it
+ * walked straight at the leg's target through anything in the way (ours, not the game's).
  */
 function planLeg(b, e, leg) {
   const R = e.route;
   let pts;
   if (e.motion === 'FLY') {
     pts = [{ x: leg.c, y: leg.r }];
+    R.noPath = false;
   } else {
     const k = tileKey(b, e);
     const f = legField(b, leg.r, leg.c, k);
     pts = [];
+    R.noPath = !f;
     if (f) {
       let x = k;
       let guard = COLS * 32;
@@ -572,7 +952,7 @@ function planLeg(b, e, leg) {
       }
     }
     const last = pts[pts.length - 1];
-    if (!last || last.x !== leg.c || last.y !== leg.r) pts.push({ x: leg.c, y: leg.r });
+    if (f && (!last || last.x !== leg.c || last.y !== leg.r)) pts.push({ x: leg.c, y: leg.r });
     // The smoothed chain is line-of-sight clear from the tile CENTRE only. An enemy re-planning off-centre (pushed,
     // released by 诱导, an obstacle change mid-segment) first steps back to its tile centre when the straight line to
     // the first waypoint would cut a tile it cannot walk (a fence corner, a crate) — else it would walk inside it.
@@ -631,9 +1011,26 @@ export function remainingDistance(b, e) {
     const p = R.pts[R.ptIdx];
     d += hypot(p.x - e.x, p.y - e.y) + R.suffix[R.ptIdx];
   } else if (leg && leg.t === 'move') {
-    d += hypot(leg.c - e.x, leg.r - e.y);
+    // [CUSTOM] (owner's report 2026-11-15: 野鬃 S2 hit the enemy she had pushed back again instead of the one walking up)
+    // a ground enemy with no waypoints right now (pushed / pulled: route.pts dropped until it walks again) is measured
+    // along the path it will take (the leg's flow-field chain, as planLeg builds it), not in a straight line to the leg's
+    // end — that straight line ran under the walking enemies' path lengths, so the pushed one stayed "nearest the goal"
+    d += e.motion === 'FLY' ? hypot(leg.c - e.x, leg.r - e.y) : legPathLength(b, e, leg);
   }
   return d;
+}
+
+/** Path length (tiles) from the enemy to its move leg's end along the leg's flow-field chain (planLeg), read-only:
+ *  straight to the chain's next point, then the field's memoised smoothed length (Grid.fieldLength). */
+function legPathLength(b, e, leg) {
+  const k = tileKey(b, e);
+  const f = legField(b, leg.r, leg.c, k);
+  if (!f || k === f.dest) return hypot(leg.c - e.x, leg.r - e.y);
+  // as planLeg: straight to the chain's first point after the enemy's tile, then along the chain
+  const n = f.next[k];
+  const L = n >= 0 ? b.grid.fieldLength(f, n) : Infinity;
+  if (!Number.isFinite(L)) return hypot(leg.c - e.x, leg.r - e.y);
+  return hypot((n % COLS) - e.x, ((n / COLS) | 0) - e.y) + L;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -642,23 +1039,57 @@ export function remainingDistance(b, e) {
 export function updateEnemy(b, e, dt) {
   const R = e.route;
   if (!e.alive) return;
+  // a newly blocked enemy slides to its block position (Battle._placeBlocked: the game's 0.2 s BLOCKING_TWEEN) — given up
+  // when the block ends or another blocker takes it
+  const sl = e.blockSlide;
+  if (sl) {
+    // (also given up when something else moved it meanwhile: a push / pull / blink)
+    const moved = sl.t > 0 && (e.x !== sl.lx || e.y !== sl.ly);
+    if (e.blockedBy !== sl.by || moved) e.blockSlide = null;
+    else {
+      sl.t += dt;
+      const k = Math.min(1, sl.t / sl.dur);
+      e.x = sl.x0 + (sl.x1 - sl.x0) * k;
+      e.y = sl.y0 + (sl.y1 - sl.y0) * k;
+      sl.lx = e.x; sl.ly = e.y;
+      if (k >= 1) e.blockSlide = null;
+    }
+  }
   // Carried (§32.14.4): pinned by the carrier, route and attacks frozen. A hidden teleport still advances its
   // wait legs below; a passenger must not, including a wait or a disappear/appear leg.
   if (e.mem.carrier) { e.moving = false; return; }
   // hidden (teleporting) enemies only advance wait legs
   const stunned = e.s.flags.stun;
   if (stunned || e.hidden || e.s.flags.fear) b._cutAttackStand(e);
+  // [CUSTOM 2026-11-23] (owner's report: feared enemies slid along while finishing their attack clip) a fear takes the
+  // enemy out of the attack it was in — the swing short of its damage frame does not land (enemyAttack) and its recovery
+  // stops (above) — so the client's attack clip stops then too ('swingCut', cosmetic), once per fear
+  if (e.s.flags.fear && !e.hidden) {
+    if (!e.mem.fearCut && (e.swing || (Number.isFinite(e.atkStandUntil) && e.atkStandUntil > b.time))) { e.mem.fearCut = true; b._ev(['swingCut', e.id]); }
+  } else if (e.mem.fearCut) e.mem.fearCut = false;
   // 失衡 (UNBALANCE, battle/displacement.js _unbalance): a state machine, not a status — 浮空 ends it (PRTS 术语释义 浮空
   // 「触发浮空时清除受到的推/拉力…无法陷入失衡」); while it lasts the enemy neither walks nor starts a normal attack
   if (e.s.flags.levitate && e.unbalanceUntil > b.time) e.unbalanceUntil = -Infinity;
   const unbalanced = b.time < e.unbalanceUntil - 1e-9;   // (the 1e-9: a float-summed end such as 35/30 s keeps its frame)
+  // [CUSTOM 2026-12-08] (owner: "when enemies are disrupted, when they attack, they have a little bit shake effect right"
+  // — "yes") 麻痹震颤: after a 麻痹 stack cancels its attack the enemy is 'palsying' (buff_table palsying, PALSYING,
+  // blackboard duration 0.5 — PRTS 异常效果 "0.5秒麻痹震颤"): the client's Enemy.States.PalsyState — it neither walks nor
+  // starts an attack while it lasts (enemyAttack sets `palsyUntil`)
+  const palsied = b.time < (e.palsyUntil ?? -Infinity) - 1e-9;
   const prevCd = e.atkCd;
   if (e.atkCd > 0 && !stunned && !e.hidden) e.atkCd = attackCountdown(e.atkCd, dt);
+  if (!(e.atkCd > 0)) e.atkCdFixed = false;
+  e._swingScale = 0;   // (an enemy's swing is its atkCd, already scaled — Unit.markDirty)
   // a stun / freeze / sleep / 浮空 / 失衡 — or leaving the field — takes the enemy out of its attack: a swing short of its
-  // damage frame does not land, and the attack starts again from its wind-up afterwards (enemyAttack)
+  // damage frame does not land; after leaving the field the attack starts again from its wind-up (enemyAttack)
+  // [CUSTOM] (owner's report 2026-11-15) a swing a stun / 失衡 cuts still spends its attack interval: the cooldown goes on
+  // as if it had struck (its frame + the interval), so the next wind-up starts a full interval after the cut one did —
+  // not again right after the stun
+  if (e.swing && (stunned || unbalanced) && !e.hidden) e.atkCd = Math.max(0, e.atkCd) + e.s.interval;
   if (e.swing && (stunned || e.hidden || unbalanced)) { e.swing = false; e.swingTargets = null; }
+  if (stunned || e.hidden || unbalanced) e.combatOn = false;   // (ENEMY_ATTACK_NO_PRE: its next attack draws again)
   // true: an unblocked ranged enemy in the wind-up of its next attack with a target in range (it stands)
-  const winding = !e.hidden && !stunned && !unbalanced && enemyAttack(b, e, prevCd);
+  const winding = !e.hidden && !stunned && !unbalanced && !palsied && enemyAttack(b, e, prevCd);
   if (!e.alive) return;
   // a stun / freeze / sleep cuts the attack clip short: no stand left once it ends [ASSUMED]. 沉睡 also holds 不可阻挡
   // (PRTS 异常效果 SLEEPING = 无法行动+无敌+不可阻挡): a sleeper's blocker lets go — its swing was cut above; Battle.applyStatus
@@ -689,7 +1120,7 @@ export function updateEnemy(b, e, dt) {
   // and DISAPPEAR / APPEAR legs still happen (advanceRoute); drawn idle (the client plays the clip, then Move again);
   // a 恐惧 runs at once (it cannot attack). 失衡 holds the walking too — under 恐惧 / 诱导 as well (失衡免疫 says 「失衡期间
   // 无法自主移动」; no source exempts a fear)
-  const standing = winding || unbalanced || (b.time < e.atkStandUntil && !e.s.flags.fear);
+  const standing = winding || unbalanced || palsied || (b.time < e.atkStandUntil && !e.s.flags.fear);
   if (e.s.flags.noMove) { e.moving = false; return; }   // standing (a 重生, a form change): drawn idle, not walking
   // 恐惧 (ba.fear "无法被阻挡并四散逃跑"; PRTS 诱发移动: 恐惧 outranks 诱导): runs to random tiles of the fan away from
   // its source — a self-inflicted fear flutters inside its own tile (fear.js); the route re-plans once it ends
@@ -725,7 +1156,10 @@ function moveAttracted(b, e, dt) {
         }
       }
     }
-    A.pts = pts || [{ x: A.c, y: A.r }];
+    // [CUSTOM 2026-12-08] (owner: "Our standin must go") a ground enemy no path reaches the point from stands (no
+    // waypoints) — the game's TracePositionCursor.GetNextDirection: a node SPFA never reached gives the zero direction;
+    // before, it walked straight to the point through walls (ours). Flyers fly straight.
+    A.pts = pts || (e.motion === 'FLY' ? [{ x: A.c, y: A.r }] : []);
     A.i = 0;
     A.ver = b.grid.version;
   }
@@ -740,6 +1174,22 @@ function moveAttracted(b, e, dt) {
   A.px = e.x; A.py = e.y;
   e.moving = moved;
   if (moved && e.route) e.route.pts = null;
+}
+
+/**
+ * [CUSTOM 2026-12-03] (owner: "an enemy that was shifted past the right player board would still try to head towards the
+ * red box of the right board, it should go to left red box") On a 联防 field the routes from the right-hand board cross
+ * into the left one through a checkpoint on the boundary column (act1autochess_escaped_multi: …, [9, 10], then the left
+ * board's red box [9, 2]). An enemy a push / pull / anything else carried past that column, into the left board, has
+ * crossed already: its plan (re-made, route.pts null) drops that checkpoint and heads on to the left board's red box,
+ * not back across. [ASSUMED] only that crossing (a MOVE leg on the boundary column, followed by more of the route
+ * further left); every other checkpoint is still walked back to.
+ */
+function passedBoundary(b, e, R, leg) {
+  if (b.kind !== 'unite' || leg.final || leg.c !== GEO.LR_BOUNDARY_COL) return false;
+  const next = R.legs.slice(R.legIdx + 1).find((l) => l.t === 'move');
+  if (!next || !(next.c < leg.c)) return false;
+  return e.x < leg.c - 0.5;
 }
 
 /**
@@ -781,7 +1231,9 @@ function advanceRoute(b, e, dt, R, standing = false) {
     }
     // move
     if (standing) { e.moving = false; return; }   // the walking waits for the attack clip
+    if (!R.pts && passedBoundary(b, e, R, leg)) { R.legIdx++; continue; }
     if (!R.pts || R.version !== b.grid.version) planLeg(b, e, leg);
+    if (R.noPath) { e.moving = false; return; }   // no path from its tile: it stands (planLeg)
     const speed = e.s.moveSpeed * MOVE_SCALE;
     if (speed <= 0) { e.moving = false; return; }
     let dist = speed * budget;
@@ -789,6 +1241,7 @@ function advanceRoute(b, e, dt, R, standing = false) {
     let steps = 64;
     while (dist > 1e-9 && steps-- > 0) { // loop-cap: step budget
       if (!R.pts || R.version !== b.grid.version) planLeg(b, e, leg);
+      if (R.noPath) { e.moving = false; return; }
       if (R.ptIdx >= R.pts.length) break;
       const p = R.pts[R.ptIdx];
       const dx = p.x - e.x, dy = p.y - e.y;
@@ -888,8 +1341,44 @@ const clipSpeed = (e, a) => { const iv = e.s.interval; return iv > 0 && iv < a.d
  * when the attacks come quicker than it (as attackStand; a 「不停止移动」 attacker swings on the move); 0 with no clip known
  * (the strike as the swing starts — the rule before 0.2.0).
  */
+/**
+ * [CUSTOM] (owner's report 2026-11-14: "Sarkaz Greatswordsman and sarkaz Greatswordsman leader attack animation supposed
+ * to be unsheath their sword only on first attack, then subsequent attacks are just up and down swing") enemies whose
+ * Combat ability has a clip without the draw: battle/enm_pfb_3.ab enemy_1010_demon / _2 Combat `_animWithPre` Attack
+ * (1.5 s, strike 0.9), `_animNoPre` Attack_NoPre (1.1 s, strike 0.5 — data/assets.json), `_endAnim` Attack_Idle. The first
+ * attack of a fight draws (Attack); the next ones, while it fights on, swing from the ready stance (Attack_NoPre: its
+ * shorter wind-up) and it holds Attack_Idle between them. [ASSUMED] the fight ends — the next attack draws again — when
+ * it has no target for a swing, or a stun / 缴械 / 恐惧 cuts it.
+ */
+export const ENEMY_ATTACK_NO_PRE = Object.freeze({
+  enemy_1010_demon: Object.freeze({ pre: 'Attack', clip: 'Attack_NoPre', dur: 1.1, hit: 0.5, end: 'Attack_Idle' }),
+  enemy_1010_demon_2: Object.freeze({ pre: 'Attack', clip: 'Attack_NoPre', dur: 1.1, hit: 0.5, end: 'Attack_Idle' }),
+});
+
+/**
+ * [CUSTOM] (owner's report 2026-11-15: 萨卡兹骸骨拷打者's ranged attack looked like its melee one) enemies with a melee
+ * and a ranged attack ability (battle prefab: Combat on the blocker, Attack on the others in range — bindings modes.Default):
+ * each swing plays the clip of the one it uses (data/assets.json clip lengths and OnAttack frames) — 'swing' e[4] the clip,
+ * e[6] 1 for the melee one (render/app.js, audio.js: its own banks) — and winds up on that clip's strike frame.
+ */
+export const ENEMY_ATTACK_SPLIT = Object.freeze({
+  enemy_1364_spnaxe_2: Object.freeze({
+    melee: Object.freeze({ clip: 'Attack', dur: 2.167, hit: 0.833 }),
+    ranged: Object.freeze({ clip: 'Attack_2', dur: 1.667, hit: 0.6 }),
+  }),
+});
+
+/** The attack clip `e`'s next swing plays: its Combat no-draw clip while it fights on (ENEMY_ATTACK_NO_PRE), the melee /
+ *  ranged one of an ENEMY_ATTACK_SPLIT enemy (blocked: its blocker is struck), else its own. */
+function enemyAttackAnim(e) {
+  const sp = ENEMY_ATTACK_SPLIT[e.defId];
+  if (sp) return e.blockedBy ? sp.melee : sp.ranged;
+  const np = e.combatOn ? ENEMY_ATTACK_NO_PRE[e.defId] : null;
+  return np || e.def?.attackAnim;
+}
+
 export function attackWindup(e) {
-  const a = e.def?.attackAnim;
+  const a = enemyAttackAnim(e);
   return a && a.dur > 0 ? clipHit(a) / clipSpeed(e, a) : 0;
 }
 
@@ -935,7 +1424,7 @@ function enemyAttack(b, e, prevCd) {
   const dmgType = (e.profile && e.profile.dmgType) || def.dmgType;
   if (dmgType === 'none' || e.s.atk <= 0) { e.swing = false; return false; }
   // 恐惧 / 缴械 / 战栗 (被阻挡后无法进行普通攻击): no normal attack, and the one swung is interrupted
-  if (e.s.flags.fear || e.s.flags.disarm || (e.s.flags.tremble && e.blockedBy)) { e.swing = false; e.swingTargets = null; return false; }
+  if (e.s.flags.fear || e.s.flags.disarm || (e.s.flags.tremble && e.blockedBy)) { e.swing = false; e.swingTargets = null; e.combatOn = false; return false; }
   if (dmgType === 'heal') { if (e.atkCd <= 0) enemyHeal(b, e, e.base.rangeRadius); return false; }
   // applyWay MELEE enemies only ever hit their blocker, even when their data carries a rangeRadius (粉碎攻坚手 2.5,
   // 宿主士兵 2.5, 深池伙友卫队 1.4 … — that radius belongs to their abilities/splash, handled by content).
@@ -955,15 +1444,35 @@ function enemyAttack(b, e, prevCd) {
     targets = e.swingTargets || [];
   } else {
     targets = attackTargets(b, e, radius, reach, own);
-    if (!targets.length) { e.swing = false; e.swingTargets = null; return false; }
+    if (!targets.length) { e.swing = false; e.swingTargets = null; e.combatOn = false; return false; }
+    // [CUSTOM 2026-12-08] (owner: "When enemy charge their attack while being blocked, they turn around to look at a
+    // different operator, then turn back and shoot the blocker") in the order the strike takes them (its blocker first,
+    // then 仇恨值 — sortAllyTargets, as at the strike below): the swing's 'swing' event turns the enemy to targets[0], and
+    // that was the first ally the range query happened to list, not the one it then shot
+    if (targets.length > 1) sortAllyTargets(e, targets);
     e.swing = true;
     e.swingTargets = targets.slice();
     // ready before this tick (it walked with its cooldown over, or its swing was cut): the whole wind-up from now
     if (prevCd < wind) e.atkCd = wind;
+    // [CUSTOM] (user report 2026-10-31: enemy attacks looked instant) the swing starts: the client plays its attack clip
+    // from the first frame with the strike `e.atkCd` s ahead (render/app.js 'swing' → UnitView.onSwing), as for
+    // operators — the renderer only saw the strike ~0.2 s ahead before and skipped most of a long wind-up. Cosmetic.
+    // ([CUSTOM] 2026-11-14) an enemy of ENEMY_ATTACK_NO_PRE names the clip of this swing (e[4]): its draw, or the swing
+    // without it; e[5] the clip it holds after the strike (render/app.js 'swing')
+    const np = ENEMY_ATTACK_NO_PRE[e.defId];
+    if (e.atkCd > 1e-6) {
+      const sp = ENEMY_ATTACK_SPLIT[e.defId];
+      if (sp) {
+        const m = targets[0] === e.blockedBy;
+        b._ev(['swing', e.id, targets[0].id, Math.round(e.atkCd * 1000) / 1000, (m ? sp.melee : sp.ranged).clip, null, m ? 1 : 0]);
+      } else if (np) b._ev(['swing', e.id, targets[0].id, Math.round(e.atkCd * 1000) / 1000, e.combatOn ? np.clip : np.pre, np.end]);
+      else b._ev(['swing', e.id, targets[0].id, Math.round(e.atkCd * 1000) / 1000]);
+    }
   }
   // the wind-up (GitHub #58): an unblocked ranged enemy stands through it (a 「不停止移动」 one walks on)
   if (e.atkCd > 0) return !e.blockedBy && radius > 0 && !(e.profile?.attackMoves ?? def.attackMoves);
   e.swing = false;
+  e.combatOn = true;   // (ENEMY_ATTACK_NO_PRE: it fights on — its next attack swings without the draw)
   const locked = targets.slice();
   e.swingTargets = null;
   // Out of reach is still a hit. Dead, hidden, asleep or (for a ranged shot) stealthed is not.
@@ -992,15 +1501,17 @@ function enemyAttack(b, e, prevCd) {
       keep = !!b.emit('palsyTrigger', { enemy: e, buff: palsy, keep: false }).keep;
       if (!e.alive) return false;
     }
-    if (!keep) { if (--palsy.stacks <= 0) b.removeBuff(e, palsy); else e.markDirty(); }
+    if (!keep) { if (--palsy.stacks <= 0) b.removeBuff(e, palsy); else { e.markDirty(); palsyChanged(b, e, palsy); } }
     e.atkCd = e.s.interval;
-    // the interrupted attack ends its clip: the old short stand after it (PRTS 异常效果 麻痹: 0.5 s 麻痹震颤 — not modelled)
-    if (!e.blockedBy && radius > 0 && !(e.profile?.attackMoves ?? def.attackMoves)) e.atkStandUntil = b.time + ATTACK_PAUSE;
-    b.fx('palsy', { x: e.x, y: e.y, id: e.id });
+    // the interrupted attack ends its clip, then 0.5 s 麻痹震颤 ([CUSTOM 2026-12-08]: buff_table palsying duration 0.5 —
+    // updateEnemy holds it; the client shakes it, its PalsyState DOShakePosition)
+    e.palsyUntil = b.time + PALSYING_DURATION;
+    b.fx('palsy', { x: e.x, y: e.y, id: e.id, dur: PALSYING_DURATION });
     return false;
   }
   const n = Math.max(1, Math.floor(e.profile?.maxTargets ?? 1) + Math.floor(e.s.maxTargets));
   if (targets.length > n) targets = targets.slice(0, n);
+  let area = null;
   if (b._hooks.beforeAttack) {
     // A dead locked ally is still passed through so a volley that does not need a living target (自制投石机)
     // can aim at the last position. Content that clears the list cancels the strike, as before.
@@ -1008,6 +1519,14 @@ function enemyAttack(b, e, prevCd) {
     b.emit('beforeAttack', ctx);
     if (!e.alive || !ctx.targets || !ctx.targets.length) return false;
     targets = ctx.targets.filter(still);
+    // [CUSTOM] (user report 2026-10-31: 控潮术师's cross played on all five victims) content naming its targets past the
+    // first as an area around it (`ctx.area`: the allies the kit added) — they take the attack's damage as its hit lands,
+    // with no shot or 'atk' of their own, and their damage events say so (`areaHit`: the client's hit effect on the target
+    // alone, attack/health.js)
+    if (Array.isArray(ctx.area) && ctx.area.length && targets.length > 1) {
+      area = targets.filter((t) => ctx.area.includes(t) && t !== targets[0]);
+      if (area.length) targets = targets.filter((t) => !area.includes(t));
+    }
   }
   e.lastAttackAt = b.time;
   e.stats.attacks++;
@@ -1018,22 +1537,34 @@ function enemyAttack(b, e, prevCd) {
   // — the 'atk' event (kind `e.profile.shot`, drawn by the content's own fx), cooldown, pause, the 'attack' hook — and
   // the content's 'attack' handler deals its damage
   const deferred = !!(e.profile && e.profile.deferHit);
+  const allTargets = area ? [...targets, ...area] : targets;
   // A lethal strike may immediately redeploy its target. Post-attack effects still belong to the struck deployment.
-  const targetDeployments = new Map(targets.map((t) => [t, t.deploySeq]));
+  const targetDeployments = new Map([...targets, ...(area || [])].map((t) => [t, t.deploySeq]));
   for (const t of targets) {
-    b._ev(['atk', e.id, t.id, deferred ? (e.profile.shot || 'none') : rangedShot ? 'enemy' : 'none']);
+    // [CUSTOM] profile `noProjectile`: a ranged attack that strikes at once (萨卡兹百夫长's sword slam), no shot flying
+    const shot = rangedShot && !e.profile?.noProjectile;
+    b._ev(['atk', e.id, t.id, deferred ? (e.profile.shot || 'none') : shot ? 'enemy' : 'none']);
     if (deferred) continue;
     // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击
     // 固定为01"): what only 近战途径 damage triggers skips it (薇薇安娜's 散华 护盾, kits/ops/op-vvana.js)
     const hit = (tt, isProjectile = false) => {
-      if (!tt || !tt.alive || !e.alive && !rangedShot) return;
-      b.dealDamage(e, tt, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
+      if (!e.alive && !rangedShot) return;
+      if (tt && tt.alive) b.dealDamage(e, tt, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
+      // (the area around the first target: as its hit lands, once — `area`, above)
+      if (area && t === targets[0]) {
+        const victims = area;
+        area = null;
+        for (const v of victims) {
+          if (!v.alive || v.deploySeq !== targetDeployments.get(v)) continue;
+          b.dealDamage(e, v, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile, areaHit: true });
+        }
+      }
     };
-    if (rangedShot && hypot(t.x - e.x, t.y - e.y) > 0.75) {
+    if (shot && hypot(t.x - e.x, t.y - e.y) > 0.75) {
       b.addProjectile({ from: e, target: t, speed: PROJECTILE_SPEEDS.enemy, visual: 'enemy', source: e, onHit: (c) => hit(c.target, true) });
     } else hit(t);
   }
-  if (b._hooks.attack) b.emit('attack', { attacker: e, targets, targetDeployments, isSkill: false });
+  if (b._hooks.attack) b.emit('attack', { attacker: e, targets: allTargets, targetDeployments, isSkill: false });
   e.atkCd = e.s.interval;
   // stands for the rest of its attack clip (attackStand; the wind-up was stood before the strike) — every enemy, blocked
   // or not: PRTS 状态机, an enemy's ATTACK / COMBAT state "攻击结束后回退到MOVE状态" and checks only 异常状态 every frame
@@ -1062,3 +1593,16 @@ function enemyHeal(b, e, radius) {
 }
 
 export { tileKeyOf, COLS };
+
+/**
+ * [CUSTOM] (user reports 2026-10-30 / 31) A 领主's attack on an enemy SHE BLOCKS is her melee one: the client plays its
+ * ability (the official Combat: its clip and effects, no projectile). One she does not block — a caster standing still
+ * in front of her, in the official footage — keeps her ranged attack. Visual only: the 'atk' kind is 'none' and the
+ * 'swing' carries e[4] = 1; the damage, its timing and the RNG are unchanged.
+ */
+// [CUSTOM 2026-12-06] (owner: "fix them too" — the 伊内丝 audit) a 情报官 too: her modes have the same pair (charpack
+// char_4087_ines: Default / S2 / S3 each a Combat ability — no projectile — beside the Attack one), so her blow on the
+// enemy she blocks is the Combat one
+function lordMelee(u, t, prof) {
+  return !!t && (prof?.sub === 'lord' || prof?.sub === 'agent') && t.side === 'enemy' && t.blockedBy === u;
+}

@@ -130,7 +130,8 @@ function shieldKit(owner, { s1Ext }) {
           if (owner.mem.jescaOldDir == null) owner.mem.jescaOldDir = owner.dir;
           t.dir = dir;
           turnTo(battle, owner, dir);
-          battle.fx('buff', { x: owner.x, y: owner.y, id: owner.id, kind: 'turn' });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no 'buff' sparkle for the turn: the game's
+          // dir_set only turns her (the snapshot carries her new facing); no effect of hers stands for it
           // S3: a shield taking the field during the skill fires a shell (at most one pending)
           if (skillOn(owner, S3)) owner.mem.jescaBomb = true;
         }
@@ -183,7 +184,10 @@ function fireBomb(battle, unit, b3) {
   };
   (unit.mem.jescaShells ??= []).push(bomb);
   unit.atkCd = unit.s.interval;   // the shell is her attack: the timer restarts [ASSUMED]
-  battle.fx('bombardShell', { x: bomb.tx, y: bomb.ty, id: unit.id, r: bomb.radius, t: hypot(bomb.tx - bomb.x, bomb.ty - bomb.y) / BOMB_SPEED });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the shell is her ExtraBomb ability's projectile
+  // projectile_chr_jesca2_s3_bomb (flight jesca2_skill_03_trail_02, speed 5 = BOMB_SPEED) flown to its end point, instead
+  // of the generic mortar shell. (One set off early on the way: the client cannot cut a shot's flight short.)
+  battle.fx('shot', { x: bomb.tx, y: bomb.ty, id: unit.id, proj: 'projectile_chr_jesca2_s3_bomb', t: hypot(bomb.tx - bomb.x, bomb.ty - bomb.y) / BOMB_SPEED });
 }
 
 /** Move the shells one tick; a shell touching an enemy or reaching its end point explodes. */
@@ -206,7 +210,9 @@ function flyShells(battle, unit, dt) {
 }
 
 function explode(battle, unit, s) {
-  battle.fx('bombard', { x: s.x, y: s.y, id: unit.id, r: s.radius });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the blast: projectile_chr_jesca2_s3_bomb's stop effect
+  // jesca2_skill_03_hit_02 where it goes off, instead of the generic 'bombard'
+  battle.fx('ofx', { x: s.x, y: s.y, id: unit.id, at: 'spot', name: 'jesca2_skill_03_hit_02' });
   const dodged = (unit.mem.jescaDodged = new Set());
   for (const e of battle.foesInRadius(s.x, s.y, s.radius)) {
     if (!e.alive) continue;

@@ -85,9 +85,18 @@ test('叙拉古 6: 德克萨斯 S2 剑雨 — both hits on every enemy around ro
   const rainHit = (x) => x.c.source === u && x.c.dmg?.isSkill && !isProc(x.c);
   assert.ok(h.runUntil(() => log.some(rainHit), 5), '剑雨 cast');
   const T = log.find(rainHit).t;
-  const mine = log.filter((x) => x.c.source === u && x.t === T).map((x) => x.c);
-  assert.equal(mine.filter((c) => c.dmg?.isSkill && !isProc(c)).length, 4, 'two hits on each of the two enemies');
-  assert.equal(mine.filter((c) => c.dmg?.isAttack).length, 0, 'no attack hit in that tick');
-  assert.equal(mine.filter(isProc).length, 4, 'every 剑雨 hit rolled (rng 0: each roll hits)');
+  // (the second wave lands TEXAS_S2_REPEAT = 0.7667 s after the first — official _triggerDelta; with the rng forced to 0
+  // every sword is born at once, so each wave's two hits share a tick — chess_char_1_08-texas.js TEXAS_S2)
+  h.run(1.2);
+  const T2 = log.find((x) => rainHit(x) && x.t > T + 0.6)?.t;
+  assert.ok(T2 != null && Math.abs(T2 - T - 0.7667) < 0.1, `second hit ${T2 - T} s later (within the 30 Hz scheduler's rounding)`);
+  // (each wave's swords are born apart — a random delay below 0.5 s each — so a wave is a window, not one tick)
+  const at = (t) => log.filter((x) => x.c.source === u && x.t >= t - 1e-9 && x.t <= t + 0.55).map((x) => x.c);
+  for (const [t, name] of [[T, 'first'], [T2, 'second']]) {
+    const mine = at(t);
+    assert.equal(mine.filter((c) => c.dmg?.isSkill && !isProc(c)).length, 2, `the ${name} hit on each of the two enemies`);
+    assert.equal(mine.filter((c) => c.dmg?.isAttack).length, 0, `no attack hit in the ${name} hit's tick`);
+    assert.equal(mine.filter(isProc).length, 2, `every ${name} 剑雨 hit rolled (rng 0: each roll hits)`);
+  }
   checkInvariants(h.b);
 });

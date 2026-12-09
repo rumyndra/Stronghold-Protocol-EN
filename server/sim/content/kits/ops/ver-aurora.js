@@ -2,7 +2,7 @@
 // Normal form: no SP unless she blocks (trait text; no sp_recover_ratio). Elite: ×(1 + sp_recover_ratio) while she
 // blocks nobody, the same reading as 森蚺. The magazine is the number in the skill text — the flattened blackboard has no ammo key.
 
-import { batMod, num, skillBbOf, toggleBuff, traitBb, talentBb } from '../shared/tier1.js';
+import { num, skillBbOf, toggleBuff, traitBb, talentBb } from '../shared/tier1.js';
 import { ammoInText, descOf, kitSkills, resistValue } from '../shared/version.js';
 
 const S1 = 'skchr_aurora_1';
@@ -29,7 +29,7 @@ function aurora(_bb, chess, def) {
       const ammo = ammoInText(descOf(rec)) || 9;
       return {
         kind: 'ammo', ammo,
-        mods: { atkPct: num(sbb.atk), batPct: batMod(sbb.base_attack_time, chess, descOf(rec)) },
+        mods: { atkPct: num(sbb.atk), batPct: Math.max(-0.9, num(sbb.base_attack_time)) }, // aurora_s_2: BAT MULTIPLIER (×1.25; until r284 ÷ BAT)
         attack: {
           onHit({ battle, unit, target }) {
             if (!target?.alive || target.s?.flags?.freeze) return;

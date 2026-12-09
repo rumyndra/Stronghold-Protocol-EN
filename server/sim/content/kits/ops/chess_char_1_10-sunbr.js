@@ -32,14 +32,20 @@ export default {
           kind: 'duration', duration: cook + Math.max(0, num(r2?.duration, 30)),
           mods: { batPct: Math.max(0, num(b2.base_attack_time)) },
           targeting: { rangeGrid: r2?.rangeGrid ?? def?.skill?.rangeGrid ?? null },
-          attack: { dmgType: 'heal', heal: { mode: 'single' } },
+          // [CUSTOM 2026-12-04] (owner: "Audit gummy with game install thoroughly") the S2 mode's attack ability (her
+          // char_196_sunbr prefab, mode "S2": animKey Skill, projectile_sunbr, selector ally HP_RATIO_NOT_FULL_ASC) throws
+          // the ration too: 'orb', a drawn shot (her attack kind 'none' drew none), the heal riding it at healShots.js's 5
+          attack: { dmgType: 'heal', heal: { mode: 'single' }, projectile: 'orb' },
           onStart({ battle, unit }) {
             battle.addBuff(unit, { key: cookKey, duration: cook, mods: { defPct: num(b2.def) }, flags: { disarm: true }, tags: ['skill'], visible: true });
           },
           onTick({ battle, unit }) {
             if (!unit.findBuff(cookKey) && !unit.findBuff(serveKey)) {
               battle.addBuff(unit, { key: serveKey, mods: { atkPct: num(b2.atk) }, tags: ['skill'] });
-              battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id, kind: 'heal' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the cooking → serving switch has no effect of its
+              // own in the game; the skill's own ones run throughout (bindings skchr_sunbr_2: cast sunbr_skill_02_buff,
+              // buff sunbr_s_2 → common_ignite_support)
+              battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id, kind: 'heal', nofx: true });
             }
           },
           onEnd({ battle, unit }) {
@@ -62,9 +68,17 @@ export default {
         kind: instantKind(def),
         heal: true,
         ...(healGrid ? { trigger: { rule: 'SKILL_RANGE', grid: healGrid, allies: true }, targeting: { rangeGrid: healGrid } } : {}),
-        // the heal-mode attack: the most injured ally of the skill range (acquireTargets, heal profile)
-        attack: { dmgType: 'heal', heal: { mode: 'single' }, healScale: num(bb.heal_scale, 1), projectile: 'none' },
-        onHit({ battle, target }) { if (target) battle.fx('heal', { x: target.x, y: target.y, id: target.id }); },
+        // the heal-mode attack: the most injured ally of the skill range (acquireTargets, heal profile — the client's
+        // selector HP_RATIO_NOT_FULL_ASC)
+        // [CUSTOM 2026-12-04] (owner: "Audit gummy with game install thoroughly") the EN client's skchr_sunbr_1 prefab
+        // ([uc]skills.ab) is one ability — animKey Skill, _projectileKey projectile_sunbr, _waitForAttackEvent — so the
+        // ration flies (_proj.json projectile_sunbr: an arc at mv 5 tiles/s, trail sunbr_skill_01_trail, hit
+        // sunbr_skill_01_hit) and the heal lands as it reaches the ally (ai.js healShotSpeed). Until 2026-12-04 the heal
+        // came at the strike with no flight drawn and the hit effect played by hand; content/healShots.js (generated from
+        // the modes) has no S1 row, the skill being no mode
+        // ('orb': a drawn shot — a 重装's attack kind is 'none', which the client draws no projectile for; render/ofx flies
+        // the ability's own projectile_sunbr for it)
+        attack: { dmgType: 'heal', heal: { mode: 'single' }, healScale: num(bb.heal_scale, 1), healShotSpeed: 5, projectile: 'orb' },
       },
       talents: [{ install(battle, unit) {
         // the proc is rolled per attack hit; the stun only follows a hit that landed (not dodged / cancelled)

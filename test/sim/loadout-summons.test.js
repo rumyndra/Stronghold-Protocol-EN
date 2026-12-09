@@ -27,7 +27,7 @@ const KAZEMA = 'chess_char_2_11_b', SHADOW = 'token_10022_kazema_shadow'; // 风
 const mk = (playerId, seat, colOffset, units) => ({ playerId, seat, side: 'L', colOffset, units, bonds: {}, playerEffects: [] });
 const uniteSpec = (p1, p2, seed = 11) => buildBattleSpec({
   battleId: 'ls', fieldId: 'u:p1', kind: 'unite', seed, modeId: 'mode_multi_normal', round: 4, stageId: 'act2autochess_m01', timeLimit: 60,
-  players: [mk('p1', 0, 0, p1), mk('p2', 1, 8, p2)], spawns: [], routes: [],
+  players: [mk('p1', 0, 0, p1), mk('p2', 1, 8, p2)], spawns: [], routes: [], flags: { deployInterval: 0 },
 });
 /** A normal-field spec with one player's units and a real wave (act1autochess_01). */
 function normalSpec(units, { seed = 4242 } = {}) {
@@ -35,7 +35,7 @@ function normalSpec(units, { seed = 4242 } = {}) {
   const spawns = tpl.spawns.filter((s) => !s.action && !s.slot).map((s) => ({ time: s.time, enemyKey: s.key, routeIndex: s.routeIndex, count: s.count, interval: s.interval }));
   return buildBattleSpec({
     battleId: 'ls1', fieldId: 'n:p1', kind: 'normal', seed, modeId: 'mode_multi_normal', round: 1, stageId: 'act2autochess_m01',
-    timeLimit: 90, players: [mk('p1', 0, 0, units)], spawns, routes: tpl.routes, flags: {}, waveId: 'act1autochess_01',
+    timeLimit: 90, players: [mk('p1', 0, 0, units)], spawns, routes: tpl.routes, flags: { deployInterval: 0 }, waveId: 'act1autochess_01',
   });
 }
 const summonsOf = (b, owner, tokenId) => b.allyUnits.filter((u) => u.kind === 'token' && u.uid == null && u.ownerUnit === owner && u.defId === tokenId);
@@ -94,7 +94,7 @@ test('Battle._createAllyFromInput asks the data for the unit\'s own loadout (no 
     mk('p1', 0, 0, [{ uid: 1, chessId: MLYSS, row: 10, col: 4, skillIndex: 0, moduleId: 'uniequip_003_mlyss' }]),
     mk('p2', 1, 8, [{ uid: 1, chessId: MLYSS, row: 10, col: 4 }]),
   ];
-  const b = new Battle({ seed: 3, kind: 'unite', stageId: 'act2autochess_m01', timeLimit: 30, players, spawns: [], routes: [], data: spy, recordEvents: false, quiet: true, content: 'none' });
+  const b = new Battle({ seed: 3, kind: 'unite', stageId: 'act2autochess_m01', timeLimit: 30, players, spawns: [], routes: [], data: spy, recordEvents: false, quiet: true, content: 'none', flags: { deployInterval: 0 } });
   const mine = calls.filter(([id]) => id === MLYSS);
   assert.deepEqual(mine[0], [MLYSS, { skillIndex: 0, moduleId: 'uniequip_003_mlyss' }]);
   assert.deepEqual(mine[1], [MLYSS, { skillIndex: null, moduleId: null }], 'an entry without fields asks for the default');

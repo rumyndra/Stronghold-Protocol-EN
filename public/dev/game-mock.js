@@ -6,6 +6,9 @@
 import '/js/ui/compat.js';
 import { render } from '/vendor/preact.module.js';
 import { installDeviceSupport } from '/js/ui/device.js';
+import { installPalmGuard } from '/js/ui/palmGuard.js';
+import { installTitleTips } from '/js/ui/titleTips.js'; // [CUSTOM 2026-11-27] title= texts in the app's tooltip box, as main.js
+import { installButtonSfx } from '/js/ui/buttonSfx.js'; // [CUSTOM 2026-11-27] UI sound on a menu control's press, as main.js
 import { html, UiHosts } from '/js/ui/components.js';
 import { ToastHost, toast } from '/js/ui/toasts.js';
 import { ConnectionBanner } from '/js/ui/connBanner.js';
@@ -20,6 +23,9 @@ import { awayStore } from '/js/ui/matchChrome.js';
 import { GAME_FILES } from '/js/ui/gameComponents.js';
 import { PHASE, GEO } from '/shared/constants.js';
 import { equippedLineup } from './settle-fixture.js';
+// [CUSTOM 2026-11-27] (owner: "Why are you always testing in Chinese again? I said English ALWAYS") the mock boots the
+// language the way main.js does (ui/lang.js initLang: English, the game's only text language), so every mock screen is English
+import { initLang } from '/js/ui/lang.js';
 
 const params = new URLSearchParams(location.search);
 const SHOT = params.get('shot') === '1';
@@ -36,10 +42,10 @@ const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0;
 
 const ME = 'p1';
 const PLAYERS = [
-  { playerId: 'p1', seat: 0, name: '凯尔希', isBot: false, bandId: 'band_bldsk' },
-  { playerId: 'ai_2', seat: 1, name: 'AI·华法琳', isBot: true, bandId: 'band_sarkazb' },
-  { playerId: 'p3', seat: 2, name: 'Doctor·B', isBot: false, bandId: 'band_amiya' },
-  { playerId: 'p4', seat: 3, name: '灰烬', isBot: false, bandId: 'band_amedic' },
+  { playerId: 'p1', seat: 0, name: "Kal'tsit", isBot: false, bandId: 'band_bldsk' },
+  { playerId: 'ai_2', seat: 1, name: 'Warfarin', isBot: true, bandId: 'band_sarkazb' },
+  { playerId: 'p3', seat: 2, name: 'DoctorBraves', isBot: false, bandId: 'band_amiya' },
+  { playerId: 'p4', seat: 3, name: 'Ash', isBot: false, bandId: 'band_amedic' },
 ];
 
 let uidSeq = 100;
@@ -170,6 +176,18 @@ function buildState() {
   // make one card complete a merge
   if (board[4]) { const c4 = data.lookup('chess', board[4].id); slots[0] = { kind: 'chess', id: c4.chessId, price: c4.price, basePrice: c4.price, sold: false }; hand[2] = chessPiece(c4); }
   slots.push(makeItemSlot());
+  // [CUSTOM 2026-11-26] (owner: "Give a discernable look to elite equipment … I cannot tell apart tier 5 and elite tier 5
+  // equipment in one look") ?variant=elite: a tier-5 item and its elite (进阶, isGolden) twin side by side in the shop, on
+  // the bench and on the first operator's pips
+  if (VARIANTS.has('elite')) {
+    const base = data.lookup('items', 'chess_item_5_01_e_a'), gold = data.lookup('items', 'chess_item_5_01_e_b');
+    if (base && gold) {
+      slots[slots.length - 1] = { kind: 'item', id: base.id, price: base.price, basePrice: base.price, sold: false };
+      slots.push({ kind: 'item', id: gold.id, price: gold.price, basePrice: gold.price, sold: false });
+      hand[5] = itemPiece(base); hand[4] = itemPiece(gold);
+      if (board[0]) board[0].items = [{ uid: nextUid(), id: base.id }, { uid: nextUid(), id: gold.id }];
+    }
+  }
 
   const enemies = data.list('enemies');
   const byRank = (r) => enemies.filter((e) => e.rank === r && !e.key.includes('template'));
@@ -384,7 +402,9 @@ function startCombat(phase) {
   if (boss) {
     const now = Date.now();
     if (VARIANTS.has('drain')) { pub.deadline = now - 37000; pub.overtimeAt = now - 7000; }
-    else if (VARIANTS.has('overtime')) { pub.deadline = now - 12000; pub.overtimeAt = now + 18000; }
+    // ([CUSTOM 2026-11-27] as the server now runs it: the drain starts as the countdown runs out — overtimeAt = deadline —
+    // `overtime` = 3 s left on the clock)
+    else if (VARIANTS.has('overtime')) { pub.deadline = now + 3000; pub.overtimeAt = pub.deadline; }
     else pub.overtimeAt = pub.deadline + 30000;
   }
   // solo pause (g.pause → m.public.paused)
@@ -414,6 +434,13 @@ function startCombat(phase) {
     if (VARIANTS.has('helper')) pub.uniteResult = { through: 3, helpers: ['p1', 'ai_2'], leakers: ['p3'], losses: { p1: 0, ai_2: 0, p3: 4, p4: 0 } };
     if (VARIANTS.has('dead')) delete pub.uniteResult.losses.p1;
   }
+  // [CUSTOM 2026-12-08] every alive player's charge, as the server's SETTLE view carries it (settle.js roundLosses →
+  // m.public.roundResult; the client's own round result dialog, ui/officialPlates.js): `lost` — you lost 3; `mate` — a
+  // teammate lost 4, you none (the title alone); neither — nobody lost any (完美作战!)
+  if (phase === PHASE.SETTLE) {
+    pub.roundResult = { losses: pub.uniteResult?.losses ? { ...pub.uniteResult.losses } : { p1: VARIANTS.has('lost') ? 3 : 0, ai_2: 0, p3: VARIANTS.has('mate') ? 4 : 0, p4: 0 } };
+    if (VARIANTS.has('dead')) delete pub.roundResult.losses.p1;
+  } else delete pub.roundResult;
   const countKill = () => {
     if (phase !== PHASE.UNITE) return;
     const pid = leakMock ? 'p1' : 'p3';
@@ -463,7 +490,8 @@ function startCombat(phase) {
       units.push({ id: id++, kind: 'op', side: 'ally', ownerId: 'ai_2', defId: c.chessId, name: c.name, tier: c.tier, golden: false, spine: c.charId, avatar: c.assets.avatar, x, y: r, facing: kind === 'unite' ? 1 : -1, maxHp: c.stats.maxHp });
     }
   }
-  const enemyKeys = S.priv.nextEnemies.map((e) => e.enemyKey);
+  // ([CUSTOM 2026-11-27] ?variant=stealth: the game's own common_invisible wearers — 潜伏者, 丛林窃贼)
+  const enemyKeys = VARIANTS.has('stealth') ? ['enemy_1009_lurker', 'enemy_2034_sythef'] : S.priv.nextEnemies.map((e) => e.enemyKey);
   const enemies = [];
   const nEnemy = boss ? 10 : 12;
   for (let i = 0; i < nEnemy; i++) {
@@ -473,6 +501,9 @@ function startCombat(phase) {
     const startX = boss ? (i % 2 ? 17 : 3) : kind === 'unite' ? 18 : 10; // escaped_multi: the right half's gates
     enemies.push({ id: id++, kind: 'enemy', side: 'enemy', ownerId: ME, defId: key, name: e?.name, spine: key, avatar: key, x: startX + rnd() * 0.3, y, facing: -1, maxHp: e?.stats?.maxHp || 3000, hp: e?.stats?.maxHp || 3000, spawnAt: i * 0.9, dir: boss ? (i % 2 ? -1 : 1) : -1, dead: false });
   }
+  // ([CUSTOM 2026-11-27] ?variant=stealth: they stay on the field long enough to be looked at, and come in 12 s late — a
+  // 'spawn' sent before the field view is up is lost, and its unit is then drawn as an unknown diamond)
+  if (VARIANTS.has('stealth')) for (const e of enemies) { e.maxHp *= 40; e.hp = e.maxHp; e.spawnAt += 12; }
   if (boss) {
     const bossRec = data.lookup('bosses', phase === PHASE.HIDDEN_CORE ? 'boss_8' : 'boss_5');
     const e = data.lookup('enemies', bossRec.enemyKey);
@@ -494,6 +525,7 @@ function startCombat(phase) {
   let killed = phase === PHASE.SETTLE ? total : 0;
   if (phase === PHASE.SETTLE) enemies.forEach((e) => { e.dead = true; });
   const spawned = new Set();
+  const STEALTH_MOCK = VARIANTS.has('stealth') ? ['common_invisible', 'common_buff_micai_01', 'zebra_buff_01'] : null;   // ([CUSTOM 2026-11-27] ?variant=stealth, below)
   let pausedFor = 0;
   let pausedSince = null;
   const tick = () => {
@@ -520,13 +552,23 @@ function startCombat(phase) {
       if (tgt.hp <= 0 && !tgt.boss && !tgt.dead) { tgt.dead = true; killed++; ev.push(['die', tgt.id]); countKill(); }
     }
     if (rnd() < 0.15) { const a = pick(allyState); a.hp = Math.min(a.maxHp, a.hp + 180); ev.push(['heal', a.id, 180]); }
+    // [CUSTOM 2026-11-27] (owner: "Check if the newly implemented stealth effects from earlier are drawn correctly") ?variant=
+    // stealth — hidden units wearing their buff's official effect (b.snap flags UF.STEALTH 8 + `sfx` [[id, effect]], as the
+    // sim's snapshot.js stealthFxView sends them): the first three board operators the Siracusa bond's common_invisible, the
+    // old 伪装服's common_buff_micai_01 and 暴雨's zebra_buff_01; every walking enemy the 清明 veil's common_invisible — the
+    // first one drops it for 2 s of every 6 (its effect ends and comes back)
+    const sfx = [];
+    const hide = (uid, name) => { sfx.push([uid, name]); return 8; };
+    const firstEnemy = enemies.find((e) => !e.dead && t >= e.spawnAt);
     const snapUnits = [
-      ...allyState.map((a) => [a.id, a.x, a.y, a.hp, a.maxHp, a.sp, a.spMax, a.sp > 15 ? 16 : 0, 2]),
+      ...allyState.map((a, i) => [a.id, a.x, a.y, a.hp, a.maxHp, a.sp, a.spMax, (a.sp > 15 ? 16 : 0) | (STEALTH_MOCK && i < STEALTH_MOCK.length ? hide(a.id, STEALTH_MOCK[i]) : 0), 2]),
       ...deviceUnits.filter((d) => d.deadAt == null || t - d.deadAt < 1).map((d) => [d.id, d.x, d.y, Math.max(0, d.hp), d.maxHp, 0, 0, 0, 2]),
-      ...enemies.filter((e) => !e.dead && t >= e.spawnAt).map((e) => [e.id, e.x, e.y, Math.max(1, e.hp), e.maxHp, 0, 0, e.y === 5 ? 512 : 0, e.dir ? 1 : 2]),
+      ...enemies.filter((e) => !e.dead && t >= e.spawnAt).map((e) => [e.id, e.x, e.y, Math.max(1, e.hp), e.maxHp, 0, 0,
+        (e.y === 5 ? 512 : 0) | (STEALTH_MOCK && (e !== firstEnemy || t % 6 < 4) ? hide(e.id, 'common_invisible') : 0), e.dir ? 1 : 2]),
     ];
     // wire frames exactly like server/match/fields.js: `t` is the frame type, game time travels as `gt`; b.ev first
     const snap = { t: 'b.snap', fieldId: fieldRef.id, gt: t, units: snapUnits, dp: Math.min(99, 10 + Math.floor(t)), killed, total };
+    if (sfx.length) snap.sfx = sfx;
     if (boss) snap.boss = { hp: S.pub.bossHp.hp, max: S.pub.bossHp.max };
     if (ev.length) net._emit('b.ev', { t: 'b.ev', fieldId: fieldRef.id, gt: t, ev });
     net._emit('b.snap', snap);
@@ -800,11 +842,12 @@ const SWITCH = [
   ['INFO_CHECK', PHASE.INFO_CHECK, ''], ['BAND_DRAFT', PHASE.BAND_DRAFT, ''], ['BAND_DRAFT solo', PHASE.BAND_DRAFT, 'solo'],
   ['BATTLE_CHECK', PHASE.BATTLE_CHECK, ''], ['PREP', PHASE.PREP, ''], ['PREP + reward', PHASE.PREP, 'reward'],
   ['PREP + temp', PHASE.PREP, 'temp'], ['PREP frozen', PHASE.PREP, 'frozen'], ['PREP dead', PHASE.PREP, 'dead'],
-  ['PREP boss (L)', PHASE.PREP, 'boss'], ['PREP boss (R)', PHASE.PREP, 'bossR'], ['PREP 标准 同构体 + 调和', PHASE.PREP, 'funny,morph,harmony'],
+  ['PREP boss (L)', PHASE.PREP, 'boss'], ['PREP boss (R)', PHASE.PREP, 'bossR'], ['PREP Standard + Morph + Harmony', PHASE.PREP, 'funny,morph,harmony'],
   ['SP bounty', PHASE.SP_DRAFT, 'bounty'], ['SP supply', PHASE.SP_DRAFT, 'supply'], ['SP shop', PHASE.SP_DRAFT, 'shop'], ['SP tactic', PHASE.SP_DRAFT, 'tactic'], ['SP solo', PHASE.SP_DRAFT, 'solo'],
   ['COMBAT', PHASE.COMBAT, ''], ['COMBAT done', PHASE.COMBAT, 'done'], ['UNITE', PHASE.UNITE, ''], ['UNITE leaker', PHASE.UNITE, 'leaker'], ['SETTLE', PHASE.SETTLE, ''],
+  ['SETTLE lost', PHASE.SETTLE, 'lost'], ['SETTLE mate lost', PHASE.SETTLE, 'mate'],
   ['FINAL_ASSAULT', PHASE.FINAL_ASSAULT, ''], ['FA overtime soon', PHASE.FINAL_ASSAULT, 'overtime'], ['FA draining', PHASE.FINAL_ASSAULT, 'drain'],
-  ['HIDDEN_CORE', PHASE.HIDDEN_CORE, ''], ['COMBAT solo (pause)', PHASE.COMBAT, 'solo'], ['FA solo paused', PHASE.FINAL_ASSAULT, 'solo,paused'],
+  ['HIDDEN_CORE', PHASE.HIDDEN_CORE, ''], ['COMBAT solo (pause)', PHASE.COMBAT, 'solo'], ['COMBAT stealth', PHASE.COMBAT, 'stealth'], ['FA solo paused', PHASE.FINAL_ASSAULT, 'solo,paused'],
   ['RESULT win', PHASE.RESULT, ''], ['RESULT lose', PHASE.RESULT, 'defeat'],
 ];
 function Switcher() {
@@ -812,7 +855,7 @@ function Switcher() {
   return html`<h4>PHASE</h4>${SWITCH.map(([label, ph, v]) => html`<button class=${cur === ph ? 'on' : ''} onClick=${() => { VARIANTS.clear(); setPhase(ph, v); renderBar(); }}>${label}</button>`)}
     <h4>EVENTS</h4>
     <button onClick=${() => { const now = Date.now(); store.set((s) => ({ emotes: [...s.emotes, { seq: now, playerId: pick(['p3', 'ai_2', 'p4']), id: pick(['autochess_battle_happy', 'slug_autochess_battle_thanks', 'autochess_battle_call', 'autochess_battle_fooldoctor_05', 'autochess_battle_foolamiya_03', 'autochess_battle_foolwisdel_01']), at: now }] })); }}>teammate emote</button>
-    <button onClick=${() => store.set((s) => ({ ticker: [...s.ticker, { id: Date.now(), text: `<@ba.vup>${pick(['Doctor·B', '灰烬'])}博士</>将调度中心等级提升为5级`, at: Date.now() }] }))}>ticker</button>
+    <button onClick=${() => store.set((s) => ({ ticker: [...s.ticker, { id: Date.now(), text: `<@ba.vup>${pick(['DoctorBraves', 'Ash'])}博士</>将调度中心等级提升为5级`, at: Date.now() }] }))}>ticker</button>
     <button onClick=${() => toast('资金不足', 'error')}>error toast</button>
     <button onClick=${() => { if (S.priv) { S.priv.shop.rewardOffer = { tier: 5, slots: shuffle(visibleChess(5)).slice(0, 3).map((c) => ({ kind: 'chess', id: c.chessId, price: 0, sold: false })) }; refreshPrivate(); } }}>merge reward</button>
     <button onClick=${() => { S.priv.funds += 10; refreshPrivate(); }}>+10 funds</button>`;
@@ -827,17 +870,21 @@ async function boot() {
   net.request = mockRequest;
   store.set({
     session: { entered: true },
-    me: { playerId: ME, name: '凯尔希', token: null },
+    me: { playerId: ME, name: "Kal'tsit", token: null },
     connection: { status: 'online', ping: 42, attempt: 0, retryAt: 0, lastError: null, everOnline: true },
     clock: { offset: 0, rtt: 20, synced: true },
     room: {
       code: 'MOCK', hostId: VARIANTS.has('notHost') ? 'ai_2' : ME, mode: 'coop', difficulty: 'HARD', inMatch: true,
       seats: PLAYERS.map((p) => ({ seat: p.seat, playerId: p.playerId, name: p.name, isBot: p.isBot, ready: true, connected: true })),
-      ...(VARIANTS.has('spectators') ? { spectators: [{ playerId: 'sp_1', name: '观战者甲', connected: true }, { playerId: 'sp_2', name: '观战者乙', connected: false }] } : {}),
+      ...(VARIANTS.has('spectators') ? { spectators: [{ playerId: 'sp_1', name: 'Spectator A', connected: true }, { playerId: 'sp_2', name: 'Spectator B', connected: false }] } : {}),
     },
   });
+  await initLang().catch((err) => console.warn('[mock] language setup failed', err));
   await data.loadAll(GAME_FILES);
   installDeviceSupport();
+  installPalmGuard(window);   // [CUSTOM 2026-11-26] 设置「防误触」, as main.js boots it (ui/palmGuard.js)
+  installTitleTips(document, window); // [CUSTOM 2026-11-27] (owner: "…make that the style of all tooltips") as main.js boots it
+  installButtonSfx(window); // [CUSTOM 2026-11-27] (owner: "make button presses have audio feedback in the menus") as main.js boots it
   installAudio({ getManifest: () => data.get('assets'), subscribe: store.subscribe, getState: store.get, selectRoute, settings: settingsStore.get() });
   const phase = params.get('phase') || 'PREP';
   setPhase(PHASE[phase] || PHASE.PREP, params.get('variant') || '');

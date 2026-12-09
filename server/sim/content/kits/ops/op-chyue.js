@@ -101,7 +101,10 @@ export default {
       unit.mem.chyueAwake = true;
       unit.rangeGrid = X6;
       battle.refreshRange(unit);
-      battle.fx('buff', { x: unit.x, y: unit.y, id: unit.id, kind: 'atk' });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the 【变身】: the game's own buff effect of his changed mode
+      // (bindings chars char_2024_chyue modes.Changed.buffs chyue_s_3_enhance → chyue_skill_03_buff, looping) held on
+      // him from now on, instead of the generic buff glow
+      battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'chyue_skill_03_buff', key: `chyue:awake:${unit.id}`, kind: 'atk' });
     };
     return {
       skills: {
@@ -186,6 +189,7 @@ export default {
         battle.on('deploy', ({ unit: u }) => {
           if (u !== unit) return;
           unit.mem.chyueCasts = 0;
+          if (unit.mem.chyueAwake) battle.fx('ofx', { id: unit.id, key: `chyue:awake:${unit.id}`, stop: true });   // [CUSTOM] (no fallbacks) its 【变身】 effect ends
           unit.mem.chyueAwake = false;
           unit.mem.chyueS1Hits = 1;
           unit.mem.chyueKilled = false;

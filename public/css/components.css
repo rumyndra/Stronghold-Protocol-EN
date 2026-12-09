@@ -306,6 +306,13 @@
 .tier--img img { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .8)); }
 .tier--img.tier--golden img { filter: drop-shadow(0 0 .04rem rgba(255, 198, 0, .95)) drop-shadow(0 0 .02rem rgba(255, 198, 0, .9)); }
 
+/* [CUSTOM 2026-11-26] (owner: "Give a discernable look to elite equipment. Right now I cannot tell apart tier 5 and elite
+   tier 5 equipment in one look") the elite item's mark (ui/components.js EliteMark) — [CUSTOM 2026-12-01] (owner: "put back
+   the border … a different color from the others" — "I want only the magenta, no gold corner or anything") a magenta
+   border round the icon box, nothing else (was a gold corner tab with a star). A box that has a border of its own
+   (UnitThumb, the detail head's icon, the fallback field's piece) colours that border instead and hides this one. */
+.elitemark { position: absolute; inset: 0; z-index: 2; pointer-events: none; border: 2px solid var(--elite-item); box-sizing: border-box; }
+
 /* ---- bond disc ------------------------------------------------------------------------------------ */
 .bond {
   --disc: .56rem;
@@ -329,6 +336,8 @@
 }
 .bond__ring circle { fill: none; stroke-width: 5; stroke: rgba(255, 255, 255, .13); transition: stroke var(--t-med); }
 .bond__ring circle.on { stroke: var(--mint-400); filter: drop-shadow(0 0 2px rgba(23, 249, 183, .8)); }
+/* [CUSTOM 2026-11-20] (owner's pick) the in-match strip's mark of a higher tier, which the game does not show: the lit
+   bars turn gold at tier 2, a brighter gold with a stronger glow at tier 3 */
 .bond__core {
   width: 100%;
   height: 100%;
@@ -380,8 +389,40 @@
 .bond__ban .icon { width: 80%; height: 80%; }
 .bond.is-frozen { opacity: .5; }
 .bond.is-clickable { cursor: pointer; }
-.bond.is-clickable:hover .bond__core { transform: scale(1.07); }
+/* [CUSTOM 2026-11-26] (owner: the tapped alliance's highlight hid its rings on mobile) the hover growth only with a real
+   pointer: a tap left :hover on, the grown disc covering its rings */
+@media (hover: hover) and (pointer: fine) { .bond.is-clickable:hover .bond__core { transform: scale(1.07); } }
 .bond--sm { --disc: .42rem; }
+/* [CUSTOM 2026-12-04] (owner: "the star will be a little bookmark on the top right of the circle") the 主盟约 bookmarks
+   (components.js BondMarks): a ribbon per player in the seat colour, notched at the bottom, a star inside; a second
+   player's overlaps the first towards the left; the viewer's own comes first, a little larger */
+.bond-marks {
+  position: absolute;
+  top: calc(var(--disc) * -.1);
+  right: calc(var(--disc) * -.04);
+  z-index: 2;
+  display: flex;
+  flex-direction: row-reverse;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .75));
+}
+.bond-mark {
+  position: relative;
+  width: calc(var(--disc) * .27);
+  height: calc(var(--disc) * .38);
+  margin-left: calc(var(--disc) * -.1);
+  display: grid;
+  place-items: start center;
+  padding-top: calc(var(--disc) * .04);
+  background: linear-gradient(180deg, hsl(var(--seat-hue) 80% 62%), hsl(var(--seat-hue) 70% 44%));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
+  color: #fff;
+}
+.bond-mark:last-child { margin-left: 0; }
+.bond-mark .icon { width: calc(var(--disc) * .2); height: calc(var(--disc) * .2); }
+.bond-mark.is-me { width: calc(var(--disc) * .31); height: calc(var(--disc) * .44); }
+/* a disc with bookmarks keeps the ✕ of a greyed bond on its top left */
+.bond.has-mark .bond__ban { right: auto; left: calc(var(--disc) * -.12); }
 .bond--lg { --disc: .76rem; }
 
 /* ---- seven segment & countdown ------------------------------------------------------------------- */
@@ -873,10 +914,17 @@
 }
 .ping__icon { width: .15rem; height: .15rem; margin-right: .03rem; }
 .ping__unit { font-size: calc(.13 * var(--t)); color: var(--text-lo); font-weight: 500; }
+/* [CUSTOM 2026-11-22] (owner: "have the bubble for ping and online number size static, so even a bigger number in ping does
+   not make the bubble wider and push everything else to the right of it") the number keeps a fixed box, right-aligned in
+   tabular figures — [CUSTOM 2026-11-23] (owner: "cap them at 999 so 3 digit only") three digits, the pills hold at 999 */
+.ping { flex: none; }
+.ping__value { display: inline-block; min-width: 3ch; text-align: right; }
 .ping--low { --pc: var(--mint-400); }
 .ping--medium { --pc: var(--amber); }
 .ping--high { --pc: var(--red-premium); }
 .ping--off { --pc: var(--text-dim); }
+.ping--players { --pc: var(--mint-400); }
+.ping--players.ping--off { --pc: var(--text-dim); }
 
 /* ---- difficulty tag ---------------------------------------------------------------------------------- */
 .dtag { --d-color: var(--amber); display: inline-flex; align-items: center; gap: .06rem; color: var(--d-color); font-weight: 700; font-size: calc(.18 * var(--t)); letter-spacing: .04em; white-space: nowrap; }
@@ -1178,6 +1226,7 @@
 .verchip__k { flex: none; color: var(--text-lo); font-weight: 400; }
 .verchip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .verchip__state { flex: none; color: var(--text-lo); font-size: calc(.12 * var(--t)); font-weight: 400; }
+.verchip .icon { color: var(--pm-color, #9fd3ff); }
 .verchip.is-other { border-color: rgba(120, 196, 255, .6); color: #cfe9ff; }
 .verchip.is-failed { border-color: rgba(255, 106, 61, .7); }
 .verchip.is-failed .verchip__state { color: #ff8a5c; }
@@ -1185,25 +1234,6 @@
 .verchip--ro { cursor: default; }
 .verchip__retry { flex: none; height: max(.42rem, 28px); padding: 0 .12rem; border: 1px solid rgba(255, 106, 61, .7); background: rgba(255, 106, 61, .14); color: #ffb39a; font: inherit; font-size: calc(.13 * var(--t)); }
 .sp-coarse .verchip, .sp-coarse .verchip__retry { min-height: max(32px, calc(40px * var(--sp-ui, 1))); }
-.verpick__lead { margin: 0 0 .12rem; color: var(--text-md); font-size: calc(.15 * var(--t)); line-height: 1.6; }
-.verpick__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .08rem; max-height: 4.8rem; overflow: auto; }
-.verpick__row { border: 1px solid var(--line); background: rgba(0, 0, 0, .25); }
-.verpick__row.is-on { border-color: rgba(120, 196, 255, .7); background: rgba(120, 196, 255, .08); }
-.verpick__pick {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .04rem .12rem; width: 100%; padding: .12rem .16rem;
-  border: 0; background: none; color: var(--text-hi); font: inherit; text-align: left;
-}
-.verpick__pick:disabled { cursor: default; }
-.verpick__pick:hover:not(:disabled), .verpick__pick:focus-visible { background: rgba(255, 255, 255, .04); }
-.verpick__name { font-size: calc(.2 * var(--t)); font-weight: 800; overflow-wrap: anywhere; }
-.verpick__badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .06rem; }
-.verpick__badge { padding: 0 .06rem; border: 1px solid var(--line-2); color: var(--text-lo); font-size: calc(.12 * var(--t)); white-space: nowrap; }
-.verpick__badge.is-current { color: #9fd3ff; border-color: rgba(120, 196, 255, .6); }
-.verpick__badge.is-preview { color: #ffb066; border-color: rgba(255, 159, 67, .5); }
-.verpick__period, .verpick__note { grid-column: 1 / -1; font-size: calc(.13 * var(--t)); line-height: 1.5; overflow-wrap: anywhere; }
-.verpick__note.is-warn { color: #ffb066; }
-.verpick__hint { display: flex; align-items: center; gap: .08rem; margin: .1rem 0 0; color: var(--text-lo); font-size: calc(.14 * var(--t)); }
-.verpick__hint .icon { flex: none; width: 1.1em; height: 1.1em; color: var(--mint-500); }
 .vervote {
   position: relative; z-index: 3; flex: none;
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .14rem .2rem;
@@ -1247,10 +1277,102 @@
   .verchip { font-size: calc(.22 * var(--t)); }
   .verchip__k { display: none; }
   .verchip__state, .verchip__retry { font-size: calc(.2 * var(--t)); }
-  .verpick__lead, .verpick__hint { font-size: calc(.22 * var(--t)); }
-  .verpick__list { max-height: 60svh; }
-  .verpick__pick { padding: 6px 10px; }
-  .verpick__name { font-size: calc(.28 * var(--t)); }
-  .verpick__badge { font-size: calc(.2 * var(--t)); }
-  .verpick__period, .verpick__note { font-size: calc(.21 * var(--t)); }
+  .pmenu__item { font-size: calc(.24 * var(--t)); }
 }
+
+/* [CUSTOM] (owner's request 2026-11-19) a confirm dialog's own opt-out under its text (game.js: 「本局不再提醒」) */
+.dlg-check { display: flex; align-items: center; gap: .1rem; margin-top: .16rem; font-size: calc(.16 * var(--t)); color: var(--text-md); cursor: pointer; }
+.dlg-check input { width: .22rem; height: .22rem; margin: 0; accent-color: var(--mint-500); cursor: pointer; }
+
+/* ---- ui/pillMenu.js: the drop-up / drop-down choice menu of the room's difficulty and version and the lobby's version
+   chip [CUSTOM 2026-11-20]; each row tinted by its --pm-color ---- */
+.pmenu { position: relative; display: inline-flex; align-items: center; min-width: 0; height: 100%; }
+.pmenu__list {
+  position: absolute; left: 50%; z-index: 40; display: flex; flex-direction: column; gap: 2px;
+  width: max-content; min-width: 100%; max-width: min(92vw, 5rem); margin: 0; padding: 4px; list-style: none;
+  transform: translateX(-50%); background: rgba(14, 15, 15, .96); border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: .12rem; box-shadow: 0 .06rem .3rem rgba(0, 0, 0, .7);
+  animation: pmenu-in .12s ease-out;
+}
+.pmenu--up .pmenu__list { bottom: calc(100% + 6px); }
+.pmenu--down .pmenu__list { top: calc(100% + 6px); }
+.pmenu--down .pmenu__list { left: auto; right: 0; transform: none; }
+.pmenu__item {
+  display: flex; align-items: center; gap: .08rem; width: 100%; min-height: max(.42rem, 32px, calc(36px * var(--sp-ui, 1)));
+  padding: 0 .16rem; border: 0; border-radius: .08rem; font: inherit; font-size: calc(.17 * var(--t)); font-weight: 800;
+  white-space: nowrap; text-align: left; cursor: pointer;
+  color: var(--pm-color, var(--text-hi)); background: transparent;
+}
+.pmenu__item .icon { flex: none; width: 1.2em; height: 1.2em; }
+.pmenu__item:hover:not(:disabled), .pmenu__item:focus-visible { background: rgba(255, 255, 255, .1); background: color-mix(in srgb, var(--pm-color, #fff) 16%, transparent); }
+.pmenu__item.is-on { background: rgba(255, 255, 255, .14); background: color-mix(in srgb, var(--pm-color, #fff) 26%, #151616); cursor: default; }
+.pmenu__item:disabled { opacity: .4; cursor: not-allowed; }
+.pmenu__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@keyframes pmenu-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pmenu__list { animation: none; } }
+
+/* ---- ui/playerAvatar.js: the player avatar (头像) and its picker [CUSTOM 2026-11-20] ---- */
+.dynav { position: relative; display: block; width: 100%; height: 100%; }
+.dynav canvas { display: block; width: 100% !important; height: 100% !important; }
+/* [CUSTOM 2026-11-28] (owner: "there are live 2d skins as well") an animated illustration (ui/dynArt.js): the element is
+   laid out as the still picture is (the place's own class and style); render/dynIllust.js puts its canvas over the
+   visible part of the animation. While it plays the parent carries data-dyn-live and each place hides its still picture. */
+.dynart { display: block; pointer-events: none; }
+.dynart__canvas { position: absolute; display: block; max-width: none; pointer-events: none; }
+/* [CUSTOM 2026-12-02] (owner: "show nothing until its fully loaded" — "I like the doesn't play until it's ready") the still
+   picture is never shown under an animation: held back until it plays (data-dyn-hold, ui/dynArt.js) — nothing meanwhile */
+[data-dyn-hold] > :not(.dynart) { visibility: hidden; }
+.avpick__body { display: grid; grid-template-columns: minmax(0, 2.2rem) minmax(0, 1fr); gap: .2rem; min-height: 0; }
+.avpick__preview { display: flex; flex-direction: column; align-items: center; gap: .1rem; }
+.avpick__big {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden;
+  background: rgba(0, 0, 0, .4); border: 1px solid var(--line-2);
+}
+.avpick__big img { width: 100%; height: 100%; object-fit: cover; }
+.avpick__none { color: var(--text-lo); font-size: calc(.15 * var(--t)); text-align: center; padding: .1rem; }
+.avpick__name { font-size: calc(.17 * var(--t)); text-align: center; overflow-wrap: anywhere; }
+.avpick__lists { display: flex; flex-direction: column; gap: .12rem; max-height: min(5.6rem, 62svh); overflow-y: auto; padding-right: 4px; }
+.avpick__lists > * { flex: none; }
+.avpick__group h4 { margin: 0 0 .06rem; color: var(--text-md); font-size: calc(.15 * var(--t)); font-weight: 700; }
+.avpick__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(.62rem, 32px, calc(40px * var(--sp-ui, 1))), 1fr)); gap: 4px; }
+.avpick__item {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; overflow: hidden; cursor: pointer;
+  background: rgba(0, 0, 0, .35); border: 2px solid transparent; font: inherit; color: var(--text-md);
+}
+.avpick__item img { width: 100%; height: 100%; object-fit: cover; }
+.avpick__item:hover, .avpick__item:focus-visible { border-color: rgba(93, 240, 198, .5); }
+.avpick__item.is-on { border-color: #5df0c6; box-shadow: 0 0 0 1px #5df0c6 inset; }
+.avpick__item--none { width: max(.62rem, 32px, calc(40px * var(--sp-ui, 1))); font-size: calc(.14 * var(--t)); }
+.avpick__item.is-dyn::after {
+  content: ''; position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: #5df0c6;
+  box-shadow: 0 0 4px #5df0c6;
+}
+@media (max-width: 640px) { .avpick__body { grid-template-columns: 1fr; } .avpick__big { width: 40%; } }
+.avpick__item--none img { position: absolute; inset: 0; opacity: .55; }
+.avpick__item--none span { position: relative; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
+
+/* [CUSTOM 2026-11-22] the toolbar's square gear (ui/settings.js SettingsButton square): white like the icons beside it,
+   green while 设置 is open; a half turn as it is pressed */
+.settings-btn.settings-btn--line .btn__icon { color: inherit; transition: color 320ms var(--ease-out, ease-out); }
+.settings-btn.settings-btn--line.is-open .btn__icon { color: var(--mint-500); }
+/* while 设置 is open the gear stands above its blurred veil (the window is its sibling: the same stacking context) */
+.settings-btn-wrap { display: inline-flex; }
+.settings-btn-wrap.is-open { position: relative; z-index: calc(var(--z-modal) + 1); }
+.settings-btn.btn--square.settings-btn--line .btn__icon { width: 58%; height: 58%; }   /* the gear's teeth leave its box's corners empty */
+.settings-btn__gear { display: inline-grid; place-items: center; line-height: 0; }
+.settings-btn__gear > .icon { width: 100%; height: 100%; }
+.settings-btn__gear.is-spin { animation: settings-spin 560ms var(--ease-out, ease-out); }
+/* (its own keyframes, not `reverse`: a reversed animation also reverses its easing — it sped up into the stop) */
+.settings-btn__gear.is-unspin { animation: settings-unspin 560ms var(--ease-out, ease-out); }
+@keyframes settings-spin { from { transform: rotate(0deg); } to { transform: rotate(180deg); } }
+@keyframes settings-unspin { from { transform: rotate(180deg); } to { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { .settings-btn__gear.is-spin, .settings-btn__gear.is-unspin { animation: none; } }
+
+/* [CUSTOM 2026-11-22] 更换名片 (ui/playerAvatar.js NameCardPicker): the avatar picker's frame, wide banners */
+.ncpick__body { grid-template-columns: minmax(0, 3.2rem) minmax(0, 1fr); }
+.ncpick__big { display: block; width: 100%; aspect-ratio: 603 / 188; }
+.ncpick__big img { width: 100%; height: 100%; object-fit: contain; }
+.ncpick__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(1.5rem, 32px, calc(96px * var(--sp-ui, 1))), 1fr)); gap: 4px; }
+.avpick__item.ncpick__item { aspect-ratio: 603 / 188; width: auto; height: auto; padding: 0; background: transparent; }
+.ncpick__item img { object-fit: contain; }
+@media (max-width: 640px) { .ncpick__body { grid-template-columns: 1fr; } .ncpick__big { width: 70%; margin: 0 auto; } }

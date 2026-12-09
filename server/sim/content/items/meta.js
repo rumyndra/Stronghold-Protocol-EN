@@ -38,7 +38,7 @@
 // itemIdsWithEffect), so an effectId whose mechanic differs there binds nothing. The registry keys stay
 // `item:<item key>`, as builtinMeta and the dispatcher expect.
 
-import { itemKeyOf, itemRecord, itemIdsWithEffect, isVersionData, isCoreBond } from '../support/index.js';
+import { itemKeyOf, itemRecord, itemIdsWithEffect, isVersionData } from '../support/index.js';
 import { metaBonds } from '../support/meta.js';
 import { msg, dn } from '../../../../shared/i18n.js';
 
@@ -49,13 +49,6 @@ function buffP(ctx, itemId, key) {
   const rec = itemId ? ctx.gd.item(itemId) : null;
   for (const b of (rec && Array.isArray(rec.buffs) ? rec.buffs : [])) if (b && b.key === key) return { ...(b.bb || {}), ...(b.bbStr || {}) };
   return null;
-}
-
-/** 【X】盟约干员 on the prep side: own bonds + 变形同构体 grants, or 调和 (maniShip) members while both bonds are active. */
-function pieceIsMember(ctx, piece, bondId) {
-  const bonds = metaBonds(ctx, piece);
-  if (bonds.includes(bondId)) return true;
-  return bonds.includes('maniShip') && isCoreBond(bondId) && ctx.bondActive('maniShip') && ctx.bondActive(bondId);
 }
 
 /** Cards drawn before “神秘顾客” takes one at random. */
@@ -222,7 +215,11 @@ export function registerMeta(registry) {
       const others = String(p.other_equip || '').split(',').map((s) => itemKeyOf(s.trim())).filter(Boolean);
       const fresh = ctx.piece(holder.uid) || holder;
       const carries = (fresh.items || []).some((it) => it && it.uid !== piece.uid && others.includes(itemKeyOf(it.id)));
-      if (!carries || !pieceIsMember(ctx, fresh, bond)) return;
+      // (owner's review 2026-11-24) the carrier is 【炎】 by its own bonds, no 调和: the item's battle half
+      // (act1autochess_acarm077_buff) filters it so (_considerManiShip false), and every equipment with a "同时装备" clause
+      // keeps one filter for both clauses in the client's templates (076 / 078 / 079 / 103 own bonds; 102 / 119 / 122 with
+      // 调和) — the funds rune itself is server-side
+      if (!carries || !metaBonds(ctx, fresh).includes(bond)) return;
       const k = `cauldron:${piece.uid}:${ctx.round}`;
       if (ctx.counter(k) >= Math.max(0, int(p.max, 3))) return;
       ctx.incCounter(k);

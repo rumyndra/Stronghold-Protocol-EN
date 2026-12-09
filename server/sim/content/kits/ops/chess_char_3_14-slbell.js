@@ -1,6 +1,7 @@
 // server/sim/content/kits/ops/chess_char_3_14-slbell.js — 初雪 (char_174_slbell) kit, tier 3.
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
+import { finalScale } from '../shared/tier1.js';
 import { num, defOf, talentBb, altSkills, aura } from '../shared/tier3.js';
 
 export default {
@@ -10,7 +11,8 @@ export default {
     const d = defOf(chess, def);
     const t0 = talentBb(d, 0), t1 = talentBb(d, 1);
     const mr = num(bb.magic_resistance, 0);
-    const shred = { defPct: num(bb.def) };
+    // slbell_s_2: DEF / RES formulaItem FINAL_SCALER — ×(1 + v) after every other change (until r280: DEF an additive %)
+    const shred = { defMul: finalScale(bb.def) };
     if (mr) {
       if (Math.abs(mr) < 1) shred.resMul = Math.max(0, 1 + mr);
       else shred.resFlat = mr;

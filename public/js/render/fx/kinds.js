@@ -52,7 +52,11 @@ export const FX_KINDS = Object.freeze({
   redistribute: { a: 'wave', c: 0x62f08a }, dilemma: { a: 'wave', c: 0xc9a2ff },
   // marks
   taunt: { a: 'mark', c: 0xff9c33 }, palsy: { a: 'mark', c: 0xc77dff }, emergency: { a: 'mark', c: 0xff5a4a },
-  lock: { a: 'reticle', c: 0xff5a4a }, droneLock: { a: 'reticle', c: 0x8fe6ff }, wanted: { a: 'reticle', c: 0xffc600 }, expose: { a: 'reticle', c: 0xff7b8a },
+  lock: { a: 'reticle', c: 0xff5a4a }, droneLock: { a: 'reticle', c: 0x8fe6ff }, wanted: { a: 'reticle', c: 0xffc600 },
+  // [CUSTOM 2026-12-06] (owner: "check if expose has a red mark animation for the exposed operator, remove ours and use
+  // theirs") 暴露 shows the game's own looped buff_weak[limit] while it lasts (ofx battle.js STATUS_FX 'ab:exposed'): no
+  // reticle of ours
+  expose: { a: 'none' },
   reveal: { a: 'reticle', c: 0x9fd4ff }, anchor: { a: 'reticle', c: 0x9fd4ff },
   // buffs
   buff: { a: 'buff', c: 0xffd45a }, overload: { a: 'buff', c: 0xff7a33 }, overclock: { a: 'buff', c: 0xff9c33 }, talent: { a: 'buff', c: 0xffd45a },
@@ -66,12 +70,26 @@ export const FX_KINDS = Object.freeze({
   takeoff: { a: 'lift', c: 0xcfe0ff }, levitate: { a: 'lift', c: 0xcfe0ff }, weightless: { a: 'lift', c: 0xcfe0ff },
   sleep: { a: 'sleep', c: 0xa8b6ff }, crit: { a: 'crit', c: 0xffe066 },
   dodge: { a: 'dodge', c: 0xffffff }, riposte: { a: 'counter', c: 0xffd9a0 }, counter: { a: 'counter', c: 0xffd9a0 }, block: { a: 'counter', c: 0xdfe8ff },
-  thorns: { a: 'counter', c: 0xff9aa6 }, downed: { a: 'down', c: 0xbfeee2 }, stone: { a: 'down', c: 0xc0b8a8, smoke: 0x5a5448 },
+  // [CUSTOM 2026-11-27] (owner: "Nucleic maleficent needs audit") 元核孽生者's combat state: a mode change only (its clips)
+  nucleusCombat: { a: 'none' },
+  parasiteForm: { a: 'none' }, duckRun: { a: 'none' }, thorns: { a: 'counter', c: 0xff9aa6 }, downed: { a: 'down', c: 0xbfeee2 }, stone: { a: 'down', c: 0xc0b8a8, smoke: 0x5a5448 },
   dp: { a: 'dp', c: 0x9fd4ff }, coin: { a: 'coin', c: 0xffc600 }, steal: { a: 'coin', c: 0xffc600 }, crateBreak: { a: 'crate', c: 0xc89a5a },
   lpLoss: { a: 'lp', c: 0xff3b30 },
   // 限伤 (sim/attack/health.js leaderHitCancelled): a leader's hit of ≥ 300000 dealt nothing — the official shows no number and
   // no effect [ASSUMED], so nothing is drawn (`a: 'none'`)
   hitCap: { a: 'none', c: 0xffffff },
+  // 圣聆初雪's snow on each tile: state, drawn by the official effects (render/ofx/battle.js snowTiles), nothing generic
+  snowTiles: { a: 'none', c: 0xffffff },
+  // [CUSTOM] an official effect the sim names on a unit (ofx/battle.js named — 蕾缪安's S3 end): no generic look
+  ofx: { a: 'none', c: 0xffffff },
+  // [CUSTOM] a vial / shell thrown at a spot (波登可 S2): drawn from its official projectile (ofx/battle.js lob)
+  lob: { a: 'none', c: 0xffffff },
+  // [CUSTOM] a kit's own official projectile (render/ofx/battle.js shot): nothing procedural
+  shot: { a: 'none', c: 0xffffff },
+  // [CUSTOM 2026-12-05] 琳琅诗怀雅 S2 starting a throw: only her Skill_2 clip (render/app.js CLIP_ON_FX), the bomb comes with 'summon'
+  bombThrow: { a: 'none', c: 0xffffff },
+  // [CUSTOM 2026-12-05] 琳琅诗怀雅 S1 starting a heal: only her Skill_1 clip, the heal comes with 'coin'
+  coinHeal: { a: 'none', c: 0xffffff },
   // 自选 operator kits (0.2.0): 逻各斯, 真言, 维伊 (O3); 早露, 提丰, 娜仁图亚 (O7); 嵯峨's 重伤 (O8)
   bulletClear: { a: 'wave', c: 0xd8b0ff }, logosLexicon: { a: 'mark', c: 0xc9a2ff }, logosExecute: { a: 'strike', c: 0xb07dff },
   mantraArc: { a: 'bolt', c: 0xc77dff }, mantraGrant: { a: 'mark', c: 0xc77dff }, mantraGate: { a: 'reticle', c: 0xc77dff },
@@ -103,9 +121,10 @@ const FX_GUESS = [
 /**
  * 'phase' (an enemy's mode change, render/units.js FORMS) kinds the model shows on its own: 暴鸰 'bombed' — its bomb is
  * the 'droneBomb' projectile of the same moment, a puff on the drone would read as something else (feedback D4); a
- * prisoner's 'warning' — its collar light starts blinking orange (the official mode R shows nothing else).
+ * prisoner's 'warning' — its collar light starts blinking orange (the official mode R shows nothing else); 枯朽之种
+ * 'dieMode' [CUSTOM 2026-12-02] — only its death clip changes (Die_2).
  */
-const SILENT_PHASES = new Set(['bombed', 'warning']);
+const SILENT_PHASES = new Set(['bombed', 'warning', 'dieMode']);
 
 /** Visual spec of an fx kind (see FX_KINDS); `extra.kind` / `extra.element` may pick a better colour. */
 export function fxSpec(kind, extra = {}) {

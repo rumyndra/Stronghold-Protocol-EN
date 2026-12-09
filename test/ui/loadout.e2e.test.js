@@ -431,9 +431,9 @@ describe('干员调配 overlay (real server, headless Chrome)', { skip: !ENABLED
     const q = await page.$eval('.lo-card .lo-q--skill', (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; });
     assert.ok(q[0] >= 40 && q[1] >= 40, `quick targets ${q}`);
     assert.equal(await page.evaluate(() => document.querySelector('.lo').scrollWidth > innerWidth + 1), false, 'no horizontal overflow');
-    await page.tap('.lo-chip--t6');
+    await page.select('[data-filter="tier"]', '6');   // [CUSTOM 2026-11-23] the tier / class filters are lists
     await page.waitForFunction(() => [...document.querySelectorAll('.lo-card')].every((c) => c.classList.contains('lo-card--t6')));
-    await page.tap('.lo-chip--prof[title="狙击"]');
+    await page.select('[data-filter="prof"]', 'SNIPER');
     await page.waitForFunction(() => document.querySelectorAll('.lo-card').length >= 1);
     // a quick choice keeps the list
     await page.tap('.lo-card .lo-q--skill[data-skill="0"]');

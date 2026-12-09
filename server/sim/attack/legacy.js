@@ -21,9 +21,9 @@ export function legacyHeal(battle, source, target, amount, opts = {}) {
  * caller already mitigated, which is never mitigated again; 'phys' / 'arts' take the target's DEF / RES (attack/health.js
  * loseHp, the one path of both forms).
  */
-export function legacyHPLose(battle, target, amount, { source = null, silent = false, tags = [], from = null, sourceless = false, noHitLimit = false, type = 'true' } = {}) {
+export function legacyHPLose(battle, target, amount, { source = null, silent = false, tags = [], from = null, sourceless = false, noHitLimit = false, type = 'true', undeadable = false } = {}) {
   if (!['phys', 'arts', 'true'].includes(type)) throw new TypeError('HP loss supports phys, arts or true');
   const dmg = { type, tags: [...new Set(['hpLoss', ...(from?.tags ?? []), ...(tags ?? [])])], noSp: true,
-    silent, origin: from, sourceless: !!sourceless || !!from?.sourceless };
+    silent, origin: from, sourceless: !!sourceless || !!from?.sourceless, undeadable: !!undeadable };
   return loseHp(battle, { source: dmg.sourceless ? null : source, credit: source, target, dmg }, amount, { noHitLimit });
 }

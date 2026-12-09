@@ -7,7 +7,8 @@ import { AiTakeoverPanel } from '../ui/aiTakeover.js';
 // with the DOM HUD layered on top: top bar, bond strip + popup, team panel (click = g.watch), effects,
 // shop bar (prep), merge-reward and 机变 overlays, detail panel, enemy / match-info drawer, combat HUD
 // (DP, "作战结束，等待队友完成作战" + teammates' progress, observing pill, 联防 / 最终攻势 ‹ › camera halves),
-// phase banners — the round plate at 回合开始 and the 联防 plate (ui/matchPopups.js) —, the round's result box at SETTLE (官方「作战结束」 + 「全员无伤！」 / 「生命值减少 −N」 and the BATTLEOVER sound;
+// phase banners — the round plate at 回合开始 and the 联防 plate (ui/matchPopups.js) —, the round's result box at SETTLE (官方「作战结束」 + 「完美作战!」 / 「生命值减少 −N」 and the BATTLEOVER sound;
+// [CUSTOM 2026-12-08] the client's own dialog from its prefab once the local art is in, ui/officialPlates.js;
 // GitHub #235, PR #112), ticker, emote wheel + bubbles,
 // settings, exit flow. Drag & drop from the view: pieceDrop on a board tile (also the piece's own tile) opens the
 // direction wheel (ui/facingWheel.js, research 09 §1.2) and its release sends g.move {uid, to, dir} (g.art {…, dir}
@@ -81,22 +82,24 @@ import { AiTakeoverPanel } from '../ui/aiTakeover.js';
 // team row → 前往查看 any player; in 休整期 / 机变 / round start it is shown the first player's board by itself (once per
 // phase). Its pill reads 观战中, never "你已被淘汰"; its exit only leaves the seat (ui/matchChrome.js ExitModal).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { PHASE, GEO } from '../../../shared/constants.js';
 import { ruleOption } from '../../../shared/plugins/rules.js';
-import { html, Spinner, PhaseBanner, ResultDialog, Icon, Button, confirmDialog, closeAllDialogs, useTicker } from '../ui/components.js';
+import { html, Spinner, PhaseBanner, ResultDialog, Icon, Button, confirmDialog, closeAllDialogs, useTicker, onFieldCover } from '../ui/components.js';
 import { useGameData, GIcon } from '../ui/gameComponents.js';
 import { useFieldView } from '../ui/fieldHost.js';
 import { TopBar, liveLp, ownLeaks, uniteRemaining, tempInfo, tempReadyReason } from '../ui/hud.js';
 import { BondStrip, BondPopup } from '../ui/bondStrip.js';
-import { TeamPanel } from '../ui/teamPanel.js';
+import { TeamPanel, rowLp } from '../ui/teamPanel.js';
 import { ShopBar } from '../ui/shopBar.js';
 import { selectedBondTimers } from '../ui/bondTimers.js';
 import { DetailPanel, resolveDetail } from '../ui/detailPanel.js';
 import { RewardOverlay } from '../ui/rewardOverlay.js';
 import { FinalAssaultPlate, HiddenCorePlate, EndPlate, preloadBossPlateArt, bossPlateArtReady, finalPlateRows, endPlateOf } from '../ui/bossPlates.js';
 import { DownedPlate, downedDue, preloadDownedArt, downedArtReady } from '../ui/downedPlate.js';
+import { RoundResultPlate, EndingPlate, SelfDeadPlate, preloadOfficialPlates, officialPlateReady, roundPlateKey, endingPlateKey, endingSfx } from '../ui/officialPlates.js';
 import { OfferOverlay, offerBlocksPrep } from '../ui/offerOverlay.js';
+import { recordError } from '../diag.js'; // [CUSTOM 2026-11-27] a drag cancelled under the player's finger goes into the diagnostics
 import { ChoiceOverlay, spMarks } from '../ui/choiceOverlay.js';
 import { EnemyDrawer } from '../ui/enemyDrawer.js';
 import { Ticker } from '../ui/ticker.js';
@@ -105,12 +108,13 @@ import { EffectsList } from '../ui/effectsList.js';
 import { CombatHud } from '../ui/combatHud.js';
 import { CombatMetricsPanel } from '../ui/combatMetrics.js';
 import { SettingsModal, settingsStore, useSettings } from '../ui/settings.js';
-import { ExitModal, AwayOverlay, awayStore } from '../ui/matchChrome.js';
+import { ExitModal, AwayOverlay, awayStore, quitMatch } from '../ui/matchChrome.js';
 import { RoundPopup, PhasePopup, phasePopupOf, roundsToBoss, preloadPopupArt } from '../ui/matchPopups.js';
-import { openGuide } from '../ui/guide.js';
 import { actions, onRefreshBusy } from '../ui/gameActions.js';
 import { FacingWheel, holdPiece, setPieceDir, syncPieceDirs, showRange, useTileScreen } from '../ui/facingWheel.js';
-import { Underframe, underframeRect, TempRowNotice } from '../ui/underframe.js';
+/** useTileScreen's option: the place once it holds still (facingWheel.js) */
+const SETTLED = Object.freeze({ settle: true });
+import { Underframe, underframeRect, TempRowNotice, itemFocusOf, skillRangeIcons } from '../ui/underframe.js';
 import { StandInTags } from './game/standInTags.js';
 import { needsFacing, facingIntent, previewGrid, pieceDir, underframeActions, retreatSlot, itemDestroyable } from '../ui/facing.js';
 import { EquipReplaceDialog, replaceRequest, replaceIntent } from '../ui/equipReplace.js';
@@ -119,8 +123,8 @@ import { pieceTile } from '../render/drag.js';
 import { FOLD_CAMERA_MS } from '../render/app/tune.js';
 import {
   phaseMode, phaseBanner, isCombatPhase, showDeadPill, isBossPhase, placementContext, canPlace, boardTargets, dropIntent,
-  battleOverSfx, uniteResultBox, battleResultBox,
-  snapHud, activeBubbles, shortcutFor, shortcutBlocked, prepShortcutsSuspended, closesOnFieldPress, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, sortedPlayers,
+  battleOverSfx, uniteResultBox, battleResultBox, roundResultOf, roundResultView, roundResultViewBox,
+  snapHud, activeBubbles, shortcutFor, shortcutBlocked, prepShortcutsSuspended, closeAfterFieldPress, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, sortedPlayers,
   terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry,
   countdownState, shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
   previewEnemyKey, prepCamera, prepCameraFor, deployFoldsShop, deployZoomStep, deployZoomRemember, prepDeployCamera, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
@@ -132,19 +136,25 @@ import { BriefingScreen } from './briefing.js';
 import { BandDraftScreen } from './bandDraft.js';
 import { ResultScreen } from './settle.js';
 import { ProtocolBoot, preloadBootArt, bootArtReady, BOOT_LEAVE_MS } from '../ui/protocolBoot.js';
+import { holdField, coverField } from '../render/fpsCap.js';
+import { warmOperators } from '../ui/operatorWarm.js';
+import { warmSprites, cardSpriteUrls } from '../ui/spriteWarm.js';
 import { net } from '../net.js';
 import { store, useStore, shallowEqual, serverNow, isSpectating } from '../store.js';
 import { battleRunner } from '../battle/runner.js';
 import '../ui/pluginFrame.js';
-import { isClientCombat, observeTarget, teammateProgress, cameraLayers, layerCamera, loneHalf, sidesOf, resumedWatch, followedScout } from '../battle/observe.js';
+import { isClientCombat, observeTarget, teammateProgress, cameraLayers, layerCamera, sidesOf, resumedWatch, followedScout, uniteOpening, loneUniteCamera, uniteEntryCol, uniteCrossed, noteUniteEnemies, bandEffects } from '../battle/observe.js';
 import { screenStrip, playerBonds, playerLayer, detailBondOwner, toggleBond, popupView } from '../ui/watchBonds.js';
-import { data, getMode } from '../data.js';
+import { data, getMode, localAsset } from '../data.js';
 import { audio, resultSpeaker, resultVoiceSlot } from '../audio.js';
 import { useDocClass, FullscreenButton, reducedMotion } from '../ui/device.js';
 import { TurnPopup, preloadTurnPopupArt, turnPopupArtReady, TURN_CUE_WAIT_MS, TURN_CUE_PLATE_WAIT_MS } from '../ui/turnPopup.js';
 // MatchEnded, PausedOverlay, the highlight styles and keepEarly live in ./game/*.js.
 import { HUD_HZ_MS, MERGE_HL, SEL_RANGE, cx } from './game/marks.js';
 import { keepEarly, audioEarly } from './game/early.js';
+
+/** [CUSTOM 2026-11-25] How long a stack gain's sound and ball wait for their piece to be drawn (a bought piece: the next state). */
+export const BOND_FLY_WAIT_MS = 2000;
 import { MatchEnded, PausedOverlay } from './game/overlays.js';
 import { inspectRange } from './game/range.js';
 import { t, tParts } from '../../../shared/i18n.js';
@@ -176,6 +186,13 @@ export const DRAFT_HOLD_MS = 700;
 export const BOOT_MIN_MS = 2300;
 
 /** Router for the in-match screens. */
+/** [CUSTOM] (owner's reports 2026-11-08 / 2026-11-10) the cards shown as the game's side banner (ui/detailPanel.js
+ * DetailPanel): an operator, an item, a summon (a band map character keeps its own card). */
+export const isBannerDetail = (d) => !!d && (d.type === 'chess' || d.type === 'item' || d.type === 'token');   // (band map characters too: owner 2026-11-20)
+
+/** The countdown's emergency mark (ui/components.js Countdown warnAt: the clock turns orange). */
+const COUNTDOWN_WARN_AT = 10;
+
 export function GameScreen() {
   const pub = useStore((s) => s.match.public);
   const hasResult = useStore((s) => !!s.match.result);
@@ -231,6 +248,7 @@ export function GameScreen() {
 // ---- match screen ----------------------------------------------------------------------------------------
 
 /** A card of a unit of the battle on screen: a unit's, or a crate's / turret's (a device card with its `unitId`, #228). */
+const isObjLike = (v) => !!v && typeof v === 'object';
 const inBattleCard = (d) => d?.kind === 'unit' || (d?.kind === 'device' && d.device?.unitId != null);
 
 function MatchScreen() {
@@ -260,12 +278,36 @@ function MatchScreen() {
   const barRef = useRef(null);
   const hudElRef = useRef(null);                         // .gm__hud (inside the safe-area insets: the panels' frame)
   const { view, kind: viewKind } = useFieldView(hostRef);
+  // [CUSTOM] (owner's report 2026-11-18: the battle sounds rang a little ahead of their animations) the sounds take each
+  // batch of battle events as the board plays it (render/app.js setEventSink: on its render clock, which trails the stream
+  // by the interpolation delay; a late batch only registers its spawns) — not as the events arrive. Events replayed on
+  // entering a field (the early buffer) stay silent here: audioEarly already gave the sounds their spawns
+  const replayedEvRef = useRef(new WeakSet());
+  // (a view without a sink — the fallback board — keeps the sounds on arrival: onEv below)
+  const sinkOnRef = useRef(false);
+  useEffect(() => {
+    // the guarded view (ui/fieldHost.js guardView) always has the method; the real view behind it must have it too
+    if (!view || typeof view.raw?.setEventSink !== 'function') { sinkOnRef.current = false; return undefined; }
+    sinkOnRef.current = true;
+    view.setEventSink((evs) => {
+      const seen = replayedEvRef.current;
+      const list = evs.filter((e) => !seen.has(e));
+      if (!list.length) return;
+      audio.setGameRate?.(view.raw?.battleRate?.());   // the sound delays run on the battle's clock
+      audio.handleBattleEvents(list);
+    });
+    return () => { sinkOnRef.current = false; view.setEventSink(null); };
+  }, [view]);
 
   const [watching, setWatching] = useState(null);        // fieldId the player chose to watch (null = home)
   const [watchWho, setWatchWho] = useState(null);        // { fieldId, playerId }: the teammate picked with 前往查看
   const [drawer, setDrawer] = useState(null);            // 'enemies' | 'info' | null
   const [bondOpen, setBondOpen] = useState(null);        // { id, ownerId, from }: the bond popup and whose bond it shows
-  const [bondsCollapsed, setBondsCollapsed] = useState(false);
+  const bondsCollapsed = false;   // [CUSTOM 2026-11-22] no collapse arrow any more (the owner's request)
+  // the official alliance bar's art (ui/battle matte, btn_close, btn_open, btn_open_arrow) as CSS variables, or null
+  const synergyArt = ['matte', 'btn_close', 'btn_open', 'btn_open_arrow'].every((n) => localAsset('ui/battle', n))
+    ? ['matte', 'btn_close', 'btn_open', 'btn_open_arrow'].map((n) => `--s-${n.replace(/_/g, '-')}:url("${localAsset('ui/battle', n)}")`).join(';')
+    : null;
   const [detail, setDetail] = useState(null);            // detail target
   // every shop / reward card opened by a tap is a new tap — `tap` in the target: two cards of one operator (the pool
   // deals duplicates) carry the same chess id and no piece, and each must say its 选中干员 (detailPanel selectVoiceKey)
@@ -304,6 +346,10 @@ function MatchScreen() {
   const [spBusy, setSpBusy] = useState(null);
   const [personalBusy, setPersonalBusy] = useState(null); // { choiceId, idx }: an older request cannot clear a newer pick
   const [layer, setLayer] = useState('ALL');             // 联防 / 最终攻势 camera: 'L' | 'ALL' | 'R'
+  // 联防 with two helpers: the automatic 全景 still owed (uniteOpening; null once done, or once the player picks a camera)
+  const uniteAutoRef = useRef(null);
+  /** The ‹ › pill: the player's own pick — it also cancels the 联防 automatic 全景 for the rest of the phase. */
+  const pickLayer = useCallback((k) => { uniteAutoRef.current = null; setLayer(k); }, []);
   const [pen, setPen] = useState(false);                 // the camera shows the enemy preview pen (research 09 §2)
   const [camKind, setCamKind] = useState('prep');        // kind of the last camera request (data-camera)
   const [replace, setReplace] = useState(null);          // equip-replace dialog: { request, resolve }
@@ -325,16 +371,43 @@ function MatchScreen() {
   const [downed, setDowned] = useState(false);
   const wasAlive = useRef(undefined);
   useEffect(() => { preloadDownedArt(); }, []);
+  // [CUSTOM 2026-12-08] (owner: "get the remaining banners … from game's") the client's own dialogs (ui/officialPlates.js:
+  // the round result, the run's end, the player's own out) — their clips and the local client's sprites, fetched once the
+  // match screen opens; each is drawn only once its art is
+  useEffect(() => { preloadOfficialPlates(); }, []);
   useEffect(() => {
     if (!spectator && !priv && !meP) return;
     const was = wasAlive.current;
     wasAlive.current = alive;
-    if (downedArtReady() && downedDue({ was, alive, spectator, pub, myId })) setDowned(true);
+    // the out dialog: the client's self_dead_dialog once its art is in, else 0.3.x's 协议已失效 plate
+    if (!downedDue({ was, alive, spectator, pub, myId })) return;
+    if (officialPlateReady('SELF_DEAD')) setDowned('official');
+    else if (downedArtReady()) setDowned(true);
   }, [alive, !!(priv || meP)]);
   const home = homeFieldId(pub, myId);
   const watchingOther = !!watching && watching !== home && watching !== ownFieldId(myId);
-  // watching a teammate's prep board: the 本局信息 drawer shows THEIR 策略 in place of one's own (user playtest #2 item 2)
-  const scoutPid = watchingOther && field?.prep && typeof field.fieldId === 'string' && field.fieldId.startsWith('n:') ? field.fieldId.slice(2) : null;
+  // the bond strip follows the player on screen (DESIGN §20.15, ui/watchBonds.js): a teammate's board / battle (前往查看,
+  // an eliminated player's auto-observed field) → their bonds; a 联防 / 最终攻势 field → the player on the ‹ › half (全景:
+  // yours when you fight there, else the teammate picked with 前往查看 / the field's first player); in battle with the
+  // live layers of the battle on screen (the runner's bondLayers)
+  // the ‹ › pill: on the 联防 / 最终攻势 field on screen — also one watched with 前往查看 (a leaker, an eliminated spectator)
+  const layers = cc && combat && field && field.local && (!watchingOther || field.fieldId === watching) ? cameraLayers(field, pub, myId) : [];
+  const settleMode = mode === 'settle';
+  const lastFieldRef = useRef(null);
+  const strip = screenStrip({
+    pub, priv, myId, combat, settle: settleMode, watchingOther, watching, home,
+    battleFieldId: cc ? (battleState?.fieldId || null) : (combat || settleMode ? lastFieldRef.current : null),
+    field, layers, layer, who: watchWho, bondLayers: battleState?.bondLayers || null,
+  });
+  // [CUSTOM] the player whose field is on screen when it is not mine (user request 2026-10-13): a teammate's prep
+  // board or battle picked with 前往查看, the battle an eliminated player / spectator auto-observes — the 本局信息 drawer
+  // shows THEIR 策略, the top bar THEIR 生命值 and pending loss, the effects column THEIR effects.
+  // [CUSTOM] (owner's report 2026-11-05: after the own battle, watching a teammate showed the own 策略) the same player as
+  // the bond strip (screenStrip): the battle still on screen after its phase ended (SETTLE — the phase change clears
+  // `watching`, the runner keeps showing it), a 联防 / 最终攻势 half or the helper a leaker watches. Not the shop.
+  const viewedFid = strip.self ? null : strip.fieldId;
+  const viewedP = strip.self ? null : (players.find((p) => p && p.playerId === strip.ownerId && p.playerId !== myId) || null);
+  const scoutPid = viewedP ? viewedP.playerId : null;
   const scoutBandId = scoutPid ? ownerBandId(pub, scoutPid) : null;
   const scoutBandOwner = scoutPid ? (players.find((p) => p.playerId === scoutPid)?.name || null) : null;
   const personalChoice = !spectator && alive ? normalizePersonalChoice(pub, priv, myId) : null;
@@ -348,6 +421,10 @@ function MatchScreen() {
   const showShop = !!priv && alive && (phase === PHASE.PREP || phase === PHASE.SP_DRAFT || phase === PHASE.ROUND_START) && !watchingOther;
   const layersDisabled = phase === PHASE.UNITE || isBossPhase(phase);
   const sp = phase === PHASE.SP_DRAFT ? normalizeSp(pub?.sp, players) : null;
+  // [CUSTOM 2026-11-25] (owner: the player column stays fully visible during the pick) an operator card still open as the
+  // shared pick begins closes (an open card hides the column: css .gm.has-banner .team)
+  const pickOn = !!sp;
+  useEffect(() => { if (pickOn) { setDetail((d) => (d && (d.kind === 'piece' || d.kind === 'unit' || d.kind === 'terrain' || d.kind === 'device') ? null : d)); setSel(null); } }, [pickOn]);
   const total = phaseTotalSeconds(pub, gd.config, myId);
   // solo pause: offered in the own battle; while m.public.paused every HUD clock stops at the pause moment
   const paused = isPaused(pub);
@@ -363,16 +440,44 @@ function MatchScreen() {
   // the local replica's count while it runs, else m.public players[].uniteLeft (ui/hud.js uniteRemaining) — replace it;
   // the teammates' rows take the same local counts (`uniteLocal`, ui/teamPanel.js rowLp)
   const lpBaseRef = useRef(null);
+  // [CUSTOM 2026-11-27] (owner: "I want leakers to also update live for teammates, including bots, just like -N") every
+  // player's leaks in the normal battles simulated here, by player (their field n:<id>) — the team rows' ×N / −N
+  const combatLocal = (() => {
+    if (phase !== PHASE.COMBAT || !battleState || !battleState.leaks || !Array.isArray(pub?.players)) return null;
+    const out = {};
+    for (const p of pub.players) {
+      const v = battleState.leaks[(typeof p.fieldId === 'string' && p.fieldId) || ownFieldId(p.playerId)];
+      if (Number.isFinite(v) && v > 0) out[p.playerId] = Math.trunc(v);
+    }
+    return out;
+  })();
   const localLeaks = battleState && battleState.leaks ? battleState.leaks[ownFieldId(myId)] : undefined;
   const uniteLocal = phase === PHASE.UNITE && battleState && battleState.uniteLeft ? battleState.uniteLeft : null;
   const leaker = phase === PHASE.UNITE && Array.isArray(pub?.unite?.leakers) && pub.unite.leakers.includes(myId);
   const localLeft = leaker && uniteLocal ? (uniteLocal[myId] ?? 0) : undefined;
+  // [CUSTOM] the enemies through the objective so far (the pending loss): the local replica's, else the server's pendingLp
+  const uniteThroughLocal = phase === PHASE.UNITE && battleState && battleState.uniteThrough ? battleState.uniteThrough : null;
+  const localThrough = leaker && uniteThroughLocal ? (uniteThroughLocal[myId] ?? 0) : undefined;
   const liveLpNow = liveLp(lpBaseRef.current, {
     phase, round: pub?.round, lp: priv?.lp, statsLeaks: priv?.stats?.leaks, alive,
-    leaks: ownLeaks(localLeaks, meP?.pendingLp), cap: gd.config?.lpCapPerRound,
+    leaks: ownLeaks(localLeaks, meP?.leaked ?? meP?.pendingLp), cap: gd.config?.lpCapPerRound,
     uniteLeft: leaker ? uniteRemaining(localLeft, meP?.uniteLeft) : null,
+    uniteThrough: leaker ? Math.max(Number.isFinite(localThrough) ? localThrough : 0, Number.isFinite(meP?.pendingLp) ? meP.pendingLp : 0) : null,
   });
   lpBaseRef.current = liveLpNow.base;
+  // [CUSTOM] the viewed player's 生命值 and pending loss for the top bar — their team panel row's numbers (rowLp)
+  const viewedLp = (() => {
+    // a 联防 leaker keeps its OWN 生命值 and runner ×N tag while it watches the helpers (PRTS 卫戍协议/帮助: "防卫失败的玩家可通过
+    // 上方信息栏确认自身所属敌人的剩余数量"; user playtest #6 item 7)
+    if (!viewedP || leaker) return null;
+    const cap = gd.config?.lpCapPerRound ?? 10;
+    // [CUSTOM] live while their battle runs: the replica simulated here counts their leaks as they happen (the
+    // server's pendingLp only learns them from their client, often not before the battle is over) — [CUSTOM 2026-11-27]
+    // the ×N tag too (rowLp `combatLocal`)
+    const local = phase === PHASE.COMBAT && battleState && battleState.leaks ? battleState.leaks[viewedFid] : undefined;
+    const own = Number.isFinite(local) && local > 0 ? { ...(combatLocal || {}), [viewedP.playerId]: Math.max(Number(combatLocal?.[viewedP.playerId]) || 0, Math.trunc(local)) } : combatLocal;
+    return rowLp(viewedP, pub, null, { uniteLocal, uniteThrough: uniteThroughLocal, cap, combatLocal: own });
+  })();
   // what this round's battle cost me, kept while it runs for the result box and the 战斗结束 sound at SETTLE (GitHub
   // #235, PR #112 by @Convey123): by then the settlement has landed (Match.flush sends m.private before the SETTLE
   // m.public) and the live count reads 0. A per-round MAXIMUM — leaks only grow within a round, and a frame that lands
@@ -410,7 +515,7 @@ function MatchScreen() {
     getChess: (id) => { const c = gd.chess(id); return ownDiyRecord(c, priv, { chess: data.get('chess'), backups: data.get('backups') }) || c; },
     getToken: gd.token, getItem: gd.item, getEffect: gd.effect, backups: gd.backups, morphMode,
   }), [priv, pub?.stageId, editable, gd.ready, deployField, data.locale(), morphMode]);
-  live.current = { pub, priv, field, view, editable, hasPersonalChoice, placeCtx, watching, watchWho, watchingOther, home, myId, alive, spectator, detail, drawer, bondOpen, emoteOpen, settingsOpen, exitOpen, drag, facing, sel, selBusy, pen, collapsedNow: collapsed, localDone: false, canPause: false, paused };
+  live.current = { pickOpen: !!sp, dragNow: drag, pub, priv, field, view, editable, hasPersonalChoice, placeCtx, watching, watchWho, watchingOther, home, myId, alive, spectator, detail, drawer, bondOpen, emoteOpen, settingsOpen, exitOpen, drag, facing, sel, selBusy, pen, collapsedNow: collapsed, localDone: false, canPause: false, paused };
 
   // ---- camera: every request goes through setCam, which remembers it for the pen's way back -----------------------
   // the own prep board: the normal board, or — in the prep of a boss round — the player's half of the boss field
@@ -487,7 +592,6 @@ function MatchScreen() {
   const ownStage = useMemo(() => effectiveStage(baseStage, overrides), [baseStage, overridesKey]);
 
   // ---- field view wiring ---------------------------------------------------------------------------------
-  const lastFieldRef = useRef(null);
   const viewModeRef = useRef(null);
   const snapUnitsRef = useRef(new Map());
   const bondTimerSnapRef = useRef(null);
@@ -515,8 +619,12 @@ function MatchScreen() {
   // derived from the interaction state only: `collapsed` (the 收起/展开 state) is never set by it.
   // 设置「部署时收起商店」 (default on). Off: a pickup changes neither the shop fold nor the camera.
   // Only an explicit false disables it. [ASSUMED] the label 「部署时收起商店」.
+  // the game's selected piece (AutoChessHighlightState: a tapped own piece, its 出售 menu up) — framed by the camera
+  // (gameLogic prepDeployCamera focusUid) and, like a pickup, folding the shop
+  // [CUSTOM 2026-11-26] 设置「动态镜头」 off: a selection is not framed (nor folds the shop and zooms)
+  const focusUid = playerSettings.dynamicCamera !== false && !drag && !facing && sel?.uid != null ? sel.uid : null;
   const deployFold = deployFoldsShop({
-    ownPrep: !!view && viewModeRef.current === 'prep' && showPrep, editable, pen, drag: !!drag, facing: !!facing,
+    ownPrep: !!view && viewModeRef.current === 'prep' && showPrep, editable, pen, drag: !!drag, facing: !!facing, select: focusUid != null,
     enabled: playerSettings.prepDeployFold !== false,
   });
   // the shop bar is shown folded (收起; the pen folds it for itself: the player's own state is the one it returns to) —
@@ -524,7 +632,9 @@ function MatchScreen() {
   // a deploy interaction folds it for the interaction's duration (public issue #602).
   const shopFolded = showShop && (pen ? penRef.current.collapsed : (collapsed || deployFold));
   // the shop bar / board layout's displayed fold: the player's 收起 state, temporarily folded while deploying.
-  const barCollapsed = collapsed || deployFold;
+  // [CUSTOM] (owner's request 2026-11-18) a pick screen (悬赏决策 / 机变 / 教鞭) folds the shop bar behind its veil for
+  // its duration (the board camera stays: shopFolded leaves it out); the player's own 收起 state returns after
+  const barCollapsed = collapsed || deployFold || !!sp || hasPersonalChoice;
 
   // own board (prep, or a battle field the player fights on) → the stage with the player's overrides; a teammate's
   // board → the plain stage (their overrides are not known here)
@@ -555,6 +665,7 @@ function MatchScreen() {
   const enteredFieldRef = useRef(null);
   const enteredViewRef = useRef(null);
   const pressSel = useRef(null);                         // the selected piece when the current field press began
+  const pressBanner = useRef(false);   // whether a banner (card / bond popup) was open as the field press began
   useEffect(() => {
     if (showPrep) audio.stopPoolSounds();
     return () => audio.stopPoolSounds(); // battle exit or game-screen unmount, including while the renderer loads
@@ -633,17 +744,25 @@ function MatchScreen() {
       : sides && sides[myId] ? sides[myId] : members.length > 1 && members.indexOf(myId) === 1 ? 'R' : 'L';
     // local simulation (client-side combat) feeds a frame per animation frame: no network jitter buffer
     view.raw?.setLocalFeed?.({ on: !!field.local, speed: field.speed });
-    // a lone 联防 helper starts on its own half with the ‹ › pill on that half (全景 stays one press away)
-    const helperHalf = field.prep ? null : loneHalf(field);
-    setLayer(helperHalf || 'ALL');
+    // [CUSTOM] (owner's request 2026-11-05, as the game) 联防 (battle/observe.js uniteOpening): two helpers open on the
+    // RIGHT half, where the enemies come in, and the camera goes to 全景 the first time an enemy passes the middle red
+    // box into the left field (onSnap below) — unless the player picked a camera with ‹ › (or 前往查看) first; a lone helper's field is
+    // framed like the individual battle, the empty half dimmed as a normal battle dims it, no ‹ › pill
+    const opening = uniteOpening(field);
+    uniteAutoRef.current = opening?.auto ? { fieldId: field.fieldId, col: uniteEntryCol(baseStage, field.rect || undefined), enemies: new Set(), atBox: new Set() } : null;
+    if (opening?.auto) noteUniteEnemies(uniteAutoRef.current, [...(Array.isArray(field.units) ? field.units.map((u) => ['spawn', u]) : []), ...(early || [])]);
+    setLayer(opening ? opening.layer : 'ALL');
     // a lone player's boss field (solo modes, the odd player of a co-op Final Assault: the `_s` templates route every
     // enemy to the left objective) is framed on its own half like the ‹ › half view; pairs start on 全景
     const lone = kind === 'boss' && members.length === 1;
-    setCam(kind, helperHalf ? layerCamera(field, helperHalf, side)
+    const loneCam = opening?.lone ? loneUniteCamera(field, opening.lone) : null;
+    if (loneCam) setCam(loneCam.kind, loneCam.opts);
+    else setCam(kind, opening ? layerCamera(field, opening.layer, side)
       : lone ? { rect: field.rect, side, half: true } : { rect: field.rect, side, ...(field.prep ? { shop: false } : {}) });
     audio.setFieldUnits(field.units);
     if (early && early.length) {
       // replay state-bearing events only (a burst of stale hit sparks / damage numbers would look wrong)
+      for (const e of early) if (Array.isArray(e)) replayedEvRef.current.add(e);   // (no sounds for them: the sink skips these)
       view.pushEvents(early);
       audio.handleBattleEvents(audioEarly(early));   // (the 'spawn' tuples only: the sound would replay every old death, deploy and cast)
     }
@@ -716,6 +835,9 @@ function MatchScreen() {
         const mp = new Map();
         for (const t of snap.units) if (Array.isArray(t)) mp.set(t[0], t);
         snapUnitsRef.current = mp;
+        // 联防: the first enemy past the middle red box takes the camera to 全景 (the enter effect's uniteOpening)
+        const A = uniteAutoRef.current;
+        if (A && A.fieldId === cur && uniteCrossed(A, snap.units)) { uniteAutoRef.current = null; setLayer('ALL'); }
       }
       hudRef.current = snapHud(snap);
       const dt = performance.now() - last;
@@ -737,7 +859,10 @@ function MatchScreen() {
       }
       view?.pushEvents(msg);
       noteDeviceUnits(deviceUnitsRef.current, { events: msg.ev });
-      audio.handleBattleEvents(msg.ev);
+      if (uniteAutoRef.current && uniteAutoRef.current.fieldId === cur) noteUniteEnemies(uniteAutoRef.current, msg.ev);
+      // [CUSTOM] (owner's report 2026-11-18) the sounds take the events as the board plays them (view.setEventSink, above);
+      // a view without the sink rings them on arrival
+      if (!sinkOnRef.current) audio.handleBattleEvents(msg.ev);
     };
     // 干员语音 (结算): the own battle's result just came in — the operator's line depends on how it went
     // (完美作战 ⇒ 3星结束行动, 绝境 / 终极 ⇒ 完成高难行动, 有漏怪 ⇒ 非3星结束行动, 一个没杀 ⇒ 行动失败)
@@ -760,7 +885,7 @@ function MatchScreen() {
           killed: mine?.killed ?? msg.result.killed,
           total: mine?.total ?? msg.result.total,
           hard: diff === 'HARD' || diff === 'ABYSS',
-        }));
+        }), { skin: audio.skinFor(charId, pid ?? undefined) });   // [CUSTOM 2026-11-28] in the own outfit's voice
       } catch { /* ignore */ }
     };
     const offs = [net.on('m.field', onFieldMeta), net.on('b.snap', onSnap), net.on('b.ev', onEv)];
@@ -806,14 +931,14 @@ function MatchScreen() {
     const next = prepDeployCamera({
       pub, myId, deployFold, releaseDeploy: step.release, folded: shopFolded,
       ownPrep: !!view && viewModeRef.current === 'prep' && showPrep,
-      pen, busy: !!drag || !!facing, current: camRef.current,
+      pen, busy: !!drag || !!facing, current: camRef.current, focusUid,
     });
     // a null release because the pen is open stays owed; a null only because the camera already
     // matches the player's fold spends it. [ASSUMED]
     deployZoomedRef.current = deployZoomRemember(step, { next, pen });
     // the fold zoom and the restore fly with the short FOLD_CAMERA_MS, not a generic camera flight
     if (next) setCam(next.kind, { ...next.opts, ms: FOLD_CAMERA_MS });
-  }, [view, deployFold, shopFolded, showPrep, pen, !!drag, !!facing, prepCamKey]);
+  }, [view, deployFold, shopFolded, showPrep, pen, !!drag, !!facing, prepCamKey, focusUid]);
 
   // 联防 / 最终攻势: the ‹ › pill moves the camera between the field's halves and 全景 (research 09 §3.1)
   useEffect(() => {
@@ -835,6 +960,7 @@ function MatchScreen() {
     whoAppliedRef.current = { who, field };
     const k = playerLayer(field, pub, myId, who.playerId);
     if (!k) return;
+    uniteAutoRef.current = null;   // a camera the player picked: no automatic 全景 this phase
     setLayer(k);
     // the camera directly too: when the layer state already equals k the [layer] effect would not run
     setCam(field.kind === 'hidden' ? 'boss' : field.kind, layerCamera(field, k, sidesOf(field)[myId] || 'L'));
@@ -880,7 +1006,9 @@ function MatchScreen() {
     else if (phase === PHASE.UNITE) audio.sfx('defenceUnite');
     else if (phase === PHASE.FINAL_ASSAULT) audio.sfx(solo ? 'bossRoundSingle' : 'bossRoundTeam');
     else if (phase === PHASE.HIDDEN_CORE) audio.sfx('bossRoundSecret');
-    else if (phase === PHASE.SP_DRAFT) audio.sfx('draft');
+    // the 机变 pick screen opens with its panel's sound (AutoChessBattleEffectChoosePanel._PlayEnterAnim: ui.ON_MSGBOX_POPUP;
+    // [CUSTOM] owner's request 2026-11-16 — the strategy sound is the band draft's)
+    else if (phase === PHASE.SP_DRAFT) audio.sfx('popup');
     else if (phase === PHASE.SETTLE) {
       // the official 战斗结束 sound and result box (GitHub #235, PR #112 by @Convey123; ui/gameLogic/phases.js): the LP this
       // round cost ME — after a 联防 the authority's own charge (m.public.uniteResult.losses: a leaker pays for the
@@ -888,11 +1016,23 @@ function MatchScreen() {
       const kept = roundLossRef.current;
       roundLossRef.current = null;
       const cost = kept && kept.round === pub?.round ? kept : null;
-      const sfx = battleOverSfx(cost, pub?.uniteResult?.losses?.[myId]);
-      if (sfx) audio.sfx(sfx);
-      const box = uniteResultBox(pub?.uniteResult, myId) || battleResultBox(cost);
       resultSeq.current += 1;
-      if (box) setResultBox({ ...box, key: `result:${pub?.round}:${resultSeq.current}` });
+      const rkey = `result:${pub?.round}:${resultSeq.current}`;
+      // [CUSTOM 2026-12-08] (owner: "get the remaining banners … from game's") with the server's charges of every player
+      // (m.public.roundResult): the client's own dialog and sound (gameLogic roundResultView — 全员 / the title alone /
+      // 生命值减少 N), drawn from its prefab once the art is in (ui/officialPlates.js RoundResultPlate), else the CSS box
+      // with the same words; without them (an older server) the own battle's cost as before
+      const rr = roundResultView(roundResultOf(pub?.roundResult?.losses || pub?.uniteResult?.losses, myId));
+      if (rr) {
+        audio.sfx(rr.sfx);
+        if (officialPlateReady(roundPlateKey(rr.kind))) setResultBox({ official: rr, key: rkey });
+        else setResultBox({ ...roundResultViewBox(rr), key: rkey });
+      } else if (!pub?.roundResult) {
+        const sfx = battleOverSfx(cost, pub?.uniteResult?.losses?.[myId]);
+        if (sfx) audio.sfx(sfx);
+        const box = uniteResultBox(pub?.uniteResult, myId) || battleResultBox(cost);
+        if (box) setResultBox({ ...box, key: rkey });
+      }
     }
     // the server resets every watcher to its own field on phase changes — but an eliminated player / spectator seat
     // keeps the prep board it follows from 回合开始 through 机变 and 休整期 (Match._followScout re-points it only at the
@@ -938,6 +1078,41 @@ function MatchScreen() {
   // window over BATTLE_CHECK closes, 协议启动！ shows again for its fade, and the HUD that came in behind the window
   // stays (l2 review nit: it used to hide and play the whole entry a second time).
   const bootShown = !!boot && !hasOffers && !bootLeaving;
+  // [CUSTOM 2026-11-23] (owner: "The protocol start animation … tends to be laggy") the field under 协议启动！ held while it
+  // covers the screen (render/fpsCap.js holdField), released as it starts to leave
+  // [CUSTOM 2026-11-26] (owner: "gpu usage going up … when settings is open in front of map" — "can it just be rendered at a
+  // lower resolution?") a dialog with the usual veil over the field (components.js onFieldCover): the field drawn at a
+  // half of its resolution (render/app.js setCovered — stretched, it is the softening, so the veil's own blur goes:
+  // .sp-field-covered) and 30 times a second
+  const [fieldCovered, setFieldCovered] = useState(false);
+  useEffect(() => onFieldCover(setFieldCovered), []);
+  useEffect(() => {
+    try { view?.setCovered?.(fieldCovered); } catch { /* cosmetic */ }
+    const root = typeof document !== 'undefined' ? document.documentElement : null;
+    root?.classList.toggle('sp-field-covered', fieldCovered);
+    return () => { root?.classList.remove('sp-field-covered'); };
+  }, [view, fieldCovered]);
+  // (behind 协议启动！ a frame every 400 ms; [CUSTOM 2026-11-26] (owner: "Make opening settings hold 60fps instead of 30")
+  // behind a dialog 60 a second, was 30 — render/fpsCap.js coverField / COVER_FPS)
+  useEffect(() => { holdField(bootShown); return () => holdField(false); }, [bootShown]);
+  useEffect(() => { coverField(fieldCovered); return () => coverField(false); }, [fieldCovered]);
+  // [CUSTOM 2026-11-23] (owner: "Something about interacting with an operator for the first time causes the camera movement
+  // to feel stuttery") in the prep, the cards of the own board's and bench's operators and the shop's made ahead
+  // (ui/operatorWarm.js: the scaled art, the 选中干员 line), one at a time in the page's quiet moments
+  useEffect(() => {
+    if (phase !== PHASE.PREP) return;
+    // [CUSTOM 2026-11-25] (owner: "the first time operator is clicked, frame drop") the card's and the folded shop's
+    // sprites, decoded ahead too (ui/spriteWarm.js; once per page)
+    warmSprites(cardSpriteUrls());
+    const list = [];
+    for (const p of [...(priv?.board || []), ...(priv?.hand || []), ...(priv?.temp || [])]) {
+      if (p && p.kind === 'chess' && typeof p.id === 'string') list.push({ chessId: p.id, ownerId: myId, skin: p.skin ?? null, golden: !!p.golden });
+    }
+    for (const s of Array.isArray(priv?.shop?.slots) ? priv.shop.slots : []) {
+      if (s && s.kind === 'chess' && typeof s.id === 'string' && !s.sold) list.push({ chessId: s.id, ownerId: myId });
+    }
+    if (list.length) warmOperators(list);
+  }, [phase, priv?.board, priv?.hand, priv?.temp, priv?.shop, myId]);
   const hudCame = useRef(null);
   const [hudIn, setHudIn] = useState(() => (bootShown && !reducedMotion() ? 'wait' : null)); // null | 'wait' | 'enter'
   useEffect(() => {
@@ -973,7 +1148,22 @@ function MatchScreen() {
   // the run's end in the server's last pause before RESULT (ui/bossPlates.js endPlateOf: the hidden round over, the team
   // fallen in the 最终攻势 or eliminated at a settlement — 模拟中断 then takes the result box's place); never delays RESULT
   useEffect(() => { preloadBossPlateArt(); }, []);
-  const endKind = bossPlateArtReady() ? endPlateOf(phase, pub) : null;
+  // [CUSTOM 2026-12-08] (owner: "get the remaining banners … from game's") the server's ending (m.public.ending, the
+  // client's EndingStatus 1–4): its sound (AutoChessBattleUISettleEndingDialog._PlayAudio) and the client's own dialog
+  // once its art is in (ui/officialPlates.js EndingPlate); else the 0.3.x end plate as before
+  const ending = Number(pub?.ending) || 0;
+  const officialEnd = ending && officialPlateReady(endingPlateKey(ending)) ? ending : 0;
+  const endKind = officialEnd ? null : bossPlateArtReady() ? endPlateOf(phase, pub) : null;
+  useEffect(() => {
+    if (!ending) return;
+    const sfx = endingSfx(ending);
+    if (sfx) audio.sfx(sfx);
+  }, [ending]);
+  useEffect(() => {
+    if (!officialEnd) return;
+    setResultBox(null);
+    setBossPlate({ kind: 'ending', status: officialEnd, key: `ending:${phaseKey}:${officialEnd}` });
+  }, [officialEnd, phaseKey]);
   useEffect(() => {
     if (!endKind) return;
     setResultBox(null);
@@ -983,6 +1173,7 @@ function MatchScreen() {
   useEffect(() => {
     setPersonalBusy((b) => b?.choiceId === personalChoice?.id ? b : null);
     if (!personalChoice) return;
+    audio.sfx('popup'); // the pick screen's enter sound, as the shared draft's (ui.ON_MSGBOX_POPUP)
     setSel(null);
     setDetail(null);
     setArmedCard(null);
@@ -1001,17 +1192,28 @@ function MatchScreen() {
     if (r.fieldId) setWatching(r.fieldId);
   }, [battleState?.battleId, battleState?.loading, !!pub]);
 
-  // timer ticks (≤ 10 s) while the player still has something to do
+  // the countdown's sound: [CUSTOM] (owner's report 2026-11-17: "there's a timer sfx for when countdown turns color") once,
+  // as the clock turns orange — AutoChessCountDownView.SetCountDownNum plays ui.ON_ACT1AUTOCHESS_COUNTDOWN when the
+  // remaining whole seconds first reach its emergency mark (the view's orange light), whatever the player is doing; a new
+  // deadline arms it again (it was a tick every second ≤ 10 s while the player still had something to do)
   const cd = countdownState(pub?.deadline, serverNow(), total);
-  useTicker(cd.remain != null && cd.remain <= 10 ? 1000 : 0);
-  const lastTick = useRef(null);
+  const warnNow = cd.remain != null && cd.remain > 0 && cd.remain <= COUNTDOWN_WARN_AT;
+  const warnRef = useRef({ deadline: null, warned: false });
+  const [, setWarnWake] = useState(0);
   useEffect(() => {
-    if (cd.remain == null || cd.remain > 10 || cd.remain === lastTick.current) return;
-    lastTick.current = cd.remain;
-    const busyPrep = phase === PHASE.PREP && priv && !priv.ready && alive;
-    const myPick = sp && (solo || sp.turnPid === myId) && !sp.pickOf.has(myId);
-    if ((busyPrep || myPick) && cd.remain > 0) audio.sfx('timer', { volume: 0.6 });
+    const w = warnRef.current;
+    if (w.deadline !== pub?.deadline) { w.deadline = pub?.deadline; w.warned = false; }
+    if (warnNow && !w.warned) { w.warned = true; audio.sfx('timer', { volume: 0.6 }); }
   });
+  // wake once when the clock reaches the mark (no re-render every second for it)
+  useEffect(() => {
+    const dl = Number(pub?.deadline);
+    if (!(dl > 0)) return undefined;
+    const ms = dl - COUNTDOWN_WARN_AT * 1000 - serverNow();
+    if (ms <= 0) return undefined;
+    const id = setTimeout(() => setWarnWake((n) => n + 1), ms + 30);
+    return () => clearTimeout(id);
+  }, [pub?.deadline]);
 
   // your turn cue in the 机变 draft, and the official 轮到你选 disc over the cards (ui/turnPopup.js) once its art is in —
   // a shared draft's turn, and a solo draft as it opens (the maintainer's decision of 2026-10-22, decision 7 extended: as
@@ -1031,7 +1233,8 @@ function MatchScreen() {
     if (!turnDue) return undefined;
     const play = () => {
       setTurnDue(0);
-      audio.sfx('yourTurn');
+      // the splash's own sound (_PlayPlayerTurnAnim: ON_ACT1AUTOCHESS_YOURTURN_CIRCLE; [CUSTOM] owner's request 2026-11-16)
+      audio.sfx('yourTurnCircle');
       if (turnPopupArtReady() && !reducedMotion()) setTurnPop((n) => n + 1);
     };
     if (!overlayKey) { play(); return undefined; }
@@ -1039,7 +1242,7 @@ function MatchScreen() {
     return () => clearTimeout(id);
   }, [turnDue, overlayKey]);
 
-  // promotion (merge reward offered) and bond activation cues; a special refresh's offer (凯瑟琳 定向投放 …) plays the
+  // promotion (merge reward offered) cue; a special refresh's offer (凯瑟琳 定向投放 …) plays the
   // shop's refresh sound instead of the promotion cue
   const offerCue = priv?.shop?.rewardOffer ? (priv.shop.rewardOffer.source === 'special' ? 'refresh' : 'merge') : null;
   useEffect(() => { if (offerCue) audio.sfx(offerCue); }, [offerCue]);
@@ -1051,13 +1254,9 @@ function MatchScreen() {
     if (!view) return;
     try { view.highlightTiles(mergeAt ? [[mergeAt.row, mergeAt.col]] : [], MERGE_HL); } catch { /* cosmetic */ }
   }, [view, mergeAtKey]);
-  const activeBonds = (priv?.bonds || []).filter((b) => b && b.active).length;
-  const prevActive = useRef(activeBonds);
-  useEffect(() => {
-    // a layer gain of the same update already started the cue (audio.bondCueRecent): keep it, don't restart it
-    if (activeBonds > prevActive.current && phase === PHASE.PREP && !audio.bondCueRecent('prep')) audio.sfx('bondUp', { volume: 0.7, scope: 'prep' });
-    prevActive.current = activeBonds;
-  }, [activeBonds]);
+  // [CUSTOM 2026-11-25] (owner: "check every time that sfx plays and correct it") no cue when a bond becomes active: the
+  // game plays ON_ACT1AUTOCHESS_ADD_BOND only with a stack gain's ball (main.js m.layer; AutoChessEffectManager.
+  // _EmmitBoundEffect is its one player)
 
   // emote bubbles (and a sound for teammates' emotes)
   const bubbleMs = (gd.config?.timers?.chatBubble ?? 3) * 1000;
@@ -1081,15 +1280,26 @@ function MatchScreen() {
   // 准备 with funds left asks first: the prep's end wipes them (community report #4; not 坎诺特, not at 0 funds, not
   // under AI 托管 — gameLogic.readyFundsPrompt). The button and Space both come here.
   const askingReady = useRef(false);
+  // [CUSTOM] (owner's request 2026-11-19) 「本局不再提醒」 under the question: no funds prompt for the rest of this match (a
+  // round number lower than the last one seen is a new match: the reminder comes back)
+  const fundsMute = useRef({ off: false, round: 0 });
   const toggleReady = useCallback(async (r) => {
     const L = live.current;
     const me = Array.isArray(L.pub?.players) ? L.pub.players.find((p) => p && p.playerId === L.myId) : null;
-    const ask = r ? readyFundsPrompt(L.priv, { keptBands: data.get('config')?.economy?.leftoverFundsKeptByBands, autoplay: !!me?.autoplay }) : null;
+    const fm = fundsMute.current;
+    const round = Number(L.pub?.round) || 0;
+    if (round < fm.round) fm.off = false;
+    fm.round = round;
+    const ask = r && !fm.off ? readyFundsPrompt(L.priv, { keptBands: data.get('config')?.economy?.leftoverFundsKeptByBands, autoplay: !!me?.autoplay }) : null;
     if (ask) {
       if (askingReady.current) return;
       askingReady.current = true;
-      const ok = await confirmDialog(ask);
+      let mute = false;
+      const ok = await confirmDialog({ ...ask, text: html`<p class="modal__text">${ask.text}</p>
+        <label class="dlg-check"><input type="checkbox" data-testid="funds-mute" onChange=${(e) => { mute = !!e.currentTarget.checked; }} />
+          <span>${t('本局不再提醒')}</span></label>` });
       askingReady.current = false;
+      if (mute) fm.off = true;
       const now = live.current;
       if (!ok || now.pub?.phase !== PHASE.PREP || now.priv?.ready) return;
     }
@@ -1204,6 +1414,17 @@ function MatchScreen() {
     // the drop target is the tile under the pointer (render/drag.js; an item dropped on a unit's tile equips that unit —
     // user playtest #4 item 1); `tile` = the last target tile (tileHover), `released` = the pointer went up (not a cancel)
     const ptr = { released: false, tile: null };
+    // [CUSTOM 2026-12-05] (owner: "each token should have a range, this range doesn't show during deploying tokens, and
+    // boss range does not show during deploying tokens") while a summon is dragged, its range lights on the legal board
+    // tile under the pointer (facing its stored direction, RIGHT by default) — the 'facing' range group, so the boss's
+    // hit tiles show beside it in the boss-field prep (render/app.js syncLeaderHits). A summon dropped without the
+    // direction wheel (DIRECTIONLESS_TOKENS) had no range preview at all before.
+    let dragRange = null;   // { grid, dir, legal: Set<'r,c'> } while a summon with a range is dragged
+    const showDragRange = (t) => {
+      if (!dragRange) return;
+      const on = t && t.area === 'board' && Number.isInteger(t.row) && Number.isInteger(t.col) && dragRange.legal.has(`${t.row},${t.col}`);
+      showRange(view, on ? dragRange.grid : null, on ? t.row : 0, on ? t.col : 0, on ? dragRange.dir : null);
+    };
     const lookups = { getChess: ownChess, getToken: gd.token, getItem: gd.item, chessRecord: (rec) => deployedRecord(rec, live.current.priv, ownChess, gd.backups) };
     const runIntent = async (intent) => {
       const L = live.current;
@@ -1229,6 +1450,7 @@ function MatchScreen() {
     };
     const endDrag = () => {
       moveOff?.(); moveOff = null;
+      dragRange = null;
       setDrag(null);
       view.highlightTiles(null, null);
     };
@@ -1249,18 +1471,23 @@ function MatchScreen() {
         audio.sfx('pick', { volume: 0.6 });
         setSel(null);
         // a new placement: a piece's detail card (right-click / long-press) would sit beside the wheel showing another unit
-        setDetail((d) => (d?.kind === 'piece' ? null : d));
+        setDetail((d) => (d?.kind === 'piece' || d?.kind === 'worn' ? null : d));
         setDrag({ uid: entry.piece.uid, kind: entry.piece.kind, id: entry.piece.id, area: entry.area });
         const { legal } = boardTargets(L.placeCtx, entry.piece.uid);
         view.highlightTiles(null, null);
         view.highlightTiles(legal, 'legal');
+        const grid = entry.piece.kind === 'token' ? previewGrid(lookups, entry.piece) : null;
+        dragRange = grid ? { grid, dir: entry.area === 'board' ? pieceDir(entry.piece) : 'RIGHT', legal: new Set(legal.map(([r, c]) => `${r},${c}`)) } : null;
         ptr.released = false; ptr.tile = null;
         // capture phase: marked before the drag controller (canvas listener) ends the drag
         const onUp = () => { ptr.released = true; };
         window.addEventListener('pointerup', onUp, { passive: true, capture: true });
         moveOff = () => window.removeEventListener('pointerup', onUp, { capture: true });
       }),
-      view.on('tileHover', (t) => { ptr.tile = t && typeof t === 'object' ? t : null; }),
+      view.on('tileHover', (t) => {
+        ptr.tile = t && typeof t === 'object' ? t : null;
+        showDragRange(ptr.tile);
+      }),
       view.on('pieceDrop', async (e) => {
         endDrag();
         const L = live.current;
@@ -1279,6 +1506,11 @@ function MatchScreen() {
         await runIntent(intent);
       }),
       view.on('pieceDragEnd', (e) => {
+        // [CUSTOM 2026-11-27] (owner: a drag cancelled at once, "more often than not on the first interaction") a drag the
+        // player did not end goes into the diagnostics (设置 → 问题反馈 copies it) with its cause and timing
+        if (e && !e.dropped && e.reason && e.reason !== 'release') {
+          recordError('input', `drag cancelled: ${e.reason}`, `pointer=${e.pointerType ?? '?'} held=${e.heldMs ?? '?'}ms dragged=${e.dragMs ?? '?'}ms released=${ptr.released ? 1 : 0} phase=${live.current.pub?.phase ?? '?'}`);
+        }
         // a cancelled drag (no pieceDrop) must not leave the highlights behind; a release on a tile that takes nothing
         // (the drag controller found no legal target there) says why
         const released = ptr.released;
@@ -1296,6 +1528,10 @@ function MatchScreen() {
       }),
       view.on('pieceClick', (e) => {
         if (!e) return;
+        // [CUSTOM 2026-11-25] (owner: "I just clicked a bounty and it selected a operator banner. The player portrait and
+        // name I asked to leave fully visible is not") while the shared pick (悬赏 / 补给 / 机变) is open, a press that
+        // misses its cards — it lets presses through for the buttons behind it — opens no operator card on the board
+        if (live.current.pickOpen) return;
         audio.sfx('click', { volume: 0.4 });
         // an enemy of the preview pen (research 09 §2.2 "Intel": tap it for its detail card)
         const penKey = previewEnemyKey(e);
@@ -1312,6 +1548,24 @@ function MatchScreen() {
         setSel(wasSel ? null : { uid: e.uid });
         if (wasSel) setDetail((d) => (d?.kind === 'piece' && d.uid === e.uid ? null : d));
       }),
+      // [CUSTOM 2026-11-26] (owner: "use our version currently in bottom left corner of operator. make that bigger and able to
+      // click on the items equipped and bring up … item banner") a tap on an equipped item's plate opens that item's banner
+      // (read-only: equipped items are locked — the room's 卸下装备 rule aside —, the game destroys one only through the
+      // replace dialog)
+      view.on('itemClick', (e) => {
+        if (!e || typeof e.itemId !== 'string' || live.current.pickOpen) return;
+        audio.sfx('click', { volume: 0.4 });
+        // ([CUSTOM 2026-11-26] `focus`: the wearer, whose slot row stays tappable under the banner — ui/underframe.js itemFocusOf)
+        setDetail({ kind: 'worn', id: e.itemId, itemUid: e.itemUid ?? null, holderUid: e.holderUid ?? null, focus: e.focus ?? null });
+      }),
+      // [CUSTOM 2026-11-26] (owner: "Third slot is skill range icon") the skill-range toggle in the selected operator's slot
+      // row (render/units.js _layoutSlots; was the underframe's button): the field switches between its attack and skill range
+      view.on('skillRangeClick', () => {
+        const toggle = live.current.toggleSkillRange;
+        if (typeof toggle !== 'function' || live.current.pickOpen) return;
+        audio.sfx('click', { volume: 0.4 });
+        toggle();
+      }),
       // a tap on the ground itself: a stage device on the tile (阻隔工事 / “双眼皮” / 射击台 / 源石流发生装置: GitHub #228, PR
       // #229) explains itself first — the renderer's pick skips devices, so the tap lands here —, then a special terrain
       // tile (GitHub issue #184 「建议加入对于特殊地形的单击信息提示」) — 活性源石 / 沼泽 / 排气格栅 / 深水区 / 红蓝门 /
@@ -1319,6 +1573,9 @@ function MatchScreen() {
       // press keeps its other meanings (deselect, close).
       view.on('tileClick', (t) => {
         if (!t || !Number.isInteger(t.row) || !Number.isInteger(t.col)) return;
+        if (live.current.pickOpen) return;   // ([CUSTOM 2026-11-25] no tile card under the shared pick either)
+        // (a press that closed an open banner opens no tile banner: pressBanner)
+        if (pressBanner.current) { pressBanner.current = false; return; }
         const L = live.current;
         const [row, col] = L.terrainTile(t.row, t.col);
         const device = L.deviceBattle
@@ -1379,17 +1636,81 @@ function MatchScreen() {
   const togglePauseRef = useRef(togglePause);
   togglePauseRef.current = togglePause;
 
+  // [CUSTOM 2026-11-21] (owner: a tap on a tile with its own banner while a banner is open "does not open the tile banner,
+  // only closes the open banner") what was open as the press began — read in the window's capture phase, before any
+  // listener closes it: [CUSTOM 2026-11-22] (owner: "that didn't work") the screen's own capture listeners below close
+  // the card / bond popup, and Preact re-renders in the microtask after each listener, so the field host's listener used
+  // to read the already-closed state
+  // [CUSTOM 2026-11-22] (owner: "a short animation of a ball going up to the alliance bar") an own prep layer gain that
+  // names its garrison piece (main.js m.layer → 'sp:bondfly'): the game's ball from that piece to the bond bar
+  // (render/app.js bondFly) — on the own field only (a watched teammate's board holds other pieces)
+  // [CUSTOM 2026-11-25] (owner: "when you buy … operators that give alliance stacks, missing sfx and vfx") the stack sound
+  // goes with the ball, as the game's _EmmitBoundEffect plays both at once from the piece's tile: a bought piece's gain
+  // arrives just before the state that puts it on the bench, so the pair waits for its piece to be drawn (BOND_FLY_WAIT_MS;
+  // a piece never drawn here — a full bench's queue — gets neither, as the game finds no tile for it)
+  useEffect(() => {
+    const waiting = [];
+    let raf = 0;
+    const fire = (w) => {
+      const L = live.current;
+      if (L.watchingOther) return true;   // (the game shows the viewed player's stacks only)
+      const fly = L.view?.raw?.bondFly;
+      // [CUSTOM 2026-11-26] (owner: "the timing of the effect is off") the sound starts with the ball (render/app.js
+      // bondFly's onEmit), not before it while the ball's file is still downloading
+      const sound = () => audio.layerGain(w.bondId, w.add);
+      let drawn = false;
+      try { drawn = typeof fly === 'function' ? !!fly(w.uid, sound) : !!L.placeCtx?.pieces?.get(w.uid); } catch { drawn = false; }
+      if (drawn && typeof fly !== 'function') sound();
+      return drawn;
+    };
+    const tick = () => {
+      raf = 0;
+      const now = performance.now();
+      for (let i = waiting.length - 1; i >= 0; i--) if (fire(waiting[i]) || now - waiting[i].at > BOND_FLY_WAIT_MS) waiting.splice(i, 1);
+      if (waiting.length) raf = requestAnimationFrame(tick);
+    };
+    const onFly = (ev) => {
+      const d = ev?.detail || {};
+      if (!Number.isInteger(d.uid)) return;
+      const w = { uid: d.uid, bondId: d.bondId, add: Number(d.add) || 1, at: performance.now() };
+      if (fire(w)) return;
+      waiting.push(w);
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener('sp:bondfly', onFly);
+    return () => { window.removeEventListener('sp:bondfly', onFly); if (raf) cancelAnimationFrame(raf); waiting.length = 0; };
+  }, []);
+  useEffect(() => {
+    const onDown = () => {
+      const L = live.current;
+      pressBanner.current = !!(L.detail || L.bondOpen);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, []);
+
   // a press on the field deselects (a tap on a piece selects it again at release — see pieceClick)
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return undefined;
-    const onDown = () => {
+    const onDown = (e) => {
+      // [CUSTOM] (owner's report 2026-11-03: the skill-range toggle could not be clicked) a press on the selected piece's
+      // underframe is its buttons' (the toggle keeps the selection; retreat / sell act on it): no deselect under it
+      if (e?.target?.closest?.('.uframe')) return;
       const L = live.current;
+      // [CUSTOM 2026-11-27] (owner: "When the operator is tapped, that's when the item is tappable … Third slot is skill range
+      // icon") nor on the tapped operator's slot row (render/app.js itemSlotAtClient): its item opens the banner over the
+      // kept selection, the toggle switches the range and keeps the card, an empty slot does nothing
+      if (L.view?.itemSlotAtClient?.(e.clientX, e.clientY)) return;
       pressSel.current = L.sel ? L.sel.uid : null;
       if (L.sel) setSel(null);
       // tapping elsewhere closes the selection and a card opened from the field — by a tap, a right-click or a long
       // press (a press on a piece re-opens its card at release, pieceClick)
-      setDetail((d) => (closesOnFieldPress(d) ? null : d));
+      // [CUSTOM 2026-11-26] (owner: "when I view enemies upcoming, sometimes the banner not opening? See video") after the
+      // press's own handlers (closeAfterFieldPress): closing here, before the canvas's pointerdown, unmounted the card in
+      // the microtask after this listener and the canvas's pieceClick mounted it again — every tap on an enemy replayed
+      // the card's fade-in (the flicker of the owner's recording 21615)
+      closeAfterFieldPress(live, setDetail);
     };
     host.addEventListener('pointerdown', onDown, true);
     return () => host.removeEventListener('pointerdown', onDown, true);
@@ -1414,8 +1735,11 @@ function MatchScreen() {
     const screen = hudElRef.current?.parentElement;
     if (!screen) return undefined;
     const onDown = (e) => {
-      if (!live.current.detail || e.target?.closest?.('.dpanel, .bpop, .bslot, .dbond')) return;
-      if (e.target?.closest?.('.gm__field') && !closesOnFieldPress(live.current.detail)) return;
+      // (the selected piece's underframe neither: its skill-range toggle reads the open card — owner's report 2026-11-03)
+      if (!live.current.detail || e.target?.closest?.('.dpanel, .obanner, .bpop, .bslot, .dbond, .uframe')) return;
+      // ([CUSTOM 2026-11-26] a press on the field: the field's own listener closes the card once the press's handlers ran —
+      // closeAfterFieldPress)
+      if (e.target?.closest?.('.gm__field')) return;
       setDetail(null);
     };
     screen.addEventListener('pointerdown', onDown, true);
@@ -1429,7 +1753,7 @@ function MatchScreen() {
     const screen = hudElRef.current?.parentElement;
     if (!screen) return undefined;
     const onDown = (e) => {
-      if (!live.current.sel || e.target?.closest?.('.uframe, .gm__field, .dpanel, .bpop')) return;
+      if (!live.current.sel || e.target?.closest?.('.uframe, .gm__field, .dpanel, .obanner, .bpop')) return;
       setSel(null);
     };
     screen.addEventListener('pointerdown', onDown, true);
@@ -1496,10 +1820,11 @@ function MatchScreen() {
   // item 8 — at some aspect ratios a bench unit's 出售 sat under the left card); the underframe is drawn above every
   // panel anyway (css z-index), this keeps it visible too
   const ufTile = selEntry && editable && showPrep ? pieceTile(selEntry) : null;
-  const ufGeo = useTileScreen(view, ufTile ? ufTile.row : null, ufTile ? ufTile.col : null);
+  // (settled: this screen needs the place only to pick the card's / popup's side — the Underframe follows it itself)
+  const ufGeo = useTileScreen(view, ufTile ? ufTile.row : null, ufTile ? ufTile.col : null, SETTLED);
   // the gold tile of an armed merge card (mergeAt): the detail card the first tap opened docks away from it (QA 6b — at
   // 1920×1080 the left card covered half of a target tile in the leftmost legal column)
-  const mergeGeo = useTileScreen(view, mergeAt ? mergeAt.row : null, mergeAt ? mergeAt.col : null);
+  const mergeGeo = useTileScreen(view, mergeAt ? mergeAt.row : null, mergeAt ? mergeAt.col : null, SETTLED);
   const retreatPiece = useCallback(async (uid) => {
     const L = live.current;
     if (pieceActionBusy.current || !underframeActions(L.placeCtx, uid)?.retreat) return;
@@ -1535,7 +1860,33 @@ function MatchScreen() {
     return u ? { ...detail, unit: u } : detail;
   }, [detail, field]);
   const resolved = useMemo(() => resolveDetail(detailTarget, placeCtx.pieces, { priv, backups: gd.backups }), [detailTarget, placeCtx, gd.ready, data.locale()]);
-  useEffect(() => { if (detail && !resolved && detail.kind === 'piece') setDetail(null); }, [resolved]);
+  useEffect(() => { if (detail && !resolved && (detail.kind === 'piece' || detail.kind === 'worn')) setDetail(null); }, [resolved]);
+  // [CUSTOM] (owner's reports 2026-11-08 / 2026-11-09) the game's side-by camera (render/projection.js SIDE_BY) and the
+  // operator banner with it on every player interaction on the board: a clicked operator or item (board, bench, field),
+  // a piece being dragged and a piece whose direction is being chosen — the banner then shows that piece (read-only,
+  // it lets the drag through); with 设置「部署时收起商店」 a deploy also folds the shop and zooms (deployFold, below)
+  const handTarget = drag?.uid != null && placeCtx.pieces.has(drag.uid) ? { kind: 'piece', uid: drag.uid }
+    : facing?.uid != null && placeCtx.pieces.has(facing.uid) ? { kind: 'piece', uid: facing.uid } : null;
+  const handShown = useMemo(() => (handTarget ? resolveDetail(handTarget, placeCtx.pieces, { priv, backups: gd.backups }) : null),
+    [handTarget?.uid, placeCtx, gd.ready, data.locale()]);
+  // [CUSTOM] (decompiled UICharacterInfoPanel.set_isOpen) a closed banner fades out over 0.15 s: the last one stays
+  // mounted that long, passive (css .obanner.is-leaving)
+  const cardNow = isBannerDetail(resolved) ? resolved : isBannerDetail(handShown) ? handShown : null;
+  const [cardGone, setCardGone] = useState(null);
+  const lastCardRef = useRef(null);
+  // (a layout effect: the fading card replaces the closed one before the next paint, no blank frame between)
+  useLayoutEffect(() => {
+    if (cardNow) { lastCardRef.current = cardNow; setCardGone(null); return undefined; }
+    const last = lastCardRef.current;
+    lastCardRef.current = null;
+    if (!last) return undefined;
+    setCardGone(last);
+    const tm = setTimeout(() => setCardGone(null), 150);
+    return () => clearTimeout(tm);
+  }, [cardNow]);
+  const boardTouch = detailTarget?.kind === 'unit' || detailTarget?.kind === 'piece';
+  // ([CUSTOM 2026-11-26] 设置「动态镜头」 off: the camera keeps its place)
+  const sideByOn = playerSettings.dynamicCamera !== false && !!(drag || facing || (resolved && boardTouch && isBannerDetail(resolved)));
   const snapHp = (() => {
     const id = resolved?.unitId;
     const t = id != null ? snapUnitsRef.current.get(id) : null;
@@ -1560,7 +1911,10 @@ function MatchScreen() {
     if (!msg || msg.seq !== statsSeqRef.current || !Array.isArray(msg.units)) return;
     setUnitStats({ seq: msg.seq, round: msg.round, units: new Map(msg.units.filter((u) => u && Number.isInteger(u.uid)).map((u) => [u.uid, u])) });
   }), []);
-  const prepStatsUid = (phase === PHASE.PREP || phase === PHASE.SP_DRAFT || phase === PHASE.ROUND_START) && showPrep && alive
+  // [CUSTOM 2026-11-20] (owner: "Do not show a preview of what the operator stats will look like during prep phase. Only
+  // base white stats") the prep card shows the record's plain numbers: no 开战时 preview is asked for
+  const PREP_STATS_PREVIEW = false;
+  const prepStatsUid = PREP_STATS_PREVIEW && (phase === PHASE.PREP || phase === PHASE.SP_DRAFT || phase === PHASE.ROUND_START) && showPrep && alive
     && !!resolved?.piece && (resolved.type === 'chess' || resolved.type === 'token') && placeCtx.pieces.get(resolved.piece.uid)?.area === 'board'
     ? resolved.piece.uid : null;
   useEffect(() => {
@@ -1715,20 +2069,14 @@ function MatchScreen() {
   // client-side combat: observing a teammate's battle (research 09 §3.1) and the 联防 / 最终攻势 camera halves
   // (an eliminated player auto-observes a teammate's normal field — research 09 "keep-watching" — without asking)
   const watchedFid = watchingOther ? watching : (cc && combat && !alive && battleState && battleState.watch && battleState.kind === 'normal' ? battleState.fieldId : null);
-  // the ‹ › pill: on the 联防 / 最终攻势 field on screen — also one watched with 前往查看 (a leaker, an eliminated spectator)
-  const layers = cc && combat && field && field.local && (!watchingOther || field.fieldId === watching) ? cameraLayers(field, pub, myId) : [];
   const progress = cc && phase === PHASE.COMBAT ? teammateProgress(pub, myId) : null;
-  // the bond strip follows the player on screen (DESIGN §20.15, ui/watchBonds.js): a teammate's board / battle (前往查看,
-  // an eliminated player's auto-observed field) → their bonds; a 联防 / 最终攻势 field → the player on the ‹ › half (全景:
-  // yours when you fight there, else the teammate picked with 前往查看 / the field's first player); in battle with the
-  // live layers of the battle on screen (the runner's bondLayers)
-  const settleMode = mode === 'settle';
-  const strip = screenStrip({
-    pub, priv, myId, combat, settle: settleMode, watchingOther, watching, home,
-    battleFieldId: cc ? (battleState?.fieldId || null) : (combat || settleMode ? lastFieldRef.current : null),
-    field, layers, layer, who: watchWho, bondLayers: battleState?.bondLayers || null,
-  });
   const stripFid = strip.fieldId;
+  // the effects column of the player on screen (viewedP): their battle's own list (the runner's field meta, per player on a
+  // shared field), else — before their battle's meta lands, or on a prep board — their 策略 badge at least
+  const viewedEffects = !viewedP ? priv?.effects
+    : field?.fieldId === viewedFid && isObjLike(field.effectsBy) && Array.isArray(field.effectsBy[viewedP.playerId]) ? field.effectsBy[viewedP.playerId]
+      : field?.fieldId === viewedFid && Array.isArray(field.effects) ? field.effects
+        : bandEffects(viewedP.bandId);
   const liveLayers = (combat || settleMode) && battleState?.bondLayers ? battleState.bondLayers : null;
   // the observing pill names the player whose bonds the strip shows (the same teammate as the strip's "👁 name" tag)
   const observingName = cc && combat && watchedFid ? (!strip.self && stripFid === watchedFid ? strip.name : (players.find((p) => p.fieldId === watchedFid || ownFieldId(p.playerId) === watchedFid)?.name || t('队友'))) : null;
@@ -1749,7 +2097,7 @@ function MatchScreen() {
   const popOps = cc && battleRunner && field?.local && bondOpen && bondOpen.ownerId !== myId ? battleRunner.ownerOps(bondOpen.ownerId, field.fieldId) : null;
   const bondPop = popupView({ open: bondOpen, pub, priv, myId, field, units: popOps, live: liveLayers });
   const openBond = (id, ownerId, from) => { setBondOpen((b) => toggleBond(b, id, ownerId, from)); audio.sfx('click', { volume: 0.4 }); };
-  const watchingNow = combat ? (watching || field?.fieldId || home) : watching;
+  const watchingNow = combat || settleMode ? (watching || strip.fieldId || home) : watching;
   const shopOpen = showShop && !barCollapsed;
   const ufShown = !!(selEntry && editable && !facing && !drag && showPrep && ufGeo);
   // the temp overflow row holds pieces (user playtest #3 item 3): framed and labelled on the own prep board
@@ -1769,6 +2117,8 @@ function MatchScreen() {
     return { rem, vp };
   };
   const dSide = (() => {
+    // the operator banner always docks on the left like the game's card (the side-by camera makes room for it)
+    if (isBannerDetail(resolved)) return 'left';
     if (ufShown) {
       const { rem, vp } = panelFrame();
       return panelSide(underframeRect(ufGeo, rem), panelSlots(vp, rem, { shopOpen }));
@@ -1780,6 +2130,10 @@ function MatchScreen() {
     }
     return 'left';
   })();
+  useEffect(() => {
+    try { view?.setSideBy?.(!!sideByOn); } catch { /* a view without the 3D camera */ }
+  }, [view, sideByOn]);
+  useEffect(() => () => { try { view?.setSideBy?.(false, { instant: true }); } catch { /* gone */ } }, [view]);
   // the bond popup: next to the card, never over the selected unit's underframe when a place is free (bondPopupPlace)
   const bpPlace = (() => {
     if (!bondOpen) return 'left';
@@ -1810,10 +2164,25 @@ function MatchScreen() {
     live: typeof liveStats === 'function' ? liveStats() : liveStats,
     loadout: detailLoadout, getChess: gd.chess, backups: gd.backups,
   }) : null;
-  const cardRangeKey = cardRange ? JSON.stringify(cardRange) : '';
+  // [CUSTOM] (owner's request 2026-11-02) the underframe's skill-range toggle: the field shows the selected skill's range
+  // instead (only for the piece it was switched on for; any other selection starts on the attack range)
+  const [skillRangeFor, setSkillRangeFor] = useState(null);
+  const rangeKeyOf = (t) => (t ? `${t.kind}:${t.uid ?? t.unit?.id ?? ''}` : null);
+  const skillRangeOn = !!cardRange?.skillGrid && skillRangeFor != null && skillRangeFor === rangeKeyOf(detailTarget);
+  const shownGrid = skillRangeOn ? cardRange.skillGrid : cardRange?.grid;
+  const cardRangeKey = cardRange ? JSON.stringify(cardRange) + (skillRangeOn ? ':skill' : '') : '';
+  // [CUSTOM 2026-11-26] (owner: "For items equipped by operator, make them non tappable. When the operator is tapped, that's
+  // when the item is tappable … three slots in a row. First 2 are item slots. Third slot is skill range icon") the tapped
+  // operator's slot row: only its item plates take presses, and the skill-range toggle (the underframe's button until
+  // now) is its third slot — on the prep surfaces, for an operator whose skill changes its range (ui/underframe.js)
+  const itemFocus = itemFocusOf(sel, detailTarget);
+  const srangeSlot = itemFocus && showPrep && cardRange?.skillGrid ? { on: skillRangeOn, icons: skillRangeIcons() } : null;
+  live.current.toggleSkillRange = srangeSlot ? () => setSkillRangeFor(skillRangeOn ? null : rangeKeyOf(detailTarget)) : null;
+  const itemFocusKey = JSON.stringify([itemFocus, srangeSlot]);
+  useEffect(() => { view?.setItemFocus?.(itemFocus, srangeSlot); }, [view, itemFocusKey]);
   useEffect(() => {
     if (!view) return undefined;
-    showRange(view, cardRange?.grid, cardRange?.row, cardRange?.col, cardRange?.dir, SEL_RANGE);
+    showRange(view, shownGrid, cardRange?.row, cardRange?.col, cardRange?.dir, SEL_RANGE);
     return () => showRange(view, null, 0, 0, null, SEL_RANGE);
   }, [view, cardRangeKey, showPrep, field]);
   // the card's bond chips — and the popup a chip opens: a battle / scouted unit's OWNER's bonds (yours, or that
@@ -1824,7 +2193,13 @@ function MatchScreen() {
   // bonds this mode never activates (标准: 10 of 23, 奥术 among them) — shown 本局禁用 on cards, chips and the popup
   const offBonds = modeOffBonds(getMode(pub?.modeId));
 
-  return html`<div class=${cx('screen', 'gm', `gm--${mode}`, drag && 'is-dragging', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice || offerBlocksPrep(pub?.offers)) && 'has-sp', sp && 'has-spdraft', pen && 'is-pen', readyWhy && 'has-readywhy')}
+  // [CUSTOM 2026-11-27] (owner: "Make it so that only the button can close the banner") 作战统计 stays open whatever is
+  // pressed; an operator card or an alliance banner at its place hides it until that one closes
+  // [CUSTOM 2026-11-30] (owner: "make it so that bringing up a banner doesn't hide it, and make it the same opacity as a
+  // operator card during dragging operator") a card or alliance banner leaves it shown, at the dragged card's 40 %
+  // (ui/combatMetrics.js `covered` → .is-covered)
+  const metricsCovered = !!(cardNow || bondPop || (resolved && dSide === 'left'));
+  return html`<div class=${cx('screen', 'gm', `gm--${mode}`, drag && 'is-dragging', (isBannerDetail(resolved) || (!resolved && isBannerDetail(handShown))) && 'has-banner', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice || offerBlocksPrep(pub?.offers)) && 'has-sp', sp && 'has-spdraft', pen && 'is-pen', readyWhy && 'has-readywhy')}
       data-camera=${pen ? 'pen' : camKind}>
     <div class="gm__field" ref=${hostRef} onContextMenu=${(e) => e.preventDefault()}></div>
     ${viewKind === 'loading' ? html`<div class="gm__loading"><${Spinner} label="LOADING FIELD" /></div>` : null}
@@ -1839,43 +2214,57 @@ function MatchScreen() {
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}
         pen=${pen} penAvail=${penAvail} onPen=${togglePen} config=${gd.config} frozenAt=${frozenAt}
         pause=${canPause || paused ? { show: canPause, paused, busy: pauseBusy, onToggle: () => togglePause(!paused) } : null}
-        live=${liveLpNow} spectator=${spectator}
+        live=${viewedLp ? { pending: viewedLp.pending, unite: viewedLp.unite, left: viewedLp.left } : liveLpNow} spectator=${spectator}
+        bossLp=${battleState?.bossLp ?? null}
+        tools=${html`<button type="button" class="gm__gear gtop__tool" aria-label=${t('设置')} title=${t('设置')} onClick=${() => setSettingsOpen(true)}><${GIcon} name="gear" /></button>
+          <${FullscreenButton} class="gm__gear gm__fs gtop__tool" />
+          ${showMetrics ? html`<button type="button" class="gm__gear gtop__tool gm__metrics" aria-label=${t('排行榜')} title=${t('排行榜')} aria-expanded=${metricsOpen}
+            aria-controls="combat-metrics-panel" onKeyDown=${(e) => { if (e.key === ' ') e.stopPropagation(); }}
+            onClick=${() => {
+              // (owner: "only the button can close the banner") open: it closes; closed: it opens ([CUSTOM 2026-11-30] a
+              // banner no longer hides it, so no "comes back" press)
+              setMetricsOpen(!metricsOpen);
+              setEmoteOpen(false);
+              setDetail(null);
+              setSel(null);
+              setBondOpen(null);
+            }}><${Icon} name="signal" /></button>` : null}`}
+        lpOf=${viewedLp ? { lp: viewedLp.lp, name: viewedP?.name || null, id: viewedP?.playerId ?? null } : null}
         spectators=${specFacts.list} myId=${myId} isHost=${specFacts.isHost} onRemoveSpectator=${removeSpectator} room=${modRoom}
         held=${hudIn === 'wait'} />
 
-      <div class="gm__bonds">
-        <button type="button" class="bonds-toggle" aria-expanded=${!bondsCollapsed} aria-controls="match-bond-strip"
-          aria-label=${bondsCollapsed ? t('展开盟约') : t('收起盟约')} title=${bondsCollapsed ? t('展开盟约') : t('收起盟约')}
-          onKeyDown=${(e) => {
-            // Keep native Space activation here without also firing the global ready / pause shortcut.
-            if (e.key === ' ') e.stopPropagation();
-          }}
-          onClick=${() => {
-            if (!bondsCollapsed && bondOpen?.from === 'strip') setBondOpen(null);
-            setBondsCollapsed(!bondsCollapsed);
-          }}><${Icon} name=${bondsCollapsed ? 'chevronRight' : 'chevronLeft'} /></button>
+      ${/* [CUSTOM 2026-11-20] (owner: "You didn't import the alliance bar and top bar from game?") with the client's art, the
+        official alliance bar: bond_list_info_view's matte behind the discs and btn_synergy (btn_close / btn_open) under it */ ''}
+      <div class=${cx('gm__bonds', synergyArt && 'is-official')} style=${synergyArt || undefined}>
+        ${/* [CUSTOM 2026-11-22] (owner: "remove the arrow that collapses alliances") the strip always shows */ ''}
         <div id="match-bond-strip" class="gm__bond-list" hidden=${bondsCollapsed}>
           <${BondStrip} bonds=${stripBonds} layersDisabled=${layersDisabled} openId=${bondPop && bondPop.ownerId === strip.ownerId ? bondPop.bondId : null}
-            owner=${strip.name} onOpen=${(id) => openBond(id, strip.ownerId, 'strip')} />
+            owner=${strip.name} star=${players.find((p) => p && p.playerId === strip.ownerId && p.star) || null} myId=${myId} onOpen=${(id) => { if (penRef.current.on) return; openBond(id, strip.ownerId, 'strip'); }} />
+          ${/* [CUSTOM 2026-11-26] (owner: "When I view enemies upcoming, the alliance bar is hidden, but I can still open the alliance
+            banner clicking where they are") the hidden strip opens nothing while the enemy preview pen is up (css .gm.is-pen
+            .gm__bonds also takes it out of hit testing) */ ''}
         </div>
       </div>
 
-      <${TeamPanel} pub=${pub} myId=${myId} watching=${watchingNow} bubbles=${bubbles} onWatch=${watchPlayer} cap=${gd.config?.lpCapPerRound ?? 10} uniteLocal=${uniteLocal}
+      <${TeamPanel} pub=${pub} myId=${myId} watching=${watchingNow} bubbles=${bubbles} onWatch=${watchPlayer} cap=${gd.config?.lpCapPerRound ?? 10} uniteLocal=${uniteLocal} uniteThrough=${uniteThroughLocal} combatLocal=${combatLocal}
         spMarks=${sp ? spMarks(sp, { solo }) : null}
         self=${Number.isFinite(priv?.lp) ? { lp: priv.lp, pending: liveLpNow.pending, unite: liveLpNow.unite, left: liveLpNow.left } : null}
         observe=${cc ? { canObserve: (p) => observeTarget(p, pub, myId, { observing: watchingOther, ownDone: localDone }), observing: watchingOther, onBack: backHome } : null} />
 
-      <div class="gm__effects"><${EffectsList} effects=${watchingOther && field ? (field.effects ?? null) : priv?.effects} /></div>
+      ${/* [CUSTOM 2026-11-27] (owner: "make the battle analytics button go on top left, below settings, in the 2x2 grid") the
+        作战统计 button is the top bar's third tool (TopBar tools: below ⚙); its panel docks where the alliance popup opens and
+        reads the player on screen (owner: "change immediately to the other player's when you switch view to them") */ ''}
+      ${showMetrics && metricsOpen ? html`<${CombatMetricsPanel} ownerId=${viewedP?.playerId ?? myId} players=${pub?.players} covered=${metricsCovered} />` : null}
 
       ${watchingOther && !combat ? html`<div class="gm__watching" role="status">
-        <${GIcon} name="eye" /><span>${tParts('正在查看 {name} 的阵地（只读）', { name: html`<b>${watchedName}</b>` })}</span>
+        <${GIcon} name="eye" /><span>${tParts('正在查看 {name} 的阵地', { name: html`<b>${watchedName}</b>` })}</span>
         ${spectator ? null : html`<${Button} size="sm" variant="primary" icon="back" onClick=${() => watchPlayer({ playerId: myId })}>${t('返回自己')}<//>`}
       </div>` : null}
 
       ${showShop ? html`<${ShopBar} priv=${priv} editable=${editable} collapsed=${barCollapsed} refreshBusy=${refreshBusy} onCollapse=${setCollapsed}
         barRef=${barRef} offBonds=${offBonds}
         onBuy=${buy} onLevel=${() => actions.levelUp()} onRefresh=${() => actions.refresh()} onFreeze=${() => actions.freeze()}
-        onDetail=${(id, kind, hint) => setDetail({ kind: kind === 'item' ? 'item' : 'chess', id, hint: hint || null, tap: ++cardTap.current })}
+        onDetail=${(id, kind, hint) => setDetail({ kind: kind === 'item' ? 'item' : 'chess', id, hint: hint || null, tap: ++cardTap.current, from: 'shop' })}
         onDetailClose=${() => setDetail((d) => (d?.kind === 'chess' || d?.kind === 'item' ? null : d))}
         onRefuse=${(reason) => { toast(reason, 'warn'); audio.sfx('error', { volume: 0.5 }); }}
         reward=${phase === PHASE.PREP && !rewardMin ? priv?.shop?.rewardOffer || null : null}
@@ -1886,7 +2275,7 @@ function MatchScreen() {
 
       ${combat || mode === 'settle' ? html`<${CombatHud} pub=${pub} myId=${myId} watching=${watchingNow} hud=${hud} myDone=${!!myDone && alive}
         spectating=${!alive} spectator=${spectator} onWatch=${watchField}
-        client=${cc ? { progress, observing: observingName ? { name: observingName } : null, onBack: alive ? backHome : null, layers, layer, onLayer: setLayer } : null} />` : null}
+        client=${cc ? { progress, observing: observingName ? { name: observingName } : null, onBack: alive ? backHome : null, layers, layer, onLayer: pickLayer } : null} />` : null}
 
       ${showDeadPill(alive, phase) ? (spectator
         ? html`<div class="gm__dead gm__dead--spectator" role="status"><${GIcon} name="eye" />${t('观战中 · 点击左侧成员头像切换查看')}</div>`
@@ -1894,25 +2283,24 @@ function MatchScreen() {
 
       <${Ticker} />
 
+
       <div class="ui-slot gm__ui-slot" data-ui-slot="hud.right" aria-label=${t('界面插件')} dangerouslySetInnerHTML=${{ __html: '' }}></div>
 
-      <div class="gm__corner">
-        <${AiTakeoverPanel} />
-        ${showMetrics && metricsOpen ? html`<${CombatMetricsPanel} myId=${myId} onClose=${() => setMetricsOpen(false)} />` : null}
-        ${spectator ? null : html`<${EmoteWheel} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(id) => actions.emote(id)} disabled=${conn.status !== 'online'} />`}
-        ${showMetrics ? html`<button type="button" class="gm__gear gm__metrics" aria-label=${t('作战统计')} title=${t('作战统计')} aria-expanded=${metricsOpen}
-          aria-controls="combat-metrics-panel" onKeyDown=${(e) => { if (e.key === ' ') e.stopPropagation(); }} onClick=${() => {
-            setMetricsOpen(!metricsOpen);
-            setEmoteOpen(false);
-            setDetail(null);
-            setSel(null);
-            setBondOpen(null);
-          }}><${Icon} name="signal" /></button>` : null}
-        ${prepLoadoutOpen && phase === PHASE.PREP && priv && !priv.ready && !spectator
-          ? html`<${LoadoutButton} from="prep" size="sm" />` : null}
-        <button type="button" class="gm__gear" aria-label=${t('设置')} title=${t('设置')} onClick=${() => setSettingsOpen(true)}><${GIcon} name="gear" /></button>
-        <button type="button" class="gm__gear gm__guide" aria-label=${t('玩法说明')} title=${t('玩法说明')} onClick=${() => openGuide(0)}><${Icon} name="book" /></button>
-        <${FullscreenButton} class="gm__gear gm__fs" />
+      ${/* [CUSTOM 2026-11-27] (owner: "Chat: when chat drop up opens, drawn above battle analytics, blocking the bottom a
+        little") the corner over the 作战统计 panel while 交流 is open (css .gm__corner.is-chat-open) */ ''}
+      <div class=${cx('gm__corner', emoteOpen && 'is-chat-open')}>
+        ${/* [CUSTOM 2026-11-20] (owner's request) the 作战统计 / ⚙ / ⛶ buttons in a row on top of 交流, so the shop has the
+              bottom edge to itself; hidden (and not clickable) while the 交流 panel is open over them */ ''}
+        <div class=${cx('gm__corner-tools', emoteOpen && 'is-hidden')} aria-hidden=${emoteOpen ? 'true' : undefined} inert=${emoteOpen ? true : undefined}>
+          ${prepLoadoutOpen && phase === PHASE.PREP && priv && !priv.ready && !spectator
+            ? html`<${LoadoutButton} from="prep" size="sm" />` : null}
+        </div>
+        <div class="gm__corner-row">
+          <${AiTakeoverPanel} />
+          ${spectator ? null : html`<${EmoteWheel} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(id) => actions.emote(id)} disabled=${conn.status !== 'online'} />`}
+          ${/* [CUSTOM 2026-11-26] (owner: "effects move to beside chat to the right") */ ''}
+          <div class="gm__effects gm__effects--corner"><${EffectsList} effects=${viewedEffects} row=${true} /></div>
+        </div>
       </div>
 
       ${drawer ? html`<${EnemyDrawer} tab=${drawer} onTab=${setDrawer} pub=${pub} priv=${priv} onClose=${() => setDrawer(null)}
@@ -1924,7 +2312,13 @@ function MatchScreen() {
         place=${bpPlace} over=${!!resolved && bpPlace === dSide}
         onClose=${() => setBondOpen(null)} onMember=${(id, items, standInFor, diy) => setDetail({ kind: 'chess', id, owner: bondPop.ownerId, items: items || null, standInFor: standInFor || null, diy: diy || null })} />` : null}
 
-      ${resolved ? html`<${DetailPanel} detail=${resolved} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }}
+      ${cardGone && !isBannerDetail(resolved) && !isBannerDetail(handShown) ? html`<${DetailPanel} key="gone" detail=${cardGone} passive=${true} leaving=${true} onClose=${() => {}}
+        bonds=${detailBonds} offBonds=${offBonds} loadout=${priv?.loadout ?? null} ops=${priv?.ops ?? null} side="left" shopOpen=${shopOpen} live=${liveStats}
+        morphMode=${morphMode} onBond=${() => {}} />` : null}
+      ${handShown && !resolved ? html`<${DetailPanel} key="hand" detail=${handShown} passive=${true} onClose=${() => {}}
+        bonds=${detailBonds} offBonds=${offBonds} loadout=${priv?.loadout ?? null} ops=${priv?.ops ?? null} side="left" shopOpen=${shopOpen} live=${liveStats}
+        morphMode=${morphMode} onBond=${() => {}} />` : null}
+      ${resolved ? html`<${DetailPanel} detail=${resolved} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }} passive=${!!drag}
         bonds=${detailBonds} offBonds=${offBonds} loadout=${detailLoadout} ops=${priv?.ops ?? null} side=${dSide} shopOpen=${shopOpen} live=${liveStats} bondTimers=${bondTimers} voice=${true}
         morphMode=${morphMode} unequipAllowed=${unequipAllow}
         onUnequip=${editable && unequipAllow ? (itemUid) => actions.unequip(itemUid) : null}
@@ -1952,19 +2346,23 @@ function MatchScreen() {
     ${boot && !hasOffers ? html`<${ProtocolBoot} key=${boot.key} players=${players} myId=${myId} leaving=${bootLeaving} />` : null}
     ${roundPop && !hasOffers && (!boot || bootLeaving) && hudIn !== 'wait' ? html`<${RoundPopup} key=${roundPop.key} round=${roundPop.round} gain=${roundGain} left=${roundPop.left} sub=${roundPop.sub}
       watching=${roundPop.watching} onDone=${() => setRoundPop(null)} />` : null}
-    ${!hasOffers && banner?.plate && !roundPop ? html`<${PhasePopup} key=${banner.key} tone=${banner.tone} faces=${banner.faces} title=${banner.title} sub=${banner.sub}
+    ${!hasOffers && banner?.plate && !roundPop ? html`<${PhasePopup} key=${banner.key} tone=${banner.tone} faces=${banner.faces} trans=${banner.trans || null} title=${banner.title} sub=${banner.sub}
       chev=${banner.chev} duration=${banner.duration} onDone=${() => setBanner(null)} />` : null}
     ${!hasOffers && banner && !banner.plate && !roundPop ? html`<${PhaseBanner} key=${banner.key} mode="overlay" title=${banner.title} sub=${banner.sub} micro=${banner.micro}
       tone=${banner.tone} duration=${banner.duration || 1500} onDone=${() => setBanner(null)} />` : null}
 
-    ${resultBox ? html`<${ResultDialog} key=${resultBox.key} title=${resultBox.title} sub=${resultBox.sub} micro=${resultBox.micro}
+    ${resultBox?.official ? html`<${RoundResultPlate} key=${resultBox.key} kind=${resultBox.official.kind} lost=${resultBox.official.lost}
+      onDone=${() => setResultBox(null)} />`
+      : resultBox ? html`<${ResultDialog} key=${resultBox.key} title=${resultBox.title} sub=${resultBox.sub} micro=${resultBox.micro}
       tone=${resultBox.tone} duration=${resultBox.duration} onDone=${() => setResultBox(null)} />` : null}
 
     ${bossPlate?.kind === 'final' ? html`<${FinalAssaultPlate} key=${bossPlate.key} rows=${bossPlate.rows} total=${bossPlate.total} bossId=${pub?.bossId}
       myId=${myId} onDone=${() => setBossPlate(null)} />`
       : bossPlate?.kind === 'core' ? html`<${HiddenCorePlate} key=${bossPlate.key} bossId=${pub?.hiddenBossId} onDone=${() => setBossPlate(null)} />`
       : bossPlate?.kind === 'end' ? html`<${EndPlate} key=${bossPlate.key} kind=${bossPlate.end} bossId=${pub?.bossId} hiddenBossId=${pub?.hiddenBossId}
-        onDone=${() => setBossPlate(null)} />` : null}
+        onDone=${() => setBossPlate(null)} />`
+      : bossPlate?.kind === 'ending' ? html`<${EndingPlate} key=${bossPlate.key} status=${bossPlate.status} bossId=${pub?.bossId}
+        hiddenBossId=${pub?.hiddenBossId} onDone=${() => setBossPlate(null)} />` : null}
 
     ${facing && view ? html`<${FacingWheel} key=${`${facing.uid}:${facing.row},${facing.col}`} view=${view} row=${facing.row} col=${facing.col}
       grid=${facing.grid} name=${facing.name} onPreview=${previewFacing} onCommit=${commitFacing} onCancel=${cancelFacing} />` : null}
@@ -1975,7 +2373,9 @@ function MatchScreen() {
       onConfirm=${(uid) => closeReplace(uid)} onCancel=${() => closeReplace(null)} />` : null}
 
     <${SettingsModal} open=${settingsOpen} onClose=${() => setSettingsOpen(false)} />
-    <${DownedPlate} open=${downed} onWatch=${() => setDowned(false)} onLeave=${() => { setDowned(false); setExitOpen(true); }} />
+    ${/* [CUSTOM] (owner's request 2026-11-19) the knocked-out plate's 离开模拟 leaves at once: nothing is left to give up */ ''}
+    <${DownedPlate} open=${downed === true} onWatch=${() => setDowned(false)} onLeave=${() => { setDowned(false); quitMatch(); }} />
+    ${downed === 'official' ? html`<${SelfDeadPlate} onClose=${() => setDowned(false)} onQuit=${() => { setDowned(false); quitMatch(); }} />` : null}
     <${ExitModal} open=${exitOpen} onClose=${() => setExitOpen(false)} solo=${solo} />
   </div>`;
 }

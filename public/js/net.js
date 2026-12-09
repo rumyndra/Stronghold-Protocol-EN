@@ -29,10 +29,29 @@
 // Shared modules are imported relatively: in the browser '../../shared/x.js' from /js/ resolves
 // to /shared/x.js (URL resolution clamps at the root); under Node it resolves to <repo>/shared.
 
+import { PERF } from './render/perfStats.js';   // [CUSTOM 2026-12-01] the frame meter's counters
 import { PROTOCOL_VERSION, ERR_TEXT } from '../../shared/constants.js';
 import { validateC2S } from '../../shared/protocol.js';
-import { N_ } from '../../shared/i18n.js';
+import { N_, tName } from '../../shared/i18n.js';
 import { STATE_DELTA_VERSION, StateReceiver } from '../../shared/stateDelta.js';
+
+// [CUSTOM] AI teammates are named "AI·<operator>" in Chinese by the server (lobby.js BOT_NAMES); every incoming
+// message has such a name (an exact string value) replaced by the operator's name alone in the current language (no
+// "AI·": the seat's AI badge already says so — user request 2026-10-14)
+const BOT_PREFIX = 'AI·';
+function localizeBotNames(v, depth = 0) {
+  if (depth > 12 || v == null || typeof v !== 'object') return;
+  const keys = Array.isArray(v) ? v.keys() : Object.keys(v);
+  for (const k of keys) {
+    const x = v[k];
+    if (typeof x === 'string') {
+      if (x.startsWith(BOT_PREFIX) && x.length > BOT_PREFIX.length) {
+        const n = tName(x.slice(BOT_PREFIX.length));
+        if (n) v[k] = n;
+      }
+    } else if (x && typeof x === 'object') localizeBotNames(x, depth + 1);
+  }
+}
 
 export const REQUEST_TIMEOUT_MS = 8000;
 export const HELLO_TIMEOUT_MS = 8000;
@@ -146,6 +165,7 @@ export class Net {
     this.attempt = 0;          // consecutive failed connection attempts
     this.retryAt = 0;          // epoch ms of the next reconnect attempt (0 = none)
     this.ping = null;          // last RTT in ms
+    this.players = null;       // [CUSTOM 2026-11-22] players online on the server (the last pong's `n`)
     this.lastError = null;     // last NetError relevant to the connection (e.g. hello rejected)
     this.clockOffset = 0;
     this.clockSynced = false;
@@ -207,7 +227,7 @@ export class Net {
   /** Snapshot of the connection state (what the 'status' event carries). */
   snapshot() {
     return {
-      status: this.status, attempt: this.attempt, retryAt: this.retryAt, ping: this.ping,
+      status: this.status, attempt: this.attempt, retryAt: this.retryAt, ping: this.ping, players: this.players,
       lastError: this.lastError ? { code: this.lastError.code, text: this.lastError.message } : null,
       playerId: this.playerId,
     };
@@ -557,6 +577,12 @@ export class Net {
   }
 
   _onMessage(data) {
+    // [CUSTOM 2026-12-01] the frame meter's network share (render/perfStats.js): only while it is on
+    if (PERF.on) { const t0 = performance.now(); try { return this._onMessageBody(data); } finally { PERF.net += performance.now() - t0; } }
+    return this._onMessageBody(data);
+  }
+
+  _onMessageBody(data) {
     this._lastRx = this.now();
     this._unansweredSince = null;
     let msg;
@@ -582,6 +608,7 @@ export class Net {
       if (message == null) return;
       msg = message;
     }
+    if (typeof data === 'string' && data.includes(BOT_PREFIX)) { try { localizeBotNames(msg); } catch { /* keep as sent */ } }
     const { t } = msg;
     const rid = msg.rid;
     const isHelloError = t === 'error' && rid != null && rid === this._helloRid;
@@ -624,6 +651,8 @@ export class Net {
   _startHeartbeat() {
     this._clearTimer('_pingTimer', 'clearInterval');
     this._pingTimer = this.timers.setInterval(() => this._heartbeat(), PING_INTERVAL_MS);
+    // [CUSTOM 2026-11-20] one ping at once, so the ping shows as soon as the socket opens (not after the first interval)
+    this._heartbeat();
   }
 
   _heartbeat() {
@@ -659,6 +688,7 @@ export class Net {
     const rtt = now - c;
     if (!(rtt >= 0 && rtt < 60000)) return;
     this.ping = Math.round(rtt);
+    if (Number.isInteger(msg.n) && msg.n >= 0) this.players = msg.n;
     if (Number.isFinite(msg.s)) this._addClockSample(msg.s + rtt / 2 - now, rtt);
     this._emit('ping', this.ping);
     this._emit('status', this.snapshot());

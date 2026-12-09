@@ -39,7 +39,9 @@ export default {
           unit.mem.shareAcc = 0;
           unit.mem.inspireAcc = 0;
           inspireAll(battle, unit);
-          battle.fx('healAoe', { x: unit.x, y: unit.y, id: unit.id, r: 2.5 });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: her S3's official effects stand for it (bindings
+          // skills.skchr_cetsyr_3 aura cetsyr_skill_03_buff_01, mode S3 aura cetsyr_skill_03_buff_02 / _buff_range_01)
+          battle.fx('healAoe', { x: unit.x, y: unit.y, id: unit.id, r: 2.5, nofx: true });
         },
         onTick({ battle, unit, dt }) {
           unit.mem.inspireAcc += dt;
@@ -53,7 +55,10 @@ export default {
           if (!(max > 0) || group.length < 2) return;
           const ratio = hp / max;
           for (const a of group) a.hp = Math.max(1, Math.min(a.s.maxHp, a.s.maxHp * ratio));
-          battle.fx('hpShare', { x: unit.x, y: unit.y, id: unit.id, ratio: Math.round(ratio * 1000) / 1000 });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's equalising pulse (buff_template_holder
+          // cetsyr_s_3[collect_hp_ratio]: CreateEffect cetsyr_skill_03_burst_01 on her); 'hpShare' stays `nofx` (tests)
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'cetsyr_skill_03_burst_01' });
+          battle.fx('hpShare', { x: unit.x, y: unit.y, id: unit.id, ratio: Math.round(ratio * 1000) / 1000, nofx: true });
         },
         onEnd({ battle, unit }) {
           if (unit.profile) unit.profile.auraRatio = baseRatio;
@@ -93,7 +98,11 @@ export default {
               if (!hit) continue;
               battle.addBuff(hit, { key: 'cetsyr:mote', duration: dur, visible: true, data: { src: unit, mul } });
               if (!keep) motes[k] = battle.time + cd;
-              battle.fx('mote', { x: hit.x, y: hit.y, id: hit.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) a mote is her talent's projectile
+              // projectile_chr_cetsyr_talent (charpack char_4134_cetsyr talent 1 _projectileKey): its hit cetsyr_hit_01 on
+              // the operator it meets; 'mote' stays `nofx` (tests)
+              battle.fx('ofx', { x: hit.x, y: hit.y, id: unit.id, on: hit.id, name: 'cetsyr_hit_01', mount: 'hit' });
+              battle.fx('mote', { x: hit.x, y: hit.y, id: hit.id, nofx: true });
             }
           });
           // "受到魔王特性效果提升至1.5倍": his trait's 生命回复速度 on that operator (professions.js bardRegen hook)

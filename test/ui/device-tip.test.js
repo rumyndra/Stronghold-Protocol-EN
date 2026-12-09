@@ -291,5 +291,5 @@ test('a device target resolves into the panel card; a malformed one resolves to 
   assert.equal(resolveDetail(null, new Map()), null);
   assert.equal(closesOnFieldPress({ kind: 'device', device: info }), true, 'the next field press closes the device card');
   assert.equal(closesOnFieldPress({ kind: 'terrain' }), true);
-  assert.equal(closesOnFieldPress({ kind: 'enemy' }), false);
+  assert.equal(closesOnFieldPress({ kind: 'enemy' }), true); // [CUSTOM 2026-11-21] any card closes on a press outside it
 });

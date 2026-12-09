@@ -22,6 +22,9 @@ function autoCast(battle, unit, cond) {
   }, { owner: unit });
 }
 
+/** The strike of 塞雷娅's S2 clip (anim key Heal → Attack_2 of char_202_demkni, its OnAttack event: 0.467 s). */
+const S2_HIT = 0.467;
+
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 塞雷娅 — S2 药物配置 (instant, time SP): heals every ally in the skill range for heal_scale × ATK (cast when one is
@@ -53,7 +56,8 @@ export default {
           trigger: { rule: 'DEFAULT', grid, allies: true, hpAtMost: HALF_HP },
           targeting: { rangeGrid: grid },
           attack: { dmgType: 'heal', heal: { mode: 'single', hpAtMost: HALF_HP }, healScale: num(bb.heal_scale, 1), projectile: 'none' },
-          onHit({ battle, target }) { if (target) battle.fx('healAoe', { x: target.x, y: target.y, id: target.id, r: 0.5 }); },
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no fx: the heal is the skill's attack, whose official ability
+          // hit demkni_skill_01_hit (bindings skills.skchr_demkni_1.abilities) the client plays on the target
         }),
         skchr_demkni_3: () => ({
           kind: 'duration',
@@ -76,9 +80,20 @@ export default {
       skill: {
         kind: 'instant', heal: true, trigger: NEVER,
         onStart({ battle, unit }) {
-          const amt = unit.s.atk * num(bb.heal_scale, 1);
-          for (const a of zone(battle, unit)) if (a.hp < a.s.maxHp - 1e-6) battle.heal(unit, a, amt);
-          battle.fx('healAoe', { x: unit.x, y: unit.y, id: unit.id, r: 2.5 });
+          // [CUSTOM] (owner's report 2026-11-17: the game's S2 winds up before it heals, ours healed at once) the heal lands on
+          // the Heal clip's strike (Attack_2, OnAttack at S2_HIT s): the allies in the area then, if she is still up
+          battle.after(S2_HIT, () => {
+            if (!unit.alive || unit.removed || !on(unit)) return;
+            const amt = unit.s.atk * num(bb.heal_scale, 1);
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the skill's Heal ability (bindings skills.skchr_demkni_2:
+            // cast demkni_skill_02_start — played by the skill — and hit common_heal_hit_01 on each ally it heals) instead
+            // of the generic heal ring
+            for (const a of zone(battle, unit)) {
+              if (!(a.hp < a.s.maxHp - 1e-6)) continue;
+              battle.heal(unit, a, amt);
+              battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, on: a.id, name: 'common_heal_hit_01', mount: 'hit' });
+            }
+          }, { owner: unit });
         },
       },
       talents: [

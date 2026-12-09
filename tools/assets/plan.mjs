@@ -26,6 +26,27 @@ import { kindOf } from './formats.mjs';
 import { pickUnitSfx, assignSkillModeSfx, UI_SFX, BATTLE_SFX, resolveSpec, indexVoice, nativeVoiceDirs, VOICE_DIRS, VOICE_CUSTOM_DIR, VOICE_BATTLE_SLOTS } from './audio.mjs';
 import { literal } from './manifest.mjs';
 import { EMOTE_CATALOG } from '../../shared/constants.js';
+import { readFileSync } from 'node:fs';
+
+/**
+ * [CUSTOM] (user report 2026-10-24) The projectiles an enemy's attacks fire (public/assets/ofx/_bindings.json enemies,
+ * tools/ofx/enemies.py: its modes' abilities, the Default mode first) — its impact sound is that projectile's
+ * battle.ON_PROJECTILE_HIT (else _REACH) bank when no ability has an ON_ABILITY_HIT one: 控潮术师 / 术师快艇's
+ * projectile_enemy_tidmag / _magmot land with e_imp_split. Empty without the bindings (an install without effects).
+ */
+let ENEMY_BIND = null;
+function enemyProjectiles(id) {
+  if (ENEMY_BIND === null) {
+    try { ENEMY_BIND = JSON.parse(readFileSync(new URL('../../public/assets/ofx/_bindings.json', import.meta.url), 'utf8')).enemies || {}; }
+    catch { ENEMY_BIND = {}; }
+  }
+  const r = ENEMY_BIND[id];
+  if (!r || !r.modes) return [];
+  const order = ['Default', ...Object.keys(r.modes).filter((m) => m !== 'Default')];
+  const out = [];
+  for (const m of order) for (const a of r.modes[m]?.abilities || []) if (a.proj && !out.includes(a.proj)) out.push(a.proj);
+  return out;
+}
 
 /**
  * The voice slots are read from the zh_CN charword table, whose voiceIds are always `CN_*`: the other dubs
@@ -171,9 +192,10 @@ function nativeVoiceAlt(asset, dir) {
 }
 
 /** Sound path under sound_beta_2 → alternative under public/assets/audio/<sub>. */
-function soundAlt(path, sub = 'sfx') {
+function soundAlt(path, sub = 'sfx', cn = false) {
   const rel = `audio/${sub}/` + path.split('/').map(safeName).join('/');
-  return alt(rel, joinUrl(RAW.aa2voice, path));
+  // a sound the voice branch lacks (UI_SFX `cn: true`, e.g. general/g_ui/g_ui_popup) also tries the cn branch's dump
+  return alt(rel, cn ? [joinUrl(RAW.aa2voice, path), joinUrl(RAW.aa2, `audio/sound_beta_2/${path}`)] : joinUrl(RAW.aa2voice, path));
 }
 
 function soundLeaf(paths, sub = 'sfx', max = 4) {
@@ -493,7 +515,13 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
       if (s.skillId) skillsById[s.skillId] = iconId;
       const ss = audio.skillBanks.get(s.skillId)?.get('ON_SKILL_START');
       if (ss?.length) skillSfx[String(i)] = soundLeaf(ss);
-      const ak = assigned.attacks[String(i)];
+      // [CUSTOM] (owner's report 2026-11-17) with no mode bank of its own, the skill's ability banks named after it
+      // (audio.mjs indexAudio `ability:*`: 流星 S1 battle.ON_ABILITY_ON.skchr_shotst_1, S2 ON_ABILITY_HIT.skchr_shotst_2)
+      // — not one that only repeats the unit's normal attack / impact file (烈夏's chainsaw: nothing of the skill's own)
+      const sab = s.skillId ? audio.skillBanks.get(s.skillId) : null;
+      const normal = new Set([...(sfx.attack || []), ...(sfx.hit || [])]);
+      const own = (paths) => (paths?.length && !/_n$/.test(paths[0]) && !normal.has(paths[0]) ? paths : null);
+      const ak = assigned.attacks[String(i)] ?? own(sab?.get('ability:ON_ABILITY_START')) ?? own(sab?.get('ability:ON_ABILITY_ON')) ?? null;
       if (ak) {
         attacks[String(i)] = soundLeaf(ak);
         const m = audio.mixOf?.(ak);
@@ -501,7 +529,7 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
         const pool = poolRef(ak);
         if (pool) attackPools[String(i)] = pool;
       }
-      const hk = assigned.hits[String(i)];
+      const hk = assigned.hits[String(i)] ?? own(sab?.get('ability:ON_ABILITY_HIT')) ?? null;
       if (hk) {
         hits[String(i)] = soundLeaf(hk);
         const m = audio.mixOf?.(hk);
@@ -630,7 +658,13 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
       if (banks?.size) break;
       if (other) banks = audio.unitBanks.get(other);
     }
-    const { roles: u, mix } = unitSounds(audio, pickUnitSfx(banks), poolRef);
+      let projHit = null;
+      for (const pj of enemyProjectiles(id)) {
+        const h = audio.bank(`battle.ON_PROJECTILE_HIT.${pj}`);
+        projHit = h?.length ? h : audio.bank(`battle.ON_PROJECTILE_REACH.${pj}`);
+        if (projHit?.length) break;
+      }
+      const { roles: u, mix } = unitSounds(audio, pickUnitSfx(banks, projHit?.length ? { projectile: { hit: projHit } } : {}), poolRef);
     if (mix) u.mix = mix;
     if (Object.keys(u).length) unitsSfx[id] = u;
   }
@@ -739,7 +773,7 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     }
   }
   const sfxUi = {};
-  for (const [name, spec] of Object.entries(UI_SFX)) { const l = soundLeaf(resolveSpec(spec, audio.bank)); if (l) sfxUi[name] = l; else notes.push(`UI SFX ${name}: no sound`); }
+  for (const [name, spec] of Object.entries(UI_SFX)) { const l = spec.cn ? leaf(soundAlt(spec.path, 'sfx', true)) : soundLeaf(resolveSpec(spec, audio.bank)); if (l) sfxUi[name] = l; else notes.push(`UI SFX ${name}: no sound`); }
   const sfxBattle = {};
   for (const [name, spec] of Object.entries(BATTLE_SFX)) { const l = soundLeaf(resolveSpec(spec, audio.bank)); if (l) sfxBattle[name] = l; else notes.push(`battle SFX ${name}: no sound`); }
 

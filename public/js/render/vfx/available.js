@@ -40,3 +40,19 @@ export async function fxAvailable(assets) {
 
 /** Forget the cached list (tests, a re-extraction while the page is open). */
 export function resetFxList() { listPromise = null; }
+
+/**
+ * [CUSTOM 2026-11-26] (owner: "i dont see an official effects setting toggle") whether the official operator effects
+ * (render/ofx: assets/ofx/*.json, made by the local extraction) are on this install — the effects that play in battle;
+ * the list above belongs to the older effects layer and is empty on such an install. A HEAD of the shared document.
+ */
+let ofxPromise = null;
+export function ofxAvailable(fetchFn = globalThis.fetch) {
+  if (!ofxPromise) {
+    ofxPromise = (async () => {
+      if (typeof fetchFn !== 'function') return false;
+      try { const res = await fetchFn('/assets/ofx/common.json', { method: 'HEAD' }); return !!res?.ok; } catch { return false; }
+    })();
+  }
+  return ofxPromise;
+}

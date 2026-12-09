@@ -252,7 +252,11 @@ export default {
           c.prevented = true;
           unit.mem.slent2Grave = false;
           battle.addBuff(a, { key: GRAVE_KEY, duration: graveDur, flags: { undying: true }, source: unit, visible: true, tags: ['skill'] });
-          battle.fx('undying', { x: a.x, y: a.y, id: a.id, duration: graveDur });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 浅埋 is the game's slent2_shallow_grave (slent2_s_3 →
+          // overrideEffectKey slent2_skill_03_buff_02, buff templates; her document) held on the ally for its duration —
+          // not the generic shield
+          battle.fx('undying', { x: a.x, y: a.y, id: a.id, duration: graveDur, nofx: true });
+          battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, on: a.id, name: 'slent2_skill_03_buff_02', dur: graveDur });
         }, { owner: unit, priority: PRIO_GRAVE });
         // the 不死 window, held whoever opened it (one battle-wide hook, like 坚固维式重锤's running windows)
         once(battle, 'slent2:grave', () => {

@@ -284,7 +284,7 @@ test('custom layer declarations never enlarge client-result allowances', async t
   const h = makeMatch({ data: set.data, fake: true }), gd = h.m.gd;
   const bounds = specBounds(spec, gd).players.get('p1');
   assert.equal(bounds.layerAllow.get('arcaneShip'), undefined);
-  const b = createBattleFromSpec(spec, new DataSource(set.data)); b.start(); b.forceEnd();
+  const b = createBattleFromSpec(spec, new DataSource(set.data)); b.start(); while (b.initialDeploying) b.step(); b.forceEnd();   // ([CUSTOM] the battle-start deployment: one unit per 0.2 s)
   const result = b.result(); assert.equal(result.perPlayer.p1.layerGains.arcaneShip, 100);
   assert.equal(validateClientResult(spec, result, { gd }).ok, false);
   result.perPlayer.p1.layerGains.arcaneShip = 161;

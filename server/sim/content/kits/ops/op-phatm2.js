@@ -157,7 +157,10 @@ function callKit(t, owner, b2) {
         const keys = keysAt(grid, tok);
         const slow = pick('sluggish', 6), dur = pick('buff_time', 6), iv = Math.max(0.1, pick('interval_damage', 0.5));
         const ep = pick('ep_damage_ratio_token', 0), scale = pick('atk_scale', 1), a0 = atk;
-        battle.fx('aoe', { x: tok.x, y: tok.y, radius: 2, id: tok.id, skill: 'phatm2:call' });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) its burst is the game's token_encdool_skill_02_range_02 (buff_template
+        // token_phatm2_encdool_kill: CreateBuffUseAbilitySelector token_phatm2_encdool_host + CreateEffect
+        // token_encdool_skill_02_range_02 on it; also projectile_chr_phatm2_s2[boom]'s reached), on its tile as it goes
+        battle.fx('ofx', { x: tok.x, y: tok.y, id: tok.id, at: 'spot', name: 'token_encdool_skill_02_range_02' });
         for (const e of battle.enemiesInKeys([...keys], tok, ANY)) {
           if (slow > 0) battle.applyStatus(e, 'sluggish', { duration: slow, source: owner });
           battle.addBuff(e, {
@@ -235,7 +238,10 @@ function cageAt(battle, owner, e, refresh) {
   if (!cage) return null;
   if (!skillOn(owner, S3)) cage.mem.cageUntil = battle.time + CAGE_AFTER;
   cageBlock(battle, cage);
-  battle.fx('summon', { x: cage.x, y: cage.y, id: cage.id, token: CAGE });
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the 牢笼 is S3's prison: phatm2_skill_03_prison_01 — now the token's
+  // own always-on effect (bindings chars.token_10055_phatm2_mndclv.aura, doc token_phatm2), looped on it by the client while
+  // it stands — so nothing is sent for it here, and the arrival is `nofx`
+  battle.fx('summon', { x: cage.x, y: cage.y, id: cage.id, token: CAGE, nofx: true });
   return cage;
 }
 

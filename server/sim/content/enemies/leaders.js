@@ -44,6 +44,15 @@ const MCM_RANGE = 2.5, MCM_BOMB_DELAY = 2.17;
  *  自身当前所在地块)的距离自身最近的我方单位…"): the search radius. The blackboard's range_radius is 1.5; PRTS's figure is the
  *  one used. Until 0.1.3: any unit within 1.5, 隐匿 / 迷彩 ones included. */
 const RUSH_RADIUS = 3;
+/** [CUSTOM 2026-12-02] How far ahead “复仇者”'s charge run (Skill_Loop) is kept each tick (s): a few ticks, so it never drops between them. */
+const REID_RUN_HOLD = 0.2;
+/** [CUSTOM 2026-12-03] (owner: "hateful avenger wasn't charging animation during charge forward") the charge's run is the
+ *  client's SKILL state (an enemy's skillAnim flag → snapshot UF.SKILL → Skill_Begin, then Skill_Loop), held a moment
+ *  ahead each tick: skillAnimUntil alone only set the ANIM code, which a moving enemy's model does not read (it stood in
+ *  its Idle as it slid along) */
+function runAnim(b, e) {
+  b.addBuff(e, { key: 'ab:rushAnim', duration: REID_RUN_HOLD, refresh: 'replace', flags: { skillAnim: true } });
+}
 
 /** W's C4 fuse and blast radius [ASSUMED]. */
 const C4_FUSE = 1, C4_RADIUS = 1;
@@ -63,20 +72,35 @@ const XI_CROSS_REACH = 2;
 const WOLF_RANGE = 1.25, WOLF_AWE_RADIUS = 1.5, WOLF_AWE_ASPD = -50;
 
 
-/** 乌顶巨角卢鲁 【角力对决】: the operator cannot be pushed (fixed tiles) ⇒ "更多伤害" multiplier [ASSUMED]. */
-const ELK_FAIL_SCALE = 2;
+/** 乌顶巨角卢鲁 【角力对决】: the push, its "更多伤害" and the target's "晕眩数秒" are the act46side environment's
+ *  (enemy_xdelk_s → Act46SideAvalancheForCharacterFromOutside → env_037_act46side's Act46SideBattleManager, which this game
+ *  has no counterpart of). Operators hold fixed tiles, so the push always fails: ×2 damage and a 5 s stun [ASSUMED]. */
+const ELK_FAIL_SCALE = 2, ELK_PUSH_STUN = 5;
 
 // ---------------------------------------------------------------------------------------------------------------
 // kits
 
-function kitDekght(ab) {
+/** 腐败骑士 ⇄ 凋零骑士: the partner whose 死亡 enrages each (talent triggerrage; handbook "当凋零骑士 / 腐败骑士死亡时"). */
+const DEKGHT_PARTNER = Object.freeze({ enemy_1513_dekght: 'enemy_1513_dekght_2', enemy_1513_dekght_2: 'enemy_1513_dekght' });
+
+/** 腐败骑士's Skill_End strike frame (data/assets.json spine hits.Skill_End 1.1 s): its skill state is held to `duration` − this,
+ *  so the end clip's slam lands with the 蓄力攻击's blow (display only) [ASSUMED: the blow at `duration`]. */
+const DEKGHT_SLAM_HIT = 1.1;
+
+function kitDekght(ab, key) {
   const rage = { atkPct: T(ab, 'triggerrage.atk') ?? 0, aspd: T(ab, 'triggerrage.attack_speed') ?? 0, moveMul: 1 + (T(ab, 'triggerrage.move_speed') ?? 0) };
+  const partner = DEKGHT_PARTNER[key];
   const partnerRage = {
     otherDeath(c, b, e, a) {
       const u = c.unit;
-      if (a.raged || !u || u === e || !/enemy_1513_dekght/.test(u.defId || '')) return;
+      // [CUSTOM 2026-11-27] (owner: "Corrupted Knight kit needs an audit") only the PARTNER's 死亡 (handbook / talent text
+      // "当凋零骑士死亡时" / "当腐败骑士死亡时"; until now any enemy_1513_dekght* — a second 腐败骑士 too) and only a knock-out
+      // (c.reason 'killed': a partner that leaks into the 蓝门 does not die — the 萨卡兹骸骨拷打者 rule)
+      if (a.raged || !u || u === e || c.reason !== 'killed' || (u.defId !== partner && !(u.def && u.def.key === partner))) return;
       a.raged = true;
-      b.addBuff(e, { key: 'ab:rage', mods: rage, persist: true, visible: true });
+      // [CUSTOM 2026-11-27] (owner: "Corrupted Knight kit needs an audit") the game's rage buff key (bindings talentFx
+      // dekght[rage] → dekght_buff_04_start, its looping flames): the client plays that effect while it holds
+      b.addBuff(e, { key: 'ab:rage', mods: rage, persist: true, visible: true, official: 'dekght[rage]' });
     },
     spawn(b, e) { watchDeaths(b, e); },
   };
@@ -131,9 +155,9 @@ function kitLeaderMisc(key, ab, e) {
         const n = e2.hpRatio < 0.5 ? 2 : 1; // 生命值降至一半以下时炸药包的使用数量增加
         for (const t of l.slice(0, n)) {
           const x = t.x, y = t.y;
-          b.fx('telegraph', { x, y, r: C4_RADIUS, dur: C4_FUSE, kind: 'c4' });
+          b.fx('telegraph', { x, y, r: C4_RADIUS, dur: C4_FUSE, kind: 'c4', id: e2.id });
           // the C4 sits on its target (PRTS "在…1个非飞行的我方单位身上安装C4"): it is hit; the blast around it is an area
-          b.after(C4_FUSE, () => { b.fx('explode', { x, y, r: C4_RADIUS, kind: 'c4' }); for (const u of targetAndArea(t, areaAllies(b, e2, x, y, C4_RADIUS))) hurt(b, e2, u, e2.s.atk * (s.bb.atk_scale ?? 1), 'phys'); });
+          b.after(C4_FUSE, () => { b.fx('explode', { x, y, r: C4_RADIUS, kind: 'c4', id: e2.id }); for (const u of targetAndArea(t, areaAllies(b, e2, x, y, C4_RADIUS))) hurt(b, e2, u, e2.s.atk * (s.bb.atk_scale ?? 1), 'phys'); });
         }
       }, { cond: (b, e2) => targetsNear(b, e2, s.bb.range_radius ?? e2.base.rangeRadius).length > 0, turn: attackSkillOf(key, 'C4') })];
     }
@@ -159,7 +183,10 @@ function kitLeaderMisc(key, ab, e) {
           // the 沙狱弹道 "击中…范围内的所有我方单位（弹道可对空）" selects: an airborne 起飞 ally and an unblocking 隐匿 one
           // are skipped (no 无视无法选择 — areaAllies)
           for (const u of areaAllies(b, e2, x, y, SANDSTORM_RADIUS)) {
-            b.addBuff(u, { key: 'ab:sandStorm', duration: dur, refresh: 'replace', interval: 1, visible: true, mods: { atkPct: ss.bb.atk ?? 0 },
+            // mousek_s_2[debuff]: ATK FINAL_SCALER loaded from atk (−0.7; ProcessFinalScaler: a negative v ⇒ ×(1 + v)) — ATK ×0.3
+            // after every other bonus (until r278 an additive −70 %)
+            const a0 = ss.bb.atk ?? 0, fs = a0 >= 0 ? a0 : 1 + a0;
+            b.addBuff(u, { key: 'ab:sandStorm', duration: dur, refresh: 'replace', interval: 1, visible: true, mods: { atkMul: fs },
               onTick: ({ battle, unit }) => battle.dealDamage(e2, unit, { amount: ss.bb.damage ?? 0, type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'sandStorm'] }) });
           }
         }, { cond: (b, e2) => allTargets(b, e2).length > 0, turn: attackSkillOf(key, 'SandStorm') }),
@@ -179,11 +206,27 @@ function kitLeaderMisc(key, ab, e) {
       // 攻击时使目标与周围四格的单位受到物理伤害; 【蓄力攻击】 charge `duration` s, then ATK×atk_scale on the target's cross
       const s = ab.sk.ChargeAttack;
       // the 周围四格 of every attack (PRTS "对溅射目标造成物理溅射伤害") and 【蓄力锤】's cross: area selections
-      return [kitDekght(ab), { before(c, b, e2) { const t = c.targets[0]; if (t) for (const u of areaAlliesInTiles(b, e2, t.tileR, t.tileC, 'plus', 1)) if (!c.targets.includes(u)) c.targets.push(u); } },
-        skill(s, (b, e2) => {
+      // [CUSTOM 2026-11-27] (owner: "Corrupted Knight kit needs an audit") the 周围四格 take a 溅射伤害 splash (PRTS 天赋 "对
+      // 主目标造成物理普通伤害，对溅射目标造成物理溅射伤害"; talent aoe.attack@dekght[aoe].atk_scale × ATK on range x-5, the
+      // target's cross): not dodgeable, no normal attack of its own (splashAttack). Until now each neighbour was an extra
+      // target of the attack — a full normal attack it could dodge, with on-hit effects. No procedural blast (fxKind null):
+      // the official Combat hit dekght_attack_01_range draws the cross, as before.
+      return [kitDekght(ab, key), splashAttack({ scale: T(ab, 'aoe.attack@dekght[aoe].atk_scale') ?? 1, unblocked: false, tiles: 1, shape: 'plus', fxKind: null }),
+        skill(s, (b, e2, a) => {
           const t = e2.blockedBy;
           const dur = s.bb.duration ?? 0, r = t.tileR, cc = t.tileC;
-          b.addBuff(e2, { key: 'ab:charging', duration: dur, visible: true, flags: { disarm: true } });
+          // [CUSTOM 2026-11-27] (owner approved: make the 蓄力攻击 cooldown "start when the skill ends") PRTS 「同一技能的冷却时间
+          // 于该技能结束时开始计时」: the skill ends with its blow, `duration` s after the cast, so its cooldown is ready again
+          // cd + duration after the cast (22 + 4 s; castNow set cd + clip, its ability naming no clip: 0). Until now 22 s from
+          // the cast. [ASSUMED] the end is the blow, not the end of the Skill_End clip after it.
+          a.left = Math.max(a.left ?? 0, a.cd + dur);
+          // [CUSTOM 2026-11-27] (owner: "Corrupted Knight kit needs an audit") it stands while it charges (the game's ability
+          // state: an enemy casting does not walk — enemies.js castNow; until now a blocker gone mid-charge let it walk on)
+          b.addBuff(e2, { key: 'ab:charging', duration: dur, visible: true, flags: { disarm: true, noMove: true } });
+          // [CUSTOM 2026-11-27] the model's skill state while it charges (helpers.js ENEMY_SKILL_STATE: UF.SKILL → Skill_Start →
+          // Skill_Loop, Skill_End as it drops, its slam on the blow) — the ChargeAttack ability names no clip; until now the
+          // client swung the Attack clip at the cast and stood idle for the 4 s
+          b.addBuff(e2, { key: 'ab:chargeAnim', duration: Math.max(TICK, dur - DEKGHT_SLAM_HIT), flags: { skillAnim: true } });
           b.fx('telegraph', { x: cc, y: r, r: 1, dur, kind: 'chargeAttack', tiles: 'plus', id: e2.id });
           b.after(dur, () => {
             if (!e2.alive || e2.s.flags.stun) return;
@@ -196,10 +239,16 @@ function kitLeaderMisc(key, ab, e) {
       // 同时攻击两名目标; 爆炸箭: three targets, after `interval` s ATK×atk_scale arts on each target's cross
       const s = ab.sk.TripleAttack;
       const cands = (b, e2) => byPriority(e2, targetsNear(b, e2, e2.base.rangeRadius || 2.5));
-      return [kitDekght(ab), maxTargets(2), skill(s, (b, e2) => {
+      return [kitDekght(ab, key), maxTargets(2), skill(s, (b, e2) => {
         const delay = s.bb['dekght_2[aoe].interval'] ?? 0, scale = s.bb['dekght_2[aoe].atk_scale'] ?? 1;
         for (const t of cands(b, e2).slice(0, 3)) {
           const r = t.tileR, cc = t.tileC;
+          // [CUSTOM 2026-11-27] (owner approved: "add the official 爆炸箭 visuals for 凋零骑士: the 3 official arrow trails") each
+          // arrow is the skill ability's official projectile (bindings skills.TripleAttack → projectile_enemy_dekght_s, its
+          // flight dekght_2_skill_01_trail) from its muzzle to the target — render/ofx battle.js shot (display only). The game
+          // has no explosion effect for it (no hit / reached on that projectile, no other prefab in its document): the blast
+          // stays the procedural one.
+          b.fx('shot', { x: t.x, y: t.y, id: e2.id, to: t.id, proj: 'projectile_enemy_dekght_s' });
           b.fx('telegraph', { x: cc, y: r, r: 1, dur: delay, kind: 'blastArrow', tiles: 'plus', id: e2.id });
           b.after(delay, () => {
             if (!e2.alive) return;
@@ -223,12 +272,19 @@ function kitLeaderMisc(key, ab, e) {
         const keys = pathKeysAhead(e2);
         return targetsNear(b, e2, RUSH_RADIUS).filter((u) => u.ground && keys.has(u.tileR * COLS + u.tileC));
       };
-      return [lowHpBuff(T(ab, 'atkup.hp_ratio') ?? 0.5, { atkPct: T(ab, 'AtkUp.atk', 'atkup.atk') ?? 0 }),
+      // [CUSTOM 2026-12-02] (owner: "audit hateful avenger bounty enemy") the game's looks: the ATK up's buff
+      // enemy_reid_atkup_effect (effect enemy_reid_buff_01, looped below half HP), the charge's mode buff
+      // enemy_reid_switch_mode (enemy_reid_skill_01, looped while it lasts) with its Skill_Begin and — the Default_Rush mode
+      // swaps Move for Skill_Loop — Skill_Loop as its run while it moves unblocked (skillAnimUntil, kept a moment ahead
+      // each tick; blocked, it fights in its Attack clip); its 重生 the Reborn mode's effects (render/ofx enemyReborn).
+      // Until now the charge drew the generic orange 'charge' smoke and none of these
+      return [lowHpBuff(T(ab, 'atkup.hp_ratio') ?? 0.5, { atkPct: T(ab, 'AtkUp.atk', 'atkup.atk') ?? 0 }, 'ab:lowhp', 'enemy_reid_atkup_effect'),
         reborn({ dur: T(ab, 'Reborn.duration') ?? 0, hpRatio: T(ab, 'Reborn.hp_ratio') ?? 0.5, invincible: T(ab, 'Reborn.invincible') ?? 0 }),
         skill(rush, (b, e2) => {
-          b.addBuff(e2, { key: 'ab:rush', duration: rush.bb.duration ?? 0, refresh: 'replace', visible: true, mods: { moveMul: 1 + (rush.bb.move_speed ?? 0) } });
-          b.fx('charge', { x: e2.x, y: e2.y, id: e2.id, kind: 'avengerRush' });
-        }, { cond: (b, e2) => !e2.blockedBy && prey(b, e2).length > 0 })];
+          b.addBuff(e2, { key: 'ab:rush', duration: rush.bb.duration ?? 0, refresh: 'replace', visible: true, official: 'enemy_reid_switch_mode', mods: { moveMul: 1 + (rush.bb.move_speed ?? 0) } });
+          runAnim(b, e2);
+        }, { cond: (b, e2) => !e2.blockedBy && prey(b, e2).length > 0 }),
+        { tick(b, e2) { if (!e2.blockedBy && e2.moving && e2.hasBuff('ab:rush')) runAnim(b, e2); } }];
     }
     case 'enemy_2003_rockman': {
       const s = ab.sk.StunAttack;
@@ -287,7 +343,8 @@ function kitLeaderMisc(key, ab, e) {
         },
       }, {
         tick(b, e2, a, dt) { for (const p of b.players) b.addDp(p.playerId, -0.5 * b.flags.dpPerSec * dt); },
-      }, skill(s, (b, e2) => b.addBuff(e2, { key: 'ab:tombShield', shield: e2.s.maxHp * (s.bb.hp_ratio ?? 0), persist: true }))];
+      // flking_shield[core] (template shield_all): BlockDamage _damageMask PHYSICAL — arts and true pass it (until r278 it took all)
+      }, skill(s, (b, e2) => b.addBuff(e2, { key: 'ab:tombShield', shield: e2.s.maxHp * (s.bb.hp_ratio ?? 0), shieldType: 'phys', persist: true }))];
     }
     case 'enemy_2048_smgrd':
       // 持续在自身周围8格生成【国度】 (the 3×3 around its tile), 大幅降低其中我方单位的攻击速度; 对【国度】中的我方单位造成高额物理伤害.
@@ -402,7 +459,9 @@ function kitUglyThing(ab) {
         e.profile.noAttack = true;
         b.addBuff(e, {
           key: 'ab:pilot', persist: true, visible: true, flags: { unblockable: true }, interval: 1,
-          mods: { moveMul: 1 + run.spd, defFlat: run.def != null ? run.def - e.base.def : 0, resFlat: run.res != null ? run.res - e.base.res : 0 },
+          // mcmstr_state_2_run: MOVE_SPEED / MAGIC_RESISTANCE / DEF modifiers loaded from bird_run, formulaItem ADDITION (default 0) —
+          // flat bonuses on top of the base stats, not overrides (until r276: ×(1+move_speed), DEF/RES set to the bird_run values)
+          mods: { moveFlat: run.spd, defFlat: run.def ?? 0, resFlat: run.res ?? 0 },
           onTick: ({ battle, unit }) => { if (run.dmg > 0) battle.dealDamage(null, unit, { amount: run.dmg, type: 'true', canDodge: false, tags: ['enemyAbility', 'pilotBurn'] }); },
         });
       },
@@ -469,7 +528,9 @@ function kitXi(ab) {
   const burst = (s) => (b, e) => {
     const dur = s.bb.duration ?? 0, r = s.bb.range_radius ?? 0;
     b.fx('telegraph', { x: e.x, y: e.y, r, dur, kind: 'breakFree', id: e.id });
-    b.addBuff(e, { key: 'ab:xiShield', duration: dur, shield: s.bb.dynamic ?? 0, visible: true,
+    // enemy_xi_s2[shield_normal] / [shield_last]: BlockDamage _damageMask PHYSICAL_AND_MAGICAL — true damage passes (until r278 it
+    // soaked that too); broken ⇒ InterruptEnemyAbility: no blast
+    b.addBuff(e, { key: 'ab:xiShield', duration: dur, shield: s.bb.dynamic ?? 0, shieldType: ['phys', 'arts'], visible: true,
       // expiry (not breaking: a broken barrier is removed without onExpire) = the barrier held
       onExpire: ({ battle }) => {
         if (!e.alive) return;
@@ -558,53 +619,74 @@ function kitMace(ab) {
   })];
 }
 
-/** 扎罗，“狼之主” · first form: damage taken −30 %, not stunnable, 【溶血骇惧】; KO ⇒ a Reborn.duration s 重生 (its HP refills,
- *  【远古威慑】 slows the units around it) ⇒ second form: ranged double hits within WOLF_RANGE, ATK/ASPD up, invincible at first,
- *  【远古威慑】 still on. 【溶血骇惧】 (PRTS 技能 "使场上最多3名我方单位攻击速度-70，获得无法撤退，逐渐流失生命（从0/秒开始线性递增，在
- *  40秒后达到最大流失速度30%最大生命值/秒），持续时间无限 … 场上存在被此技能影响的单位时狼之主获得静默 … 释放此技能时狼之主记录自身当前
- *  生命值，累计损失20%生命值后解除场上全部我方单位的技能效果"): the FearCage blackboard's attack_speed, hp_ratio (the loss rate
- *  reached at duration_bleed s), hp_ratio_offset (the cure); its SP (the cast's cooldown, spCost s at +1/s [ASSUMED]) stands
- *  still while a unit is caught (静默), each ended effect gives back sp, and the last one starts duration_wait s more of 静默
- *  ("每结束1个技能效果狼之主回复5SP，场上技能效果全部结束时狼之主获得7s静默"). Until 0.1.3 the loss peaked at 5 % [ASSUMED], the buff
- *  ended after 40 s, hp_ratio (30 %) was read as the cure and the cast came every spCost s whatever was caught. Not modelled:
- *  血债账款 / 【狂暴怒嗥】. */
+/** 扎罗，“狼之主” · first form: phys / arts damage taken −30 %, not stunnable, 【溶血骇惧】; KO ⇒ a Reborn.duration s 重生 (its HP
+ *  refills, 【远古威慑】 slows the units around it) ⇒ second form: ranged double hits within WOLF_RANGE, ATK/ASPD up, invincible
+ *  at first, 【远古威慑】 still on, 【狂暴怒嗥】 every WildCalling.cooldown s. 失衡免疫 in both forms.
+ *  [CUSTOM 2026-12-04] (owner: "Audit his kit for accuracy vs game" — "Audit against game install") checked against the EN
+ *  client's battle prefab (enm_pfb_18.ab, enemy_1535_wlfmster) with the enum names from its il2cpp global-metadata.dat:
+ *   * Passive reduce_damage: DamageScale on ON_TAKE_DAMAGE, mask PHYSICAL_AND_MAGICAL ⇒ true damage is not reduced (until
+ *     2026-12-04 every type was); both forms' passives carry abnormal flag 8 UNBALANCE_IMMUNE (`noDisplace`, new).
+ *   * FearCage: AdvancedSelector _targetSide ally, _targetMotion 3 = MotionMask.ALL (an airborne 起飞 operator too),
+ *     _targetCategory 1 = EntityCategory.DEFAULT (operators and summons, no device), _abnormalFlag 27 NOT_WITHDRAWABLE with
+ *     the exclude combo (never one already caught), _postFilter 4 = FilterType.HATRED_DES (aggro order: targeting.js aggroCmp),
+ *     max_target 3, no range collider (the whole field). Until 2026-12-04: 3 random operators, airborne ones skipped.
+ *   * enemy_wlfmster_fearcage: attack_speed −70, NOT_WITHDRAWABLE, ON_BUFF_TRIGGER every 1 s BleedingDamagePerSec — PURE damage
+ *     (_ignoreForSp: no 受击回复 SP) of hp_ratio × max HP per s reached linearly over duration_bleed s from its start. Until
+ *     2026-12-04 an HP loss (流失).
+ *   * enemy_wlfmster_has_cage on 扎罗 per caught unit: SKILL_NOT_ACTIVATABLE only (not SP_RECOVER_STOPPED — its SP keeps
+ *     rising), ON_BUFF_FINISH ModifySp +sp. enemy_wlfmster_damage_record (from the cast): ON_APPLIED_MODIFIER, HP ratio below
+ *     the cast's + hp_ratio_offset ⇒ enemy_wlfmster_self_wait (SKILL_NOT_ACTIVATABLE duration_wait s) and finish; every
+ *     0.5 s, no skill block left (every caught unit gone) ⇒ finish without the wait; its ON_BUFF_FINISH ends every cage.
+ *     Until 2026-12-04 the SP stood still while a unit was caught and the wait followed any end.
+ *   * WildCalling (form 2): cooldown 40, initCooldown 5 (from the revival: rebirthCooldowns), a duration s ability with
+ *     _allowNoTarget — its 血债账款 part needs the stage's vgctrl unit (none here), the ability itself still runs: no attack
+ *     meanwhile [ASSUMED: the howl occupies its attack, as an enemy skill animation does]. Until 2026-12-04 not modelled.
+ *  Not modelled: 血债账款 (a stage counter). */
 function kitWolfLord(ab) {
   const fc = ab.sk.FearCage;
   const P = { form2: false, caught: 0, waitUntil: -Infinity, cast: null };
   const caught = (b) => b.allies().some((u) => u.findBuff('ab:fearCage'));
+  // FearCage's AdvancedSelector: an ally it may select (no device, untargetable, sleeping or unseen 隐匿 / 迷彩 one — the
+  // targeting.js canTargetAlly rules, without the 对地规避 one: MotionMask.ALL reaches an airborne 起飞 unit), not caught yet
+  const cageable = (e, u) => {
+    if (!u.alive || !u.deployed || u.hidden || u.kind === 'device' || u.findBuff('ab:fearCage')) return false;
+    const f = u.s.flags;
+    if (f.untargetable || f.sleep) return false;
+    return !((f.stealth || f.camou) && (e.blockedBy !== u || (e.profile && e.profile.blockFree)));
+  };
   const cure = (b) => { for (const u of b.allies()) { const d = u.findBuff('ab:fearCage'); if (d) b.removeBuff(u, d); } };
   // 【远古威慑】 (a buff aura, auraAllies): no 隐匿 operator, the blocker included, an airborne 起飞 one still — as 深池伙友卫队's
   const awe = (b, e) => { for (const u of auraAllies(b, e, e.x, e.y, WOLF_AWE_RADIUS)) auraBuff(b, u, 'ab:ancientAwe', 0.2, { aspd: WOLF_AWE_ASPD }, null, true); };
   return [{
     spawn(b, e, a, ab2) {
       ab2.immune = new Set([...(ab2.immune || []), 'stun']);   // 第一形态: 不可被晕眩
-      b.addBuff(e, { key: 'ab:wolfGuard', persist: true, visible: true, mods: { dmgTakenMul: 1 - (T(ab, 'Passive.damage_resistance') ?? 0) } });
+      const keep = 1 - (T(ab, 'Passive.damage_resistance') ?? 0);   // PHYSICAL_AND_MAGICAL: true damage is not reduced
+      b.addBuff(e, { key: 'ab:wolfGuard', persist: true, visible: true, mods: { physTakenMul: keep, artsTakenMul: keep } });
+      b.addBuff(e, { key: 'ab:wolfFooting', persist: true, flags: { noDisplace: true } });   // UNBALANCE_IMMUNE, both forms
     },
     iv: 0.1,
-    tick(b, e, a, dt) {
+    tick(b, e) {
       if (P.form2) { awe(b, e); return; }                      // 第二形态: 【远古威慑】生效
       if (!fc) return;
-      // afflicted units recover once 扎罗 lost hp_ratio_offset of its HP since the cast
+      // damage_record: once 扎罗 lost hp_ratio_offset of its HP since the cast, duration_wait s of skill block, then every
+      // cage ends; caught units gone (knocked out, retreated) end it without the wait
       const cut = Math.abs(fc.bb.hp_ratio_offset ?? 0.2);
-      let n = 0;
+      let n = 0, cured = false;
       for (const u of b.allies()) {
         const d = u.findBuff('ab:fearCage');
         if (!d || d.data.src !== e) continue;
-        if (e.hpRatio <= d.data.hp0 - cut + 1e-9) b.removeBuff(u, d); else n++;
+        if (e.hpRatio <= d.data.hp0 - cut + 1e-9) { b.removeBuff(u, d); cured = true; } else n++;
       }
       if (P.cast) {
-        if (n < P.caught) {                                      // ended effects (cured, knocked out): +sp each
-          P.cast.left -= (fc.bb.sp ?? 0) * (P.caught - n);
-          if (n === 0) P.waitUntil = b.time + (fc.bb.duration_wait ?? 0);
-        }
-        if (n > 0 || b.time < P.waitUntil) P.cast.left += dt;    // 静默: its SP stands still
+        if (n < P.caught) P.cast.left -= (fc.bb.sp ?? 0) * (P.caught - n);   // has_cage ON_BUFF_FINISH: +sp per ended cage
+        if (cured) P.waitUntil = b.time + (fc.bb.duration_wait ?? 0);       // self_wait — the SP keeps rising meanwhile
       }
       P.caught = n;
     },
   },
   // 【溶血骇惧】 every spCost s (enemy SP +1/s [ASSUMED]), first form only, never during its 静默; cast in the attack's turn
   P.cast = skill(fc, (b, e) => {
-    const l = b.rng.shuffle(allTargets(b, e).filter((u) => u.kind === 'op' && !u.findBuff('ab:fearCage'))).slice(0, fc.bb.max_target ?? 3);
+    const l = b.allies().filter((u) => cageable(e, u)).sort(aggroCmp).slice(0, fc.bb.max_target ?? 3);   // HATRED_DES
     const ramp = Math.max(1, fc.bb.duration_bleed ?? 40), peak = fc.bb.hp_ratio ?? 0;
     for (const u of l) {
       b.fx('beam', { x: e.x, y: e.y, from: e.id, to: u.id, kind: 'fearCage' });
@@ -616,12 +698,19 @@ function kitWolfLord(ab) {
           const src = buff.data.src;
           if (!src || !src.alive || src.removed) { battle.removeBuff(unit, buff); return; }
           const k = Math.min(1, (battle.time - buff.data.t0) / ramp);
-          battle.loseHp(unit, unit.s.maxHp * peak * k, { source: e });
+          // BleedingDamagePerSec: PURE damage, _ignoreForSp (no 受击回复 SP), attack type BUFF ('dot')
+          // (ignoreSelect: the buff's own damage, no selection — an airborne 起飞 unit it caught takes it too)
+          if (k > 0) battle.dealDamage(e, unit, { amount: unit.s.maxHp * peak * k, type: 'true', canDodge: false, noSp: true, ignoreSelect: true, tags: ['enemyAbility', 'dot', 'fearCage'] });
         } });
     }
-  }, { cd: fc ? fc.sp || fc.cd : null, icd: fc ? fc.sp || fc.icd : null, cond: (b, e) => !P.form2 && !caught(b) && b.time >= P.waitUntil && allTargets(b, e).some((u) => u.kind === 'op'),
+  }, { cd: fc ? fc.sp || fc.cd : null, icd: fc ? fc.sp || fc.icd : null, cond: (b, e) => !P.form2 && !caught(b) && b.time >= P.waitUntil && b.allies().some((u) => cageable(e, u)),
     turn: attackSkillOf('enemy_1535_wlfmster', 'FearCage') }),   // MeleeAttack: once ready, the attack's turn (DESIGN §35.52)
   doubleHit(() => P.form2),                                     // 攻击变为远程二连击
+  // 【狂暴怒嗥】 (form 2): every cooldown s from initCooldown s after the revival, duration s without an attack
+  skill(ab.sk.WildCalling, (b, e) => {
+    const dur = ab.sk.WildCalling.bb.duration ?? 0;
+    if (dur > 0) b.addBuff(e, { key: 'ab:wildCalling', duration: dur, visible: true, refresh: 'replace', flags: { disarm: true } });
+  }, { id: 'wildCalling', cond: () => P.form2 }),
   reborn({
     dur: T(ab, 'Reborn.duration') ?? 0, invincible: T(ab, 'Passive2.invincible_time') ?? 0,
     onKo(b, e) {
@@ -732,25 +821,34 @@ function kitElk(ab) {
   const s = ab.sk.skill;
   const P = { ch: null };
   const stop = (b, e) => { P.ch = null; b.removeBuff(e, 'ab:elkCharge'); };
+  // enemy_xdelk_s[end] (skill end without enemy_xdelk_s[on], i.e. the charge was broken): mode Fail_stun while 晕眩 / 沉睡,
+  // else Fail — each a fail_duration2 (4) / fail_duration (5) s ability (_ignorePalsyInterrupt) before [to0]: it stands
+  // there without attacking (until r277 it resumed at once)
+  const fail = (b, e) => {
+    const stunned = !!(e.s.flags.stun || e.s.flags.sleep);
+    stop(b, e);
+    b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'chargeBroken' });
+    const d = stunned ? (T(ab, 'data.attack@fail_duration2') ?? 0) : (T(ab, 'data.attack@fail_duration') ?? 0);
+    if (d > 0) b.addBuff(e, { key: 'ab:elkFail', duration: d, refresh: 'replace', visible: true, flags: { disarm: true, noMove: true } });
+  };
   return [{
     tick(b, e) {
       const ch = P.ch;
       if (!ch) return;
-      if (e.s.flags.stun || !ch.t.alive || e.blockedBy !== ch.t) { stop(b, e); b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'chargeBroken' }); return; }
+      if (e.s.flags.stun || e.s.flags.sleep || !ch.t.alive || e.blockedBy !== ch.t) { fail(b, e); return; }
       if (b.time + 1e-9 < ch.until || unbalancedNow(b, e)) return;   // a 失衡 that did not move it holds the clash (no skill meanwhile)
       stop(b, e);
       b.fx('explode', { x: ch.t.x, y: ch.t.y, r: 0.5, kind: 'elkClash' });
       hurt(b, e, ch.t, e.s.atk * ((s && s.bb.atk_scale_s) ?? 1) * ELK_FAIL_SCALE, 'phys');
-      const st = T(ab, 'data.attack@fail_duration') ?? 0;
-      if (ch.t.alive && st > 0) b.applyStatus(ch.t, 'stun', { duration: st, source: e });
+      if (ch.t.alive) b.applyStatus(ch.t, 'stun', { duration: ELK_PUSH_STUN, source: e });
     },
-  }, unbalanced((b, e) => { if (P.ch) stop(b, e); }),
+  }, unbalanced((b, e) => { if (P.ch) fail(b, e); }),
   skill(s, (b, e) => {
     const dur = s.bb.duration ?? 0;
     P.ch = { t: e.blockedBy, until: b.time + dur };
     b.addBuff(e, { key: 'ab:elkCharge', duration: dur + 0.1, visible: true, flags: { disarm: true } });
     b.fx('telegraph', { x: e.blockedBy.x, y: e.blockedBy.y, r: 0.5, dur, kind: 'elkCharge', id: e.id });
-  }, { cond: (b, e) => !P.ch && !!(e.blockedBy && e.blockedBy.alive) })];
+  }, { cond: (b, e) => !P.ch && !e.hasBuff('ab:elkFail') && !!(e.blockedBy && e.blockedBy.alive) })];
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -815,7 +913,11 @@ export const LEADER_KITS = Object.freeze({
     const dx = e.x - a.lx, dy = e.y - a.ly, d = hypot(dx, dy);
     if (!(d > 0)) return;
     const r = Math.round(e.y + (dy / d) * 0.6), c = Math.round(e.x + (dx / d) * 0.6);
-    if (b.grid.isLow(r, c) && b.grid.groundPassable(r, c)) return;   // stopped by nothing: no collision
+    // enemy_xdsnow_t[wall] runs on ON_COLLIDE_WITH_HIGHLAND (Buff.Event 38): only a high tile (or the map's edge) counts —
+    // a low impassable tile does not (until r277 it did) — and its [wall][cd] buff (wall_cd, lifeTime 5 s) gates repeats
+    if (b.grid.isLow(r, c)) return;
+    if (a.wallCd > b.time) return;
+    a.wallCd = b.time + (T(ab, 'hitWall.wall_cd') ?? 5);
     b.fx('explode', { x: e.x, y: e.y, r: 0.4, kind: 'wallHit', id: e.id });
     hurt(b, null, e, T(ab, 'hitWall.value') ?? 0, 'true', { tags: ['wallHit'] });
   })],
@@ -826,6 +928,7 @@ export const LEADER_KITS = Object.freeze({
     a.done = true;
     castSlot(b, e, ab.sk.switch);   // losing the egg is its `switch` skill (display only)
     e.profile.noAttack = true;
-    b.addBuff(e, { key: 'ab:noEgg', persist: true, visible: true, flags: { unblockable: true }, mods: { moveMul: 1 + (T(ab, 'speed.move_speed') ?? 0) } });
+    // enemy_xdpeng_t[speed]: move speed FINAL_SCALER (formulaItem 3) ×speed.move_speed — ×2, not ×3 (until r276)
+    b.addBuff(e, { key: 'ab:noEgg', persist: true, visible: true, flags: { unblockable: true }, mods: { moveMul: T(ab, 'speed.move_speed') ?? 1 } });
   })],
 });

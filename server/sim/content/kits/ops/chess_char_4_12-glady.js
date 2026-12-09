@@ -3,11 +3,16 @@
 
 import { bodyDist } from '../../../body.js';
 import {
-  AURA, num, tbb, moduleBb, grid, batFlat, enemyHasTag, targetsInRange, whileDeployed, pulse, alt, instantKind,
+  AURA, num, tbb, moduleBb, grid, enemyHasTag, targetsInRange, whileDeployed, pulse, alt, instantKind,
   pullToFront, withDefaults,
 } from '../shared/tier4.js';
 import { hypot } from '../../../detmath.js';
 import { abyssalOf } from '../shared/tier5.js';
+
+/** 歌蕾蒂娅 S3's 捕网 (FinalAttack): Skill_3_Begin's OnAttack, s into the clip her skill ends with (char_474_glady). */
+const NET_AT = 0.367;
+/** …and the whole finish: Skill_3_Begin (0.633 s) + Skill_3_Loop (1.333 s). */
+const FINAL_HOLD = 0.633 + 1.333;
 
 /** 深海猎人 (character_table groupId "abyssal"): the list of the loaded data (../shared/tier5.js abyssalOf). */
 export const isAbyssal = (u) => u?.def?.raw?.groupId === 'abyssal' || abyssalOf().has(u?.def?.charId ?? u?.def?.raw?.charId);
@@ -15,7 +20,7 @@ export const isAbyssal = (u) => u?.def?.raw?.groupId === 'abyssal' || abyssalOf(
 export default withDefaults({
   // ===== 歌蕾蒂娅 (hookmaster) S3 缺水的碎漩狂舞 — bind a far target, tornado (r 1.5): slow, 85 % arts pulses + pull,
   //       final pull (the 捕网, r 1)
-  //       S1 缺水的大洋裂断 (charges: next attack pulls the target to her front, 150 %/180 %); S2 缺水的掌握怒海 (BAT +0.5 s,
+  //       S1 缺水的大洋裂断 (charges: next attack pulls the target to her front, 150 %/180 %); S2 缺水的掌握怒海 (attack interval ×1.5,
   //       wider range, ≤ 2 targets — blocked first — at 135 %/150 % and pulled to her front); module HOK-Y (淡金坠饰):
   //       a pull towards herself of an enemy farther than 2.5 tiles is one force level stronger
   chess_char_4_12_a: (bb, chess, def) => {
@@ -39,11 +44,14 @@ export default withDefaults({
       skills: alt(def, {
         skchr_glady_1: () => ({
           kind: instantKind(def),
+          // the ability's selector is DIST_TO_SOURCE_DES (_postFilter 10, [uc]skills.ab skchr_glady_1): the farthest enemy
+          // in range (until r282: her normal order)
+          targeting: { priority: 'farthest' },
           attack: { atkScale: num(bb.atk_scale, 1.5), onHit({ battle, unit, target }) { pullSelf(battle, unit, target, num(bb.force, 1)); } },
         }),
         skchr_glady_2: () => ({
           kind: 'duration',
-          mods: { batPct: batFlat(def, bb.base_attack_time) },
+          mods: { batPct: Math.max(-0.9, num(bb.base_attack_time)) }, // glady_s_2: BAT MULTIPLIER (×1.5; until r284 +0.5 s)
           // (target sorting already puts the enemies she blocks first)
           targeting: { ...(g ? { rangeGrid: g } : {}), maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 2))) },
           attack: { atkScale: num(bb['attack@atk_scale'], 1.35), onEachHit({ battle, unit, target }) { pullSelf(battle, unit, target, num(bb['attack@force'], 1)); } },
@@ -52,13 +60,28 @@ export default withDefaults({
       }),
       skill: {
         kind: 'duration',
+        // [CUSTOM] (owner's reference video 2026-11-14) no attacks while the whirlpool runs: her S3 mode has no attack
+        // ability of its own (bindings S3: abilities [], Idle → Skill_3_Chant — she holds her hand out)
+        attack: { noAttack: true },
         onStart({ battle, unit, skill }) {
           const foes = targetsInRange(battle, unit).sort((a, b) => bodyDist(b, unit.x, unit.y) - bodyDist(a, unit.x, unit.y) || a.id - b.id);
           const t = foes[0];
           unit.mem.tornado = t ? { x: t.x, y: t.y, acc: 0 } : null;
           if (!t) return;
           battle.applyStatus(t, 'bind', { duration: skill.duration, source: unit });
-          battle.fx('tornado', { x: t.x, y: t.y, id: unit.id, r: R, duration: skill.duration });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S3 effects instead of the generic tornado
+          // (skchr_glady_3, [uc]skills.ab): ChantAttack1's projectile projectile_chr_glady_s3_1 (attached: its hit
+          // glady_skill_01_hit on the target);
+          // ChantAttack2's projectile_chr_glady_s3_2, whose reached effects glady_skill_03_range + _range_02 (looping, on the
+          // ground) are the whirlpool there for the skill (render/ofx battle.js gladyTornado — drawn once: the kit's own
+          // keyed copy of it is gone, owner's report 2026-11-14)
+          // [CUSTOM] (owner's report 2026-11-14: the whirlpool was silent) their sounds: ON_ABILITY_START.skchr_glady_3.1
+          // (p_atk_seasword_h, the hook) and ON_ABILITY_ON.skchr_glady_3.2 (p_skill_seasummon, the whirlpool)
+          battle.fx('tornado', { x: t.x, y: t.y, id: unit.id, r: R, duration: skill.duration, nofx: true, sfx: 'battle.ON_ABILITY_ON.skchr_glady_3.2' });
+          battle.fx('shot', { x: t.x, y: t.y, id: unit.id, proj: 'projectile_chr_glady_s3_1', to: t.id, sfx: 'battle.ON_ABILITY_START.skchr_glady_3.1' });
+          // [CUSTOM] (owner's reference video 2026-11-14) the water swirling at her feet the whole skill is
+          // glady_skill_03_buff_to_enemy on her, not on the bound target in the whirlpool's middle
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, on: unit.id, name: 'glady_skill_03_buff_to_enemy', dur: skill.duration, key: `glady:s3bind:${unit.id}` });
         },
         onTick({ battle, unit, dt }) {
           const T = unit.mem.tornado;
@@ -74,14 +97,33 @@ export default withDefaults({
             // "小力地拖拽至中心": a pull to the marked point (PRTS 推与拉: its 6 tornado pulls stop 0.05 from it)
             if (e.alive) dragDmg(battle, unit, e, battle.pull(e, force, { to: T, stop: 0.05 }));
           }
-          battle.fx('tornadoPulse', { x: T.x, y: T.y, id: unit.id, r: R });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no effect of its own in the game: the whirlpool (above) runs
+          // through the pulses
+          // [CUSTOM] (owner's report 2026-11-14) its hit sound each pulse: ON_PROJECTILE_HIT.projectile_chr_glady_s3_2
+          battle.fx('tornadoPulse', { x: T.x, y: T.y, id: unit.id, r: R, nofx: true, ...(inside.length ? { sfx: 'battle.ON_PROJECTILE_HIT.projectile_chr_glady_s3_2' } : {}) });
         },
         onEnd({ battle, unit, reason }) {
           const T = unit.mem.tornado;
           unit.mem.tornado = null;
-          if (!T || reason === 'death' || !unit.alive) return;
-          for (const e of battle.foesInRadius(T.x, T.y, NET_R)) pullSelf(battle, unit, e, force);   // the 捕网
-          battle.fx('pull', { x: T.x, y: T.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the whirlpool and the bind effect end with the skill
+          battle.fx('ofx', { x: T?.x ?? unit.x, y: T?.y ?? unit.y, id: unit.id, key: `glady:s3:${unit.id}`, stop: true });
+          const swirlOff = () => battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `glady:s3bind:${unit.id}`, stop: true });
+          if (!T || reason === 'death' || !unit.alive) { swirlOff(); return; }
+          // [CUSTOM] (owner's reference video 2026-11-14) her finish (Skill_3_Begin, then Skill_3_Loop): the water at her
+          // feet stays and she does not attack until it is over
+          unit.atkCd = Math.max(unit.atkCd || 0, FINAL_HOLD);
+          if (unit.atkCd === FINAL_HOLD) unit.atkCdFixed = true;   // [CUSTOM 2026-12-06] a fixed hold (Unit.markDirty)
+          battle.after(FINAL_HOLD, swirlOff, { owner: unit });
+          // [CUSTOM] (owner's reference video 2026-11-14: as the whirlpool closes she raises her sword and it pulls them in)
+          // the 捕网 is FinalAttack, on Skill_3_Begin's OnAttack (0.367 s into the clip her skill ends with — char_474_glady)
+          battle.after(NET_AT, () => {
+            if (!unit.alive) return;
+            for (const e of battle.foesInRadius(T.x, T.y, NET_R)) pullSelf(battle, unit, e, force);   // the 捕网
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the net is the game's FinalAttack: projectile_chr_glady_s3_3
+            // (attached, flight common_empty) — its reached effect glady_skill_03_range_05 at the point; `t`: at once (the
+            // sim's pull is); its hit sound ON_PROJECTILE_HIT.projectile_chr_glady_s3_3
+            battle.fx('shot', { x: T.x, y: T.y, id: unit.id, proj: 'projectile_chr_glady_s3_3', t: 0.001, sfx: 'battle.ON_PROJECTILE_HIT.projectile_chr_glady_s3_3' });
+          }, { owner: unit });
         },
       },
       talents: [

@@ -111,7 +111,7 @@ test('魔王 T1 过往尘埃: b.snap `motes` carries the orbiting count — 3, o
   });
   const her = h.unit(1), other = h.unit(2);
   h.step();                                    // 开场：单位进场后快照才带上她们
-  const row = (id) => (h.b.snapshot().motes || []).find((e) => e[0] === id);
+  const row = (id) => (h.b.snapshot().motes || []).find((e) => e[0] === id)?.slice(0, 3);   // ([id, n, wide]; the slots after: custom-cetsyr-mote-slots)
   assert.deepEqual(row(her.id), [her.id, 3, 0], '三枚都出来了');
   assert.equal(row(other.id), undefined, '别的干员没有这条表');
   // 她的微尘每 0.25 s 扫一次：旁边的友方吃到 cetsyr:mote buff 的那一刻就少一枚
@@ -123,7 +123,7 @@ test('魔王 T1 过往尘埃: b.snap `motes` carries the orbiting count — 3, o
   // 6 秒后重生：旁边那名友方还在，所以重生出来的那一枚可能又被它撞掉 —— 这里只要求 3 枚确实回来过
   h.run(6.5);
   assert.equal((h.b.snapshot().motes || []).find((e) => e[0] === her.id)?.[2], 0, '半径标记始终是普通半径');
-  h.runUntil(() => (row(her.id) || [])[1] === 3, 8);
+  h.runUntil(() => (row(her.id) || [])[1] === 3, 14);
   assert.deepEqual(row(her.id), [her.id, 3, 0], '重生回三枚');
   assert.equal(Array.isArray(h.b.snapshot().motes), true);
   checkInvariants(h.b);
@@ -137,7 +137,7 @@ test('魔王 S2 / S3: S2 补到六枚并给宽半径标记，S3 期间不再消�
     });
     const her = h.unit(1), other = h.unit(2);
     h.step();
-    const row = () => (h.b.snapshot().motes || []).find((e) => e[0] === her.id);
+    const row = () => (h.b.snapshot().motes || []).find((e) => e[0] === her.id)?.slice(0, 3);
     assert.deepEqual(row(), [her.id, 3, 0], `技能未开：三枚（S${skillIndex + 1}）`);
     her.skill.gainSp(999);
     assert.ok(h.runUntil(() => her.skill.active, 45), `S${skillIndex + 1} 开起来`);

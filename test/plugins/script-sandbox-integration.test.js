@@ -101,7 +101,7 @@ test('production SDK budget in SES disables one plugin, keeps other effects and 
     worker.on('message',data=>port.onmessage?.({data}));worker.on('error',e=>port.onerror?.(e));return port;
   }});t.after(()=>host.stop());
   await host.load(built.cs,{cs:built.cs,data:Object.fromEntries(loaded.values),bounds:loaded.bounds,scripts:loaded.scripts,hashInput:loaded.index});
-  await host.start(fixtureSpec());await host.step(3);
+  await host.start(fixtureSpec());await host.step(12);   // ([CUSTOM] battleStart after the 0.2 s / unit deployment)
   const bad=await host.rpc('budget',['bad']),good=await host.rpc('budget',['good']);
   assert.equal(bad.disabled,true);assert.equal(bad.used,8000);assert.equal(good.disabled,false);assert.ok(good.used>0);
   assert.equal(bad.alive,true);assert.equal(bad.errors.filter(e=>e.hook==='plugin:bad'||e.label==='plugin:bad').length,1);

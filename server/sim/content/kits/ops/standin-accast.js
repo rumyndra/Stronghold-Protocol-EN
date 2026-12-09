@@ -73,7 +73,9 @@ export default {
             const scale = num(b3.atk_scale_aoe, 1);
             for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile)) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'accast:aoe'] });
-              battle.fx('aoe', { x: e.x, y: e.y, r: 0.5, id: unit.id, skill: 'accast' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing generic: the game's accast_s_3[AOE] creates only
+              // its sound buff accast_s3_audio, no effect (buff templates)
+              battle.fx('aoe', { x: e.x, y: e.y, r: 0.5, id: unit.id, skill: 'accast', nofx: true });
             }
           },
         },

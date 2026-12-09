@@ -101,7 +101,8 @@ test('every manifest attacks entry is a skill-mode file, or the mode\'s own plai
     if (!u?.attacks || !u?.skills) continue;
     both++;
     for (const [i, url] of Object.entries(u.attacks)) {
-      const own = skillModeLetter(url) !== null || (typeof u.attack === 'string' && u.attack !== url);
+      // ([CUSTOM] owner's report 2026-11-17) or the skill's own ability bank (battle.ON_ABILITY_ON.skchr_*: 流星 S1)
+      const own = skillModeLetter(url) !== null || (typeof u.attack === 'string' && u.attack !== url) || /\.ON_ABILITY_[A-Z]+\.sk/.test(String(u.attackPools?.[i]));
       assert.ok(own, `${id}: attacks[${i}] is a skill-mode file or the mode's own plain file (${url})`);
     }
   }

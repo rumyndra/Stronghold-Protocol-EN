@@ -172,3 +172,43 @@ test('same-name copies combine damage types, healing and rates in both battle an
   assert.equal(match.rows[0].hps, 24);
   assert.equal(battle.rows[0].damage, 400, 'grouping never changes individual snapshots');
 });
+
+// [CUSTOM 2026-11-26] (owner: Battle Analytics' offense / defense / support measures) kills, damage taken and negated by type,
+// blocked enemy-seconds, status seconds by status and alliance stacks by alliance
+// [CUSTOM 2026-11-30] (owner: "dropdown list simplify to damage dealt, damage taken, healing done … get rid of stale code for
+// other calculations this tracks") was: kills, negated, block, status, stacks also counted
+test('the leaderboard measures: damage taken by type, and nothing else beside dealt / healing', () => {
+  const { b, u, e, read } = rig();
+  b.dealDamage(e, u, { amount: 300, type: 'phys' });
+  const r1 = read().rows[0];
+  assert.ok(r1.taken.phys > 0 && r1.taken.phys <= 300, 'the HP the operator lost');
+  for (const k of ['kills', 'negated', 'block', 'status', 'layers', 'maxHit', 'skills', 'downs']) assert.ok(!(k in r1), k);
+  const all = combineCombat([read(), read()]);
+  assert.ok(Math.abs(all.rows[0].taken.phys - 2 * r1.taken.phys) < 1e-6);
+  read.stop();
+  assert.ok(!b._hooks.damaged?.length && !b._hooks.hpChanged?.length, 'stop takes every hook off');
+});
+
+// [CUSTOM 2026-11-27] (owner: "Regen effects like tin man s2 should be credited to him not the operator that regened health in
+// healing done")
+test('regeneration is credited to the buffs\' sources by share; the unit keeps its own base regeneration', () => {
+  const h = makeBattle({
+    defs: { chess: {
+      healer: chessRec({ id: 'healer', stats: { atk: 0, maxHp: 1000 }, skill: null }),
+      tank: chessRec({ id: 'tank', stats: { atk: 0, maxHp: 1000, hpRecoveryPerSec: 10 }, skill: null }),
+    } },
+    units: [{ chessId: 'healer', row: 9, col: 3 }, { chessId: 'tank', row: 9, col: 4 }], content: 'none', autoFinish: false, hooks: [],
+  });
+  const read = trackCombat(h.b);
+  h.step();
+  const healer = h.unit('healer'), tank = h.unit('tank');
+  tank.hp = 100;
+  h.b.addBuff(tank, { key: 'test:field', duration: 10, source: healer, mods: { hpRegen: 30 } });
+  h.run(2);
+  const rows = Object.fromEntries(read().rows.map((r) => [r.defId, r]));
+  const total = (rows.healer?.healing || 0) + (rows.tank?.healing || 0);
+  assert.ok(total > 50, String(total));
+  assert.ok(Math.abs(rows.healer.healing / total - 0.75) < 0.02, 'the field: 30 of 40 per second');
+  assert.ok(Math.abs(rows.tank.healing / total - 0.25) < 0.02, 'its own: 10 of 40');
+  read.stop();
+});

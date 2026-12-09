@@ -23,7 +23,7 @@ test('invalid SP_BOT_STRATEGY rejects startup before data loading or listening',
   }
 });
 
-test('unset, empty and explicit legacy selections start a real room with a working AI teammate', async (t) => {
+test('unset, empty and explicit legacy selections start a real room with a working AI teammate (unset: the room\'s level)', async (t) => {
   const previous = process.env.SP_BOT_STRATEGY;
   try {
     for (const selection of [undefined, '', 'legacy']) {
@@ -45,7 +45,9 @@ test('unset, empty and explicit legacy selections start a real room with a worki
           await request({ t: 'room.addBot' });
           await request({ t: 'room.start' });
           await client.waitFor('m.public', (p) => p.phase === 'INFO_CHECK');
-          assert.equal(match.bot, LEGACY_BOT);
+          // [CUSTOM 2026-12-04] a room without SP_BOT_STRATEGY plays its AI 托管 level (the default: tactician); the
+          // server's strategy, when set, plays everywhere
+          if (selection) assert.equal(match.bot, LEGACY_BOT); else assert.equal(match.bot.id, 'tactician');
           await request({ t: 'g.infoReady' });
           const draft = await client.waitFor('m.public', (p) => p.phase === 'BAND_DRAFT' && p.draft.turn === welcome.playerId, 10000);
           const taken = new Set(Object.values(draft.draft.picks));

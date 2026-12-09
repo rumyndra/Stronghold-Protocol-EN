@@ -56,7 +56,12 @@ export default {
             unit.mem.titiWard = pick ? [unit, pick] : [unit];
             for (const a of unit.mem.titiWard) ward(battle, unit, a);
             unit.mem.titiWardAcc = AURA_IV;
-            battle.fx('sleepGuard', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) each ward wears the game's titi_s_2 buff, whose derived
+            // titi_s_2[eff] shows titi_skill_02_range_01 (buff_template_holder titi_s_2: CreateBuff titi_s_2[eff],
+            // overrideEffectKey titi_skill_02_range_01, a loop) until the skill ends — on her and on the operator she
+            // protects; her own titi_skill_02_buff_01 (skill buff titi_s_2[self]) plays from the skill. No generic shield.
+            unit.mem.titiFxSeq = (unit.mem.titiFxSeq ?? 0) + 1;
+            for (const a of unit.mem.titiWard) battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, on: a.id, name: 'titi_skill_02_range_01', key: `titi:ward:${unit.id}:${a.id}:${unit.mem.titiFxSeq}` });
           },
           onTick({ battle, unit, dt }) {
             unit.mem.titiWardAcc += dt;
@@ -82,6 +87,7 @@ export default {
           },
           onEnd({ battle, unit }) {
             for (const a of unit.mem.titiWard || []) {
+              battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, key: `titi:ward:${unit.id}:${a.id}:${unit.mem.titiFxSeq}`, stop: true });   // ([CUSTOM] its titi_skill_02_range_01 ends)
               const b = a.findBuff('titi:ward');
               if (b && b.data.src === unit) battle.removeBuff(a, b);
             }
@@ -158,7 +164,11 @@ export default {
             if (!unit.skill?.active || !on(unit)) continue;
             const scale = minS + (maxS - minS) * Math.min(1, (battle.time - t0s) / Math.max(0.1, chainSleep));
             battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'titiWake'] });
-            battle.fx('wake', { x: e.x, y: e.y, id: e.id, scale: Math.round(scale * 100) / 100 });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's wake-up hit (buff_template_holder
+            // titi_s_3[dmg_ticker]: AdvancedApplyDamage + CreateEffect titi_skill_03_hit_02 on the enemy, from her
+            // document) instead of the generic ripple; flagged a loop in its prefab, so it is held for one run of its
+            // clip (0.733 s, titi.json clips)
+            battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'titi_skill_03_hit_02', dur: 0.733, scale: Math.round(scale * 100) / 100 });
             sleepOthers(e);
           }
         }, { owner: unit });
@@ -183,7 +193,9 @@ export default {
           });
           // other content (特质 "干员进入沉睡时") observes it like any sleep status
           if (battle.hasHook('statusApplied')) battle.emit('statusApplied', { source: unit, target: a, status: 'sleep', duration: Infinity, entered });
-          battle.fx('sleepGuard', { x: a.x, y: a.y, id: a.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no fx: the game's 小睡 is only the sleep state
+          // (titi_s_3[doze_indoze]: CreateBuff doze[inf], no effect of its own) — its visible 'sleep' status shows the
+          // game's buff_sleep (render/ofx STATUS_FX); the generic shield is gone
         }, { owner: unit, priority: 5 });
       },
     };

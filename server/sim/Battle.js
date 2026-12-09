@@ -44,7 +44,7 @@
 //   events.js        client events, snapshot, field meta, fx, the sim log
 //   util.js          fin / clone
 
-import { TICK, ROWS, COLS, DP_DEFAULTS, MAX_HOOK_DEPTH, AUTO_OP_COOLDOWN } from './constants.js';
+import { TICK, ROWS, COLS, DP_DEFAULTS, MAX_HOOK_DEPTH, AUTO_OP_COOLDOWN, DEPLOY_INTERVAL } from './constants.js';
 import { GEO } from '../../shared/constants.js';
 import { createRng } from './rng.js';
 import { Grid } from './grid.js';
@@ -95,6 +95,18 @@ export class Battle {
       const ok = [R.r0, R.r1, R.c0, R.c1].every(Number.isInteger) && R.r0 >= 0 && R.c0 >= 0 && R.r1 < ROWS && R.c1 < COLS && R.r0 <= R.r1 && R.c0 <= R.c1;
       if (!ok) this.rect = { ...(DEFAULT_RECTS[this.kind] ?? GEO.NORMAL_RECT) };
     }
+    // [CUSTOM] (owner's report 2026-11-20, from the game: AutoChessMapAreaManager._SwitchToHelpBattleMap) a 联防 field with one
+    // helper enables only that helper's normal area — the game's other area (configBlackBoard rightNormal
+    // ((6,11),(12,20))) is hidden: its tiles' graphics off and passableMask 0 (_HideTile), nothing walks or flies there.
+    // The sim field shrinks to the helper's half (leftNormal cols 0–10, rightNormal 11–20); `fieldRect` keeps the
+    // whole field for the meta the client frames (observe.js loneUniteCamera).
+    this.fieldRect = { ...this.rect };
+    const helpers = this.kind === 'unite' && Array.isArray(opts.players) ? opts.players.filter((p) => p && typeof p === 'object') : null;
+    if (helpers && helpers.length === 1 && this.rect.c0 <= GEO.LR_BOUNDARY_COL && this.rect.c1 > GEO.LR_BOUNDARY_COL) {
+      const p = helpers[0];
+      const right = !!p.mirror || (Number(p.colOffset) || 0) >= 8;
+      this.rect = right ? { ...this.rect, c0: GEO.LR_BOUNDARY_COL + 1 } : { ...this.rect, c1: GEO.LR_BOUNDARY_COL };
+    }
     this.grid = new Grid(this.stage, this.rect);
     const bossLike = this.kind === 'boss' || this.kind === 'hidden';
     // A bad limit (0, negative, NaN — e.g. a missing config row) must not turn a normal round into an endless one:
@@ -102,7 +114,7 @@ export class Battle {
     const tl = Number(opts.timeLimit);
     this.timeLimit = opts.timeLimit == null || !(tl > 0) ? (bossLike ? Infinity : 60) : tl;
     // startOpCooldown: the operation cooldown of the battle-start deployment (skills.js AUTO_OP_COOLDOWN)
-    this.flags = { layerGainsEnabled: this.kind === 'normal', ...DP_DEFAULTS, startOpCooldown: AUTO_OP_COOLDOWN, ...(opts.flags || {}) };
+    this.flags = { layerGainsEnabled: this.kind === 'normal', ...DP_DEFAULTS, startOpCooldown: AUTO_OP_COOLDOWN, deployInterval: DEPLOY_INTERVAL, ...(opts.flags || {}) };
     const soc = Number(this.flags.startOpCooldown);
     this.flags.startOpCooldown = this.flags.startOpCooldown != null && Number.isFinite(soc) && soc >= 0 ? soc : AUTO_OP_COOLDOWN;
     // DP knobs may arrive as undefined/null/strings (e.g. a template without `dp`): never let them poison DP with NaN.

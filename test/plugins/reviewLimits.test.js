@@ -218,7 +218,8 @@ test('named operator, band, hammer, 黑云 and warden loops stop at the official
   const ally = { alive: true, deployed: true, hidden: false, kind: 'op', s: { flags: {} }, id: 'a' };
   let hits = 0;
   const tCloud = Date.now();
-  salvo.fire({ allies: () => [ally], rng: { pick: (xs) => xs[0] }, fx() {}, dealDamage() { hits++; } }, enemy);
+  // ([CUSTOM] 2026-11-17: the shots are scheduled 0.3 s apart and land on arrival — b.after runs them at once here)
+  salvo.fire({ allies: () => [ally], rng: { pick: (xs) => xs[0] }, fx() {}, after(t, fn) { fn(); }, dealDamage() { hits++; } }, enemy);
   assert.equal(hits, ammoCap);
   assert.ok(Date.now() - tCloud < 1000, `black cloud ${Date.now() - tCloud}ms`);
 

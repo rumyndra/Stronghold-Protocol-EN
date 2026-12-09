@@ -28,6 +28,7 @@ export default {
     const endOverload = (battle, unit) => {
       if (unit.mem.rockFunnel) { unit.profile.funnel = unit.mem.rockFunnel; unit.mem.rockFunnel = null; }
       battle.removeBuff(unit, 'rockr:overload');
+      unit.mem.overload = false;
     };
     return {
       skill: {
@@ -48,10 +49,14 @@ export default {
         onTick({ battle, unit, dt }) {
           if (!unit.mem.rockOver && battle.time + 1e-9 >= unit.mem.rockOverAt) {
             unit.mem.rockOver = true;
+            unit.mem.overload = true;   // (snapshot UF.OVERLOAD: the red skill bar)
             const f = unit.profile.funnel;
             if (f) { unit.mem.rockFunnel = f; unit.profile.funnel = { ...f, max: f.max * num(bb.scale, 1) }; }
             battle.addBuff(unit, { key: 'rockr:overload', mods: { atkPct: num(bb.atk) }, visible: true, tags: ['skill'] });
-            battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the overload buff's own effect stands for the
+            // generic chevrons — [uc]skills skchr_rockr_2 rockr_s_2[overload] overrideEffectKey rockr_skill_02_buff_F_02_x
+            // (bindings skills.skchr_rockr_2.buffs: played by ofx skill() with the skill)
+            battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
           }
           const d = unit.mem.rockDrone;
           if (!d || !unit.alive || !unit.skill.active) return;
@@ -68,7 +73,10 @@ export default {
           const f = unit.profile.funnel;
           d.scale = d.target === d.lock.id ? Math.min(f.max, (d.scale ?? f.init) + f.delta) : f.init;
           d.target = d.lock.id;
-          battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the drone's hit is the game's own — the 'dmg' below
+          // (tag 'drone') plays its S2 mode's funnel projectile projectile_chr_rockr_funnel_s2 hit groups
+          // rockr_token_skill_02_hit_l_01 / _r_01 on the enemy (ofx droneHit)
+          battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id, nofx: true });
           battle.dealDamage(unit, d.lock, { amount: unit.s.atk * unit.s.atkScaleMul * d.scale,
             type: 'arts', isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG] });
         },

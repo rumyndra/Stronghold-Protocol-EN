@@ -49,6 +49,10 @@ export function unitInfo(u) {
     // it, so an install with no skins produces the exact same wire format as before and the §8.2 contract holds; the key
     // only appears where a skin is actually in play.
     skin: u.skin ?? undefined,
+    // [CUSTOM 2026-11-28] a summon wears its summoner's outfit (skin_table tokenSkinMap): the outfit and the operator it
+    // is one of — only when the summoner wears one, so the wire is unchanged without outfits
+    ...(u.kind === 'token' && u.skin == null && u.ownerUnit?.skin
+      ? { skin: u.ownerUnit.skin, skinOf: u.ownerUnit.def?.spine ?? u.ownerUnit.def?.charId ?? u.ownerUnit.defId } : {}),
     avatar: d.avatar ?? d.charId ?? u.defId,
     ...(d.voice ? { voice: d.voice } : {}),
     x: r2(u.x),
@@ -64,9 +68,20 @@ export function unitInfo(u) {
     uid: u.uid ?? undefined,
     // DESIGN §16: the equipped skill's index (the renderer / audio pick that skill's Spine clip and sound)
     skillIndex: u.side === 'ally' && Number.isInteger(d.skill?.index) ? d.skill.index : undefined,
+    // the equipped skill's prefab (render/ofx: its official effects — a common skill's skcom_* prefab)
+    skillPrefab: u.side === 'ally' && typeof d.skill?.id === 'string' && /^sk/.test(d.skill.id) ? d.skill.id.replace(/\[\d+\]$/, '') : undefined,
     // an ally whose skill is an ammo magazine: the renderer shows it as the segmented bar under the HP bar (b.snap `ammo`) and
     // draws no sustained skill aura for it — known from the unit's first appearance, before any snapshot or skill event
     ammoSkill: u.side === 'ally' && u.skill?.kind === 'ammo' ? true : undefined,
+    // [CUSTOM] (owner's report 2026-11-19: 古米 S1 threw twice) an instant / charge skill carried by the next attack (spec.attack:
+    // 古米 备用军粮's heal throw): its clip is that attack's — the renderer plays no one-shot as the skill starts
+    // a 过载 skill (simdata normalizeSkill `overdrive`): its running gauge is two halves (render/units.js)
+    overdrive: u.side === 'ally' && u.def?.skill?.overdrive ? true : undefined,
+    // [CUSTOM 2026-11-27] (owner: "charged is its own definition") a 蓄力 skill (simdata normalizeSkill `chargedTerm`, term
+    // ba.charged): its stored "charges" (b.snap `charges`, still sent for the official sand-armour / stock effects) are the
+    // 2× SP store — render/units.js draws no stored-charges badge for it, the SP bar's second layer instead
+    chargedSkill: u.side === 'ally' && u.def?.skill?.chargedTerm && (u.skill?.maxCharges ?? 1) > 1 ? true : undefined,
+    skillOnAttack: u.side === 'ally' && (u.skill?.kind === 'instant' || u.skill?.kind === 'charges') && u.skill?.spec?.attack ? true : undefined,
     // DESIGN §16: an elite ally's equipped module (uniEquipId | 'none'; display only — a teammate's unit in a shared
     // field shows its owner's module in the detail card)
     moduleId: u.side === 'ally' && d.golden && typeof d.loadout?.moduleId === 'string' ? d.loadout.moduleId : undefined,
@@ -97,12 +112,20 @@ export function flagsOf(u) {
   // 作战机制 §隐匿 "在被阻挡时开关会被关掉从而失去隐匿，阻挡状态解除后3s开关重新被开启"; targeting.js enemyStealthed): a
   // blocked 逐火 余烬 is drawn solid while the team beats it, and for 3 s after it slips away
   if (u.side === 'enemy' ? (f.stealth && enemyStealthed(u)) || f.camou : f.stealth || f.camou) bits |= UF.STEALTH;
-  if (u.skill && u.skill.active && u.skill.kind !== 'passive') bits |= UF.SKILL;
+  if (u.skill && u.skill.active && u.skill.kind !== 'passive' && !u.skill.closing) bits |= UF.SKILL;   // (Skill.close)
+  // [CUSTOM] an enemy kit's skill state (`skillAnim`: 重弩突袭者's 直击 charge — helpers.js ENEMY_SKILL_STATE)
+  else if (u.side === 'enemy' && f.skillAnim) bits |= UF.SKILL;
   if (u.s.shield > 0 || u.buffs.some((b) => b.shieldHits > 0)) bits |= UF.SHIELD;
   if (f.invulnerable) bits |= UF.INVULN;
   if (f.cold) bits |= UF.COLD;
   if (f.sleep) bits |= UF.SLEEP;
   if (u.motion === 'FLY') bits |= UF.FLYING;
+  if (f.liftoff) bits |= UF.LIFTOFF;
+  // 过载: a running skill in its second gauge (the kits' unit.mem.overload — 洛洛 S2, 号角 S3 — and 号角 S2's hornS2Over)
+  if (u.skill?.active && (u.mem?.overload || u.mem?.hornS2Over)) bits |= UF.OVERLOAD;
+  // [CUSTOM 2026-11-26] 气流: the airflow buff's sign (content/devices.js tickAirflowAlly keeps it in mem.airAtk)
+  const air = u.side === 'ally' ? u.mem?.airAtk : 0;
+  if (air > 0) bits |= UF.AIR_UP; else if (air < 0) bits |= UF.AIR_DOWN;
   return bits;
 }
 
@@ -131,6 +154,12 @@ export function unitTuple(u, t) {
       sp = spMax * (sk.timeLeft / sk.duration);
     }
   }
+  // [CUSTOM 2026-11-22] a 傀儡师's 替身: the bar is her 替身's time left (professions.js dollSpan — the game's SpShowBuff)
+  const ds = u.trait?.doll ? u.trait.dollSpan : null;
+  if (ds && ds.until > ds.from) {
+    if (spMax === 0) spMax = ds.until - ds.from;
+    sp = spMax * Math.max(0, Math.min(1, (ds.until - t) / (ds.until - ds.from)));
+  }
   // hp is rounded up (a living unit never shows 0) but never above the rounded max HP. A countdown summon (医疗探机, 海嗣 …:
   // content/tokens.js startCountdown) shows the share of its life left instead — its bar runs down like a timer and it
   // leaves when it is empty (community report of 2026-10-06; its HP itself never moves: 无敌, 禁疗)
@@ -152,6 +181,13 @@ export function unitTuple(u, t) {
  */
 export function ammoView(u) {
   const sk = u.skill;
+  // [CUSTOM] a coin purse (琳琅诗怀雅: mem.coins / mem.coinMax) shows as the segmented bar — always with her passive
+  // skills, with S3 once it runs (before that the bar charges her SP as usual)
+  const cm = u.mem?.coinMax;
+  if (u.side === 'ally' && cm >= 1 && sk && (sk.active || sk.kind === 'passive')) {
+    const max = Math.round(cm);
+    return [Math.max(0, Math.min(max, Math.round(u.mem.coins ?? 0))), max];
+  }
   if (u.side !== 'ally' || !sk || !sk.active || sk.kind !== 'ammo') return null;
   const left = Math.max(0, Math.ceil(sk.ammoLeft - 1e-9));
   return [left, Math.max(1, Math.ceil((sk.ammoMax || sk.ammo || 0) - 1e-9), left)];
@@ -182,6 +218,22 @@ export function mysticView(u) {
  * chess_char_3_19-vigil.js keep the count in `mem.shadows` and the maximum in `mem.wolfCapacity`): the pips under the HP
  * bar. A pack in its 战术点形态 is not alive and shows nothing.
  */
+/**
+ * [CUSTOM] (owner's report 2026-11-03: 雪猎's bullet bar was missing — 莱伊 and the other 猎手 too) `magView(u)` = a 猎手's
+ * magazine `[rounds left, rounds it holds]` (professions.js installHunter: trait.ammo, profile.ammoMax; the trait "需要消耗子弹
+ * 攻击，不攻击时缓慢补充子弹"): the bullet bar under the bars. Display only.
+ */
+export function magView(u) {
+  const t = u.trait;
+  // ([CUSTOM 2026-11-27] a 猎手 is known by installHunter's `reloading` flag: the reload is an action of her attack loop now,
+  // professions.js hunterTurn — was the per-second `reloadAcc` counter)
+  if (u.side !== 'ally' || !t || !Number.isFinite(t.ammo) || typeof t.reloading !== 'boolean') return null;
+  const max = Math.max(1, Math.round(u.profile?.ammoMax ?? 8));
+  // [CUSTOM] (owner's report 2026-11-04) 3rd: 1 while it reloads (an empty magazine, or short of rounds with nobody in
+  // range: professions.js hunterTurn, trait.reloading) — the client plays its Reload_Begin / _Loop / _End (_Break when an attack cuts it)
+  return [Math.max(0, Math.min(max, Math.round(t.ammo))), max, t.reloading ? 1 : 0];
+}
+
 export function wolfView(u) {
   const cap = u.mem?.wolfCapacity, n = u.mem?.shadows;
   if (u.side !== 'ally' || !(cap >= 1) || !Number.isFinite(n)) return null;
@@ -194,10 +246,42 @@ export function wolfView(u) {
  * (kits/ops/op-hsgma2.js sets `unit.negFill`, the pool read when the snapshot is taken) — the red bar over the drained HP
  * bar. The pool itself, and the 1-HP floor she stands on, are the sim's and are not touched.
  */
+/**
+ * [CUSTOM] (owner's request 2026-11-06, as the game) `shieldView(u)` = the 护盾 HP a unit holds now (the sum of its buffs'
+ * live `shield`, attack/effects.js absorbing from it), rounded up to whole points; null without one. The client draws it
+ * inside the HP bar as the game does (UIHudCharHpSlider.UpdatePlugin: value hp + shield over maxHp + shield). Display only.
+ */
+export function shieldView(u) {
+  let n = 0;
+  for (const b of u.buffs) if (b.shield > 0) n += b.shield;
+  return n > 0 ? Math.ceil(n) : null;
+}
+
 export function negView(u) {
   if (typeof u.negFill !== 'function') return null;
   const v = u.negFill();
   return v > 0 ? Math.min(1, Math.max(0.01, r2(v))) : null;
+}
+
+/**
+ * [CUSTOM] UF.NOTARGET: an ally that attacks (not a healer, nor a skill that makes no attacks of its own) and blocks
+ * nothing has no enemy (nor ally target) on its attack range. Anything else: 0, so the client
+ * keeps its old timing for every unit this check is not sure about.
+ */
+function idleBit(b, u) {
+  if (!b || u.side !== 'ally' || !u.alive || !u.deployed) return 0;
+  const p = u.profile;
+  if (!p || p.noAttack || p.heal || p.dmgType === 'heal' || p.dmgType === 'none') return 0;
+  // a running skill counts too when it attacks through the unit's own attacks (its range is the unit's rangeKeys then);
+  // one with no attacks of its own (attack.noAttack: it hits by other means) keeps the old timing
+  const sk = u.skill;
+  if (sk && sk.active && sk.kind !== 'passive' && sk.spec?.attack?.noAttack) return 0;
+  if (u.blocking && u.blocking.length) return 0;
+  const keys = u.rangeKeys;
+  if (!keys || !keys.length) return 0;
+  if (b.enemiesInKeys(keys, u, p).length) return 0;
+  if (b._allyTargets && b._allyTargets.size && b.allyTargetsInKeys(keys, u).length) return 0;
+  return UF.NOTARGET;
 }
 
 /**
@@ -222,7 +306,7 @@ export function chargeView(u) {
 }
 
 /**
- * `moteView(u)` = a unit's orbiting 「微尘」: `[count, wide]` (wide = the S2 半径扩大), null without a ring: 魔王's T1
+ * `moteView(u)` = a unit's orbiting 「微尘」: `[count, wide, total, mask, ang]` (wide = the S2 半径扩大; the slots: see below), null without a ring: 魔王's T1
  * 过往尘埃 (kits/ops/chess_char_4_25-cetsyr.js sets `unit.moteRing`, read when the snapshot is taken; at most three, six
  * while S2 runs) — display only: render/motes.js draws that many motes circling her, the sim's own mote logic (a mote
  * touching an operator, respawn after 6 s, S2 hitting enemies instead) is untouched.
@@ -233,19 +317,43 @@ export function moteView(u) {
   if (!Array.isArray(v) || !Number.isFinite(v[0])) return null;
   const n = Math.max(0, Math.min(MOTE_MAX, Math.floor(v[0])));
   if (n <= 0) return null;
-  return [n, v[1] ? 1 : 0];
+  // [CUSTOM] (owner's report 2026-11-14) + the orbit's slots: `total`, the `mask` of those out, slot 0's angle `ang`
+  // (radians, col/row plane, 3 decimals) — the client draws each orb where the sim collides it
+  const total = Math.max(0, Math.min(MOTE_MAX, Math.floor(Number(v[2]) || 0)));
+  if (!(total > 0) || !Number.isFinite(v[3]) || !Number.isFinite(v[4])) return [n, v[1] ? 1 : 0];
+  return [n, v[1] ? 1 : 0, total, v[3] & ((1 << total) - 1), Math.round(v[4] * 1000) / 1000];
+}
+
+/**
+ * [CUSTOM 2026-11-26] (owner: "every unit and token that has stealth plays a stealth effect") `stealthFxView(u)` = the
+ * official effect a unit's shown 隐匿 / 迷彩 (UF.STEALTH) wears, when the buff hiding it names one (`data.stealthFx`, set
+ * from the game buff's overrideEffectKey: the Siracusa bond and 伪装服's common_invisible, 暴雨's zebra_buff_01, …) — the
+ * latest such buff; null otherwise (the client's per-unit table: render/ofx/battle.js STEALTH_FX). Display only.
+ */
+export function stealthFxView(u) {
+  if (!(flagsOf(u) & UF.STEALTH)) return null;
+  for (let i = u.buffs.length - 1; i >= 0; i--) {
+    const b = u.buffs[i], n = b.data?.stealthFx;
+    if (typeof n === 'string' && n && (b.flags?.stealth || b.flags?.camou)) return n;
+  }
+  return null;
 }
 
 /** Upper bound of the mote count a snapshot may carry (the sim's own caps: 3, six while S2 runs). */
 export const MOTE_MAX = 9;
 
 /** Units included in a snapshot: deployed & visible, plus recently dead ones (DIE animation). */
-export function snapshotUnits(units, t) {
+export function snapshotUnits(units, t, b = null) {
   const out = [];
   for (const u of units) {
     if (u.hidden) continue;
-    if (u.alive && u.deployed) out.push(unitTuple(u, t));
-    else if (!u.alive && t - u.deathAt < DIE_ANIM_TIME && u.deathAt > -Infinity) out.push(unitTuple(u, t));
+    if (u.alive && u.deployed) {
+      const tup = unitTuple(u, t);
+      if (b && u.side === 'ally') { try { tup[7] |= idleBit(b, u); } catch { /* old timing */ } }
+      out.push(tup);
+      continue;
+    }
+    if (!u.alive && t - u.deathAt < DIE_ANIM_TIME && u.deathAt > -Infinity) out.push(unitTuple(u, t));
   }
   return out;
 }

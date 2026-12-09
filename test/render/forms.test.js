@@ -27,10 +27,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
 const SYUFO = 'enemy_2025_syufo';
 
-let fake, UnitView, FORMS, renderInfo;
+let fake, UnitView, FORMS, STEALTH_ALPHA, renderInfo;
 before(async () => {
   fake = installFakePixi();
-  ({ UnitView, FORMS } = await import('../../public/js/render/units.js'));
+  ({ UnitView, FORMS, STEALTH_ALPHA } = await import('../../public/js/render/units.js'));
   ({ renderInfo } = await import('../../public/js/render/app.js'));
 });
 after(() => fake.restore());
@@ -158,7 +158,7 @@ describe('骨刺 effective stealth drives A/B clips', () => {
     assert.equal(clip(v), hidden ? 'Idle_A' : 'Idle_B');
     v.fadeIn = 1;
     v.update(1 / 60, cam(), h.b.time);
-    assert.equal(v.root.alpha, hidden ? 0.45 : 1);
+    assert.equal(v.root.alpha, hidden ? STEALTH_ALPHA : 1);   // ([CUSTOM 2026-11-26] STEALTH_ALPHA 1: no fade any more)
   }
 
   test('骨刺: actual blocking, blocker stun, reveal and expiry give A → B → A → B → A', async () => {
@@ -367,20 +367,25 @@ describe('转译基底·α forms (user report after 0.1.0, #5)', () => {
 
 describe('逐火 embers and the 再生 puppet (user report after 0.1.0, #8)', () => {
   for (const id of ['enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskld']) {
-    test(`${id}: knocked out ⇒ 'Die' once, the ember on Idle_2 / Move_2 / Die_2; 'Revive' ends as it stands up, then the warrior's clips`, async () => {
+    // ([CUSTOM 2026-12-06] owner: "dublinn flamechaser soldier … supposed to be stationary": after the 重生's Die, the
+    // ember's BornAnim — Start — as its prefab plays it; the sim holds it standing through both)
+    test(`${id}: knocked out ⇒ 'Die' then 'Start' once, the ember on Idle_2 / Move_2 / Die_2; 'Revive' ends as it stands up, then the warrior's clips`, async () => {
       const anims = assets.enemies[id].spine.animations;
-      for (const name of ['Die', 'Idle_2', 'Move_2', 'Die_2', 'Revive']) assert.ok(name in anims, name);
+      for (const name of ['Die', 'Start', 'Idle_2', 'Move_2', 'Die_2', 'Revive']) assert.ok(name in anims, name);
       const v = await enemy(id);
       v.sync(sample(0, ANIM.MOVE), 1);
       assert.equal(clip(v), 'Move');
       const dur = 4;                                   // the 'ember' fx: 1 s 重生 + the husk (10 s officially)
       v.setForm('husk', { dur });
       assert.equal(clip(v), 'Die', 'the knock-out (its 1 s 重生)');
-      frames(v, 65);
+      frames(v, Math.round(anims.Die * 60) + 5);
+      assert.equal(clip(v), 'Start', 'its BornAnim');
+      frames(v, Math.round(anims.Start * 60));
       assert.equal(clip(v), 'Move_2', 'the ember walks');
       v.sync(sample(UF.STEALTH, ANIM.IDLE), 2);
       assert.equal(clip(v), 'Idle_2');
-      frames(v, Math.round((dur - anims.Revive - 65 / 60) * 60) + 3);
+      const gone = (Math.round(anims.Die * 60) + 5 + Math.round(anims.Start * 60)) / 60;
+      frames(v, Math.round((dur - anims.Revive - gone) * 60) + 3);
       assert.equal(clip(v), 'Revive', 'the stand-up clip starts so that it ends with the husk');
       frames(v, Math.round(anims.Revive * 60) - 6);
       v.setForm('revived');                            // the sim's 'revive' fx
@@ -390,7 +395,7 @@ describe('逐火 embers and the 再生 puppet (user report after 0.1.0, #8)', ()
       v.onAttack(null, 6);
       assert.equal(clip(v), 'Attack', 'it attacks at once');
       v.setForm('husk', { dur });
-      frames(v, 65);
+      frames(v, 130);
       v.die();
       assert.equal(clip(v), 'Die_2', 'the ember dies on its own clip');
       frames(v, 300);
@@ -565,11 +570,12 @@ test('render/app.js hands the `form` of a sim fx (shared/protocol.js fxForm) wit
   // the lateness and without replaying its telegraph
   assert.match(src, /const x = late > 0 \? \{ \.\.\.e\[4\], late, \.\.\.\(Number\(e\[4\]\.dur\) > 0 \? \{ dur: Math\.max\(0, Number\(e\[4\]\.dur\) - late\) \} : \{\}\) \} : e\[4\];/);
   // …and UnitView.setForm skips a change clip that would already have ended
-  assert.match(readFileSync(path.join(ROOT, 'public/js/render/units.js'), 'utf8'), /!\(late > 0 && late >= \(this\.actor\.dur\?\.\(f\.change\) \?\? Infinity\)\)/);
+  // ([CUSTOM 2026-12-06] a change of several clips: their total — changeDur)
+  assert.match(readFileSync(path.join(ROOT, 'public/js/render/units.js'), 'utf8'), /!\(late > 0 && late >= changeDur\(f\.change\)\)/);
   // (a kit fx the official skill / talent effects stand for is not drawn procedurally either: render/vfx/skillfx.js
   // simFx, talentfx.js fx; nor a 重生's telegraph / revive the talents' rows stand for: wiring.form, talentfx.js form)
-  assert.match(src, /if \(fv\) officialForm = wiring\.form\(fv, form, x\);/);
-  assert.match(src, /const custom = !\(late > 0\) && pluginFx\.simFx\(e\[1\], Number\(e\[2\]\), Number\(e\[3\]\), e\[4\]\);\s*const official = !\(late > 0\) && wiring\.simFx\(e\[1\], Number\(e\[2\]\), Number\(e\[3\]\), e\[4\]\);\s*if \(!\(late > 0\) && !official && !officialForm && !custom\) fx\.simFx\(/);
+  // ([CUSTOM] 0.3.3 merge: the official effects are render/ofx, not upstream's render/vfx wiring)
+  assert.match(src, /if \(!\(late > 0\) && pluginFx\.simFx\(e\[1\], Number\(e\[2\]\), Number\(e\[3\]\), e\[4\]\)\) break;/);
   assert.match(src, /interp\.takeEvents\(renderT, EVS, renderT - 1\.5, LATE\);/);
 });
 
@@ -595,7 +601,7 @@ test('every clip FORMS names exists in its model’s manifest', () => {
   const clipsOf = (v, out = new Set()) => {
     if (typeof v === 'string') { if (v) out.add(v); return out; }
     if (Array.isArray(v)) { for (const x of v) clipsOf(x, out); return out; }
-    if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'via' && k !== 'next') clipsOf(x, out);
+    if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'via' && k !== 'next' && k !== 'skin') clipsOf(x, out);   // (`skin`: a Spine skin name, not a clip)
     return out;
   };
   const entries = (id) => {

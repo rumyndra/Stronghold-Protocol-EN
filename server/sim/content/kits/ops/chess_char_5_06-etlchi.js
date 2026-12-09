@@ -39,7 +39,12 @@ export default {
               .sort((a, b) => aroundN(battle, b) - aroundN(battle, a) || dist(a, unit) - dist(b, unit) || a.id - b.id)[0] ?? null;
             unit.mem.sickles = other ? [unit, other] : [unit];
             unit.mem.sickleAcc = 0;
-            for (const a of unit.mem.sickles) battle.fx('aoe', { x: a.x, y: a.y, id: unit.id, r: RING1, skill: 'etlchiSickle' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the sickles are the game's etlchi_s_2[aoe] / [eff] buffs
+            // (put on by her SelfAura etlchi_s_2[aura]; skill buffs of skchr_etlchi_2 in the bindings: effects
+            // etlchi_skill_02_buff_01 and etlchi_skill_02_range_01): hers play from her skill, the other carrier's are
+            // placed on it until the skill ends — no generic blast
+            unit.mem.sickleFxKey = `etlchi:sickle:${unit.id}:${unit.mem.sickleFxSeq = (unit.mem.sickleFxSeq ?? 0) + 1}`;
+            if (other) battle.fx('ofx', { x: other.x, y: other.y, id: unit.id, on: other.id, name: ['etlchi_skill_02_buff_01', 'etlchi_skill_02_range_01'], key: unit.mem.sickleFxKey });
           },
           onTick({ battle, unit, dt }) {
             const iv = Math.max(0.1, num(bb.interval, 0.5));
@@ -58,7 +63,10 @@ export default {
               }
             }
           },
-          onEnd({ unit }) { unit.mem.sickles = null; },
+          onEnd({ battle, unit }) {
+            if ((unit.mem.sickles || []).length > 1) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: unit.mem.sickleFxKey, stop: true });   // ([CUSTOM] fx only)
+            unit.mem.sickles = null;
+          },
         }),
       }),
       skill: {
@@ -92,7 +100,7 @@ export default {
             cd.mem.noLeak = true;                           // never a leak at the time limit (Battle._timeout)
             battle.addBuff(cd, { key: 'etlchi:candle', flags: { unblockable: true, noMove: true } });
             unit.mem.candles.push(cd);
-            battle.fx('candle', { x: cd.x, y: cd.y, id: cd.id, of: e.id });
+            battle.fx('candle', { x: cd.x, y: cd.y, id: cd.id, of: e.id, by: unit.id }); // ([CUSTOM 2026-12-09] by: her effects draw it)
           }
         },
         onEnd({ battle, unit }) {
@@ -136,7 +144,9 @@ export default {
             unit.mem.reborn = true;
             battle.heal(unit, unit, unit.s.maxHp * num(t1['etlchi_t_2[heal].hp_ratio']), { self: true });
             if (num(t1.damage_resistance) > 0) battle.addBuff(unit, { key: 'etlchi:reborn', mods: { physTakenMul: 1 - num(t1.damage_resistance) } });
-            battle.fx('reborn', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's 重盈 heal buff etlchi_t_2[heal] shows
+            // etlchi_innate_hit_01 (charpack char_4010_etlchi talent 2: overrideEffectKey) instead of the generic burst
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'etlchi_innate_hit_01' });
           }, { owner: unit });
         } },
       ],

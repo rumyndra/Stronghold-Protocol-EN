@@ -49,7 +49,11 @@ export default withDefaults({
           const ob = battle.spawnToken(unit, tokenId, best[0], best[1], { duration: dur, kit: obeliskKit });
           if (!ob) return;
           unit.mem.obelisk = ob;
-          battle.fx('obelisk', { x: ob.x, y: ob.y, id: ob.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the 沙之碑's own effects play (bindings
+          // chars.token_10011_beewax_oblisk: birth token_beewax_skill_02_start, aura token_beewax_skill_02_buff looped
+          // while it stands); its burst's range is the game's token_beewax_skill_02_range (doc token_beewax) on its tile
+          battle.fx('obelisk', { x: ob.x, y: ob.y, id: ob.id, nofx: true });
+          battle.fx('ofx', { x: ob.x, y: ob.y, id: ob.id, at: 'spot', name: 'token_beewax_skill_02_range' });
           const tokGrid = grid(tok?.skill?.rangeGrid) || [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1]];
           for (const e of targetsInGrid(battle, ob, tokGrid)) {
             battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 2), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });

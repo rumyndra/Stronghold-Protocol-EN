@@ -96,7 +96,11 @@ export default {
             unit.mem.pocaS3 = st;
             for (const e of links) {
               battle.applyStatus(e, 'bind', { duration: skill.timeLeft, source: unit });
-              battle.fx('harpoon', { x: e.x, y: e.y, id: unit.id, target: e.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the harpoon is S3's projectile_chr_poca_s3 (bindings
+              // skills.skchr_poca_3.abilities; _proj.json: its rope poca_skill_03_trail / _line, its hits poca_skill_03_hit /
+              // _hit_02 on the enemy) — not the generic beam
+              battle.fx('harpoon', { x: e.x, y: e.y, id: unit.id, target: e.id, nofx: true });
+              battle.fx('shot', { x: e.x, y: e.y, id: unit.id, proj: 'projectile_chr_poca_s3', to: e.id });
             }
             // the harpoons land on the next tick (after the cast's skillStart handlers — 学生楷模's re-read), then every
             // hit_interval s

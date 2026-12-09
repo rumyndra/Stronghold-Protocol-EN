@@ -7,7 +7,7 @@
 import { hasTraitFor } from '../operatorTraits.js';
 import { ERR } from '../../../shared/constants.js';
 import { msg, dn } from '../../../shared/i18n.js';
-import { tileKey, parseKey, inField, canPlace, placeClass, freeSlot, pieceDir, parseDir, ownerRangeKeys } from '../board.js';
+import { tileKey, parseKey, inField, canPlace, placeClass, freeSlot, pieceDir, pieceFace, setPieceDir, parseDir, ownerRangeKeys } from '../board.js';
 import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../../shared/loadoutRecord.js';
 import { summonPlacementGrid } from '../../../shared/summonPlacement.js';
 import { OK, fail } from './common.js';
@@ -169,13 +169,20 @@ export class PlayerPlacement {
       if (occ) {
         const [sr, sc] = parseKey(loc.key);
         const ownSummon = occ.kind === 'token' && occ.ownerUid === piece.uid;
-        if (!ownSummon && !this._legal(occ, sr, sc)) return fail(ERR.BAD_TILE);
-        this.board.set(loc.key, occ);
-        if (occ.kind === 'chess') this._liftTokensOf(occ.uid);
+        if (!ownSummon && !this._legal(occ, sr, sc)) {
+          // [CUSTOM 2026-11-23] (owner: "instead of showing warning 'the swapped unit cannot be deployed on that location'
+          // just have the swapped unit retreat to bench. when bench has no space for swapped unit, show the bench full
+          // warning") the occupant withdraws to the bench and the mover's old tile stays empty
+          if (!this._benchOccupant(occ)) return fail(ERR.HAND_FULL);
+          this.board.delete(loc.key);
+        } else {
+          this.board.set(loc.key, occ);
+          if (occ.kind === 'chess') this._liftTokensOf(occ.uid);
+        }
       } else {
         this.board.delete(loc.key);
       }
-      piece.dir = dir;
+      setPieceDir(piece, dir);
       this.board.set(key, piece);
       this._liftTokensOf(piece.uid);
       this.recompute();
@@ -195,12 +202,28 @@ export class PlayerPlacement {
         this._returnToken(occ, loc);
       }
     }
-    piece.dir = dir;
+    setPieceDir(piece, dir, 1);   // (from the bench: a fresh model, facing right)
     this.board.set(key, piece);
     this.grantTokensFor(piece);
     this.recompute();
     if (hasTraitFor(this.gd, this.gd.chess(piece.id)?.charId)) this.m.dispatch(this, 'onTraitDeploy', { piece });
     return OK;
+  }
+
+  /**
+   * [CUSTOM 2026-11-23] A swapped occupant that may not stand on the mover's old tile withdraws to the bench instead (the
+   * owner's request: no refusal): a chess into a free hand slot — or one its own summon stack frees, as a withdrawal
+   * counts it (_moveToHand) — taking its summons off; a summon back onto its stack or into a free slot. False (nothing
+   * changed) when the bench has no room: the caller refuses with HAND_FULL. The caller clears the occupant's tile.
+   */
+  _benchOccupant(occ) {
+    if (occ.kind === 'token') return this._returnToken(occ, null, { allowTemp: false });
+    let j = freeSlot(this.hand);
+    if (j < 0) j = this.hand.findIndex((p) => !!p && p.kind === 'token' && p.ownerUid === occ.uid);
+    if (j < 0) return false;
+    this.removeTokensOf(occ.uid);
+    this.hand[j] = occ;
+    return true;
   }
 
   /**
@@ -214,7 +237,7 @@ export class PlayerPlacement {
       const loc = this.find(piece.uid);
       if (loc && loc.area === 'board' && !this._roomForOutOfRange(piece, loc.key, dir)) return fail(ERR.HAND_FULL);
     }
-    piece.dir = dir;
+    setPieceDir(piece, dir);
     this.recompute();
     return OK;
   }
@@ -252,16 +275,23 @@ export class PlayerPlacement {
     if (loc.area === 'board') {
       // board → board: move or swap; an operator swapped onto the summon's old tile changed its tile, so its other
       // summons go back onto their stacks like any moved operator (_liftTokensOf; the summon just placed stays)
+      let benched = false;
       if (occ) {
         const [sr, sc] = parseKey(loc.key);
-        if (!this._legal(occ, sr, sc)) return fail(ERR.BAD_TILE);
-        this.board.set(loc.key, occ);
+        if (!this._legal(occ, sr, sc)) {
+          // [CUSTOM 2026-11-23] (as _moveChessToBoard) the occupant withdraws to the bench, or HAND_FULL
+          if (!this._benchOccupant(occ)) return fail(ERR.HAND_FULL);
+          this.board.delete(loc.key);
+          benched = true;
+        } else {
+          this.board.set(loc.key, occ);
+        }
       } else {
         this.board.delete(loc.key);
       }
-      piece.dir = dir;
+      setPieceDir(piece, dir);
       this.board.set(key, piece);
-      if (occ && occ.kind === 'chess') this._liftTokensOf(occ.uid, piece);
+      if (occ && occ.kind === 'chess' && !benched) this._liftTokensOf(occ.uid, piece);
       this.recompute();
       return OK;
     }
@@ -276,7 +306,7 @@ export class PlayerPlacement {
     } else {
       this._detach(loc);
       piece.count = 1;
-      piece.dir = dir;
+      setPieceDir(piece, dir, 1);   // (from the bench: a fresh model, facing right)
       this.board.set(key, piece);
     }
     this.recompute();
@@ -310,9 +340,22 @@ export class PlayerPlacement {
         this.hand[idx] = piece;
       } else if (occ.kind === 'chess') {
         const [sr, sc] = parseKey(loc.key);
-        if (!this._legal(occ, sr, sc)) return fail(ERR.BAD_TILE);
+        if (!this._legal(occ, sr, sc)) {
+          // [CUSTOM 2026-11-23] (owner: "just have the swapped unit retreat to bench … when bench has no space for swapped
+          // unit, show the bench full warning") the bench card may not take the tile: it moves to another free slot (or
+          // one the withdrawn piece's own summon stack frees) and the piece withdraws into this one; HAND_FULL otherwise
+          let j = this.hand.findIndex((p, i) => i !== idx && p == null);
+          if (j < 0) j = this.hand.findIndex((p, i) => i !== idx && ownStack(p));
+          if (j < 0) return fail(ERR.HAND_FULL);
+          this.board.delete(loc.key);
+          this.removeTokensOf(piece.uid);
+          this.hand[j] = occ;
+          this.hand[idx] = piece;
+          this.recompute();
+          return OK;
+        }
         // the bench card takes the withdrawn piece's tile with that tile's facing
-        occ.dir = pieceDir(piece);
+        setPieceDir(occ, pieceDir(piece), pieceFace(piece));
         this.board.set(loc.key, occ);
         this.hand[idx] = piece;
         this.removeTokensOf(piece.uid);

@@ -43,7 +43,7 @@
 //                           (a resync request). May be called without a preceding onDisconnect. Resend full
 //                           state: m.public, m.private and, if the player is watching a battle, m.field
 //                           (+ next b.snap).
-// onLeave(playerId)         The human quit permanently (g.leave, room.leave, or the 10-minute reconnect
+// onLeave(playerId)         The human quit permanently (g.leave, room.leave, or the 1-hour reconnect
 //                           window expired). They will never return under this playerId in this match;
 //                           treat as quit (AI takes over / eliminated per DESIGN). No onDisconnect follows.
 // dispose()                 Stop every timer/interval and release resources. Idempotent. After dispose the

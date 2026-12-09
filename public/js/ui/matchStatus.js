@@ -18,11 +18,12 @@ const PAUSE_PHASES = new Set([PHASE.COMBAT, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CO
 
 /** Level time of a boss round when the config does not say (research 01 §3: maxPlayTime 120 s). */
 export const BOSS_LEVEL_SECONDS = 120;
-/** The pending overtime warning shows this many seconds before the drain even while the level countdown still runs. */
-export const OVERTIME_WARN_BEFORE = 30;
 
 /**
- * The level's countdown length (s) of a boss round — the gauge total of the 120 s countdown.
+ * The level's countdown length (s) of a boss round — the gauge total of the 120 s countdown. [CUSTOM] (owner's decision
+ * 2026-11-15, as the game's footage shows; the game: AutoChessBattleStatusDataModel.OnBattleStart ends the countdown
+ * bossTurnHpReduceTime (150 s) before the server's force end — the 150 s is the drain phase after it, not the time to it)
+ * the team LP drains from the moment it runs out (m.public.overtimeAt: server bossRounds.js), with no warning before.
  * @param {any} pub m.public
  * @param {any} config data/config.json
  * @returns {number|null} null outside boss rounds
@@ -42,24 +43,18 @@ export function overtimeDrainPerSec(config) {
 
 /**
  * What the red overtime (DOT) warning of a boss round shows at `now` (server-corrected ms epoch):
- *   null                                  nothing (not a boss round, no overtimeAt, or the drain is still far away)
- *   { state: 'pending', secs }            the drain starts in `secs` s (shown once the level countdown ran out, or
- *                                         within OVERTIME_WARN_BEFORE s of the drain)
+ *   null                                  nothing (not a boss round, no overtimeAt, or the drain has not started —
+ *                                         [CUSTOM] 2026-11-15: no warning before it; the countdown runs to it)
  *   { state: 'drain', secs, lost, perSec } draining for `secs` whole seconds: `lost` LP so far, `perSec` LP/s
  * @param {any} pub m.public
  * @param {number} now
  * @param {{ perSec?: number, warnBefore?: number }} [o]
  */
-export function overtimeState(pub, now, { perSec = 1, warnBefore = OVERTIME_WARN_BEFORE } = {}) {
+export function overtimeState(pub, now, { perSec = 1 } = {}) {
   if (!isObj(pub) || !BOSS_PHASES.has(pub.phase) || !Number.isFinite(now)) return null;
   const at = Number(pub.overtimeAt);
   if (!(Number.isFinite(at) && at > 0)) return null;
-  if (now < at) {
-    const secs = Math.ceil((at - now) / 1000);
-    const levelOver = Number.isFinite(pub.deadline) && pub.deadline > 0 && now >= pub.deadline;
-    if (!levelOver && secs > warnBefore) return null;
-    return { state: 'pending', secs };
-  }
+  if (now < at) return null;
   const secs = Math.floor((now - at) / 1000);
   const rate = Number.isFinite(perSec) && perSec >= 0 ? perSec : 1;
   return { state: 'drain', secs, lost: secs * rate, perSec: rate };

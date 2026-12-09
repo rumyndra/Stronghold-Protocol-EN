@@ -80,7 +80,7 @@ export const emptyMatch = () => ({ public: null, private: null, field: null, res
 
 /** Initial app state (exported for tests and resets). */
 export const initialState = Object.freeze({
-  connection: { status: 'idle', ping: null, attempt: 0, retryAt: 0, lastError: null, everOnline: false },
+  connection: { status: 'idle', ping: null, players: null, attempt: 0, retryAt: 0, lastError: null, everOnline: false },
   me: { playerId: null, name: '', token: null },
   content: null,
   // how many unofficial plugins the server has (DESIGN §32 P1a: /healthz or welcome `content.plugins`; content.js)
@@ -101,7 +101,9 @@ export const initialState = Object.freeze({
   // 统计数据 replays (null when none: the lobby preference is never changed to show one). A match's version is its frames'
   // (versions.js matchFrameVersion; absent = 第二期下半), never remembered from the last room.
   versions: null,
-  lobbyVersion: (() => { const v = loadPref('lobby.version', null); return typeof v === 'string' && v.length <= 40 ? v : null; })(),
+  // [CUSTOM: the owner's request of 2026-11-20] the lobby has no version chip any more — the version is chosen in the room —
+  // so the lobby always shows the server's default; an old stored choice (`sp.pref.lobby.version`) is not read
+  lobbyVersion: null,
   replayVersion: null,
 });
 

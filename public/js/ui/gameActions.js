@@ -6,11 +6,13 @@
 import { net } from '../net.js';
 import { toastError } from './toasts.js';
 import { audio } from '../audio.js';
+import { store } from '../store.js';
+import { claimButtonSfx } from './buttonSfx.js';
 
 const SUCCESS_SFX = {
   'g.buy': 'buy', 'g.sell': 'sell', 'g.refresh': 'refresh', 'g.freeze': 'freeze', 'g.levelUp': 'levelup',
   'g.move': 'drop', 'g.equip': 'equip', 'g.art': 'artPlace', 'g.reward': 'pick', 'g.choice': 'pick',
-  'g.band': 'confirm', 'g.bandSkip': 'back', 'g.infoReady': 'ready', 'g.emote': 'emote', 'g.destroy': 'back', 'g.unequip': 'back',
+  'g.band': 'confirm', 'g.bandSkip': 'back', 'g.infoReady': 'ready', 'g.star': 'pick', 'g.emote': 'emote', 'g.destroy': 'back', 'g.unequip': 'back',
 };
 
 let inflight = 0;
@@ -46,9 +48,13 @@ export function onRefreshBusy(fn) { refreshBusyListeners.add(fn); try { fn(refre
 export async function act(t, fields = {}, opts = {}) {
   inflight += 1;
   emitBusy();
+  const s = opts.sfx === undefined ? SUCCESS_SFX[t] : opts.sfx;
+  // [CUSTOM 2026-11-27] (owner: "make button presses have audio feedback in the menus") an intent that rings its own
+  // sound on success (buy / sell / refresh / freeze / levelup / ready / pause …) answers the press that sent it: the
+  // button click (ui/buttonSfx.js) stays out — told now, synchronously, since the sound only comes with the reply
+  if (s) claimButtonSfx();
   try {
     await net.request(t, fields);
-    const s = opts.sfx === undefined ? SUCCESS_SFX[t] : opts.sfx;
     if (s) audio.sfx(s);
     return true;
   } catch (err) {
@@ -65,6 +71,8 @@ export async function act(t, fields = {}, opts = {}) {
 
 export const actions = {
   infoReady: (setupRevision = 0) => act('g.infoReady', { setupRevision }),
+  // [CUSTOM 2026-12-04] the 主盟约 star in the briefing (null clears it) — server/match/botStar.js
+  star: (bondId = null) => act('g.star', { bondId }),
   rerollSetup: (setupRevision) => act('room.rerollSetup', { setupRevision }, { sfx: 'confirm' }),
   rerollVote: (voteId, agree) => act('g.rerollVote', { voteId, agree }, { sfx: agree ? 'confirm' : 'back' }),
   cancelReroll: (voteId) => act('room.cancelReroll', { voteId }, { sfx: 'back' }),
@@ -78,7 +86,10 @@ export const actions = {
     emitRefreshBusy();
     return act('g.refresh').finally(() => { refreshPending = false; emitRefreshBusy(); });
   },
-  freeze: () => act('g.freeze'),
+  // [CUSTOM] (owner's request 2026-11-19) as the game: freezing rings the shop lock (AutoChessBattleShopCardView._RenderFrozen
+  // plays ui.ON_ACT1AUTOCHESS_SHOP_LOCK as the cards freeze); unfreezing only the button's default click (UIButton audio
+  // soundType Default — _RenderFrozen plays nothing when the frost goes)
+  freeze: () => act('g.freeze', {}, { sfx: store.get().match?.private?.shop?.frozen ? 'click' : 'freeze' }),
   levelUp: () => act('g.levelUp'),
   sell: (uid) => act('g.sell', { uid }),
   // `dir` (UP|RIGHT|DOWN|LEFT): the direction chosen with the deploy wheel (research 09 §6.1 — g.move / g.art carry it;

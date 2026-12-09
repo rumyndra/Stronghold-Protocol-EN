@@ -449,7 +449,8 @@ describe('the 插件 panel (ui/pluginPanel.js) and the room screen', () => {
 
   test('the room screen shows the tag under its title; the settings show 外观插件; the texts are in every pack', () => {
     const roomSrc = readFileSync(path.join(ROOT, 'public/js/screens/room.js'), 'utf8');
-    assert.match(roomSrc, /<\$\{PluginTag\} room=\$\{room\} myId=\$\{me\.playerId\} \/>/);
+    // [CUSTOM 2026-11-22] (owner: \"remove original\") the tag only when the room has plugins or rules
+    assert.match(roomSrc, /<\$\{PluginTag\} room=\$\{room\} myId=\$\{me\.playerId\} hideOriginal=\$\{true\} \/>/);
     const settingsSrc = readFileSync(path.join(ROOT, 'public/js/ui/settings.js'), 'utf8');
     assert.match(settingsSrc, /<\$\{CosmeticSection\} \/>/);
     for (const lang of ['en', 'ja', 'ko', 'zh-TW']) {

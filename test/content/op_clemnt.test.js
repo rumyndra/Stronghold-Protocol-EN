@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { KITTED_CHARS } from '../../server/sim/content/kits/index.js';
+import { KITTED_CHARS, UNPICKABLE_CHARS } from '../../server/sim/content/kits/index.js';
 import { diyPool } from '../../shared/diy.js';
 import { performAttack, effectiveProfile } from '../../server/sim/ai.js';
 const C = 'char_4231_clemnt';
@@ -41,10 +41,11 @@ test('风暴潮 auto-cast rejects distant/hidden/sleeping flyers and waits throu
   h.run(0.5); assert.equal(u.skill.activations, 1); done(h);
 });
 
-test('克莱门莎 is selectable with authored skills in both slots, every form and potential', () => {
-  assert.ok(KITTED_CHARS.includes(C));
+test('克莱门莎 has authored skills in both slots, every form and potential (unpickable: not on the EN server yet)', () => {
+  // [CUSTOM] (owner's report 2026-11-16) server/sim/content/kits/index.js UNPICKABLE_CHARS
+  assert.ok(UNPICKABLE_CHARS.has(C) && !KITTED_CHARS.includes(C));
   for (const tier of [5, 6]) {
-    assert.ok(diyPool(tier, { data, kitted: KITTED_CHARS }).includes(C));
+    assert.ok(!diyPool(tier, { data, kitted: KITTED_CHARS }).includes(C));
     for (const elite of [false, true]) for (const skill of [0, 1, 2]) for (const potential of [1, 6]) {
       const { h, u } = field({ tier, elite, skill, potential });
       assert.equal(u.def.charId, C); assert.equal(u.kit.skillSource, 'skills'); assert.ok(!u.kit.generic);

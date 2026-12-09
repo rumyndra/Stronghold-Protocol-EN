@@ -171,3 +171,6 @@ export function bodyTileReach(u, r, c) {
   }
   return best;
 }
+
+/** [CUSTOM] The game's tile rounding under the name our tests use (detmath.js roundHalfEven: GridPosition.FromVectorPosition). */
+export { roundHalfEven as gridRound };

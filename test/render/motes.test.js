@@ -194,23 +194,12 @@ describe('微尘的接线（interp + units）', () => {
       v.spineReady = true;
       v.motes = { n: 3, wide: 0 };                 // sync() 给的字段（桩 actor 撑不起完整 sync，这里直接给）
       v._syncMotes(0.02);
-      assert.ok(v.moteRing, '建起来了');
-      assert.equal(v.moteRing.n, 3);
-      assert.ok(spine.children.includes(v.moteRing.root), '挂在她的 spine 里（跟着缩放 / 朝向 / alpha）');
-      assert.equal(asked, 1, '官方区域只取一次');
-      const p0 = [v.moteRing.sprites[0].position.x, v.moteRing.sprites[0].position.y];
-      for (let i = 0; i < 20; i++) v._syncMotes(MOTE_PERIOD / 4 / 20);
-      assert.ok(dist(p0, [v.moteRing.sprites[0].position.x, v.moteRing.sprites[0].position.y]) > 10, '随帧旋转');
-      // S2 的宽半径
-      v.motes = { n: 6, wide: 1 };
-      v._syncMotes(0.02);
-      assert.equal(v.moteRing.n, 6);
-      assert.equal(v.moteRing.sprites.length, 6);
-      // 状态消失（她倒了 / 微尘全被撞掉）
-      v.motes = null;
-      v._syncMotes(0.02);
-      assert.equal(v.moteRing, null, '拆掉了');
-      assert.equal(spine.children.length, 0, '不残留');
+      // [CUSTOM] (owner's report 2026-11-08: "a smudgy white thing … orbits around her even after death") C_Eff_Moire_B is
+      // a moiré shading patch, not a mote: the ring is no longer drawn — the motes are her talent mote's official ball
+      // (ofx/battle.js moteFx; test/custom-cetsyr-motes.test.js)
+      assert.equal(v.moteRing, null, 'no moiré ring');
+      assert.equal(asked, 0);
+      assert.equal(spine.children.length, 0);
       // 别的单位没有这条表：完全不受影响
       const other = new UnitView(fakeViewCtx(fake.P, { cam }), { id: 2, side: 'ally', kind: 'op', defId: 'char_x', tier: 3, x: 5, y: 10, maxHp: 1000, dir: 'RIGHT' });
       try {

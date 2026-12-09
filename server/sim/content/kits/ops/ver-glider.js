@@ -56,7 +56,10 @@ function glider(_bb, chess, def) {
         if (!up(unit)) return;
         for (const a of alliesInGridOf(battle, unit)) {
           if (a === unit) continue;
-          const ranged = a.def?.position === 'RANGED' || a.profile?.attack === 'ranged';
+          // [CUSTOM 2026-11-27] (owner: "audit tippi i think her projectile missing") 远程干员 is the deploy position: a
+          // melee-position operator whose attack is a shot (蒂比 now, 领主 / 要塞 …) is none; the attack shape only for a unit
+          // with no position
+          const ranged = a.def?.position ? a.def.position === 'RANGED' : a.profile?.attack === 'ranged';
           if (!ranged) continue;
           battle.addBuff(a, { key: `glider:hp:${unit.id}`, mods: { hpPct: hp }, duration: 0.7, refresh: 'replace', source: unit });
         }

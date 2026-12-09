@@ -217,8 +217,9 @@ test('no skill, blink or scripted move while it lasts (失衡免疫 「失衡期
   assert.equal(e.x, x0);
   h.run(1.05);
   assert.equal(canCast(e, false, h.b), true, 'after the state');
-  // 枯朽之种 (a 静态刚体 flyer): the pull holds it before it enters the 2-tile launch range.
-  const s = real('enemy_1269_nhfly', { units: [{ chessId: 't_wall', row: 10, col: 6 }], pos: [10, 8.2], move: true });
+  // 枯朽之种 (a 静态刚体 flyer): the pull holds it before it enters the 2-tile launch range (+ the operator's 0.25
+  // collider: 2.25; [CUSTOM 2026-12-09] was 8.2, now inside that reach).
+  const s = real('enemy_1269_nhfly', { units: [{ chessId: 't_wall', row: 10, col: 6 }], pos: [10, 8.45], move: true });
   const t0 = s.h.b.time;
   s.h.b.pull(s.e, 3, { to: { x: 3, y: 10 } });
   assert.ok(near(s.e.unbalanceUntil - t0, PULL_UNBALANCE));

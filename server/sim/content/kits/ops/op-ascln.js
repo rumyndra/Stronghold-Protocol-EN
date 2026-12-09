@@ -239,7 +239,9 @@ export default {
           battle.on('death', (ctx) => {
             const v = ctx.unit;
             if (ctx.reason !== 'killed' || !v || v.side !== 'enemy' || v.isFlying || !up(unit) || !unit.skill?.active || !unit.rangeKeySet || !bodyInRange(v, unit.rangeKeySet)) return;
-            battle.fx('aoe', { x: v.x, y: v.y, radius, id: unit.id, skill: 'ascln:endowment' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the knock-out burst: her S2's own effect for it
+            // ascln_skill_02_death_01 (bindings skchr_ascln_2 `made`; one-shot, ground) where the enemy fell
+            battle.fx('ofx', { x: v.x, y: v.y, radius, id: unit.id, skill: 'ascln:endowment', name: 'ascln_skill_02_death_01', at: 'spot' });
             for (const e of battle.foesInRadius(v.x, v.y, radius, true)) {
               if (e !== v && !e.isFlying && canTargetEnemy(unit, e, ANY)) addDread(battle, unit, e, t0);
             }

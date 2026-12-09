@@ -298,7 +298,8 @@ describe('impostor atlas (render/impostor.js): every slot is cleared and clipped
         assert.deepEqual(s.mask.rect, [s.x, s.y, s.w, s.h], 'mask = the slot');
         assert.equal(s.box.mask, s.mask);
         assert.equal(s.mask.parent, s.box, 'the mask lives in the box (its transform follows the page)');
-        assert.deepEqual([s.eraser.x, s.eraser.y, s.eraser.width, s.eraser.height], [s.x, s.y, s.w, s.h], 'the eraser clears all of it');
+        // [CUSTOM 2026-11-27] the eraser clears the slot's whole cell — the frame and its gutter (custom-impostor-gutter.test.js)
+        assert.deepEqual([s.eraser.x, s.eraser.y, s.eraser.width, s.eraser.height], [s.cx, s.cy, s.cw, s.ch], 'the eraser clears all of it');
         assert.equal(s.box.visible, false, 'nothing drawn until queued');
       }
       assert.equal(drawn.length, 2);
@@ -433,9 +434,18 @@ describe('UnitView impostor mode (render/units.js)', () => {
     assert.equal(v._box.over.size, 0);
   });
 
-  test('built while stunned without a stun clip: posed once at its idle clip\'s first frame — the box\'s core —, then held', async () => {
-    const { v, step, log } = await operator(() => MEASURED, 2);   // UF.STUNNED
-    assert.equal(v.actor.frozen, true, 'no stun clip: the pose freezes');
+  // [CUSTOM] (owner's report 2026-11-02) a stunned operator without a stun clip falls (its Die clip, held — the owner's
+  // correction of the same day: "if they don't have a stun animation it's the downed animation"); a frozen one (冻结)
+  // holds its pose
+  test('built while stunned without a stun clip: an operator plays its downed clip', async () => {
+    const { v } = await operator(() => MEASURED, 2);   // UF.STUNNED
+    assert.equal(v.actor.frozen, false, 'no stun clip: not a held pose');
+    assert.equal(v.actor.spine.state.tracks[0].animation.name, 'Die');
+  });
+
+  test('built while frozen without a stun clip: posed once at its idle clip\'s first frame — the box\'s core —, then held', async () => {
+    const { v, step, log } = await operator(() => MEASURED, 4);   // UF.FROZEN
+    assert.equal(v.actor.frozen, true, 'frozen: the pose holds');
     const posed = [];
     v.actor.spine.update = (dt) => posed.push(dt);
     step(6);
@@ -465,7 +475,7 @@ describe('UnitView impostor mode (render/units.js)', () => {
     const ctx = fakeViewCtx(fake.P, {
       cam, frameNo: () => 0, impostors: { alloc: (w, h) => ({ w, h, tex: new fake.P.Texture(), clip: false }), free() {}, park(o) { o.visible = false; }, unpark(o) { o.visible = true; }, draw() {} },
       renderer: { resolution: 1, render() {} },
-      assets: { picture: () => null, image: async () => null, spineEntry: () => ENTRY, spine: { acquire: async () => DATA, release() {} } },
+            assets: { picture: () => null, image: async () => null, spineEntry: () => ENTRY, spine: { acquire: async () => DATA, release() {} } },
     });
     const v = new units.UnitView(ctx, { id: 'e:0', side: 'enemy', kind: 'enemy', defId: 'enemy_x', tier: 1, x: 9, y: 15, maxHp: 1, facing: -1 }, { prep: true, lod: 'idle' });
     await tick(); await tick();

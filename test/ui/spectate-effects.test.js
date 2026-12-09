@@ -24,7 +24,7 @@ globalThis.fetch = async (url) => {
 };
 const { data } = await import('../../public/js/data.js');
 await data.loadAll('effects', 'bands', 'assets');
-const { spectateEffects } = await import('../../public/js/battle/observe.js');
+const { spectateEffects, bandEffects } = await import('../../public/js/battle/observe.js');
 
 describe('spectateEffects — the watched battle\'s effects column from the spec', () => {
   const spec = { players: [
@@ -56,6 +56,21 @@ describe('spectateEffects — the watched battle\'s effects column from the spec
   test('wiring: the runner derives it for replica fields, the game screen prefers the field\'s list (source)', () => {
     assert.match(read('public/js/battle/runner.js'), /effects: spectateEffects\(e\.spec, e\.members\)/);
     assert.match(read('public/js/battle/runner.js'), /import \{ spectateEffects \} from '\.\/observe\.js'/);
-    assert.match(read('public/js/screens/game.js'), /watchingOther && field \? \(field\.effects \?\? null\) : priv\?\.effects/);
+    assert.match(read('public/js/battle/runner.js'), /effectsBy: Object\.fromEntries\(e\.members\.map\(\(pid\) => \[pid, spectateEffects\(e\.spec, \[pid\]\)\]\)/);
+    // (owner's report 2026-11-05) the column follows the player the bond strip follows (viewedP), not only a 前往查看 watch
+    const g = read('public/js/screens/game.js');
+    assert.match(g, /const viewedP = strip\.self \? null : /);
+    assert.match(g, /<\$\{EffectsList\} effects=\$\{viewedEffects\} row=\$\{true\} \/>/); // [CUSTOM 2026-11-26] beside chat, in a row
+    assert.match(g, /: bandEffects\(viewedP\.bandId\);/);
+  });
+
+  test('(owner 2026-11-05) the 策略 badge comes first when the spec\'s effects lack it, as in the own column', () => {
+    const band = data.list('bands').find((b) => b && b.bandId && b.effectId);
+    const out = spectateEffects({ players: [{ playerId: 'p3', bandId: band.bandId, playerEffects: [{ id: 'aceffect_char_1', source: 'choice' }] }] }, ['p3']);
+    assert.deepEqual(out.map((e) => e.iconKind), ['band', 'choice']);
+    assert.deepEqual(bandEffects(band.bandId), [out[0]]);
+    assert.equal(spectateEffects({ players: [{ playerId: 'p1', bandId: band.bandId, playerEffects: [{ id: 'aceffect_band_21', source: 'band' }] }] }, ['p1']).length, 1, 'not twice');
+    assert.deepEqual(bandEffects(null), []);
+    assert.deepEqual(bandEffects('no_such_band'), []);
   });
 });

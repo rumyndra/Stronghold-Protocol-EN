@@ -21,6 +21,8 @@ import { CoinGlyph, Sprite } from './gameComponents.js';
 import { uiUrl } from './assetUrls.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
+import { TransPlate } from './transPlate.js';
+import { TRANS_COOP, TRANS_HELP, TRANS_HELP_LOOP } from './transClips.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
@@ -59,6 +61,14 @@ export function useTimedLeave(ms, onDone) {
 }
 
 const rsd = (name) => `roundStartDialog/${name}`;
+/** [CUSTOM] help_battle_dialog: design px → rem (its canvas is 1280×720; 1 rem = the screen height / 10.8), the faces' bob from. */
+const HELP_UNIT = 10.8 / 720, HELP_LOOP_AT = 0.5;
+const HELP_ART = ['round_bg', 'round_bg_line', 'arrow', 'assist_emoji_01', 'assist_emoji_02', 'left_cross', 'left_frame_tint'].map((n) => `helpBattleDialog/${n}`);
+/** Whether the official 联防 plate's art is in the manifest (data/assets.json ui helpBattleDialog/*). */
+export function helpArtReady() {
+  const assets = data.get('assets');
+  return HELP_ART.every((k) => !!uiUrl(assets, k));
+}
 const FACES = ['hudPanel/trans_coop4', 'hudPanel/trans_coop3'];
 const ART = ['round_bg', 'round_bg_line', 'round_cross', 'round_frame', 'round_emoji_head', 'round_emoji_body', 'round_emoji_hand',
   'round_emoji_book', 'round_text_01', 'round_sources_icon', 'round_plus', 'round_countdown_bg'].map(rsd).concat(FACES);
@@ -69,7 +79,7 @@ const ART = ['round_bg', 'round_bg_line', 'round_cross', 'round_frame', 'round_e
  */
 export function preloadPopupArt() {
   const assets = data.get('assets');
-  for (const k of ART) {
+  for (const k of [...ART, ...HELP_ART]) {
     const src = uiUrl(assets, k);
     if (src && typeof Image === 'function') new Image().src = src;
   }
@@ -168,8 +178,27 @@ export function RoundPopup({ round, gain = null, left = null, sub = null, watchi
  * A phase plate: the robot or the 联防 faces, title (+ optional line), chevrons sweeping through on the right.
  * @param {{ tone?: 'mint'|'orange'|'red'|'gold', faces?: boolean, title: any, sub?: any, chev?: boolean, duration?: number, onDone?: Function }} props
  */
-export function PhasePopup({ tone = 'mint', faces = false, title, sub = null, chev = false, duration = 2200, onDone }) {
+export function PhasePopup({ tone = 'mint', faces = false, trans = null, title, sub = null, chev = false, duration = 2200, onDone }) {
   const leaving = useTimedLeave(duration, onDone);
+  // [CUSTOM] (owner's request 2026-11-05, with the official recording) 联防: the game's own announcement,
+  // help_battle_dialog — the two 联防 faces in their orange brackets, the phase's words, the chevrons sweeping through —
+  // played from its baked clip (ui/transClips.js TRANS_HELP; one design px of its 1280×720 canvas = 0.015 rem, the screen
+  // height / 720 as the game scales it), the faces bobbing (TRANS_HELP_LOOP) once they are in
+  if (trans === 'help') {
+    return html`<div class=${cx('mpop', 'mpop--trans', 'mpop--help', leaving && 'is-leaving')} role="status" aria-live="polite" data-testid="phase-popup">
+      <span class="mpop__sr">${title}</span>
+      <${TransPlate} clip=${TRANS_HELP} unit=${HELP_UNIT} text=${title} group="helpBattleDialog"
+        loop=${{ clip: TRANS_HELP_LOOP, at: 'panel_left/emoji', delay: HELP_LOOP_AT }} />
+    </div>`;
+  }
+  // [CUSTOM] (owner's report 2026-11-03) the game's own transition plate (group_coop / trans_coop), animated
+  if (trans === 'coop') {
+    return html`<div class=${cx('mpop', 'mpop--trans', leaving && 'is-leaving')} role="status" aria-live="polite" data-testid="phase-popup">
+      <span class="mpop__sr">${title}</span>
+      <${TransPlate} clip=${TRANS_COOP} unit=${0.05} text=${title} />
+      ${sub ? html`<div class="mpop__line">${sub}</div>` : null}
+    </div>`;
+  }
   const fm = frameMask();
   return html`<div class=${cx('mpop', 'mpop--phase', `mpop--${tone}`, fm.cls, chev && 'has-chev', leaving && 'is-leaving')} style=${fm.style} role="status" aria-live="polite"
       data-testid="phase-popup">
@@ -191,6 +220,13 @@ export function PhasePopup({ tone = 'mint', faces = false, title, sub = null, ch
  */
 export function phasePopupOf(phase, banner) {
   if (!banner) return null;
-  if (phase === 'UNITE') return { tone: 'orange', faces: true, chev: true, duration: 2600, title: banner.title, sub: banner.sub || null };
+  // (the official clip runs 3.27 s; from 2.67 s its stage slides up into the HUD's normal state — the pending count,
+  // which this plate does not carry — so the plate folds away as the stage is complete)
+  // [CUSTOM] (owner's request 2026-11-05) the official help_battle_dialog when its art is in (its 3 s clip fades itself out;
+  // no line under it, as in the game); else the trans_coop plate as before
+  if (phase === 'UNITE') {
+    return helpArtReady() ? { tone: 'orange', trans: 'help', duration: Math.round(TRANS_HELP.length * 1000) - LEAVE_MS, title: banner.title, sub: null }
+      : { tone: 'orange', trans: 'coop', duration: 2650, title: banner.title, sub: banner.sub || null };
+  }
   return null;
 }

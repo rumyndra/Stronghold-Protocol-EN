@@ -60,3 +60,26 @@ test('directional and radial pushes and hook pulls preserve facing; explicit ove
     assert.equal(fx()?.[4]?.keepFacing, undefined, 'raw displace remains unmarked');
   }
 });
+
+// [CUSTOM] (owner's report 2026-11-03: pushed into a wall, the slide slowed down to fill its whole time) a displacement
+// a wall cuts short tells the client the distance it would have run (`full`), so it slides at that push's speed and stops
+test('a displacement cut short by a wall carries the open-ground distance (`full`); a whole one does not', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_walker: walker({ speed: 0.01 }) } },
+    enemies: [{ key: 'enemy_walker', pos: [10, 6] }],
+    content: 'none', autoFinish: false,
+  });
+  h.step();
+  const e = h.enemy('enemy_walker');
+  h.b.drainEvents();
+  const moved = h.b.displace(e, { x: -1, y: 0 }, 20, { dur: 0.9 });
+  assert.ok(moved > 0 && moved < 20, 'a wall (or the field edge) stops it: ' + moved);
+  const cut = h.b.drainEvents().find((t) => t[0] === 'fx' && t[1] === 'displace');
+  assert.equal(cut[4].full, 20);
+  assert.equal(cut[4].dur, 0.9);
+  const back = h.b.displace(e, { x: 1, y: 0 }, 1, { dur: 0.9 });
+  assert.ok(Math.abs(back - 1) < 1e-9);
+  const whole = h.b.drainEvents().find((t) => t[0] === 'fx' && t[1] === 'displace');
+  assert.equal(whole[4].full, undefined);
+  assert.equal(whole[4].n, cut[4].n + 1, 'each displacement numbered');
+});

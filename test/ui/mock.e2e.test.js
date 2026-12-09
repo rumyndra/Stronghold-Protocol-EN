@@ -585,7 +585,8 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
     await sleep(150);
     assert.equal(await page.evaluate(() => globalThis.__MOCK__.S().requests.length), requests, 'background shortcuts send no intents');
     assert.match(await page.$$eval('.toast', (els) => els.map((el) => el.textContent).join('\n')), /请先完成教鞭选择/);
-    assert.equal(await page.$eval('.readybtn__key', (el) => el.textContent), 'W');
+    // [CUSTOM 2026-11-26] (owner: "remove all hotkey indicators on screen not needed") no key plate: the rebound key is on aria-keyshortcuts
+    assert.equal(await page.$eval('.readybtn', (el) => el.getAttribute('aria-keyshortcuts')), 'W');
     await page.click('.spcard.is-pickable');
     await page.waitForSelector('.spcard.is-armed');
     await sleep(200); // the overlay attaches its Escape listener in an effect, a frame after the highlight shows

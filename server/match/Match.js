@@ -87,7 +87,7 @@
 //                           during INFO_CHECK (the briefing's 干员调配 entry); afterwards the match's loadout is locked
 //                           (WRONG_PHASE). A room whose prepLoadout rule is prep also accepts one merge during PREP
 //                           while that seat has not pressed 准备 (DESIGN §34.15).
-// onLeave(playerId)         The human quit permanently (g.leave, room.leave, or the 10-minute reconnect
+// onLeave(playerId)         The human quit permanently (g.leave, room.leave, or the 1-hour reconnect
 //                           window expired). They will never return under this playerId in this match;
 //                           treat as quit (AI takes over / eliminated per DESIGN). No onDisconnect follows.
 // dispose()                 Stop every timer/interval and release resources. Idempotent. After dispose the
@@ -240,6 +240,7 @@ import { MatchCombat } from './match/combat.js';
 import { MatchClientCombat } from './match/clientCombat.js';
 import { MatchRehearsal, REHEARSAL_ANSWER_MS } from './match/rehearsal.js';
 import { MatchReports } from './match/reports.js';
+import { MatchCombatLog } from './match/combatLog.js';
 import { MatchUnite } from './match/unitePhase.js';
 import { MatchBoss } from './match/bossRounds.js';
 import { MatchSettle } from './match/settle.js';
@@ -521,6 +522,11 @@ export class Match {
     this.unitePlan = null;
     /** 联防 outcome for the SETTLE view: { through, helpers, leakers, losses } (settle()), null when no 联防 resolved */
     this.uniteResultView = null;
+    /** [CUSTOM 2026-12-08] every alive player's LP charge of the SETTLE (settle()): { playerId: loss }, null outside it */
+    this.roundLosses = null;
+    /** [CUSTOM 2026-12-08] the run's ending in the last pause before RESULT, as the client's AutoChessSettleDataModel
+     *  .EndingStatus: 1 NORM_BOSS_WIN, 2 HIDE_BOSS_FAIL, 3 HIDE_BOSS_WIN, 4 GAME_OVER; 0 none (bossRounds.js, settle.js) */
+    this.ending = 0;
     /** server-run 联防: the leakers' counts last published (_uniteTick) */
     this._uniteLeftKey = null;
     /** 联防: { plan, bounds } — per leaker the most survivors settlement can bill (_uniteLeft's clamp) */
@@ -540,7 +546,7 @@ export class Match {
 }
 
 // the method modules, in this order (a name defined twice is an error, never a silent override)
-for (const part of [MatchPlatform, MatchInfra, MatchMessaging, MatchViews, MatchWatch, MatchIntents, MatchPause, MatchPhases, MatchSetupVote, MatchSpDraft, MatchPrep, MatchCombat, MatchClientCombat, MatchRehearsal, MatchReports, MatchUnite, MatchBoss, MatchSettle, MatchTestCommands, MatchOffers]) {
+for (const part of [MatchPlatform, MatchInfra, MatchMessaging, MatchViews, MatchWatch, MatchIntents, MatchPause, MatchPhases, MatchSetupVote, MatchSpDraft, MatchPrep, MatchCombat, MatchClientCombat, MatchRehearsal, MatchReports, MatchCombatLog, MatchUnite, MatchBoss, MatchSettle, MatchTestCommands, MatchOffers]) {
   for (const key of Reflect.ownKeys(part.prototype)) {
     if (key === 'constructor') continue;
     if (Object.prototype.hasOwnProperty.call(Match.prototype, key)) throw new Error(`Match.${String(key)} is defined twice`);

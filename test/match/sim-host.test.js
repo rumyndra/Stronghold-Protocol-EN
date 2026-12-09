@@ -257,10 +257,11 @@ test('script operator: permission child and Worker have byte-identical ev/result
   const nativeSet = makeScriptSet(operatorScript,'trusted');
   await native.load(nativeSet.cs,nativeSet);await native.start(spec);
   await a.load(set.cs, set); await b.load(set.cs, set); await a.start(spec); await b.start(spec);
-  await a.step(1); await b.step(1);await native.step(1);
+  // ([CUSTOM] past the battle-start deployment: one unit per 0.2 s — 10 ticks)
+  await a.step(10); await b.step(10);await native.step(10);
   const stats = await b.rpc('unitStats', [b.battle.allyUnits[0].id]);
   assert.ok(stats, 'script operator is in the battle');
-  const vanilla = local(); await vanilla.load(set.cs, { ...set, scripts: [] }); vanilla.start(spec); vanilla.step(1);
+  const vanilla = local(); await vanilla.load(set.cs, { ...set, scripts: [] }); vanilla.start(spec); vanilla.step(10);
   assert.notDeepEqual(stats, vanilla.unitStats(vanilla.battle.allyUnits[0].id), 'the sandbox kit really changes the operator');
   vanilla.stop();
   while (!a.battle.finished) {

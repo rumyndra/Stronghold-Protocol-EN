@@ -19,7 +19,10 @@ export default {
         onStart({ battle, unit }) {
           const grid = def?.skill?.rangeGrid;
           const foes = grid ? enemiesInGrid(battle, unit, grid, { canHitFly: false, groundOnly: true }) : battle.foesInRadius(unit.x, unit.y, 1.5).filter((e) => !e.isFlying);
-          battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1.5, id: unit.id, skill: 'resolve' });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's own effects stand for the generic blast —
+          // bindings skchr_branch_2 buff branch_s_2 → branch_skill_02_buff_01, and its S2 mode's opening FirstAttack casts
+          // branch_skill_02_range_01 / branch_skill_02_start_01 (ofx skill() and the attack path)
+          battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1.5, id: unit.id, skill: 'resolve', nofx: true });
           for (const e of foes) battle.applyStatus(e, 'tremble', { duration: num(bb.not_combat), source: unit });
         },
       },
@@ -36,7 +39,11 @@ export default {
         const hr = num(t.hp_ratio);
         if (hr > 0) {
           battle.on('skillEnd', ({ unit: u, reason }) => {
-            if (u === unit && reason !== 'death' && unit.alive) battle.heal(unit, unit, unit.s.maxHp * hr, { self: true, tags: ['talent'] });
+            if (u !== unit || reason === 'death' || !unit.alive) return;
+            battle.heal(unit, unit, unit.s.maxHp * hr, { self: true, tags: ['talent'] });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the talent's own effect with the heal: buff_template_holder
+            // branch_t_1 — HealViaMaxHpRatio, then CreateEffect branch_talent_01 on her
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'branch_talent_01' });
           }, { owner: unit });
         }
         if (tb.damage_scale != null) onHitOn(battle, unit, ({ source, dmg }) => { if (source && source.blockedBy === unit) dmg.mul *= num(tb.damage_scale, 1); });

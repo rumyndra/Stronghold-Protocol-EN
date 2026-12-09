@@ -33,7 +33,7 @@
 //   syntheticResult(players, progress)     stand-in when a boss field's client never reported
 import { TICK, SNAPSHOT_EVERY } from '../sim/constants.js';
 import { layerGainRoom } from '../../shared/constants.js';
-import { uniteLeft } from '../sim/spec.js';
+import { uniteLeft, uniteThrough } from '../sim/spec.js';
 import { diyTokenOwner, diyRecordOf } from '../../shared/diy.js';
 import { requiresTraitLayerAuthority } from './operatorTraits.js';
 
@@ -272,9 +272,22 @@ export function timelineSample(b) {
   const resolved = Number.isFinite(b && b.resolved) ? Math.max(0, Math.min(total, b.resolved)) : null;
   const s = [Number(b && b.time) || 0, Number(b && b.killed) || 0, total, resolved];
   if (b && b.kind === 'unite') {
-    let left = null;
-    try { left = uniteLeft(b); } catch { left = null; }
+    let left = null, through = null;
+    try { left = uniteLeft(b); through = uniteThrough(b); } catch { left = null; }
+    // [CUSTOM] index 5: the enemies through so far (spec.js uniteThrough) — index 4 holds `left` (an empty map when unknown)
     if (left) s.push(left);
+    if (through) { if (!left) s.push({}); s.push(through); }
+  } else if (b && b.kind === 'normal' && b._perPlayer && typeof b._perPlayer === 'object') {
+    // [CUSTOM 2026-11-25] (owner: "live updates for bots") index 4 of a normal field's sample: each player's counted leaks so
+    // far ({ [playerId]: n }, as settle() counts them) — a server-run (bot) field's pending LP on the teammates' rows
+    // (views.js _pendingLpView), which no b.progress ever reports
+    const leaks = {};
+    for (const pid of Object.keys(b._perPlayer)) {
+      let n = 0;
+      for (const l of b._perPlayer[pid].leaked || []) if (l && l.counted !== false) n++;
+      leaks[pid] = n;
+    }
+    s.push(leaks);
   }
   return s;
 }
@@ -288,11 +301,16 @@ export function timelineSample(b) {
  * a DeadBattle; the run is bounded by HARD_CAP_SECONDS.
  */
 export class HeadlessJob {
-  constructor(battle, { onError = null, players = [] } = {}) {
+  constructor(battle, { onError = null, players = [], metrics = null } = {}) {
     this.battle = battle;
     this.onError = onError;
     this.players = players;
     this.timeline = [timelineSample(battle)];
+    // [CUSTOM 2026-11-28] `metrics`: the battle's analytics reader (public/js/battle/metrics.js trackCombat), sampled
+    // each game second and at the end as [gt, record] (match/combatLog.js releases them on the field clock)
+    this.metrics = typeof metrics === 'function' ? metrics : null;
+    this.metricsTimeline = [];
+    this._leaks = battle && battle.leakedCount;
     this.every = Math.max(1, Math.round(TIMELINE_EVERY / TICK));
     this.cap = Math.ceil(HARD_CAP_SECONDS / TICK);
     this.n = 0;
@@ -315,7 +333,9 @@ export class HeadlessJob {
         this.n++;
         k++;
         if (control) control.note(1);
-        if (this.n % this.every === 0) this.timeline.push(timelineSample(b));
+        // ([CUSTOM 2026-11-25] a sample at each new leak too: the pending LP moves the moment it lands, not up to 1 s later)
+        if (this.n % this.every === 0 || b.leakedCount !== this._leaks) { this._leaks = b.leakedCount; this.timeline.push(timelineSample(b)); }
+        if (this.metrics && this.n % this.every === 0) this._sampleMetrics(b);
         if ((k & 15) === 0 && !b.finished && (replaying ? control.stop() : timed && now() - t0 >= budgetMs)) return false;
       }
       if (!b.finished) b.forceEnd('timeout');
@@ -339,8 +359,14 @@ export class HeadlessJob {
       result = { time: Number(b.time) || 0, reason: 'forced', perPlayer, killed: 0, total: 0, errors: 1, synthetic: true };
     }
     this.timeline.push(timelineSample(b));
+    if (this.metrics) this._sampleMetrics(b);
     this.done = true;
     this._out = { battle: b, result, timeline: this.timeline, crashed: this.crashed };
+  }
+
+  /** [CUSTOM 2026-11-28] one analytics sample at the battle's time (a failing reader stops sampling, never the battle). */
+  _sampleMetrics(b) {
+    try { this.metricsTimeline.push([Number(b.time) || 0, this.metrics()]); } catch (e) { this.metrics = null; if (this.onError) this.onError(e); }
   }
 
   output() { return this._out; }
@@ -723,9 +749,8 @@ export function specBounds(spec, gd = null) {
 }
 
 /**
- * 联防: the live ×N clamp — how many of a leaker's enemies the escaped wave sent in (`keySourceCounts` only).
- * Settlement bills that same set (`uniteSurvivors` skips `uniteRuntime` children; player report 2026-10-16, PR #675),
- * so the counter must not use the wider sent + offspring ceiling. Match._uniteLeft (user playtest #6 item 7).
+ * 联防: the live ×N clamp — how many of a leaker's enemies the escaped wave sent in (`keySourceCounts`) and, since the
+ * owner's request of 2026-11-02, their offspring (`derivedSourceCounts`: the children billed to the leaker, spawns.js). Match._uniteLeft (user playtest #6 item 7).
  * @param {object[]} spawns the 联防 spawns (unite.js plan.leaked: { enemyKey, sourcePlayerId, … })
  * @returns {Map<string, number>} leaker id → bound
  */
@@ -733,6 +758,11 @@ export function uniteBillBounds(spawns, gd = null) {
   const B = specBounds({ spawns: Array.isArray(spawns) ? spawns : [] }, gd);
   const out = new Map();
   for (const [ks, n] of B.keySourceCounts) {
+    const pid = ks.slice(ks.lastIndexOf('|') + 1);
+    if (pid) out.set(pid, (out.get(pid) || 0) + n);
+  }
+  // [CUSTOM] (owner's request 2026-11-02) and their offspring (spawns.js: a sent enemy's children are billed to its leaker)
+  for (const [ks, n] of B.derivedSourceCounts) {
     const pid = ks.slice(ks.lastIndexOf('|') + 1);
     if (pid) out.set(pid, (out.get(pid) || 0) + n);
   }

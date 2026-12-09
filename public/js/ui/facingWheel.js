@@ -145,7 +145,8 @@ export function showRange(view, grid, row, col, dir, style = FACING_STYLE) {
 }
 
 /** Follow a tile's screen position (the camera may still be moving, the window may resize). */
-export function useTileScreen(view, row, col) {
+export function useTileScreen(view, row, col, opts) {
+  const settle = !!(opts && opts.settle);
   const [g, setG] = useState(() => tileScreen(view, row, col));
   const last = useRef('');
   useEffect(() => {
@@ -153,18 +154,31 @@ export function useTileScreen(view, row, col) {
     let alive = true;
     // no tile (nothing selected): nothing to follow
     if (!view || !Number.isInteger(row) || !Number.isInteger(col)) { last.current = ''; setG(null); return undefined; }
+    // [CUSTOM] (owner's report 2026-11-12: "the field tilt is very laggy or choppy on phone") `settle`: the place is
+    // passed on only once it holds still (the same for SETTLE_FRAMES frames) — or appears / goes — so a whole screen that
+    // only needs it to pick a side (game.js: the card's side, the bond popup) is not drawn again on every frame of a
+    // camera turn (the side-by tilt as a card opens); the underframe and the wheel follow every frame themselves
+    let pend = '', still = 0;
     const tick = () => {
       if (!alive) return;
       const t = tileScreen(view, row, col);
       const key = t ? `${t.x.toFixed(1)},${t.y.toFixed(1)},${t.s.toFixed(2)}` : '';
-      if (key !== last.current) { last.current = key; setG(t); }
+      if (key !== last.current) {
+        if (!settle || !key || !last.current) { last.current = key; setG(t); }
+        else {
+          if (key === pend) still++; else { pend = key; still = 0; }
+          if (still >= SETTLE_FRAMES) { last.current = key; setG(t); }
+        }
+      } else { pend = ''; still = 0; }
       raf = requestAnimationFrame(tick);
     };
     tick();
     return () => { alive = false; cancelAnimationFrame(raf); };
-  }, [view, row, col]);
+  }, [view, row, col, settle]);
   return g;
 }
+/** Frames a place must hold still before useTileScreen({ settle }) passes it on. */
+export const SETTLE_FRAMES = 2;
 
 // ---- the wheel -------------------------------------------------------------------------------------------------------
 
@@ -269,7 +283,7 @@ export function FacingWheel({ view, row, col, grid, name = '', onPreview, onComm
   return html`<div ref=${rootRef} tabIndex="-1" class=${cx('fwheel', drag && 'is-pressed', dir && `is-${dir.toLowerCase()}`)} role="dialog" aria-label=${name ? t('选择「{name}」的朝向', { name }) : t('选择朝向')}
       onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onPointerCancel}
       onContextMenu=${(e) => { e.preventDefault(); onCancel(); }}>
-    ${g ? html`<${Stripes} tiles=${tiles} view=${view} row=${row} col=${col} />` : null}
+    ${g && !viewStripes(view) ? html`<${Stripes} tiles=${tiles} view=${view} row=${row} col=${col} />` : null}
     ${g ? html`<div class="fwheel__dia" style=${`left:${g.x}px;top:${g.y}px;width:${box}px;height:${box}px`}>
       <svg class="fwheel__svg" viewBox="-110 -110 220 220" aria-hidden="true">
         <path class="fwheel__outer" d="M0 -100 L100 0 L0 100 L-100 0 Z" />
@@ -316,6 +330,15 @@ export function stripeMount(view) {
   } catch { return null; }
 }
 
+/**
+ * [CUSTOM] (owner's report 2026-11-08: "the game doesn't have two different grid types for displaying range grids")
+ * True when the render view stripes the range tiles itself (both boards now: the same striped tiles as a selected
+ * operator's range, on each tile's top) — this layer then draws nothing of its own.
+ */
+export function viewStripes(view) {
+  try { const raw = rawOf(view); return !!(raw && typeof raw.stripesUnder === 'function' && raw.stripesUnder()); } catch { return false; }
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let stripeSeq = 0;
 
@@ -357,14 +380,17 @@ function Stripes({ tiles, view, row, col }) {
       const sig = polys.map((p) => p.pts).join('|');
       if (sig !== last) {
         last = sig;
-        g.replaceChildren(...polys.map((p) => {
+        // [CUSTOM] (owner's report 2026-11-12: the tilt choppy on a phone) the polygons are kept and only their points
+        // change as the camera turns — not made anew on every frame of the turn
+        while (g.childNodes.length > polys.length) g.lastChild.remove();
+        while (g.childNodes.length < polys.length) {
           const el = document.createElementNS(SVG_NS, 'polygon');
-          el.setAttribute('points', p.pts);
           el.setAttribute('fill', `url(#${id})`);
           el.setAttribute('stroke', 'rgba(255,176,70,.9)');
           el.setAttribute('stroke-width', '1.5');
-          return el;
-        }));
+          g.appendChild(el);
+        }
+        polys.forEach((p, i) => { const el = g.childNodes[i]; if (el.getAttribute('points') !== p.pts) el.setAttribute('points', p.pts); });
       }
       raf = requestAnimationFrame(tick);
     };

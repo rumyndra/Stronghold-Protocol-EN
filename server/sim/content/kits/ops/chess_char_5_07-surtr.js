@@ -43,7 +43,9 @@ export default {
           unit.mem.twilightAcc = 0;
           // "立即恢复所有生命" — PRTS 技能3 备注 "（无视禁疗）": it reaches her during 余烬 too
           battle.heal(unit, unit, unit.s.maxHp, { self: true, ignoreHealFree: true });
-          battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1, skill: 'surtr' });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: her S3's official effects stand for it (bindings
+          // skills.skchr_surtr_3: Skill_3_Begin, buff surtr_s_3 → surtr_skill_03_buff with its sub-effects)
+          battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1, skill: 'surtr', nofx: true });
         },
         onTick({ battle, unit, dt }) {
           if (!(peak > 0)) return;
@@ -76,8 +78,10 @@ export default {
             if (unit.mem.ember) return;
             unit.mem.ember = true;
             const dep = unit.deploySeq;
-            battle.addBuff(unit, { key: 'surtr:ember', status: 'healFree', flags: { noHeal: true, healFree: true } });
-            battle.fx('ember', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `official`: the state is the game's surtr_t_2[withdraw]
+            // (bindings chars.char_350_surtr.talentFx → surtr_buff_01_start, looped on her while it holds — render/ofx
+            // battle.js talent); the generic 'ember' glow is gone
+            battle.addBuff(unit, { key: 'surtr:ember', status: 'healFree', official: 'surtr_t_2[withdraw]', flags: { noHeal: true, healFree: true } });
             battle.after(wait, () => { if (unit.alive && unit.deploySeq === dep) battle.retreat(unit, { reason: 'retreat', dying: true }); }, { owner: unit });
           }, { owner: unit, priority: -60 });
         } },

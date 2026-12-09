@@ -61,6 +61,7 @@ export function makeDamageInfo(d = {}) {
     attackType: damageAttackType(d),
     isSkill: !!d.isSkill,
     isSplash: !!d.isSplash,
+    areaHit: !!d.areaHit,   // [CUSTOM] display only: an area victim of an enemy's attack (attack/health.js 'dmg' 7th)
     isAttack: !!d.isAttack,
     isProjectile: !!d.isProjectile,
     tags: d.tags ?? [],
@@ -72,6 +73,8 @@ export function makeDamageInfo(d = {}) {
     // whatever the source's 行动方式
     ignoreSelect: !!d.ignoreSelect,
     sourceless: !!d.sourceless,
+    // NoSourceDamage / DamageViaMaxHpRatio `_isUndeadable`: the hit leaves at least 1 HP
+    undeadable: !!d.undeadable,
     attackId: d.attackId ?? 0,
     // 咒愈师 skills whose damage triggers their trait for ONE named ally ("并仅对该角色/干员触发…特性"): the instance
     // carries that ally, and the trait hook (professions.js installIncantation) heals it instead of the lowest-HP ally

@@ -194,19 +194,24 @@ test('雪猎 1e16 连击 with zero attack finishes', async () => {
   assert.equal(problems.filter((p) => p.code === 'PLUGIN_DATA_BOUND' || p.code === 'PLUGIN_RECORD_SKILLS').length, 0, JSON.stringify(problems.slice(0, 3)));
   const kit = snhunt.chess_char_3_11_a({}, chess);
   const target = { id: 't', alive: true, blockedBy: null, moving: false, s: { flags: {} } };
-  let onHit = null;
+  // [CUSTOM 2026-11-27] (owner: "audit snow hunter, her s2 plays wrong sound") one projectile per bullet, each fired at
+  // its clip event (battle.after) — the capped count of them
+  const onHits = [];
   let hits = 0;
   const battle = {
+    time: 0,
     enemiesInKeys() { return [target]; },
-    addProjectile(p) { onHit = p.onHit; },
+    addProjectile(p) { onHits.push(p.onHit); },
+    addBuff() {},
+    after(dt, fn) { fn(); },
     fx() {},
     dealDamage() { hits++; assert.equal(target.alive, true); return 0; },
   };
-  const unit = { id: 'u', alive: true, rangeKeys: [], profile: {}, s: { atk: 0 }, x: 0, y: 0, mem: {} };
+  const unit = { id: 'u', alive: true, deployed: true, canAct: true, deploySeq: 1, rangeKeys: [], profile: {}, s: { atk: 0, flags: {} }, x: 0, y: 0, mem: {} };
   const t0 = Date.now();
   kit.skill.onStart({ battle, unit });
-  assert.ok(onHit);
-  onHit({ target });
+  assert.ok(onHits.length);
+  for (const onHit of onHits) onHit({ target });
   assert.equal(hits, dataBound(officialTextMax('combo')));
   assert.equal(target.alive, true);
   assert.ok(Date.now() - t0 < 1000, `snhunt ${Date.now() - t0}ms`);

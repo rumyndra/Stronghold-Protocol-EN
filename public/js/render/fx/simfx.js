@@ -34,7 +34,7 @@ export class FxSim {
     const v = this._viewOf(ex.id);
     if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) {
       const here = !Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(v.x - x, v.y - y) <= ANCHOR_SNAP;
-      if (here) return { x: v.x, y: v.y, z: (v.z || 0) + (v.hover || 0), v };
+      if (here) return { x: v.x + (v.hoverX || 0), y: v.y + (v.hoverY || 0), z: (v.z || 0) + (v.hover || 0), v };
     }
     return this._point(x, y);
   }
@@ -260,7 +260,7 @@ export class FxSim {
         this.particle('soft', p.x, p.y, { tint: 0xffffff, life: 0.3, s0: s / 128 * 0.5, s1: s / 128 * 0.9, a0: 0.5, a1: 0 });
         this.particle('slash', p.x, p.y, { tint: col, life: 0.22, s0: s / 128 * 0.8, s1: s / 128 * 1.1, a0: 0.7, a1: 0, rot: -0.5 });
         // num:'m' — the sim already decided this dodge would have been a red number (PRTS yellow MISS, #ff9000).
-        if (ex.num === 'm' && at.v && this.ctx.settings?.damageNumbers !== false && this.ctx.settings?.officialDamageNumbers) {
+        if (ex.num === 'm' && at.v && this.ctx.settings?.officialDamageNumbers) {   // (whatever 显示伤害数字 says)
           this.officialNumber(at.v, 0, 'miss');
         }
         break;
@@ -272,9 +272,11 @@ export class FxSim {
         break;
       }
       case 'dp': {
-        const n = Math.round(num(ex.n, 0));
+        // [CUSTOM 2026-11-27] (owner: "There's a -N sp number animation for when operator use skills, remove that" … "the -n
+        // sp number is like a damage number, appears on screen when texas used her s2") no floating "+N" over the unit any
+        // more (was: numberAt(p.x + s * 0.2, p.y, `+${n}`, col, 0.7) — the light-blue number 德克萨斯's 剑雨 / 冲锋号令 and
+        // every other DP-granting skill showed); the gained DP shows on the COST counter, the shard stays
         this.particle('shard', p.x, p.y, { tint: col, vy: -s * 0.6, life: 0.9, s0: s / 32 * 0.28, s1: s / 32 * 0.22, a0: 1, a1: 0 });
-        if (n > 0) this.numberAt(p.x + s * 0.2, p.y, `+${n}`, col, 0.7);
         break;
       }
       case 'coin': {

@@ -22,14 +22,15 @@ const block = (text, head) => {
 
 test('the 机变 overlay leaves the corner\'s buttons uncovered: they wrap within its 2.8rem column, a phone\'s overlay starts past them', () => {
   const panels = css('public/css/screens/game-panels.css');
-  assert.match(panels, /\.spov \{ position: absolute; inset: 0 0 0 2\.8rem;/);
+  assert.match(panels, /\.spov \{ --spov-l: 2\.8rem; position: absolute; inset: 0 0 0 var\(--spov-l\);/);
   assert.match(block(panels, '@media (min-width: 768px) {\n  .gm.has-sp .gm__corner'),
-    /\.gm\.has-sp \.gm__corner \{ flex-wrap: wrap-reverse; align-content: flex-start; max-width: calc\(2\.8rem - \.24rem - \.1rem\); \}/);
+    /\.gm\.has-sp \.gm__corner \{ max-width: calc\(2\.8rem - \.24rem - \.1rem\); \}/);
   const dev = css('public/css/devices.css');
   // the coarse phone's overlay starts past the corner's wrapped width (measured in the browser: mock.e2e's 「the 机变
   // overlay leaves every corner button clickable」, elementFromPoint at each button's centre, wide windows and a phone)
-  assert.match(dev, /\.gm\.has-sp > \.spov \{ left: calc\(max\(2\.8rem,/);
-  assert.match(dev, /\.gm\.is-collapsed\.has-sp \.gm__corner \{ flex-wrap: wrap-reverse;/);
+  assert.match(dev, /\.gm\.has-sp > \.spov \{ --spov-l: calc\(max\(2\.8rem,[^}]*left: var\(--spov-l\);/);
+  // [CUSTOM 2026-11-20] the tool buttons sit on top of 交流 everywhere: no wrapping rules are left
+  assert.doesNotMatch(dev, /\.gm__corner \{ flex-wrap: wrap-reverse;/);
 });
 
 test('选择模拟协议 in a portrait window keeps the .5rem the chosen card slides into', () => {
@@ -67,9 +68,9 @@ test('text-fit: ellipsis exceptions stay scoped; only player names may break ins
   assert.match(src, /!breakOk\(p, c\) && !el\.closest\('\.seat__name'\)/);
 });
 
-test('the room: a 确认 that drops a plugin mode says so to the host', () => {
+test('the room: a difficulty pick that drops a plugin mode says so to the host', () => {
   const js = readFileSync(path.join(ROOT, 'public/js/screens/room.js'), 'utf8');
-  assert.match(js, /if \(!\(await setDifficulty\(d\)\)\) return;\n\s+savePref\('lobby\.difficulty', d\);\n[^\n]*\n\s+if \(pluginMode\) toast\(t\('已退出插件模式「\{name\}」', \{ name: pluginMode \}\), 'info'\);/);
+  assert.match(js, /if \(!\(await setDifficulty\(d\)\)\) return;\n\s+savePref\('lobby\.difficulty', d\);\n(?:[^\n]*\n)?\s+if \(pluginMode\) toast\(t\('已退出插件模式「\{name\}」', \{ name: pluginMode \}\), 'info'\);/);
 });
 
 test('the other event screens at a big 文字大小: 成就统计\'s banner, the briefing\'s header, 已被选择, the top bar\'s ping, the loadout card view', () => {
@@ -102,16 +103,21 @@ test('the other event screens at a big 文字大小: 成就统计\'s banner, the
   assert.match(draftAll, /:root\[data-text="lg"\] \.draft\.has-status \.stephead__name, :root\[data-text="xl"\] \.draft\.has-status \.stephead__name \{ display: none; \}/);
   assert.match(block(draftAll, '@media (max-height: 640px) {'), /\.draft\.has-status \.stephead__name \{ display: none; \}/);
   assert.match(draftAll, /\.draft \.stephead__guide \{ flex: none; \}/);
-  assert.match(brief, /margin: \.1rem \.5rem max\(1\.6rem, calc\(\.76rem \+ \.58 \* var\(--t\)\)\);/);
+  // [CUSTOM 2026-11-22] (owner) 重刷本局 is a button in the footer beside 干员配置: no panel above the foot to keep clear
+  assert.match(brief, /\.brief-reroll \{ display: flex; align-items: center; flex-wrap: wrap; gap: \.1rem; \}/);
+  assert.doesNotMatch(brief, /background: rgba\(12, 15, 14, \.9\); border: 1px solid var\(--mint-700\);/);
   assert.match(briefShort, /\.brief \.stephead__name \{ min-width: 0; white-space: normal; text-wrap: balance;/);
   const panels = css('public/css/screens/game-panels.css');
   assert.match(panels, /\.spov \.rt:lang\(ko\), \.spov \.rt-note:lang\(ko\), \.spov \.rt-vup:lang\(ko\) \{ word-break: keep-all; overflow-wrap: break-word; \}/);
   assert.match(block(panels, '@media (max-height: 520px) {\n  .spov__titles'), /\.spov__sub \{ grid-row: 3; grid-column: 1 \/ -1;/);
   assert.match(readFileSync(path.join(ROOT, 'public/js/screens/bandDraft.js'), 'utf8'), /held && 'is-held', head && 'has-status'\)/);
-  assert.match(css('public/css/screens/game.css'), /\.gtop__net \.ping \{ height: auto; min-height: \.32rem; padding-top: 1px; padding-bottom: 1px; \}/);
+  // [CUSTOM 2026-11-26] the ping is a cell of the top-left grid now: as tall as its text, at least .32rem
+  assert.match(css('public/css/screens/game.css'), /\.gtop__grid > \.gtop__cell \{ box-sizing: border-box; width: 100%; height: auto; min-height: \.32rem; min-width: 0; justify-content: center; padding-top: 1px; padding-bottom: 1px; \}/);
   const lo = css('public/css/screens/loadout.css');
-  assert.match(lo, /\.lo-top__note \{ margin: 0; max-width: min\(8\.4rem, 100%\);/);
-  assert.match(lo, /\.lo-bbar__tiers \{[^}]*padding-top: max\(\.24rem, calc\(17px \* var\(--sp-ui, 1\)\)\); \}/);
+  // [CUSTOM 2026-11-23] (owner) the card view's top note and its tier bar are gone: the bottom row (.lo-foot) holds the
+  // 快速配置 note and replaced the tiers
+  assert.match(lo, /\.lo-foot__note \{ flex: 0 1 auto; min-width: 0;[^}]*text-overflow: ellipsis; \}/);
+  assert.doesNotMatch(lo, /\.lo-bbar__tiers|\.lo-top__note/);
   assert.match(block(lo, '@media (max-height: 520px) {\n  .lo-deck'), /\.lo-diy__frame \{ width: 46%; \}/);
   const lobby = css('public/css/screens/lobby.css');
   assert.match(lobby, /\.ally-card__bar small \{[^}]*min-width: min\(100%, 10em\); white-space: normal; text-align: right;/);

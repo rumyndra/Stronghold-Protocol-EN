@@ -3,7 +3,7 @@
 // attach / dispatch, T, canCast …) and the selection and damage helpers (elem, hurt, areaAllies & friends, zone,
 // spawnChildren, setForm, lpLoss, expose …).
 
-import { ELEMENT } from '../../constants.js';
+import { ELEMENT, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '../../targeting.js';
 import { hypot } from '../../detmath.js';
 
@@ -20,7 +20,8 @@ export const EROSION_BURST = Object.freeze({ defDown: ELEMENT.erosion.ally.defDo
  *  怨恨的余烬 / 再生状态，1s内不移动且持有无敌+无法阻挡+失衡免疫"; both models' knock-out clips last 1 s). */
 export const HUSK_REBIRTH = 1;
 
-/** Death-explosion radius when the enemy has no official radius [ASSUMED]. */
+/** Death-explosion radius: projectile_bslime / projectile_enemy_ftzlc / projectile_enemy_sfhu_boom CircleCollider2D 1.25
+ *  ([uc]projectiles.ab). */
 const BOOM_RADIUS = 1.25;
 
 /** 【污染秽蚀】 ticks once per second; "同名效果不叠加": a unit inside several zones takes one tick per second. */
@@ -171,8 +172,28 @@ export const ENEMY_ATTACK_SKILL_CLIP = Object.freeze({
  */
 export function attackSkillOf(key, prefabKey, own = true) {
   const clip = ENEMY_ATTACK_SKILL_CLIP[key]?.[prefabKey];
-  return clip == null ? {} : { atk: true, clip, own };
+  if (clip == null) return {};
+  return ENEMY_SKILL_STATE[key]?.[prefabKey] ? { atk: true, clip, own, state: true } : { atk: true, clip, own };
 }
+
+/**
+ * [CUSTOM] (owner's report 2026-11-06: 重弩突袭者 showed no attack and no bolt) attack-class skills whose ability names
+ * no clip and whose model shows its skill state instead (the kit raises the `skillAnim` flag → UF.SKILL: Skill_Begin →
+ * Skill_Loop, Skill_End as it drops): their 'cast' carries no attack-turn clip, so the client does not also swing the
+ * Attack clip. 重弩突袭者's model has Skill_Begin 0.567 s / Skill_End 1.1 s — with its 1.4 s charge, PRTS 直击's 2.5 s.
+ */
+export const ENEMY_SKILL_STATE = Object.freeze({
+  enemy_1404_msnip: { CrossAttack: true },
+  // [CUSTOM 2026-11-27] (owner: "Corrupted Knight kit needs an audit") 腐败骑士's 蓄力攻击: no clip in its ability, its model's
+  // Skill_Start 0.833 s → Skill_Loop → Skill_End 2.133 s (slam at 1.1 s) — leaders.js 'ab:chargeAnim'
+  enemy_1513_dekght: { ChargeAttack: true },
+  // [CUSTOM 2026-12-02] (owner: "The festival jazz musician enemy does a kick first before his fire skill. Fix") 节日爵士乐手's
+  // 狂欢式演奏 (`fire`) and 萨卡兹王庭军精锐术师's 死亡之眼: channels whose abilities name no clip — the cast swung the Attack clip
+  // (the jazz musician's kick) before the channel; each shows its model's Skill_Begin → Skill_Loop → Skill_End for the
+  // channel instead (the kit's skillAnimUntil: invisible.js kitJazz, element.js kitDeathEye)
+  enemy_10034_cnvsax: { fire: true },
+  enemy_1275_dwlock_2: { DeathEye: true },
+});
 
 /** Attach abilities to an enemy (calls their spawn()). */
 export function attach(b, e, list) {
@@ -252,9 +273,18 @@ export function alliesInTiles(b, r, c, shape = 'plus', n = 1) {
   return out;
 }
 
-/** Allies within radius that enemy `e` could target (ranged rules: stealth / untargetable skipped). */
+/**
+ * Allies that enemy `e` could target within radius `r` of (x, y) (ranged rules: stealth / untargetable skipped) — a TARGET
+ * SEARCH (an attack's or a skill's selector, its trigger, a pick among the units in reach), not an effect's area
+ * (areaAllies). [CUSTOM 2026-12-09] (owner: "Yes" — checking every enemy's special target pick against the game after a
+ * fork's report on 假想敌：铳, "It's supposed to be 2.25 tiles radius target select") the game's selectors keep the target's
+ * hit range — `_ignoreHitRange` 0 on 2614 of the 2615 selectors of the install's enemy prefabs (battle/enm_pfb_*.ab, read
+ * 2026-12-09) —: an ally is in reach when its collider touches the circle, centre ≤ r + ALLY_COLLIDER_RADIUS, as every
+ * ranged enemy's normal attack (ai.js enemyAttack; constants.js). Until now these picks took the bare circle: an operator
+ * 0.25 beyond it was attacked by the normal attack but never weighed by the kit's own choice.
+ */
 export function targetsNear(b, e, r, { ranged = true, x = e.x, y = e.y } = {}) {
-  return b.alliesInRadius(x, y, r).filter((a) => canTargetAlly(e, a, ranged));
+  return b.alliesInRadius(x, y, r > 0 ? r + ALLY_COLLIDER_RADIUS : r).filter((a) => canTargetAlly(e, a, ranged));
 }
 
 /** Every targetable ally on the field. */
@@ -362,7 +392,20 @@ function modsWithoutBounty(mods) {
   return copy;
 }
 
-/** Spawn `n` enemies at the parent's position that continue its route. Returns the spawned units. */
+/**
+ * [CUSTOM 2026-12-08] (owner: "Gladiias s3, when it pulls enemies into a wall or a fence, enemies would ignore wall and
+ * fence and walk straight towards the blue box") a child's spread position ([y, x], ±0.1 tiles beside its parent) only
+ * where a ground child may stand: a parent pulled or pushed up against a wall stands within 0.1 of it, and a 磨砻 dying
+ * there put one 木制瑞印 inside the planter — off every path, it walked straight to the blue box through every wall (the
+ * flow field has no tile to start from inside a wall). Else the parent's own position.
+ */
+export function standableSpread(b, parent, pos) {
+  if (!pos || parent.motion === 'FLY' || !b.grid) return pos;
+  if (b.grid.groundPassable(Math.round(pos[0]), Math.round(pos[1]), true)) return pos;
+  return [parent.y, parent.x];
+}
+
+/** Spawn `n` enemies at the parent's position that continue its route (`opts.quiet`: no 'summon' fx). Returns the spawned units. */
 export function spawnChildren(b, parent, key, n, opts = {}) {
   const out = [];
   const route = opts.route ?? remainingRoute(parent);
@@ -370,14 +413,14 @@ export function spawnChildren(b, parent, key, n, opts = {}) {
   const mods = modsWithoutBounty(opts.mods ?? parent.mods ?? null);
   for (let i = 0; i < cnt; i++) {
     const off = cnt > 1 ? (i - (cnt - 1) / 2) * 0.2 : 0;
-    const pos = opts.pos ?? [parent.y, parent.x + off];
+    const pos = standableSpread(b, parent, opts.pos ?? [parent.y, parent.x + off]);
     const c = b.spawnEnemy(key, {
       pos, route, mods, tag: opts.tag ?? null, countInTotal: opts.countInTotal,
       ownerPlayerId: parent.ownerId ?? null, sourcePlayerId: parent.sourcePlayerId ?? null,
     });
     if (c) out.push(c);
   }
-  if (out.length) b.fx('summon', { x: parent.x, y: parent.y, id: parent.id, key, n: out.length });
+  if (out.length && !opts.quiet) b.fx('summon', { x: parent.x, y: parent.y, id: parent.id, key, n: out.length });   // ([CUSTOM 2026-12-02] `quiet`: archetypes.js kitDeathSpawn)
   return out;
 }
 
@@ -440,8 +483,8 @@ export function expose(b, u, dur, scale) {
 }
 
 /** Timed buff on each unit (same key never stacks: aura semantics). */
-function auraBuff(b, u, key, iv, mods, flags = null, visible = false) {
-  b.addBuff(u, { key, duration: iv + 0.1, refresh: 'replace', mods, flags, visible });
+function auraBuff(b, u, key, iv, mods, flags = null, visible = false, extra = null) {
+  b.addBuff(u, { key, duration: iv + 0.1, refresh: 'replace', mods, flags, visible, ...(extra || {}) });
 }
 
 /** Mark an ally/enemy ability as watching every death on the field. */

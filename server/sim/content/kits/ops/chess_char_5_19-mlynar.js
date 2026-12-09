@@ -73,7 +73,9 @@ export default {
         onStart({ battle, unit }) {
           unit.mem.mlyUp = true; unit.mem.mlyKills = 0; unit.mem.mlyPending = 0;
           applyUp(battle, unit);
-          battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 2, skill: 'mlynar' });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: his S3's official effects stand for it (bindings
+          // skills.skchr_mlynar_3: Skill_3_Start, buffs mlynar_skill_03_buff_02 / _buff_03)
+          battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 2, skill: 'mlynar', nofx: true });
         },
         onEnd({ battle, unit }) { unit.mem.mlyUp = false; unit.mem.mlyPending = 0; battle.removeBuff(unit, 'mlynar:traitUp'); },
       },

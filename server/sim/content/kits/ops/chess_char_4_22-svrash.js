@@ -1,6 +1,7 @@
 // server/sim/content/kits/ops/chess_char_4_22-svrash.js — 银灰 (char_172_svrash) kit, tier 4.
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
+import { finalScale } from '../shared/tier1.js';
 import {
   AURA, num, tbb, grid, enemiesOnRange, whileDeployed, reveal, alt, instantKind, withDefaults,
 } from '../shared/tier4.js';
@@ -28,10 +29,13 @@ export default withDefaults({
       }),
       skill: {
         kind: 'duration',
-        mods: { defPct: num(bb.def), atkPct: num(bb.atk) },
+        // svrash_s_3: DEF formulaItem FINAL_SCALER — DEF ×(1 + def) after every other bonus (until r280: an additive def %)
+        mods: { defMul: finalScale(bb.def), atkPct: num(bb.atk) },
         targeting: { ...(g ? { rangeGrid: g } : {}), maxTargets: Math.max(1, Math.floor(num(bb['attack@max_target'], 4))) },
         attack: { projectile: 'none', dmgMul: () => 1 },       // 视为近距离攻击: no ranged ×0.8
-        onStart({ battle, unit }) { battle.fx('truesilver', { x: unit.x, y: unit.y, id: unit.id }); },
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S3 effects stand for the generic shield: his
+        // skill buff svrash_s_3 → svrash_skill_03_buff and his S3 mode's casts (bindings skchr_svrash_3, ofx skill())
+        onStart({ battle, unit }) { battle.fx('truesilver', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
         onAttack({ battle, unit }) { battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id }); },
       },
       talents: [

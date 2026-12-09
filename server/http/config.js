@@ -12,7 +12,7 @@
 //     (assetIndex.js); the index of the default public/ persists in .cache/asset-hashes.json;
 //   * SP_VERSIONS ('all' or a comma list of shared/versions.js ids), SP_VERSION_DEFAULT and SP_MAX_VERSION_HOSTS (or the
 //     `versions: { enabled, default, maxHosts }` option, which wins) → the official versions this server offers
-//     (DESIGN §35.23, versionsFrom): every registry id unless one of them narrows the list (SP_VERSIONS=act2autochess
+//     (DESIGN §35.23, versionsFrom): every registry id not retired unless one of them narrows the list (SP_VERSIONS=act2autochess
 //     is 第二期下半 alone, the switch off);
 //   * the served directories (public/, data/, shared/, the content packs' packs/ and the plugins' plugins/ of this
 //     repository unless the options name others), and which startServer() options are handed on to net.js Network and
@@ -202,10 +202,11 @@ export function versionsFrom(opts, log = null) {
   const envList = String(process.env.SP_VERSIONS ?? '').trim();
   /** @type {unknown} */
   let wanted = o.enabled ?? (envList === '' ? null : (envList.toLowerCase() === 'all' ? 'all' : envList.split(',')));
-  // Nothing set: every official version (registry order). A set list, including one id, narrows it.
+  // Nothing set: every official version that is not retired (registry order). A set list, including one id, narrows it
+  // (and may name a retired one).
   if (wanted == null) wanted = 'all';
   let ids;
-  if (wanted === 'all') ids = VERSIONS.map((v) => v.id);
+  if (wanted === 'all') ids = VERSIONS.filter((v) => !v.retired).map((v) => v.id);
   else {
     const list = Array.isArray(wanted) ? wanted : [wanted];
     ids = [];

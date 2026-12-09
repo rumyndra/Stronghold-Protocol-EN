@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   uiUrl, chessAvatarUrl, chessPortraitUrl, skillIconUrl, profIconUrl, subProfIconUrl, bondIconUrl, bandIconUrl, itemIconUrl,
-  enemyIconUrl, tokenAvatarUrl, factionIconUrl, titleIconUrl, effectIconUrl,
+  enemyIconUrl, tokenAvatarUrl, tokenHasOwnArt, factionIconUrl, titleIconUrl, effectIconUrl,
 } from '../../public/js/ui/assetUrls.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -92,6 +92,13 @@ describe('assetUrls', () => {
     for (const t of Object.values(load('factions.json').types)) assert.ok(factionIconUrl(m, t.icon), t.type);
     for (const t of load('config.json').titles) assert.ok(titleIconUrl(m, t.picId), t.id);
     assert.ok(tokenAvatarUrl(m, 'token_10028_vigil_wolf'));
+    // [CUSTOM 2026-12-03] 【炎】's 炎佑 (an enemy model, no owner): its enemy icon
+    if (m.enemies?.enemy_9012_acloon?.icon) assert.equal(tokenAvatarUrl(m, 'enemy_9012_acloon'), m.enemies.enemy_9012_acloon.icon);
+    // [CUSTOM 2026-12-03] a summon with a picture of its own (the leaderboard drops its 召唤 tag); one by its owner's not
+    assert.equal(tokenHasOwnArt(m, 'token_10028_vigil_wolf'), true);
+    if (m.enemies?.enemy_9012_acloon?.icon) assert.equal(tokenHasOwnArt(m, 'enemy_9012_acloon'), true);
+    if (m.tokens?.token_10012_rosmon_shield && !m.tokens.token_10012_rosmon_shield.avatar) assert.equal(tokenHasOwnArt(m, 'token_10012_rosmon_shield'), false);
+    assert.equal(tokenHasOwnArt(m, null), false);
     assert.ok(effectIconUrl(m, { iconKind: 'team' }));
     assert.ok(effectIconUrl(m, { iconKind: 'choice' }));
     assert.ok(effectIconUrl(m, { iconKind: 'band', iconId: 'band_bldsk' }));

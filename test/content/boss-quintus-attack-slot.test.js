@@ -242,6 +242,8 @@ test('昆图斯 【断裂生殖】: no cast once the 7 squad actions of the leve
   assert.equal(br.length, 7);
   assert.equal(W[`${TPL}_s`].branches.dslily_dstnta.length, 7, 'the solo template: the same 7 phases');
   const { h, e } = quintus(TWO());
+  let offspring = 0;
+  h.b.on('enemySpawn', ({ enemy }) => { if (enemy.defId === bossesMod.OFFSPRING_KEY) offspring++; });
   thirdForm(h);
   const log = actions(h, e, 240).filter((a) => /^SummonTentac/.test(a.what));
   assert.equal(log.length, 7, `casts at ${log.map((a) => a.t.toFixed(1)).join(', ')}`);
@@ -249,7 +251,9 @@ test('昆图斯 【断裂生殖】: no cast once the 7 squad actions of the leve
   // ready on the same turn wins the draw (DESIGN §35.55)
   const ready = sk('SummonTentacG2').cooldown + QUINTUS_CLIP.SummonTentac, iv = e.s.interval;
   for (let i = 1; i < log.length; i++) { const g = log[i].t - log[i - 1].t; assert.ok(g >= ready - 1e-6 && g <= ready + 2 * iv + 0.06, `gap ${g.toFixed(3)}`); }
-  assert.equal(h.eventsOf('fx').filter((f) => f[1] === 'tentacle').length, br.reduce((n, p) => n + p.length, 0), 'every phase once: 1+1+1+1+2+2+4 tentacles');
+  // [CUSTOM] (owner's request 2026-11-05) each phase's 子代 grow for 12 s, then appear (bosses.js OFFSPRING_DEF)
+  h.run(bossesMod.OFFSPRING_GROW + 0.1);
+  assert.equal(offspring, br.reduce((n, p) => n + p.length, 0), 'every phase once: 1+1+1+1+2+2+4 子代');
   // a field without the template's branch: the random-target fallback, no limit
   const free = quintus(TWO(), { tpl: null });
   assert.equal(templateOf(free.h.b), null);

@@ -261,11 +261,10 @@ describe('static http server', () => {
     assert.equal((await httpReq(srv.port, '/js/app.js', { headers: { 'accept-encoding': 'br', 'if-none-match': brEtag } })).status, 304);
     assert.equal((await httpReq(srv.port, '/js/app.js', { headers: { 'accept-encoding': 'gzip', 'if-none-match': brEtag } })).status, 200, 'not the gzip variant');
 
-    // unversioned art/fonts/vendor: cached for a day (files can be rewritten in place by the asset tools); the art and
-    // fonts carry their content hash as ETag (server/http/assetIndex.js), so a rewrite with the same bytes is a 304
+    // unversioned assets: the browser's copy at once, checked behind it ([CUSTOM 2026-11-30] (owner: "Do 1") server/http/files.js SWR_ASSET_CACHE / SWR_LIST_CACHE; was no-cache); fonts/vendor:
+    // cached for a day
     const asset = await httpReq(srv.port, '/assets/img/a.png');
-    assert.equal(asset.headers['cache-control'], 'public, max-age=86400');
-    assert.match(asset.headers.etag, /^"[0-9a-f]{16}"$/);
+    assert.equal(asset.headers['cache-control'], 'public, max-age=0, stale-while-revalidate=2592000');
     const font = await httpReq(srv.port, '/fonts/f.woff2');
     assert.equal(font.headers['cache-control'], 'public, max-age=86400');
     const assetV = await httpReq(srv.port, '/assets/img/a.png?v=abc');
@@ -394,7 +393,7 @@ describe('static http server', () => {
     assert.equal(media.headers['content-type'], 'audio/mpeg', 'resolved from the real .mp3 on disk');
     assert.equal(media.headers['accept-ranges'], 'bytes');
     assert.deepEqual(media.body, mp3, 'same bytes as the direct URL');
-    assert.equal(media.headers['cache-control'], direct.headers['cache-control'], 'same 1-day policy as /assets/…');
+    assert.equal(media.headers['cache-control'], direct.headers['cache-control'], 'the same policy as /assets/…');
     assert.equal(media.headers.etag, direct.headers.etag, 'ETag is the file validator, not the URL');
 
     const range = await httpReq(srv.port, '/media/bgm', { headers: { range: 'bytes=0-9' } });
@@ -937,11 +936,12 @@ describe('websocket lobby', () => {
     const s1 = await host.waitFor('room.state', (s) => s.seats[1]?.isBot);
     assert.equal(s1.seats[1].ready, true);
     assert.equal(s1.seats[1].connected, true);
-    assert.equal(s1.seats[1].name, BOT_NAMES[0]);
+    assert.match(s1.seats[1].name, /^AI·./, 'custom: a random operator name');
     assert.match(s1.seats[1].playerId, /^ai_[0-9a-f]{8}$/);
     await expectOk(host, { t: 'room.addBot' });
     const s2 = await host.waitFor('room.state', (s) => s.seats[2]?.isBot);
-    assert.equal(s2.seats[2].name, BOT_NAMES[1]);
+    assert.match(s2.seats[2].name, /^AI·./);
+    assert.notEqual(s2.seats[2].name, s2.seats[1].name, 'no two bots share a name');
 
     await expectError(host, { t: 'room.removeBot', seat: 0 }, ERR.BAD_TARGET); // human seat
     await expectError(host, { t: 'room.removeBot', seat: 3 }, ERR.BAD_TARGET); // empty seat
@@ -950,7 +950,8 @@ describe('websocket lobby', () => {
     assert.ok(s3);
     await expectOk(host, { t: 'room.addBot' });
     const s4 = await host.waitFor('room.state', (s) => s.seats[1]?.isBot);
-    assert.equal(s4.seats[1].name, BOT_NAMES[0], 'freed bot name is reused');
+    assert.match(s4.seats[1].name, /^AI·./);
+    assert.notEqual(s4.seats[1].name, s4.seats[2].name);
 
     await expectOk(host, { t: 'room.leave' });
     const probe = await pool.player('Probe');

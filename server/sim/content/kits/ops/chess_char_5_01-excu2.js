@@ -46,7 +46,11 @@ export default {
               for (const e of hit) {
                 if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['attack@final_atk_scale']), type: 'phys', isSkill: true, tags: ['skill', 'verdict'] });
               }
-              battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, r: 1.5, skill: 'excu2' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the verdict is her S3_End mode's ability (bindings
+              // chars.char_1032_excu2.modes.S3_End: excu2_skill_03_end_01 + excu2_skill_03_end_02): the skill's end
+              // already plays its 'end' piece excu2_skill_03_end_01 (render/ofx/battle.js skill off), the second is sent
+              // here — no generic blast
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'excu2_skill_03_end_02' });
             }
             battle.removeBuff(unit, 'excu2:verdict');
           },
@@ -89,7 +93,10 @@ export default {
               unit.mem.extraAttack = true;
               let hit = false;
               try { hit = battle.forceAttack(unit, null, { noAmmo: true }); } finally { unit.mem.extraAttack = false; }
-              if (hit) battle.fx('extraAttack', { x: unit.x, y: unit.y, id: unit.id });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the extra attack is a real attack, drawn by her
+              // mode's official attack (bindings Default/S* ability "1" (Attack_B): its casts and hits excu2_attack_01_hit_01
+              // + the talent's excu2_beidong_hit); the fx stays as the talent's marker (tests, render/vfx talentfx)
+              if (hit) battle.fx('extraAttack', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
             }, { owner: unit });
           }, { owner: unit });
         } },

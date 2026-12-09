@@ -7,6 +7,30 @@ import { num, tbb, textCount, live, ANY, enemiesIn, instantKind, pullToward } fr
 // ------------------------------------------------------------------------------------------------------------------
 // 锏 chess_char_6_19 (剑豪) — S3 归于宁静; “天生的武者”; 活着的传奇; module “过往的注脚”
 
+/**
+ * [CUSTOM] (owner's report 2026-11-03: 锏 S3 had no sound) S3 归于宁静's official banks (audio_data.json): the cast
+ * (ON_ABILITY_START.skchr_blkkgt_3.extra.0 — p_atk_blkswrdphycslrdy_s) and its slashing ability Pull starting
+ * (….skchr_blkkgt_3.1 — p_atk_blkswrdphyclp_s), each slash's hit (ON_ABILITY_HIT.skchr_blkkgt_3.1.1 — p_imp_blkswrdphyc_s),
+ * each drag (ON_PROJECTILE_HIT.projectile_chr_blkkgt_s3 — p_imp_blkswrdphycdrg_s), the finisher EndAttack
+ * (ON_ABILITY_ON.skchr_blkkgt_3.2 — p_atk_blkswrdphycsl_s) and its projectile's hit (….projectile_chr_blkkgt_s3[end]).
+ */
+export const S3_SFX = Object.freeze({
+  ready: 'battle.ON_ABILITY_START.skchr_blkkgt_3.extra.0', loop: 'battle.ON_ABILITY_START.skchr_blkkgt_3.1',
+  slash: 'battle.ON_ABILITY_HIT.skchr_blkkgt_3.1.1', drag: 'battle.ON_PROJECTILE_HIT.projectile_chr_blkkgt_s3',
+  end: 'battle.ON_ABILITY_ON.skchr_blkkgt_3.2', endHit: 'battle.ON_PROJECTILE_HIT.projectile_chr_blkkgt_s3[end]',
+});
+
+/**
+ * [CUSTOM 2026-12-08] (owner: "Is degenbreacher operator supposed to be able to spam his s3 with swift alliance? … he
+ * skips his skill end animation or cuts it short, and starts the s3 again") S3's closing step, as the game's skill runs
+ * it ([uc]skills.ab skchr_blkkgt_3: a sequence of MultiAttack (the slashes) then EndAttack, `_alwaysNext` 0,
+ * `_earlySkillFinishAtAttackFinished` 0, `_allowSpRecoveryWhenAffecting` 0): EndAttack is the skill's last ability —
+ * its clip Skill_3_End (1.567 s, data/assets.json char_4116_blkkgt animations), its strike at the clip's OnAttack
+ * (0.333 s, `_waitForAttackEvent` 1) — and the skill ends with it. Until then no SP comes back and no new cast or
+ * 「技能结束时」 (迅捷's refund) can come: the finisher used to strike, and the skill end, as the slashes stopped.
+ */
+const S3_END_CLIP = 1.567, S3_END_HIT = 0.333;
+
 function blkkgt(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
   const slashes = Math.max(1, textCount(def?.skill?.description, /总计(\d+)次/, 10, 'total-times'));
@@ -23,17 +47,49 @@ function blkkgt(bb, chess, def) {
     sortEnemyTargets(battle, unit, c, null);
     return c.slice(0, maxT);
   };
-  const slash = (battle, unit, scale) => {
+  // (`fin`: the finisher — EndAttack, whose hit is blkkgt_skill_03_hit_2 on each enemy it strikes, not a slash)
+  const slash = (battle, unit, scale, sfx = null, fin = false) => {
     const v = victims(battle, unit);
-    if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
-    for (const e of v) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'slash'] });
+    if (v.length && !fin) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length, ...(sfx ? { sfx } : {}) });
+    for (const e of v) {
+      if (fin) battle.fx('ofx', { x: e.x, y: e.y, id: e.id, src: unit.id, on: e.id, name: 'blkkgt_skill_03_hit_2', mount: 'hit' });
+      battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'slash'] });
+    }
   };
   // "持续将敌人中等力度地拖拽至自身中心，之后…较大力地拖拽至自身": the official 力度 − 重量 pulls (PRTS 推与拉: the last one
   // aims at her own tile centre, the others at the usual 拉力起点 half a tile ahead; 急停 0.6708 around her)
   const pull = (battle, unit, force, last = false) => {
+    let n = 0;
     for (const e of enemiesIn(battle, unit, skillKeys(unit))) {
+      n++;
       if (last) pullToward(battle, unit, e, force); else battle.pullToFront(e, unit, force);
     }
+    // (each drag: its projectile's hit bank — the finisher's is its own, below)
+    if (n && !last) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfx: S3_SFX.drag });
+  };
+  // [CUSTOM 2026-12-08] S3's closing step (S3_END_CLIP): the slashes stop — their looping bank, the invulnerability — and
+  // EndAttack starts, its cast effects on her as its clip does; the client shows the skill off from here so that it
+  // plays Skill_3_End now (Skill.close), while the skill goes on until that clip is over
+  // ([CUSTOM 2026-12-08] (owner: "Degenbrechers s3 border at the skill end does not lineup with tiles") the finisher's
+  // effects are the game's EndAttack's (skchr_blkkgt_3, [uc]skills.ab: its _castEffects blkkgt_skill_03_end / _start_03 /
+  // _start_04 on her, its _hitEffects blkkgt_skill_03_hit_2 on each enemy struck) — not the generic 'finale' blast; the
+  // client no longer plays them at the activation (render/ofx/battle.js SKILL_FINISH_ABILITIES))
+  const closeStep = (battle, unit, m, show = true) => {
+    m.end = true;
+    // [CUSTOM] (owner's report 2026-11-15: the slashing sound too long) the slashes' looping bank ends with them
+    battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfxStop: S3_SFX.loop });
+    battle.removeBuff(unit, 'blkkgt:slashes');
+    for (const name of ['blkkgt_skill_03_end', 'blkkgt_skill_03_start_03', 'blkkgt_skill_03_start_04']) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name });
+    if (show) unit.skill?.close?.();
+  };
+  // its strike at the clip's OnAttack: EndAttack's banks (its ON_ABILITY_ON and its projectile's hit), the hit and the
+  // last, stronger drag
+  const finisher = (battle, unit, m) => {
+    m.fin = true;
+    battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfx: [S3_SFX.end, S3_SFX.endHit] });
+    unit.mem.dgbFinale = true; // the finisher is part of the skill (talent at 100 %, module +10 %)
+    try { slash(battle, unit, num(bb.e_atk_scale_end, 1), null, true); } finally { unit.mem.dgbFinale = false; }
+    pull(battle, unit, num(bb.e_force), true);
   };
   const skills = {
     // S1 纯粹的武力 (attack SP): the next attack hits up to max_target ground enemies of the 3×3 around her, each twice
@@ -67,9 +123,10 @@ function blkkgt(bb, chess, def) {
     skills,
     install(battle, unit) {
       if (penFlat > 0 || legendAtk) battle.addBuff(unit, { key: 'blkkgt:contract', mods: { defIgnoreFlat: penFlat, atkPct: legendAtk }, persist: true, allowDead: true });
-      // S3 slashes: 晕眩免疫, 冻结免疫 (PRTS 备注)
+      // S3 slashes: 晕眩免疫, 冻结免疫 (PRTS 备注) — the slashes only (the Damage ability's blkkgt_s_3[invincible]), not
+      // its closing EndAttack
       battle.on('beforeStatus', (c) => {
-        if (c.target === unit && unit.mem.dgb && (c.status === 'stun' || c.status === 'freeze')) c.cancel = true;
+        if (c.target === unit && unit.mem.dgb && !unit.mem.dgb.end && (c.status === 'stun' || c.status === 'freeze')) c.cancel = true;
       }, { owner: unit });
       if (legendTremble > 0) {
         const seen = new WeakSet();
@@ -85,32 +142,38 @@ function blkkgt(bb, chess, def) {
     },
     skill: {
       kind: 'duration',
-      duration: slashes * iv,
+      duration: slashes * iv + S3_END_CLIP,
       ...(skillGrid ? { targeting: { rangeGrid: skillGrid } } : {}),
       attack: { noAttack: true },
       // PRTS 备注 "※多段斩击期间，自身获得无敌，晕眩免疫，冻结免疫": invulnerable while the slashes run (removed in onEnd,
       // before the finisher); stun / freeze refused by her `beforeStatus` hook (install) while `mem.dgb` is set
       onStart({ battle, unit }) {
         unit.mem.dgb = { n: 1, acc: 0, pacc: 0 };
+        battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfx: [S3_SFX.ready, S3_SFX.loop] });
         battle.addBuff(unit, { key: 'blkkgt:slashes', duration: slashes * iv + 1, flags: { invulnerable: true }, visible: true, source: unit });
-        slash(battle, unit, num(bb.d_atk_scale, 1));
+        slash(battle, unit, num(bb.d_atk_scale, 1), S3_SFX.slash);
       },
       onTick({ battle, unit, dt }) {
         const m = unit.mem.dgb;
         if (!m) return;
-        m.acc += dt;
-        m.pacc += dt;
-        while (m.acc + 1e-9 >= iv && m.n < slashes) { m.acc -= iv; m.n++; slash(battle, unit, num(bb.d_atk_scale, 1)); } // loop-cap: interval floored and textCount total-times
-        if (m.pacc + 1e-9 >= pullIv) { m.pacc -= pullIv; pull(battle, unit, num(bb.p_force)); }
+        m.t = (m.t || 0) + dt;
+        if (!m.end) {
+          m.acc += dt;
+          m.pacc += dt;
+          while (m.acc + 1e-9 >= iv && m.n < slashes) { m.acc -= iv; m.n++; slash(battle, unit, num(bb.d_atk_scale, 1), S3_SFX.slash); } // loop-cap: interval floored and textCount total-times
+          if (m.pacc + 1e-9 >= pullIv) { m.pacc -= pullIv; pull(battle, unit, num(bb.p_force)); }
+          if (m.t + 1e-9 >= slashes * iv) closeStep(battle, unit, m);
+        }
+        if (m.end && !m.fin && m.t + 1e-9 >= slashes * iv + S3_END_HIT) finisher(battle, unit, m);
       },
       onEnd({ battle, unit, reason }) {
+        const m = unit.mem.dgb;
         unit.mem.dgb = null;
-        battle.removeBuff(unit, 'blkkgt:slashes');
-        if (reason === 'death' || !unit.alive) return;
-        battle.fx('finale', { x: unit.x, y: unit.y, id: unit.id });
-        unit.mem.dgbFinale = true; // the finisher is part of the skill (talent at 100 %, module +10 %)
-        try { slash(battle, unit, num(bb.e_atk_scale_end, 1)); } finally { unit.mem.dgbFinale = false; }
-        pull(battle, unit, num(bb.e_force), true);
+        if (!m?.end) { battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfxStop: S3_SFX.loop }); battle.removeBuff(unit, 'blkkgt:slashes'); }
+        if (reason === 'death' || !unit.alive || !m) return;
+        // (a skill ended before its closing strike landed — a tick past it: the strike still lands, as before)
+        if (!m.end) closeStep(battle, unit, m, false);
+        if (!m.fin) finisher(battle, unit, m);
       },
     },
     talents: [

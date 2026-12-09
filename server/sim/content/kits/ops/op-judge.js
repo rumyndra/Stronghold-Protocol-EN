@@ -86,7 +86,9 @@ export default {
       if (!(cap > have + 1e-9)) return 0;
       const next = Math.min(cap, have + amount);
       if (cur) { cur.shield = next; unit.markDirty(); } else battle.addBuff(unit, { key: BARRIER, shield: next, keepEmptyShield: true, injuryPriority: -1000, visible: true, tags: ['talent'] });
-      battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) her barrier gained: judge_shield_start_01 on her, instead
+      // of the generic 'shield'
+      battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'judge_shield_start_01' });
       return next - have;
     };
     return {
@@ -127,9 +129,15 @@ export default {
             while (unit.mem.judgeS2Next <= 1e-9 && up(unit)) { // loop-cap: constant S2_EVERY added each pass
               unit.mem.judgeS2Next += S2_EVERY;
               const foes = enemiesInGrid(battle, unit, s2?.rangeGrid?.length ? s2.rangeGrid : X4, { canHitFly: false });
-              battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1.5, id: unit.id, skill: 'judge:atonement' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) each pulse: S2's judge_skill_02_weapon_hit_01
+              // (skchr_judge_2 made) on her sword and judge_skill_02_hit_01 on every enemy struck, instead of the 'aoe'
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'judge_skill_02_weapon_hit_01' });
               const amount = unit.s.atk * num(b2.atk_scale) * unit.s.atkScaleMul;
-              for (const e of foes) if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', 'judge:atonement'] });
+              for (const e of foes) {
+                if (!e.alive) continue;
+                battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, tags: ['skill', 'judge:atonement'] });
+                if (e.alive) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'judge_skill_02_hit_01' });
+              }
             }
           },
           onEnd({ battle, unit }) { if (unit.findBuff(PROTECT)?.source === unit) battle.removeBuff(unit, PROTECT); },
@@ -157,7 +165,10 @@ export default {
             // The ordinary observer precedes her -1000 barrier, so the breaking instance still reflects.
             if (!unit.alive || !(barrierOf(unit) > 1e-9) || !byEnemyDamage(c) || !src.alive) return;
             battle.dealDamage(unit, src, { amount: unit.s.atk * scale * unit.s.atkScaleMul, type: 'arts', canDodge: false, ignoreSelect: true, tags: ['talent', 'counter', 'judge:thorns'] });
-            battle.fx('thorns', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the barrier struck and the reflection:
+            // judge_shield_hit_01 on her and judge_reboun_hit_01 on the enemy, instead of the generic 'thorns'
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'judge_shield_hit_01' });
+            if (src.alive) battle.fx('ofx', { x: src.x, y: src.y, id: unit.id, on: src.id, name: 'judge_reboun_hit_01' });
           } });
         } },
       ],

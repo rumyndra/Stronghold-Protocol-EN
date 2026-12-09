@@ -137,6 +137,9 @@ test('T1 好礼: each aftershock on a marked enemy goes off 15 % of the time —
     h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
     h.run(2);
     main.buffs = main.buffs.filter((b) => b.key !== markKey(u));
+    // [CUSTOM 2026-12-06] the first dummy out of the way: 1.0 from the new one, its own 好礼 (re-marked by a 魂灵之影 meanwhile)
+    // could go off on it first — a blast on `e` that is not `e`'s (seen once attack-speed changes re-timed the attacks)
+    h.b.dealDamage(null, main, { amount: 1e12, type: 'true' });
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
     h.b.addBuff(e, { key: markKey(u), source: u });
     h.b.removeBuff(u, 'test:disarm');
@@ -151,7 +154,7 @@ test('T1 好礼: each aftershock on a marked enemy goes off 15 % of the time —
   }
 });
 
-test('T2 死魂灵的余息: a 魂灵之影 (the form\'s stats, 禁疗, no attack, attackable) at each deployment on the nearest free tile of her range, at most 3; 迷彩 while one that came in on her x-5 stands; the shadows stay when she leaves', () => {
+test('T2 死魂灵的余息: a 魂灵之影 (the form\'s stats, 禁疗, no attack, attackable) at each deployment on the nearest free tile of her range, at most 3; 迷彩 while one that came in on her x-5 stands; the shadows leave with her (die_to_kill_token)', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const v = shadowOf(tier, elite);
     assert.deepEqual([v.stats.maxHp, v.stats.atk, v.stats.def, v.stats.res, v.stats.respawnTime, v.stats.deployLimit], [3500, elite ? 738 : 660, elite ? 628 : 585, 50, 5, 3], `T${tier}`);
@@ -167,13 +170,15 @@ test('T2 死魂灵的余息: a 魂灵之影 (the form\'s stats, 禁疗, no attac
     h.b.kill(shooter, null);
     h.b.kill(t, null);
     assert.ok(!u.s.flags.camou, `T${tier}: gone with its shadow`);
+    // [CUSTOM 2026-12-04] her Talents/2 wisdel_t_2[die_to_kill_token]: they leave with her, each deployment brings one
     for (let i = 0; i < 4; i++) {
       h.b.retreat(u);
       h.run(0.2);
+      assert.equal(shadowsOf(h, u).filter((s) => s.alive).length, 0, `T${tier}: gone with her ${i}`);
       assert.ok(h.b.redeploy(u, { free: true }), `T${tier}: redeploy ${i}`);
       h.run(0.2);
     }
-    assert.equal(shadowsOf(h, u).filter((s) => s.alive).length, 3, `T${tier}: at most 3 (they stay when she leaves)`);
+    assert.equal(shadowsOf(h, u).filter((s) => s.alive).length, 1, `T${tier}: the last deployment's`);
     done(h);
   }
   // no free tile next to her: the shadow lands on the next nearest (lower row first) and gives no 迷彩

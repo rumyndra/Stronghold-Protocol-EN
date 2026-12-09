@@ -16,6 +16,20 @@ function stepMap(ramp, id, time, f) {
   return s;
 }
 
+/**
+ * [CUSTOM 2026-11-27] (owner: "fix the side bugs you found" — the 耶拉 audit's finding) the S2 drone's return sound: the
+ * official battle.ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_kjera_funnel_s2_1 (p_imp_funnel_end_h, Battle_P_SImp) —
+ * the bank of her S2 mode's first drone (Funnel_0's projectile; Funnel_1's _s2_2 has none). [ASSUMED] (the projectile's
+ * behaviour data is not in the exported tables, so the trigger's moment is inferred from its name and owner) it rings as
+ * that drone's attached projectile ends: its lock ends (the enemy died / can no longer be targeted) or the skill ends with
+ * it locked, while 耶拉 is on the field.
+ */
+export const KJERA_DRONE_END_SFX = 'battle.ON_PROJECTILE_BEHAVIOUR_TRIGGER.projectile_chr_kjera_funnel_s2_1';
+function droneEnd(battle, unit, d) {
+  if (d !== unit.mem.kjeraRel?.drones?.[0] || !unit.alive || !unit.deployed) return;
+  battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfx: KJERA_DRONE_END_SFX });
+}
+
 function acquire(battle, unit, rel) {
   const prof = unit.profile;
   const ok = (e) => !!e && e.alive && canTargetEnemy(unit, e, prof);
@@ -26,7 +40,10 @@ function acquire(battle, unit, rel) {
   const held = new Set();
   for (const d of rel.drones) {
     if (d.lock && ok(d.lock)) held.add(d.lock);
-    else { d.lock = null; d.scale = null; }
+    else {
+      if (d.lock) droneEnd(battle, unit, d);   // [CUSTOM 2026-11-27] its lock ended (KJERA_DRONE_END_SFX)
+      d.lock = null; d.scale = null;
+    }
   }
   for (const d of rel.drones) {
     if (d.lock) continue;
@@ -69,7 +86,13 @@ export function kjeraRelease(bb, { restart = false, announce = false } = {}) {
           scale: unit.trait.funnelScale,
           drones: Array.from({ length: n }, () => ({ lock: null, scale: null })),
         };
-        if (announce) battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n });
+        // [CUSTOM 2026-11-27] (owner: "audit kjera her drone missing") display only (b.snap `funnels`, battle/events.js):
+        // the client shows her S2 mode's n tokens (Funnel_0 / Funnel_1), not the profile's single hit
+        unit.mem.funnelN = n;
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the game's own drones stand for the generic burst —
+        // her S2 mode's funnel abilities Funnel_0 / Funnel_1 (bindings chars.char_4013_kjera.modes.S2: appear
+        // kjera_token_show_0N, idle kjera_token_f_0N) are kept at home by ofx _updateFunnels
+        if (announce) battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n, nofx: true });
       },
       onTick({ battle, unit, dt }) {
         const rel = unit.mem.kjeraRel;
@@ -84,7 +107,10 @@ export function kjeraRelease(bb, { restart = false, announce = false } = {}) {
           const scale = rel.restart
             ? (d.scale = d.scale == null ? f.init : Math.min(f.max, d.scale + f.delta))
             : stepMap(rel.ramp, d.lock.id, battle.time, f);
-          battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the drone's hit is the game's own — the 'dmg' below
+          // (tag 'drone') plays its S2 mode's funnel projectiles projectile_chr_kjera_funnel_s2_1 / _2 hit groups
+          // kjera_token_skill_02_hit_f_l_0N / _f_r_0N on the enemy (ofx droneHit)
+          battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id, nofx: true });
           battle.dealDamage(unit, d.lock, {
             amount: unit.s.atk * unit.s.atkScaleMul * scale, type: 'arts',
             isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG],
@@ -94,9 +120,12 @@ export function kjeraRelease(bb, { restart = false, announce = false } = {}) {
           }
         }
       },
-      onEnd({ unit }) {
+      onEnd({ battle, unit }) {
         const rel = unit.mem.kjeraRel;
+        // [CUSTOM 2026-11-27] the first drone still locked comes back with the skill's end (KJERA_DRONE_END_SFX)
+        if (rel?.drones?.[0]?.lock) droneEnd(battle, unit, rel.drones[0]);
         unit.mem.kjeraRel = null;
+        unit.mem.funnelN = null;   // [CUSTOM 2026-11-27] (display only, see onStart)
         if (!rel) return;
         unit.trait.funnelTarget = rel.target;
         unit.trait.funnelScale = rel.scale;

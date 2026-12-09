@@ -19,6 +19,7 @@
 // Official UI sprites come from the local ui/battle extraction when present; CSS draws look-alikes otherwise.
 // Styles: public/css/emotes.css (injected on first use when the page does not link it).
 
+import { hd, useHdSprites } from './hdSprites.js';
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { EMOTE_THEMES, EMOTE_COOLDOWN_MS, EMOTE_BUBBLE_MS, emoteInfo, emoteArtGroup } from '../../../shared/constants.js';
 import { html } from './components.js';
@@ -303,7 +304,8 @@ export function EmoteWheel({ onSend, open, onToggle, disabled = false, cooldownM
   };
 
   const theme = EMOTE_THEMES[clampPage(page)];
-  const btnSprite = emoteUiSprite(disabled || cooling ? 'emoji_btn_disable' : 'emoji_btn');
+  useHdSprites();   // ([CUSTOM 2026-12-06] the button's sharp copy: ui/hdSprites.js)
+  const btnSprite = hd(emoteUiSprite(disabled || cooling ? 'emoji_btn_disable' : 'emoji_btn'));
   const panelBg = emoteUiSprite('emoji_bkg');
   const cellBg = emoteUiSprite('emoji_cell_bkg');
   const panelStyle = [panelBg && `--ewheel-bg:url("${panelBg}")`, cellBg && `--ewheel-cell:url("${cellBg}")`].filter(Boolean).join(';');

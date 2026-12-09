@@ -31,7 +31,9 @@ export default withDefaults({
           kind: 'duration',
           onStart({ battle, unit, skill }) {
             unit.mem.timeLock = { acc: 0, locked: new Set() };
-            battle.fx('zone', { x: unit.x, y: unit.y, id: unit.id, duration: skill.duration });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's own casts draw the lock — bindings
+            // skchr_mostma_2 cast mostma_skill_02_start / mostma_skill_02_range / _range_02 (ofx skill())
+            battle.fx('zone', { x: unit.x, y: unit.y, id: unit.id, duration: skill.duration, nofx: true });
           },
           onTick({ battle, unit, skill, dt }) {
             const L = unit.mem.timeLock;
@@ -59,7 +61,10 @@ export default withDefaults({
         mods: { atkPct: num(bb.atk) },
         targeting: { ...(g ? { rangeGrid: g } : {}), allInRange: true },
         attack: { projectile: 'none', splashRadius: 0, onHit({ battle, unit, target }) { if (target && target.alive) shove(battle, target, unit, force); } },
-        onAttack({ battle, unit }) { battle.fx('ripple', { x: unit.x, y: unit.y, id: unit.id }); },
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: her S3 mode's attack is the ripple — bindings
+        // chars.char_213_mostma.modes.S2 (skchr_mostma_3 modes [1]) casts mostma_skill_03_range / _start / _start_02, hit
+        // mostma_skill_03_hit, with the skill's mostma_skill_03_buff / _range_02
+        onAttack({ battle, unit }) { battle.fx('ripple', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
       },
       talents: [
         { install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec, 0.4), (a) => a.def?.profession === 'CASTER'); } },

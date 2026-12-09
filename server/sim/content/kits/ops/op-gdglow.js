@@ -82,7 +82,10 @@ export default {
       const f = unit.profile?.funnel || { init: 0.2, delta: 0.15, max: 1.1 };
       d.ramp = d.rampId === t.id ? Math.min(f.max, d.ramp + f.delta) : f.init;
       d.rampId = t.id;
-      battle.fx('drone', { x: t.x, y: t.y, id: unit.id });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the hit below (tag 'drone' → the 'dmg' event's 'd')
+      // plays the drone's official hit — its mode's funnel projectile projectile_chr_gdglow_funnel_sN_k hit groups
+      // gdglow_token_hit_l/r_0N (render/ofx battle.js droneHit); the fx stays for the client's drone logic
+      battle.fx('drone', { x: t.x, y: t.y, id: unit.id, nofx: true });
       battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * d.ramp, type: 'arts', isSkill: true, tags: ['skill', 'drone', DRONE_TAG] });
       if (sluggish > 0 && t.alive) battle.applyStatus(t, 'sluggish', { duration: sluggish, source: unit });
       if (!(prob > 0) || !(blastScale > 0) || !unit.alive) return;
@@ -93,7 +96,10 @@ export default {
       st[d.i] = 1;
       const x = t.x, y = t.y;
       d.lock = null; // back to her
-      battle.fx('explode', { x, y, radius: BLAST_RADIUS, id: unit.id, dmgType: 'arts', skill: 'gdglow:blast' });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 信标的愤怒's self-destruct: the explosion of her drone
+      // explosion projectiles (projectile_chr_gdglow_funnel_s12_3…6 / _s3_4…7 target-start gdglow_token_explosion_01) at
+      // the enemy's spot, instead of the generic 'explode'
+      battle.fx('ofx', { x, y, id: unit.id, at: 'spot', name: 'gdglow_token_explosion_01' });
       for (const e of battle.foesInRadius(x, y, BLAST_RADIUS, true)) {
         if (!e.alive) continue;
         battle.dealDamage(unit, e, { amount: unit.s.atk * blastScale, type: 'arts', isSkill: true, tags: ['skill', BLAST_TAG] });
@@ -105,7 +111,10 @@ export default {
     const droneSpec = (n, sluggish) => ({
       onStart({ battle, unit }) {
         unit.mem.gdDrones = Array.from({ length: n }, (_, i) => ({ i, lock: null, cd: 0, rampId: null, ramp: 0 }));
-        battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: her skill mode's drones are the official ones
+        // at home (bindings modes.S1–S3 funnel abilities: gdglow_token_hide_0N appear, gdglow_token_skill_0N idle — ofx
+        // _trackFunnels); the fx stays for the client's drone count
+        battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n, nofx: true });
       },
       onTick({ battle, unit, dt }) {
         const D = unit.mem.gdDrones;

@@ -16,11 +16,19 @@
 // opens on the team page. The stats page re-views a stored match with ResultView.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, Icon, DifficultyIcon, Spinner } from '../ui/components.js';
+import { html, Icon, DifficultyIcon, Spinner, doctorNo, EliteMark } from '../ui/components.js';   // EliteMark: an elite (进阶) item's corner tab ([CUSTOM 2026-11-26])
 import { OperatorImage, useGameData, Img, Sprite, PromotionIcon, PlayerAvatar, BondGlyph, BandIcon } from '../ui/gameComponents.js';
 import { normalizeResult, diyRecordFor, cardStandIn, standInForText } from '../ui/gameLogic.js';
-import { data } from '../data.js';
-import { itemIconUrl, enemyIconUrl, titleIconUrl } from '../ui/assetUrls.js';
+import { data, useData } from '../data.js';
+import { itemIconUrl, enemyIconUrl, titleIconUrl, chessArtUrl, chessArtLayout, chessDynArt, chessPortraitUrl, chessAvatarUrl } from '../ui/assetUrls.js';
+import { DynArt } from '../ui/dynArt.js';
+import { CARD_KEY, cardStore, cardOperators, cardContext, seatOperator, seatCardSkin, seatArtSrc } from '../ui/seatArt.js';
+import { skinsStore, SKINS_KEY } from '../ui/skins.js';
+import { settingsStore } from '../ui/settingsStore.js';
+import { PlayerAvatar as SeatAvatar } from '../ui/playerAvatar.js';
+import { avatarStore, AVATAR_KEY } from '../ui/avatarPick.js';
+import { nameCardStore, NAMECARD_KEY, nameCardEntry, botNameCard } from '../ui/nameCardPick.js';
+import { net } from '../net.js';
 import { store, useStore, emptyMatch } from '../store.js';
 import { audio } from '../audio.js';
 import { sentText } from '../ui/lang.js';
@@ -208,21 +216,45 @@ function useCountUp(to, { ms = 700, delay = 0, from = 0, run = true } = {}) {
  * Fit the 1920×1080 stage (19.2rem × 10.8rem) into the screen: 1rem already fits it to the window (theme.css), but not
  * below the 40px floor (a phone held sideways) or inside the safe-area insets — there it is scaled down (--k on the root).
  */
+/**
+ * [CUSTOM 2026-12-05] (owner: "the ending screens aspect ratio is fixed or something? it shows ugly black bars on wide
+ * screen like a phone") on a screen wider than 16:9 the 1920 × 1080 stage no longer stands between bars: its pieces
+ * spread like the game's anchored UI, by `--ex` (the screen's extra width on each side, in design rem):
+ * one whose centre is in the design's left third keeps to the left edge, the right third to the right edge, the rest
+ * (and anything wider than two thirds: the bars, the effects) stays centred (each child's `translate`, apart from its
+ * own transform animations: placeStage).
+ */
 function useStageFit(ref) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
     const fit = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
-      const k = Math.min(el.clientWidth / (19.2 * rem), el.clientHeight / (10.8 * rem));
-      el.style.setProperty('--k', String(Math.max(0.3, Math.min(1, k || 1))));
+      const k = Math.max(0.3, Math.min(1, Math.min(el.clientWidth / (19.2 * rem), el.clientHeight / (10.8 * rem)) || 1));
+      el.style.setProperty('--k', String(k));
+      const ex = Math.max(0, (el.clientWidth / (k * rem) - 19.2) / 2);
+      el.style.setProperty('--ex', `${ex.toFixed(4)}rem`);
+      for (const st of el.querySelectorAll('.settle__stage')) placeStage(st, rem);
     };
     fit();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
     ro?.observe(el);
+    // a page change brings a new stage: its pieces placed as it arrives
+    const mo = typeof MutationObserver === 'function' ? new MutationObserver(fit) : null;
+    mo?.observe(el, { childList: true });
     addEventListener('resize', fit);
-    return () => { ro?.disconnect(); removeEventListener('resize', fit); };
+    return () => { ro?.disconnect(); mo?.disconnect(); removeEventListener('resize', fit); };
   }, []);
+}
+
+/** Each piece of a stage to its side (useStageFit's note): its centre against the design's thirds, in design rem. */
+function placeStage(stage, rem) {
+  for (const c of stage.children) {
+    if (!(c instanceof HTMLElement)) continue;
+    const w = c.offsetWidth / rem, mid = c.offsetLeft / rem + w / 2;
+    const side = w > 12.8 ? 'mid' : mid < 6.4 ? 'left' : mid > 12.8 ? 'right' : 'mid';
+    c.style.translate = side === 'left' ? 'calc(-1 * var(--ex, 0rem)) 0' : side === 'right' ? 'var(--ex, 0rem) 0' : '';
+  }
 }
 
 // ---- shared pieces ------------------------------------------------------------------------------------------------------
@@ -235,12 +267,15 @@ function Logo() {
 }
 
 /** The mode pill: the official difficulty plate (its emblem, no text) under the difficulty's name. */
-function ModePill({ r }) {
+function ModePill({ r, plain = false }) {
   const d = r.difficulty;
   if (!d) return null;
   const key = String(d).toLowerCase();
-  return html`<span class=${cx('smode', `smode--${key}`)} style=${`--d-color:${DIFFICULTY_COLORS[d] || 'var(--text-lo)'}`}>
-    <${Sprite} k=${`settle/mode_${key}`} class="smode__bg" fallback=${html`<span class="smode__bg smode__bg--css"><${DifficultyIcon} difficulty=${d} /></span>`} />
+  // [CUSTOM 2026-11-23] (owner: "the ultimate simulation icon looks super janky", then "scuffed" on the 个人战报 too) the pill
+  // is drawn in CSS on both pages — the official mode art (settle/mode_*) is sized for the short Chinese name and stretched
+  // under a longer one. `plain`: the team page's smaller size
+  return html`<span class=${cx('smode', `smode--${key}`, plain && 'smode--plain')} style=${`--d-color:${DIFFICULTY_COLORS[d] || 'var(--text-lo)'}`}>
+    <span class="smode__bg smode__bg--css"><${DifficultyIcon} difficulty=${d} /></span>
     <b class="smode__name">${DIFFICULTY_NAMES[d] ? t(DIFFICULTY_NAMES[d]) : d}</b>
   </span>`;
 }
@@ -363,8 +398,10 @@ export function OpCard({ u, gd, i, ownerId }) {
     ${v.si ? html`<span class="sop__si" data-standin=${v.si.charId}>${t('替补')}</span>` : null}
     <span class="sop__slots">${[0, 1].map((k) => {
       const it = v.items[k];
+      // [CUSTOM 2026-11-27] (owner: "Give a discernable look to elite equipment") an elite item's slot adds the EliteMark
+      const img = it ? html`<${Img} src=${itemIconUrl(gd.m, it)} fallback=${html`<b>${[...(it.name || '?')][0]}</b>`} />` : null;
       return html`<i key=${k} class=${cx('sop__slot', it && 'has-item')} title=${it?.name || ''}>${it
-        ? html`<${Img} src=${itemIconUrl(gd.m, it)} fallback=${html`<b>${[...(it.name || '?')][0]}</b>`} />`
+        ? (it.isGolden ? [img, html`<${EliteMark} key="e" />`] : img)
         : html`<${Sprite} k="settle/operator_trap_bg" class="sop__trap" fallback=${html`<${NoInfo} />`} />`}</i>`;
     })}</span>
   </div>`;
@@ -376,7 +413,7 @@ function BondBar({ bonds, gd }) {
   const [more, setMore] = useState(false);
   useLayoutEffect(() => { const el = ref.current; if (el) setMore(el.scrollWidth > el.clientWidth + 2); }, [list.length]);
   return html`<div class="sbonds">
-    <span class="sbonds__mark" aria-hidden="true"><${Sprite} k="settle/band_icon" fallback=${html`<small>BONDS</small>`} /></span>
+    <span class="sbonds__mark" aria-hidden="true"><${Sprite} k="settle/band_icon" fallback=${html`<small>ALLIANCES</small>`} /></span>
     <div class="sbonds__list" ref=${ref}>
       ${list.length ? list.map((b, i) => html`<span key=${b.bondId} class=${cx('sbond', b.active && 'is-on')} style=${`--i:${i}`} title=${gd.bond(b.bondId)?.name || b.bondId}>
         <span class="sbond__disc"><${BondGlyph} bondId=${b.bondId} /></span>${b.hideLayers ? html`<b class="num">—</b>` : html`<b class="num">${b.layers ?? 0}</b>`}</span>`)
@@ -510,31 +547,44 @@ function titleView(p, gd) {
   };
 }
 
-function TeamCard({ p, i, gd, self, victory, raw }) {
-  const ace = aceOf(p.lineup);
-  const v = ace ? unitView(ace, gd) : null;
+const placeStyle = ([x, y, w]) => `--ix:${x};--iy:${y};--is:${w}`;
+
+/**
+ * [CUSTOM 2026-11-23] (owner: "make it more like the lobby screen. with banners, animated portraits, the same size assistant
+ * image with same zoom and all that, with ai teammate blurb up top … remove the cup thing … even if a teammate got eliminated
+ * early, don't cross out their portrait and remove their assistant image") one seat as the room's seat card draws it
+ * (screens/room.js SeatCard, css/screens/room.css .rseat): the seat's 名片干员 art (its own placement), the 创建者 / AI 队友
+ * badge, the 评语 and 通过回合 at the art's foot, the name card banner with the player's avatar (a dynamic one plays) —
+ * whatever became of the seat in the match. `look`: TeamPage lookOf.
+ */
+function TeamCard({ p, i, gd, self, victory, raw, look }) {
   const title = titleView(p, gd);
   const cleared = rowCleared(raw, p, victory);
   const band = p.bandId ? gd.band(p.bandId) : null;
-  return html`<article class=${cx('tcard', self && 'is-self', p.alive === false && 'is-dead', p.left && 'is-left', cleared ? 'is-clear' : 'is-fail')} style=${`--i:${i}`}>
-    <header class="tcard__head" aria-hidden="true"><i class="tcard__pin"></i><span class="tcard__code"><i></i><i></i><i></i>STRONGHOLD PROTOCOL</span><span class="tcard__seat num">${pad2(p.seat + 1)}</span></header>
-    <div class="tcard__art">
-      <${OperatorImage} m=${gd.m} chess=${v?.rec} ownerId=${p.playerId} skin=${ace?.skin} portrait avatarFallback portraitClass="tcard__img is-portrait" avatarClass="tcard__img is-avatar" fallback=${html`<span class="tcard__glyph">${[...(p.name || '?')][0]}</span>`} />
-      ${p.left ? html`<span class="tcard__cut">${t('连接中断')}</span>` : null}
-      ${title ? html`<div class="tcard__title" title=${title.text}>
-        <${Img} src=${title.icon} class="tcard__ticon" fallback=${html`<${Icon} name="crown" class="tcard__ticon" />`} /><b>${title.name}</b></div>` : null}
-      <div class="tcard__rounds"><span>${t('通过回合')}</span><b class="num">${p.roundsPassed}</b></div>
+  const [badArt, setBadArt] = useState([]);
+  const art = seatArtSrc([look.art, look.artWeb, look.portrait, look.portraitDefault], badArt);
+  const artFull = !!art && (art === look.art || art === look.artWeb);
+  return html`<article class=${cx('seat', 'rseat', 'stseat', self && 'is-me', p.isBot && 'is-bot', art && 'has-art', 'is-lit', look.nameCard && 'has-namecard', cleared ? 'is-clear' : 'is-fail')} style=${`--i:${i}`}>
+    <div class="seat__art rseat__art">
+      ${art ? html`<img key=${art} class=${`seat__portrait${artFull ? look.artLayout ? ' is-placed' : ' is-full' : ''}`} style=${artFull && look.artLayout ? placeStyle(look.artLayout) : null}
+          src=${art} alt="" draggable=${false} onError=${() => setBadArt((b) => (b.includes(art) ? b : [...b, art]))} />`
+        : html`<span class="tcard__glyph">${[...(p.name || '?')][0]}</span>`}
+      ${artFull && look.artLayout && look.dynArt ? html`<${DynArt} key=${`dyn:${look.dynArt.dyn.skel}`} art=${look.dynArt} class="seat__dyn is-placed" style=${placeStyle(look.artLayout)} clip=".rseat__art" />` : null}
+      <div class="rseat__top">
+        ${look.host ? html`<span class="rseat__host"><${Icon} name="crown" /><span>${t('创建者')}</span></span>` : null}
+        ${p.isBot ? html`<span class="rseat__bot"><${Icon} name="robot" /><span>${t('AI 队友')}</span></span>` : null}
+      </div>
+      <div class="rseat__low stseat__low">
+        ${title ? html`<div class="stseat__title" title=${title.text}>
+          <${Img} src=${title.icon} class="stseat__ticon" fallback=${html`<${Icon} name="crown" class="stseat__ticon" />`} /><b>${title.name}</b></div>` : null}
+        <div class="stseat__rounds"><span>${t('通过回合')}</span><b class="num">${p.roundsPassed}</b></div>
+      </div>
     </div>
-    <div class="tcard__plate">
-      <${Sprite} k=${plateArt(p, self)} class="tcard__platebg" />
-      <${PlayerAvatar} player=${p} self=${self} class="tcard__ava" />
-      <span class="tcard__who">
-        <b class="tcard__name"><span>${p.name}</span>${p.isBot ? html`<span class="tcard__ai">AI</span>` : null}</b>
-        ${band ? html`<span class="tcard__band"><${BandIcon} bandId=${band.bandId} size="xs" /><span>${band.name}</span></span>` : null}
-      </span>
-    </div>
-    <div class="tcard__chips">
-      <span class="tchip tchip--cup" title=${t('获得奖杯')}><${Sprite} k="settle/id_info_cup_icon" class="tchip__cup" fallback=${html`<${Icon} name="crown" />`} /><b class="num">+${p.trophies}</b></span>
+    <div class=${cx('rseat__plate', look.nameCard && 'has-namecard')}>
+      ${look.nameCard ? html`<img class="rseat__namecard" src=${look.nameCard} alt="" aria-hidden="true" draggable=${false} />` : null}
+      <${SeatAvatar} size="sm" name=${p.name} seat=${p.seat} bot=${p.isBot} self=${self} avatarId=${look.avatarId} fallbackSrc=${look.avatarFallback} />
+      <span class="rseat__who"><b class="seat__name">${p.name || t('博士')}</b>${self ? html`<span class="sr-only">${t('你')}</span>` : null}</span>
+      <small class="rseat__doc stseat__band">${band ? html`<${BandIcon} bandId=${band.bandId} size="xs" /><span>${band.name}</span>` : p.isBot ? 'AUTONOMOUS UNIT' : `DOCTOR #${doctorNo(p.playerId)}`}</small>
     </div>
   </article>`;
 }
@@ -545,6 +595,48 @@ function TeamPage({ r, res, gd, myId, at: when, content, backLabel, onBack, onDe
   const rawOf = (pid) => (Array.isArray(res?.players) ? res.players.find((x) => x && x.playerId === pid) : null) || null;
   const self = r.players.find((p) => p.playerId === myId) || null;
   const bg = self?.left ? 'quit' : r.victory ? 'success' : 'fail';
+  // the seats as the room draws them (screens/room.js): each one's 名片干员, outfit, avatar and name card banner — the room's
+  // seats while the room is still there, else what the result row gives (the default card / banner)
+  useData('chess', 'assets', 'local');
+  const roomSeats = useStore((s) => s.room?.seats);
+  const hostId = useStore((s) => s.room?.hostId ?? null);
+  const chessData = data.get('chess');
+  const cards = useMemo(() => cardContext(cardOperators(data.list('chess'))), [chessData]);
+  const myCard = useStore((s) => s[CARD_KEY], Object.is, cardStore);
+  const localSkins = useStore((s) => s[SKINS_KEY], Object.is, skinsStore);
+  const otherSkins = useStore((s) => s.otherSkins !== false, Object.is, settingsStore);
+  const myAvatar = useStore((s) => s[AVATAR_KEY], Object.is, avatarStore);
+  const myNameCard = useStore((s) => s[NAMECARD_KEY], Object.is, nameCardStore);
+  const seats = Array.isArray(roomSeats) ? roomSeats.filter(Boolean) : [];
+  const lookOf = (p) => {
+    const seat = seats.find((x) => x.playerId === p.playerId) || { playerId: p.playerId, isBot: !!p.isBot, name: p.name };
+    const op = seatOperator(seat, cards, { myId, myCard });
+    const m = data.get('assets'), local = data.get('local');
+    const skin = op ? seatCardSkin(seat, op.chess.charId, { myId, localSkins, players: seats, otherSkins }) : null;
+    const mine = p.playerId === myId;
+    return {
+      art: op ? chessArtUrl(m, op.chess, { skin, local }) : null,
+      artWeb: op ? chessArtUrl(m, op.chess, { skin, web: true }) : null,
+      artLayout: op ? chessArtLayout(m, op.chess, { skin, local }) : null,
+      dynArt: op ? chessDynArt(m, op.chess, { skin, local }) : null,
+      portrait: op ? chessPortraitUrl(m, op.chess, { skin }) : null,
+      portraitDefault: op && skin ? chessPortraitUrl(m, op.chess) : null,
+      nameCard: nameCardEntry(local, p.isBot ? botNameCard(local, seat) : mine ? myNameCard : seat.nameCard || '')?.path || null,
+      avatarId: p.isBot ? null : mine ? myAvatar : seat.avatar || null,
+      avatarFallback: op ? chessAvatarUrl(m, op.chess, { skin }) || chessAvatarUrl(m, op.chess) : null,
+      host: hostId != null && p.playerId === hostId,
+    };
+  };
+  // [CUSTOM 2026-11-23] (owner: "add the leave button to top left for leaving the lobby") 离开同盟 from here: the room is
+  // left (room.leave) and the result closes — the lobby, as the room's own exit does
+  const hasRoom = useStore((s) => !!s.room);
+  const [leaving, setLeaving] = useState(false);
+  const leave = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    try { if (hasRoom) await net.request('room.leave', {}); } catch { /* not in it any more: the lobby all the same */ }
+    store.set({ match: emptyMatch() });
+  };
   useEffect(() => {
     audio.sfx('settlementTeam');
     const id = setTimeout(() => backRef.current?.focus({ preventScroll: true }), 900);
@@ -553,17 +645,19 @@ function TeamPage({ r, res, gd, myId, at: when, content, backLabel, onBack, onDe
   return html`<section class=${cx('steam', r.victory ? 'is-win' : 'is-lose')} data-testid="settle-team">
     <div class="steam__bg" aria-hidden="true"><${Sprite} k=${`settle/settlemen_teamshow_${bg}`} /></div>
     <div class="settle__stage">
+      <button type="button" class="rs-exit steam__exit" data-testid="settle-leave" disabled=${leaving} onClick=${leave} title=${t('离开同盟')} aria-label=${t('离开同盟')}><${Icon} name="exit" /></button>
       <${Logo} />
       <div class="steam__cards" style=${`--n:${r.players.length}`}>
-        ${r.players.length ? r.players.map((p, i) => html`<${TeamCard} key=${p.playerId} p=${p} i=${i} gd=${gd} self=${p.playerId === myId} victory=${r.victory} raw=${rawOf(p.playerId)} />`)
+        ${r.players.length ? r.players.map((p, i) => html`<${TeamCard} key=${p.playerId} p=${p} i=${i} gd=${gd} self=${p.playerId === myId} victory=${r.victory} raw=${rawOf(p.playerId)} look=${lookOf(p)} />`)
           : html`<p class="steam__none">${t('暂无结算数据')}</p>`}
       </div>
       <div class="settle__barbg steam__barbg" aria-hidden="true"><${Sprite} k="settle/bottom_bg" /></div>
       <div class="steam__outcome">
-        <span class="steam__tags"><${ModePill} r=${r} /><${UnofficialMark} room=${content ? { content } : null} /><${VersionTag} version=${version} /><${SettleTestMark} res=${res} /></span>
+        <span class="steam__tags"><${ModePill} r=${r} plain=${true} /><${UnofficialMark} room=${content ? { content } : null} /><${VersionTag} version=${version} /><${SettleTestMark} res=${res} /></span>
         <${SettleTitle} as="b" class="steam__title">${r.victory ? t('模拟完成') : t('模拟中断')}</${SettleTitle}>
       </div>
-      <div class="steam__rounds"><span>${t('同盟通过回合')}</span><b class="num">${rounds}</b></div>
+      ${/* [CUSTOM 2026-11-23] (owner: "remove alliance from rounds cleared") */ ''}
+      <div class="steam__rounds"><span>${t('通过回合')}</span><b class="num">${rounds}</b></div>
       <div class="steam__when">
         <span class="steam__row"><${Sprite} k="settle/date_time_bg" class="steam__rowbg" /><${Sprite} k="settle/time_icon" class="steam__ico" />${fmtDuration(r.durationMs)}</span>
         <span class="steam__row"><${Sprite} k="settle/date_time_bg" class="steam__rowbg" /><${Sprite} k="settle/date_icon" class="steam__ico" />${fmtDate(when)}</span>

@@ -21,31 +21,11 @@ test('six Kazimierz stuns a nearby hovering enemy while blocking ground enemies 
   assert.ok(!far.s.flags.stun, '周围 is the official 0.8 radius, not the whole field');
   done(h);
 });
-test('a Raid revive inside the tick hook stays on the enemy tile instead of the taunt', () => {
-  const h = makeBattle({ autoFinish: false,
-    defs: { enemies: { dummy: enemyRec({ key: 'dummy', hp: 1e9, atk: 0, speed: 0 }) } },
-    bonds: { raidShip: { count: 2, active: true, tier: 1, layers: 5 } },
-    units: [{ uid: 1, chessId: 'chess_char_4_16_a', skillIndex: 1, row: 10, col: 4 }] });
-  h.step(); const u = h.unit(1);
-  const local = h.spawn('dummy', { pos: [10, 4], routeIndex: 0 });
-  const far = h.spawn('dummy', { pos: [10, 8], routeIndex: 0 });
-  h.b.addBuff(far, { key: 'test:taunt', mods: { taunt: 10 } });
-  let did = false;
-  h.b.on('tick', () => {
-    if (did || h.b.time < 7 / 30 - 1e-9 || u.blocking.length < 1) return;
-    did = true;
-    h.b.kill(u, null);
-    assert.ok(h.b.redeploy(u, { free: true }));
-    assert.equal(u.blocking.length, 0, 'redeploy clears the block list before the next tick');
-  });
-  h.step(8);
-  assert.equal(did, true);
-  h.step(1);
-  assert.deepEqual([u.tileR, u.tileC], [10, 4], 'the enemy is still on this tile when the revive poll runs');
-  assert.equal(local.blockedBy, u);
-  done(h);
-});
-test('an ordinary Raid poll prefers the nearer gate over a farther taunt', () => {
+// [CUSTOM 2026-12-08] (owner: Raid "change it to how the game does it") the maintainer's 2026-10-10 revive reselect and
+// the "remaining distance first" ordinary order are gone: the game's jump takes its enemies in hatred order (FilterUtil
+// HATRED_DES — taunt, then the route left) for every trigger, and a PASSIVE-skill member (缄默德克萨斯) jumps once per
+// deployment at the first poll, blocking or not (act1autochess_bond_eff_raid's PASSIVE branch).
+test('an idle Raid jump takes the taunting enemy before a nearer gate (hatred order)', () => {
   const probe = chessRec({ id: 'probe', position: 'MELEE', bonds: ['raidShip'], rangeGrid: [[0, 0]], skill: null, stats: { maxHp: 5000, atk: 10, block: 2, def: 0 } });
   const h = makeBattle({ autoFinish: false,
     defs: { chess: { probe }, enemies: { dummy: enemyRec({ key: 'dummy', hp: 1e9, atk: 0, speed: 0 }) } },
@@ -57,8 +37,8 @@ test('an ordinary Raid poll prefers the nearer gate over a farther taunt', () =>
   h.b.addBuff(far, { key: 'test:taunt', mods: { taunt: 10 } });
   assert.ok(h.b.remainingDistance(near) < h.b.remainingDistance(far));
   h.run(10.5);
-  assert.ok(h.b.enemiesInKeys(u.rangeKeys, u, u.profile).includes(near), 'ordinary order is remaining distance, then id');
-  assert.ok(!h.b.enemiesInKeys(u.rangeKeys, u, u.profile).includes(far));
+  assert.ok(h.b.enemiesInKeys(u.rangeKeys, u, u.profile).includes(far), 'the taunting enemy first');
+  assert.ok(!h.b.enemiesInKeys(u.rangeKeys, u, u.profile).includes(near));
   done(h);
 });
 test('a retreat redeploy does not arm the Raid revive reselect', () => {
@@ -80,37 +60,28 @@ test('a retreat redeploy does not arm the Raid revive reselect', () => {
   assert.equal(u.deploySeq, seq);
   done(h);
 });
-test('a revived Raid operator that has already blocked an enemy stays in place', () => {
-  const h = makeBattle({ autoFinish: false,
-    defs: { enemies: { dummy: enemyRec({ key: 'dummy', hp: 1e9, atk: 0, speed: 0 }) } },
-    bonds: { raidShip: { count: 2, active: true, tier: 1, layers: 5 } },
-    units: [{ uid: 1, chessId: 'chess_char_4_16_a', skillIndex: 1, row: 10, col: 4 }] });
-  h.step(); const u = h.unit(1);
-  const local = h.spawn('dummy', { pos: [10, 4], routeIndex: 0 });
-  const far = h.spawn('dummy', { pos: [10, 8], routeIndex: 0 });
-  h.b.addBuff(far, { key: 'test:taunt', mods: { taunt: 10 } });
-  h.b.kill(u, null); assert.ok(h.b.redeploy(u, { free: true }));
-  h.step(2); assert.equal(local.blockedBy, u);
-  h.run(0.3); assert.deepEqual([u.tileR, u.tileC], [10, 4]); done(h);
-});
-for (const taunt of [false, true]) test(`revived unblocked Texas S2 reselects a Raid target by taunt then remaining route (${taunt})`, () => {
+for (const taunt of [false, true]) test(`缄默德克萨斯 (PASSIVE): one jump per deployment at its first poll, blocking or not, to the hatred-first enemy (taunt ${taunt})`, () => {
   const h = makeBattle({ autoFinish: false, hooks: ['deploy'],
     defs: { enemies: { dummy: enemyRec({ key: 'dummy', hp: 1e9, atk: 0, speed: 0 }) } },
     bonds: { raidShip: { count: 2, active: true, tier: 1, layers: 5 } },
     units: [{ uid: 1, chessId: 'chess_char_4_16_a', skillIndex: 1, row: 10, col: 4 }] });
   h.step(); const u = h.unit(1);
-  h.spawn('dummy', { pos: [10, 5.2], routeIndex: 0 });
+  const local = h.spawn('dummy', { pos: [10, 4], routeIndex: 0 });
   const nearGate = h.spawn('dummy', { pos: [9, 3], routeIndex: 0 });
   const far = h.spawn('dummy', { pos: [10, 8], routeIndex: 0 });
   if (taunt) h.b.addBuff(far, { key: 'test:taunt', mods: { taunt: 10 } });
-  h.run(0.3); assert.deepEqual([u.tileR, u.tileC], [10, 4], 'initial deployment still uses the ordinary range gate');
-  h.b.kill(u, null); assert.ok(h.b.redeploy(u, { free: true }));
-  assert.equal(u.blocking.length, 0);
+  const jumps = () => h.hooksOf('deploy').filter((c) => c.unit === u && !c.initial).length;
+  const first = [local, nearGate, far].sort((a, b) => (b.s.taunt ?? 0) - (a.s.taunt ?? 0) || h.b.remainingDistance(a) - h.b.remainingDistance(b) || a.id - b.id)[0];
   h.run(0.3);
-  const target = taunt ? far : nearGate;
-  assert.ok(h.b.enemiesInKeys(u.rangeKeys, u, u.profile).includes(target), 'the higher-priority target is in the new range');
-  assert.notDeepEqual([u.tileR, u.tileC], [10, 4]);
-  const count = u.deploySeq; h.run(0.3); assert.equal(u.deploySeq, count, 'Raid itself cannot continuously rearm the revival check');
+  assert.equal(jumps(), 1, 'the first poll: jumped, with an enemy on its own tile');
+  assert.ok(h.b.enemiesInKeys(u.rangeKeys, u, u.profile).includes(first), 'next to the hatred-first enemy');
+  h.run(3);
+  assert.equal(jumps(), 1, 'once per deployment');
+  // a knock-out and its redeployment: a new deployment, a new jump
+  h.b.kill(u, null); assert.ok(h.b.redeploy(u, { free: true }));
+  const n = jumps();
+  h.run(0.3);
+  assert.equal(jumps(), n + 1, 'the revived deployment jumps once more');
   done(h);
 });
 test('Skadi S1 and 坚守 sharing retain transfer ancestry and do not revisit either sharing effect', () => {
@@ -205,5 +176,7 @@ for (const elite of [false, true]) test(`哈洛德 S2 starts for an ally at full
   h.step(); const u = h.unit(1), a = h.unit(2); assert.equal(u.skill.id, 'skchr_harold_2');
   u.skill.gainSp(999, 'init'); h.run(0.5); assert.equal(u.skill.activations, 0, 'no injury means no cast');
   h.b.dealDamage(null, a, { type: 'element', element: 'burn', amount: 600 }); assert.equal(a.hp, a.s.maxHp);
-  assert.ok(h.runUntil(() => u.skill.activations > 0, 4)); assert.ok(a.elem.burn < 600); done(h);
+  assert.ok(h.runUntil(() => u.skill.activations > 0, 4));
+  // (his heal lands with his projectile: speed 7, one tile)
+  assert.ok(h.runUntil(() => a.elem.burn < 600, 1)); done(h);
 });

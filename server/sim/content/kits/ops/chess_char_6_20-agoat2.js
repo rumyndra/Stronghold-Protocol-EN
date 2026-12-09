@@ -48,7 +48,10 @@ function agoat2(bb, chess, def) {
         // PRTS: recasting this source refreshes its shared pool instead of adding another shield.
     S.agoatVeils = (S.agoatVeils ?? []).filter(v => v.src !== unit);
         S.agoatVeils.push({ keys: new Set(unit.rangeKeys || []), pool: unit.s.atk * bv(bb, 'atk_scale', 5), until: battle.time + num(bb.duration, 12), src: unit });
-        battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, duration: num(bb.duration, 12) });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the barrier over her range: her S2's own range effect
+        // agoat2_skill_02_range_01 (bindings skchr_agoat2_2 aura; looping, ground) for its life — a recast restarts it
+        battle.fx('ofx', { id: unit.id, key: `agoat2:veil:${unit.id}`, stop: true });
+        battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'agoat2_skill_02_range_01', mount: 'ground', dur: num(bb.duration, 12), key: `agoat2:veil:${unit.id}` });
         if (!S.agoatVeilHook) {
           S.agoatVeilHook = true;
           battle.on('elementHit', (ctx) => { // the barrier absorbs 元素损伤 of the allies inside it
@@ -83,7 +86,8 @@ function agoat2(bb, chess, def) {
       kind: 'duration',
       heal: true,
       targeting: { rangeGrid: WHOLE_FIELD, maxTargets: shots },
-      attack: { healScale: hs },
+      // (user report 2026-10-31) the 5 heals land one after another at the clip's rounds (ai.js performAttack healOffs)
+      attack: { healScale: hs, healRounds: true },
       onStart({ skill, unit }) {
         const h = unit.profile?.heal || { mode: 'single' };
         skill.spec.attack.heal = { ...h, elementHealRatio: num(h.elementHealRatio) * hs };

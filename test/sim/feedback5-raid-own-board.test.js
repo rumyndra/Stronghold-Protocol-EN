@@ -11,6 +11,9 @@
 // Battle.onFieldBoard (the board of any player of the field). The lone helper's empty half, a solo boss field's other
 // half and the hand rows stay closed; 乌尔比安's S3 【移动】 keeps his own board.
 // 0.2.4 (#475, maintainer-approved): only multiplayer boss/hidden Raid may also land on the empty half's board.
+// [CUSTOM 2026-12-08] (owner: Raid "change it to how the game does it") the landing is the game's
+// (AutoChessRebuildCharacterOnTile): the enemy's own tile, else the tile behind it against the member's facing — the
+// board rules above still apply to both; an enemy on the hand / 临时整备区 rows leaves no legal tile.
 // Run: node --test test/sim/feedback5-raid-own-board.test.js
 
 import { test } from 'node:test';
@@ -44,10 +47,13 @@ const unitAt = (row, col, uid = 1, chessId = ID) => ({ uid, kind: 'chess', chess
 const mate = (playerId, s, o = {}) => seat(playerId, s, { ...o, bonds: {}, units: [unitAt(12, 8, 9, TANK)] });
 
 test('boss field (solo 最终攻势): a ranged 突袭 member never lands on the hand row 0 or the 临时整备区 row 1', () => {
-  // 战场#01: the enemy on the telin (1,3); before the fix the member landed on the hand tile (0,3)
-  const { h, mine } = jump({ modeId: 'mode_single_normal', kind: 'boss', stageId: 'act1autochess_m01', players: [seat('p1', 0, { units: [unitAt(12, 3)] })], enemyPos: [1, 3] });
+  // 战场#01: the enemy on the telin (1,3) — its tile and the one behind it (1,2) are 临时整备区: no landing (before the
+  // 0.2.0 fix the member landed on the hand tile (0,3)); an enemy on the road (2,5), not a ranged tile: the tile behind it
+  const tel = jump({ modeId: 'mode_single_normal', kind: 'boss', stageId: 'act1autochess_m01', players: [seat('p1', 0, { units: [unitAt(12, 3)] })], enemyPos: [1, 3] });
+  assert.deepEqual([tel.mine[0].tileR, tel.mine[0].tileC], tel.homes[0], 'stays home');
+  const { h, mine } = jump({ modeId: 'mode_single_normal', kind: 'boss', stageId: 'act1autochess_m01', players: [seat('p1', 0, { units: [unitAt(12, 3)] })], enemyPos: [2, 5] });
   const u = mine[0];
-  assert.deepEqual([u.tileR, u.tileC], [2, 3], 'the board tile next to it, not (0,3)');
+  assert.deepEqual([u.tileR, u.tileC], [2, 4], 'the tile behind the enemy (facing RIGHT)');
   assert.ok(h.b.onOwnBoard(u.player, u.tileR, u.tileC));
   // every row-0 / row-1 tile is off the board, every board tile (rows 2–5, cols 2–10) is on it
   for (let c = 0; c <= 20; c++) for (const r of [0, 1]) assert.equal(h.b.onOwnBoard(u.player, r, c), false, `(${r},${c})`);
@@ -61,20 +67,20 @@ test('boss field (solo 最终攻势): a ranged 突袭 member never lands on the 
 });
 
 test('boss field pair: a member lands on its partner\'s half — the right player\'s on the left, the left player\'s on the mirrored right (the owner\'s decision of 2026-10-07) — never on the hand rows', () => {
-  // the enemy on the left telin (1,3): the right player's member (board (12,3) → field (5,17)) takes the partner's board
-  // tile next to it (until 0.2.1 it stayed home: no tile of its own half reaches the telin)
-  const { h, mine, homes } = jump({ kind: 'boss', stageId: 'act1autochess_m01', players: [mate('p1', 0), seat('p2', 1, { side: 'R', units: [unitAt(12, 3)] })], enemyPos: [1, 3] });
+  // an enemy on the left half (2,3): the right player's member (board (12,3) → field (5,17)) lands on the partner's board
+  // on its tile (until 0.2.1 it stayed home: no tile of its own half)
+  const { h, mine, homes } = jump({ kind: 'boss', stageId: 'act1autochess_m01', players: [mate('p1', 0), seat('p2', 1, { side: 'R', units: [unitAt(12, 3)] })], enemyPos: [2, 3] });
   const u = mine[0];
   assert.equal(u.ownerId, 'p2');
   assert.deepEqual(homes[0], [5, 17]);
-  assert.deepEqual([u.tileR, u.tileC], [2, 3], 'the partner\'s board tile next to the telin');
+  assert.deepEqual([u.tileR, u.tileC], [2, 3], 'the partner\'s board tile');
   const partner = h.b.getPlayer('p1');
   assert.ok(!h.b.onOwnBoard(u.player, 2, 3) && h.b.onOwnBoard(partner, 2, 3) && h.b.onFieldBoard(2, 3));
   // both halves are the field's boards, the hand / 临时整备区 rows of either side never
   for (let c = 0; c <= 20; c++) for (const r of [0, 1]) assert.equal(h.b.onFieldBoard(r, c), false, `(${r},${c})`);
   for (let r = 2; r <= 5; r++) for (let c = 2; c <= 18; c++) assert.equal(h.b.onFieldBoard(r, c), true, `(${r},${c})`);
   // the mirror: the left player's member (field (5,3)) lands on the right player's half, next to the right telin
-  const left = jump({ kind: 'boss', stageId: 'act1autochess_m01', players: [seat('p1', 0, { units: [unitAt(12, 3)] }), mate('p2', 1, { side: 'R' })], enemyPos: [1, 17] });
+  const left = jump({ kind: 'boss', stageId: 'act1autochess_m01', players: [seat('p1', 0, { units: [unitAt(12, 3)] }), mate('p2', 1, { side: 'R' })], enemyPos: [2, 17] });
   assert.deepEqual([left.mine[0].tileR, left.mine[0].tileC], [2, 17], 'the mirrored right half');
   assert.ok(!left.h.b.onOwnBoard(left.mine[0].player, 2, 17) && left.h.b.onOwnBoard(left.h.b.getPlayer('p2'), 2, 17));
   // an enemy only the partner's hand row could reach: it stays home and does not hop
@@ -88,7 +94,10 @@ test('联防 with one helper (escaped_single): 突袭 does not jump onto the rig
     const u = mine[0];
     assert.ok(u.tileC <= 10, `enemy ${pos}: landed on (${u.tileR},${u.tileC})`);
     assert.ok(h.b.onOwnBoard(u.player, u.tileR, u.tileC), `enemy ${pos}`);
-    if (pos[1] >= 13) assert.deepEqual([u.tileR, u.tileC], homes[0], `enemy ${pos}: out of reach from the left half, it stays`);
+    // ([CUSTOM] 2026-11-20) the game hides the rightNormal area of a one-helper field (passableMask 0): the sim field is the
+    // left half, so an enemy asked onto the right half stands at its edge (Battle.js) — never on the hidden half
+    assert.ok(h.b.enemies.every((e) => e.x <= 10.5 + 1e-6), `enemy ${pos}: kept on the helper's half`);
+    void homes;
     // a lone helper: the right half is nobody's board, not even the field's
     for (let r = 9; r <= 12; r++) for (let c = 11; c <= 20; c++) assert.equal(h.b.onFieldBoard(r, c), false, `(${r},${c})`);
   }
@@ -131,14 +140,14 @@ for (const kind of ['boss', 'hidden']) for (const side of ['L', 'R']) {
     const c = side === 'L' ? 17 : 3;
     const players = [seat('p1', 0, { side, units: [unitAt(12, 3)] })];
     for (const modeId of ['mode_multi_normal', 'mode_multi_hard']) {
-      const { h, mine } = jump({ kind, modeId, stageId: 'act1autochess_m01', players, enemyPos: [1, c] });
+      const { h, mine } = jump({ kind, modeId, stageId: 'act1autochess_m01', players, enemyPos: [2, c] });
       assert.deepEqual([mine[0].tileR, mine[0].tileC], [2, c]);
       assert.equal(h.b.onFieldBoard(2, c), false, 'the general board contract still excludes an absent teammate');
       const far = jump({ kind, modeId, stageId: 'act1autochess_m01', players, enemyPos: [0, c] });
       assert.deepEqual([far.mine[0].tileR, far.mine[0].tileC], far.homes[0], 'no legal board tile reaches the hand-only target');
     }
     for (const modeId of ['mode_single_normal', 'mode_single_hard']) {
-      const solo = jump({ kind, modeId, stageId: 'act1autochess_m01', players, enemyPos: [1, c] });
+      const solo = jump({ kind, modeId, stageId: 'act1autochess_m01', players, enemyPos: [2, c] });
       assert.deepEqual([solo.mine[0].tileR, solo.mine[0].tileC], solo.homes[0], 'actual solo mode keeps its own half');
     }
   });
@@ -178,11 +187,13 @@ for (const kind of ['boss', 'hidden']) for (const side of ['L', 'R']) {
 }
 
 test('#475: even buildable hand, temporary-storage and side-margin tiles remain invalid Raid landings', () => {
-  for (const pos of [[0, 3], [1, 3], [0, 17], [1, 17], [3, 1], [3, 19]]) {
+  // the excluded tile itself never; the tile behind it (facing RIGHT: one column left) only when that one is a board
+  // tile — (3,19)'s (3,18) is, every other one here is excluded too
+  for (const [pos, to] of [[[0, 3], null], [[1, 3], null], [[0, 17], null], [[1, 17], null], [[3, 1], null], [[3, 19], [3, 18]]]) {
     const h = emptyHalfLanding({ pos, ranged: true });
     const u = h.unit('probe'), home = [u.tileR, u.tileC];
     h.run(11);
-    assert.deepEqual([u.tileR, u.tileC], home, `excluded tile ${pos}`);
+    assert.deepEqual([u.tileR, u.tileC], to ?? home, `excluded tile ${pos}`);
     checkInvariants(h.b);
   }
 });
@@ -197,21 +208,22 @@ test('#475: no Raid lands off the rectangle — an enemy spawned on (6,17) is he
 });
 
 test('#475: empty-half Raid still respects melee/high-ground, water and occupied/downed-unit reservations', () => {
+  // the enemy's tile (3,17) refused → the tile behind it (3,16) instead, never (3,17)
   for (const glyph of ['h', 'd']) {
     const h = emptyHalfLanding({ pos: [3, 17], glyph });
-    const u = h.unit('probe'), home = [u.tileR, u.tileC];
+    const u = h.unit('probe');
     assert.equal(h.b.grid.canStand(3, 17), false, `terrain ${glyph} is undeployable for melee`);
     h.run(11);
-    assert.deepEqual([u.tileR, u.tileC], home, `terrain ${glyph}`);
+    assert.deepEqual([u.tileR, u.tileC], [3, 16], `terrain ${glyph}`);
   }
   const h = emptyHalfLanding({ pos: [3, 17], reserved: true });
-  const u = h.unit('probe'), guard = h.unit('guard'), home = [u.tileR, u.tileC];
+  const u = h.unit('probe'), guard = h.unit('guard');
   h.run(11);
-  assert.deepEqual([u.tileR, u.tileC], home, 'living occupant');
+  assert.deepEqual([u.tileR, u.tileC], [3, 16], 'living occupant: the tile behind');
   h.b.kill(guard, null);
   assert.equal(h.b.isReservedTile(3, 17), true, 'downed operator reserves its rest tile');
   h.run(11);
-  assert.deepEqual([u.tileR, u.tileC], home, 'downed occupant');
+  assert.notDeepEqual([u.tileR, u.tileC], [3, 17], 'downed occupant: never its tile');
   checkInvariants(h.b);
   assert.equal(h.b.errors.length, 0);
 });

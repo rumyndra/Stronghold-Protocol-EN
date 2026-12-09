@@ -68,7 +68,7 @@ import { MEDIA_PREFIX } from '../../shared/media.js';
 import { splitHashedPath } from '../../shared/assetPaths.js';
 import { ROOT, noopLog } from './config.js';
 import { sendError, sendJson } from './common.js';
-import { MIME, CompressCache, IMMUTABLE_CACHE, isNotModified, serveFile, serveBuffer } from './files.js';
+import { MIME, CompressCache, IMMUTABLE_CACHE, SWR_LIST_CACHE, isNotModified, serveFile, serveBuffer } from './files.js';
 import { ASSET_INDEX_ROOTS, hashedFileOpts } from './assetIndex.js';
 import { serveMedia } from './media.js';
 import { createPluginRegistry, sameIdentity, statIdentity } from '../plugins/registry.js';
@@ -275,11 +275,25 @@ export function createStaticHandler({ publicDir, dataDir, sharedDir, simDir = pa
       await serveMedia(req, res, decoded.slice(MEDIA_PREFIX.length), query, publicDir, gzipCache, log, { urlHash, assetIndex });
       return;
     }
+    // [CUSTOM 2026-11-26] (owner: "why was it set to ask the server each time" — "yes" to content-hashed effect URLs) the
+    // official operator effects' content hashes (public/js/render/ofx/player.js loads /assets/~<hash>/ofx/<key>.json and
+    // …/tex/<name>.webp, kept a year): { docs: { key: hash }, tex: { name: hash } } — empty until the index is ready
+    if (decoded === '/data/ofx-hashes.json') {
+      const docs = {}, tex = {};
+      if (assetIndex && assetIndex.ready && typeof assetIndex.hashesUnder === 'function') {
+        for (const [rel, h] of assetIndex.hashesUnder('assets/ofx/')) if (rel.endsWith('.json')) docs[rel.slice('assets/ofx/'.length, -5)] = h;
+        for (const [rel, h] of assetIndex.hashesUnder('assets/ofx/tex/')) if (rel.endsWith('.webp')) tex[rel.slice('assets/ofx/tex/'.length, -5)] = h;
+      }
+      const body = Buffer.from(JSON.stringify({ docs, tex }));
+      const gen = assetIndex && assetIndex.ready ? `ofx-${assetIndex.generation}-${body.length}` : 'ofx-none';
+      await serveBuffer(req, res, { body, hash: gen, type: MIME['.json'], cacheControl: SWR_LIST_CACHE, key: `ofxh:${gen}`, cache: gzipCache });   // [CUSTOM 2026-11-30] files.js SWR_LIST_CACHE
+      return;
+    }
     // The served manifests: every art URL with its content hash (assetViews.js), once the index is ready
     if (views && (decoded === '/data/assets.json' || decoded === '/data/local-assets.json' || decoded === '/data/local-fx.json')) {
       const view = await views.get(decoded.slice('/data/'.length));
       if (view) {
-        await serveBuffer(req, res, { body: view.body, hash: view.hash, type: MIME['.json'], cacheControl: 'no-cache', key: `view:${decoded}`, cache: gzipCache });
+        await serveBuffer(req, res, { body: view.body, hash: view.hash, type: MIME['.json'], cacheControl: SWR_LIST_CACHE, key: `view:${decoded}`, cache: gzipCache });   // [CUSTOM 2026-11-30] files.js SWR_LIST_CACHE
         return;
       }
     }

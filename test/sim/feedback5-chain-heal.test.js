@@ -56,3 +56,12 @@ test('ties of the HP ratio: the latest deployed first; a 禁疗 unit is never a 
   assert.equal(banned.main, 't_a', 'the 禁疗 unit is no main target either');
   assert.deepEqual(banned.jumps[0], ['t_a', 't_m'], 'the 禁疗 unit is skipped');
 });
+
+test('[CUSTOM] (owner\'s report 2026-11-07) the healer herself is no bounce target: a chain from the ally next to her goes on to the others', () => {
+  // A beside the healer (10, 2); the healer at full HP is on A's 3×3, B on its far side
+  const r = firstChain({ t_a: [10, 3, 0.5], t_b: [10, 4, 1] });
+  assert.equal(r.main, 't_a');
+  assert.deepEqual(r.jumps, [['t_a', 't_b']], 'A → B, never A → the healer');
+  const solo = firstChain({ t_a: [10, 3, 0.5] });
+  assert.deepEqual(solo.jumps, [], 'no other ally in reach: no bounce at all');
+});

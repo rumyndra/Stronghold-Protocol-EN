@@ -41,7 +41,14 @@ function whitw2(bb, chess, def) {
   const droneCount = (unit) => 1 + Math.floor(num(bb['attack@cnt'])) + ((unit.mem.wolfStage || 0) >= 3 ? 1 : 0);
   // ① `k` drones leave her evenly spread, the first along her facing (row 0 is the bottom row: angles in the (col, row)
   // plane, counter-clockwise)
-  const releaseDrones = (unit, k) => {
+  // [CUSTOM] (user report 2026-10-25: S3's drones made no sound) the official banks of the drone projectiles, by their
+  // audio signal ([uc]projectiles.ab _overrideAudioSignal: projectile_chr_whitw2_funnel_s3_N → …_funnel_s3, its attack
+  // on a target …_s3_N_attach → …_funnel_s3_attach): released, catching up with its target, each attack there
+  const SFX_BORN = 'battle.ON_PROJECTILE_BORN.projectile_chr_whitw2_funnel_s3';
+  const SFX_REACH = 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel_s3';
+  const SFX_ATTACK = 'battle.ON_PROJECTILE_HIT.projectile_chr_whitw2_funnel_s3_attach';
+  const releaseDrones = (battle, unit, k) => {
+    if (k > 0) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfx: SFX_BORN });
     const a0 = atan2(unit.fwd[0], unit.fwd[1]);
     for (let i = 0; i < k; i++) {
       const a = a0 + (2 * Math.PI * i) / k;
@@ -55,6 +62,9 @@ function whitw2(bb, chess, def) {
   // leader rounds stay close to 0.1.1; the sim's general convention for operator-side distance picks, the hit rectangle
   // (body.js bodyDist: targeting.js sortEnemyTargets 'nearest', 空弦's enemiesAround, 异客 / 溯光星源's chains), was
   // considered — it made a huge leader (胄, 管) the nearest enemy of every drone around it (DESIGN §22.9)
+  // ([CUSTOM 2026-12-03] confirmed in the game's code — MovementSwitchControllerForWhitw2.UpdateTarget: the ability's
+  // target selector's candidates, the first with the least squared distance to the drone; no other drone's target is
+  // skipped, so several may chase one enemy — its trace mark stacks)
   const pickTarget = (battle, unit, d, ok) => {
     let best = null, bd = Infinity, bh = Infinity;
     for (const e of battle.enemies) {
@@ -100,7 +110,9 @@ function whitw2(bb, chess, def) {
       const t = pickTarget(battle, unit, d, ok);
       if (!t) { circle(d, dt); return; }
       d.t = t; d.phase = 'chase'; d.v = WHITW2_CHASE.v0; d.orbit = null;
-      battle.fx('droneLock', { x: t.x, y: t.y, id: t.id, src: unit.id }); // PRTS: the red wolf-eye mark over the target
+      // PRTS: the red wolf-eye mark over the target — [CUSTOM] (owner's request 2026-11-03: no fallbacks) drawn by the game's own
+      // trace mark whitw2_skill_03_mark_01 (render/ofx/battle.js _wolf, from the snapshot's drones): nothing generic (`nofx`)
+      battle.fx('droneLock', { x: t.x, y: t.y, id: t.id, src: unit.id, nofx: true });
     }
     const t = d.t;
     if (d.phase === 'chase') {
@@ -112,6 +124,7 @@ function whitw2(bb, chess, def) {
         return;
       }
       d.phase = 'lock'; // reached: "追上时使目标恐惧…并锁定其攻击"
+      battle.fx('ofx', { x: t.x, y: t.y, id: t.id, sfx: SFX_REACH });
       if (fear > 0) battle.applyStatus(t, 'fear', { duration: fear, source: unit });
     }
     d.x = t.x; d.y = t.y;
@@ -120,8 +133,28 @@ function whitw2(bb, chess, def) {
     const f = unit.profile?.funnel || { init: 0.2, delta: 0.15, max: 1.1 };
     d.ramp = d.rampId === t.id ? Math.min(f.max, d.ramp + f.delta) : f.init;
     d.rampId = t.id;
-    battle.fx('drone', { x: d.x, y: d.y, id: unit.id });
+    // (`k`: which drone — the client draws its own attach projectile's strike, projectile_chr_whitw2_funnel_s3_<k+1>_attach;
+    // `t`: the enemy it strikes)
+    battle.fx('drone', { x: d.x, y: d.y, id: unit.id, sfx: SFX_ATTACK, k: unit.mem.drones ? unit.mem.drones.indexOf(d) : -1, t: t.id });
     battle.dealDamage(unit, t, { amount: unit.s.atk * unit.s.atkScaleMul * d.ramp, type: 'arts', tags: ['droneAttack'] });
+  };
+
+  // [CUSTOM 2026-12-03] (owner: "Audit lappland alter s2", the owner's clip of the game) an enemy a released S2 drone has
+  // locked carries the skill's buff whitw2_s_2[effect_1] — its effect whitw2_skill_02_buff_01 (the 荒芜拉普兰德 outfit's
+  // dark cross with its violet crackle) hangs over it while it stays locked (client: ofx _talentHit, TARGET_BUFF_FX); no
+  // mods, a look only. Marked = the enemies of `locks`; the others lose it
+  const MARK = `whitw2:s2mark`, MARK_OFFICIAL = 'whitw2_s_2[effect_1]';
+  const markLocks = (battle, unit, m, locks) => {
+    const want = new Set(locks.filter((e) => e && e.alive));
+    for (const e of m.marked) {
+      if (want.has(e)) continue;
+      const b = e.findBuff?.(`${MARK}:${unit.id}`);
+      if (b) battle.removeBuff(e, b);
+    }
+    for (const e of want) if (!m.marked.has(e) || !e.findBuff?.(`${MARK}:${unit.id}`)) {
+      battle.addBuff(e, { key: `${MARK}:${unit.id}`, source: unit, visible: false, official: MARK_OFFICIAL });
+    }
+    m.marked = want;
   };
 
   const skills = {
@@ -148,28 +181,57 @@ function whitw2(bb, chess, def) {
       attack: {
         hits: 1,
         // The skill names the released drones, not a second hit from her. 0 keeps the ramp inside these hits.
+        // ([CUSTOM 2026-12-06] her own shot is apart from them: one 100 % hit a volley on her shot's enemy — ctx.shot below)
         funnelBodyHits: 0,
+        // [CUSTOM 2026-12-03] (owner: "Audit lappland alter s2") each hit is a released drone's strike: tag 'drone' — the
+        // client draws that drone's own attach strike on its target (bindings S2FunnelN → projectile_chr_whitw2_funnel_s2_N:
+        // whitw2_token_hit_0N, the wolf lunging; render/ofx droneHit), not her bolt's hit
+        tags: ['drone'],
+        // [CUSTOM 2026-12-03] the ramp is each DRONE's (PRTS 驭械术师: 浮游单元连续攻击同一敌人时伤害提升 — back to init on
+        // another target): two drones on one enemy ramp apart, and a drone moved to another enemy starts again (was one ramp
+        // per enemy, shared by every drone on it). The volley's drone of each hit: m.slots, queued in beforeAttack
         funnelMul(battle, unit, target) {
           const f = unit.profile?.funnel || { init: 0.2, delta: 0.15, max: 1.1 };
           const m = unit.mem.hunt;
           if (!m) return f.init;
-          const v = m.ramp.has(target.id) ? Math.min(f.max, m.ramp.get(target.id) + f.delta) : f.init;
-          m.ramp.set(target.id, v);
+          const k = m.slots.get(target.id)?.shift();
+          if (k == null) return f.init;
+          const r = m.ramp[k];
+          const v = r && r.id === target.id ? Math.min(f.max, r.v + f.delta) : f.init;
+          m.ramp[k] = { id: target.id, v };
           return v;
         },
-        onEachHit({ battle, unit, target, kind }) {
-          if (kind !== 'main' || !target || !target.alive || !(num(bb['attack@fear']) > 0)) return;
+        onEachHit({ battle, unit, target, kind, shotOnly }) {
+          // (the fear is the drones' — "浮游单元攻击时": not on an enemy only her own shot struck)
+          if (kind !== 'main' || shotOnly || !target || !target.alive || !(num(bb['attack@fear']) > 0)) return;
           if (battle.rng() < num(bb['attack@prob'])) battle.applyStatus(target, 'fear', { duration: num(bb['attack@fear']), source: unit });
         },
       },
-      onStart({ unit }) { unit.mem.hunt = { locks: [], ramp: new Map() }; },
-      onEnd({ unit }) { unit.mem.hunt = null; },
+      onStart({ unit }) { unit.mem.hunt = { locks: [], ramp: [], slots: new Map(), marked: new Set() }; },
+      onEnd({ battle, unit }) { if (unit.mem.hunt) markLocks(battle, unit, unit.mem.hunt, []); unit.mem.hunt = null; },
     },
   };
   return {
     skills,
     // S1 "被动效果：浮游单元+1": one more drone hit with every normal attack
-    trait: sid === 'skchr_whitw2_1' ? { hits: 2 } : null,
+    // [CUSTOM 2026-12-06] (owner: "her drones supposed to lock on to enemy until they cannot be targeted, but enemies walk
+    // outside her range drones stop attacking" / "Match the game installs decomped code") S2: charpack char_1038_whitw2 —
+    // its S2 attack M2FunnelRemoteAttack takes its targets through its drones' selectors (_alwaysUseFunnelSelector 1) and
+    // every S2FunnelN keeps its current target among them (_alwaysIncludeTarget 1; S1's funnels 0 — they re-lock): a drone
+    // locked on an enemy that walked out of the skill range still counts as a target, so the drones strike on (the
+    // beforeAttack below keeps the lock) — on her attack clock, but with no swing or shot of hers (ai.js updateAlly: her
+    // own shot is at her range only, ctx.shot below). The attack check found nobody in range before: the drones went quiet
+    trait: sid === 'skchr_whitw2_1' ? { hits: 2 }
+      : sid === 'skchr_whitw2_2' ? {
+        heldTargets: (battle, u) => {
+          const m = u.skill?.active ? u.mem.hunt : null;
+          if (!m) return [];
+          const prof = battle.effectiveProfile(u);
+          const held = m.locks.filter((e) => e && e.alive && !e.hidden && canTargetEnemy(u, e, prof));
+          m.heldVolley = held.length > 0;   // (the beforeAttack of this volley: no target of her own — no shot)
+          return held;
+        },
+      } : null,
     install(battle, unit) {
       if (sid === 'skchr_whitw2_1') {
         battle.on('beforeAttack', (ctx) => {
@@ -191,17 +253,48 @@ function whitw2(bb, chess, def) {
         battle.on('beforeAttack', (ctx) => {
           const m = unit.mem.hunt;
           if (ctx.attacker !== unit || !unit.skill?.active || !m) return;
+          // [CUSTOM 2026-12-06] (owner: "I hope that doesn't mean you ignored the general attack commit rule") the targets
+          // her attack committed to as it started (ai.js: taken in range at the swing's start, struck at its strike whatever
+          // they did meanwhile) are hers for this attack, in range now or not — her shot first of all; a volley of held
+          // locks alone (heldTargets: none of hers in range) commits none
+          const heldVolley = !!m.heldVolley;
+          m.heldVolley = false;
+          const committed = heldVolley ? [] : (ctx.targets || []).filter((e) => e && e.alive);
           // the skill range, plus the enemies she blocks (always her targets, Battle.blockedTargets — DESIGN §20.3)
           const c = battle.enemiesInKeys(unit.rangeKeys, unit, ctx.profile);
           for (const e of battle.blockedTargets(unit, ctx.profile)) if (!c.includes(e)) c.push(e);
-          if (!c.length) { ctx.targets = []; return; }
+          for (const e of committed) if (!c.includes(e)) c.push(e);
           const n = 1 + Math.floor(boundedCount(num(bb['attack@cnt']), bbCap('attack@cnt'), 0)) + ((unit.mem.wolfStage || 0) >= 3 ? 1 : 0);
-          m.locks = m.locks.filter((e) => e.alive && c.includes(e)).slice(0, n);
-          while (m.locks.length < n) { // loop-cap: bbCap attack@cnt; picks only from enemies already in range
-            const free = c.filter((e) => !m.locks.includes(e));
-            m.locks.push(battle.rng.pick(free.length ? free : c));
+          // [CUSTOM 2026-12-03] (owner: "Audit lappland alter s2") a released drone keeps its enemy until it falls (S2
+          // "浮游单元在锁定目标倒下后重新索敌") — leaving the skill range does not free it; [ASSUMED] nor does anything but
+          // falling or turning unselectable (hidden, untargetable). Slot k is drone k (its own ramp, funnelMul); a free
+          // drone picks from the range
+          const keep = (e) => e && e.alive && !e.hidden && canTargetEnemy(unit, e, ctx.profile || ANY);
+          const locks = [];
+          for (let k = 0; k < n; k++) locks.push(keep(m.locks[k]) ? m.locks[k] : null);
+          for (let k = 0; k < n; k++) { // loop-cap: bbCap attack@cnt; picks only from enemies already in range
+            if (locks[k] || !c.length) continue;
+            const free = c.filter((e) => !locks.includes(e));
+            locks[k] = battle.rng.pick(free.length ? free : c);
           }
-          ctx.targets = m.locks.slice();
+          // ([CUSTOM 2026-12-06] a drone with nothing in range to pick stays free: the others keep their enemies)
+          const held = locks.filter(Boolean);
+          if (!held.length) { ctx.targets = []; return; }
+          m.locks = locks;
+          markLocks(battle, unit, m, held);
+          m.slots = new Map();
+          locks.forEach((e, k) => { if (!e) return; if (!m.slots.has(e.id)) m.slots.set(e.id, []); m.slots.get(e.id).push(k); });
+          ctx.targets = held;
+          // [CUSTOM 2026-12-06] (owner: "SHE kept attacking the enemy that was out of range? Should only be the drones
+          // attack. And her attacks are separate from the drones" / "Why would her own attack not do dmg") her own shot
+          // (M2FunnelRemoteAttack's projectile_chr_whitw2_s2 at _atkScale 1, her Skill_2_Loop) goes to an enemy of her
+          // range — a drone's in it first, else the one she selects — and deals her 100 % ATK hit (a normal attack);
+          // with none in range she makes none, her drones strike on alone (ai.js performAttack ctx.shot, resolveHit)
+          if (c.length) {
+            const own = committed.find((e) => keep(e)) || held.find((e) => c.includes(e));
+            if (own) ctx.shot = own;
+            else { const s = c.slice(); sortEnemyTargets(battle, unit, s, ctx.profile?.priority ?? null); ctx.shot = s[0]; }
+          } else ctx.shot = null;
         }, { owner: unit });
       }
     },
@@ -223,12 +316,16 @@ function whitw2(bb, chess, def) {
     skill: {
       kind: 'duration',
       mods: { atkPct: num(bb.atk) },
-      attack: { noAttack: true },
+      // [CUSTOM] every drone is out, but she keeps attacking with her own hit (ATK × 100 %, no drone ramp): the owner's
+      // account of the official game (was: no normal attack at all)
+      attack: { noDrone: true },
       onStart({ battle, unit }) {
         unit.mem.drones = [];
         unit.mem.droneAcc = 0;
-        releaseDrones(unit, droneCount(unit));
-        battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.drones.length });
+        releaseDrones(battle, unit, droneCount(unit));
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the released units are drawn by their official
+        // projectiles (projectile_chr_whitw2_funnel_s3_N: render/ofx/battle.js _wolf) — nothing generic (`nofx`)
+        battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: unit.mem.drones.length, nofx: true });
       },
       onTick({ battle, unit, dt }) {
         const D = unit.mem.drones;
@@ -236,8 +333,10 @@ function whitw2(bb, chess, def) {
         const gone = () => !unit.alive || unit.mem.drones !== D;
         // 头狼 stage 3 reached while the skill runs: the extra drone is released (PRTS ① "补充浮游单元"; [ASSUMED] only it spreads)
         const add = droneCount(unit) - D.length;
-        if (add > 0) { releaseDrones(unit, add); battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: add }); }
-        const ok = (e) => e && e.alive && !e.hidden && canTargetEnemy(unit, e, ANY);
+        if (add > 0) { releaseDrones(battle, unit, add); battle.fx('drones', { x: unit.x, y: unit.y, id: unit.id, n: add, nofx: true }); }   // [CUSTOM] (no fallbacks) as above
+        // [CUSTOM] (owner's report 2026-11-11: "it locks on to a invulnerable enemy, it should find a new target if it is
+        // invulnerable") an invulnerable enemy is no target: a drone chasing / locked on one lets go and seeks another
+        const ok = (e) => e && e.alive && !e.hidden && !e.s.flags.invulnerable && canTargetEnemy(unit, e, ANY);
         for (const d of D) {
           if (gone()) return;
           flyDrone(battle, unit, d, dt, ok);
@@ -254,7 +353,8 @@ function whitw2(bb, chess, def) {
             if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * dmgScale, type: 'arts', isSkill: true, tags: ['skill', 'drone', 'dot'] });
           }
           // (a drone on its target already pulses with each of its attacks)
-          for (const d of D) if (d.phase !== 'lock') battle.fx('drone', { x: d.x, y: d.y, id: unit.id });
+          // [CUSTOM] only where the pulse hit someone (the client draws a claw tear there: render/drones.js)
+          for (const d of D) if (d.phase !== 'lock' && battle.foesInRadius(d.x, d.y, R).some(ok)) battle.fx('drone', { x: d.x, y: d.y, id: unit.id });
         }
       },
       onEnd({ unit }) { unit.mem.drones = null; },
@@ -277,7 +377,9 @@ function whitw2(bb, chess, def) {
           if (st >= 1 && baseFunnel && unit.profile) unit.profile.funnel = { ...baseFunnel, max: baseFunnel.max * cap };
           // stage 3: 数量+1 — one more drone hits her target with every normal attack (and S3 releases one more)
           if (st >= 3 && unit.profile) unit.profile.hits = baseHits + 1;
-          battle.fx('talent', { x: unit.x, y: unit.y, id: unit.id, name: 'alpha', stage: st });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game shows no effect for a 头狼 stage
+          // (no talentFx in the bindings, no talent prefab in whitw2.json): nothing generic (`nofx`)
+          battle.fx('talent', { x: unit.x, y: unit.y, id: unit.id, name: 'alpha', stage: st, nofx: true });
         });
         // stage 2: 造成伤害时使目标特殊能力失效2秒 (= silence)
         if (sil > 0) battle.on('damaged', (ctx) => {

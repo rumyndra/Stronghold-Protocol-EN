@@ -10,7 +10,7 @@ test('a solo bot used for rehearsal has no AI teammate and gets no extra grace',
 });
 
 for (const hidden of [false, true]) for (const bots of [0, 1]) {
-  test(`boss overtime follows the visible clock unless an AI teammate is present (hidden=${hidden}, bots=${bots})`, () => {
+  test(`boss overtime starts as the visible clock runs out, AI teammate or not [CUSTOM] (owner's report 2026-11-15) (hidden=${hidden}, bots=${bots})`, () => {
     const h = makeMatch({ mode: 'coop', humans: 2, bots, fake: true, instant: false }).start();
     const m = h.m;
     m.setDeadline(0);
@@ -19,7 +19,7 @@ for (const hidden of [false, true]) for (const bots of [0, 1]) {
     if (hidden) m.teamLp = 100;
     m.startFinalAssault(hidden);
     const level = m.gd.bossLevelTime(m.round);
-    const after = bots ? m.gd.bossOvertimeAfterReal : level;
+    const after = level;
     assert.equal(m.overtimeAt, m.sched.now() + after * m.gd.combatTimeScale / m.gameSpeed * 1000);
     const lp = m.teamLp;
     m._applyOvertime((after + 0.9) * m.gd.combatTimeScale); assert.equal(m.teamLp, lp);

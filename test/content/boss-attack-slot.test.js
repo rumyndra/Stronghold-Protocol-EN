@@ -187,10 +187,10 @@ test('阿利斯泰尔: 【王权号令】 with full SP takes the next attack\'s 
   assert.ok(log.some((a) => a.what === 'Suicide' && a.t >= 60), '斥退 at a turn after its initial cooldown');
 });
 
-test('阿利斯泰尔: 【王权号令】 needs a target in its own range — an attack whose target only the collider reach takes keeps its turn', () => {
-  // the attack's reach adds the operator's collider (3.4 + 0.25), the decree selects within 3.4 (targetsNear): an operator
-  // √13 ≈ 3.61 tiles away is attacked, but the decree has no target, so the full SP waits and the turn stays an attack
-  // (without the target check in `cond` the turn would be spent on nothing and the SP kept)
+test('阿利斯泰尔: 【王权号令】 picks within the attack\'s reach — both add the operator\'s collider', () => {
+  // [CUSTOM 2026-12-09] (owner: "Yes" — enemy target picks use range + 0.25 like the game's selectors, `_ignoreHitRange`
+  // 0): the decree selects within 3.4 + 0.25 (targetsNear), as the attack reaches, so an operator √13 ≈ 3.61 tiles away
+  // is decreed once the SP is full (was: the decree used the bare 3.4 and that turn stayed an attack)
   const key = 'enemy_9032_aclionk';
   const ov = JSON.parse(JSON.stringify(W.act1autochess_h07_06.overrides));
   ov[key].skills.find((s) => s.prefabKey === 'Suicide').initCooldown = 600;
@@ -199,8 +199,8 @@ test('阿利斯泰尔: 【王权号令】 needs a target in its own range — an
   const decree = e.mem.ab.list.find((a) => a && a.atk && !a.sk);
   const cost = ov[key].skills.find((s) => s.prefabKey === 'equip').spCost;
   h.run(cost + 4 * e.s.interval);
-  assert.equal(decree.casts ?? 0, 0, 'no decree without a target in its range');
-  assert.ok(e.stats.attacks >= 4, `the turns stay attacks (${e.stats.attacks})`);
+  assert.ok((decree.casts ?? 0) >= 1, 'the decree finds the operator its attack reaches');
+  assert.ok(e.stats.attacks >= 1, `it attacks too (${e.stats.attacks})`);
 });
 
 test('“萨米的意志”: 【自然涌动】 takes a 冰凌 turn', () => {
@@ -226,4 +226,31 @@ test('“萨米的意志”: a shortened attack interval still waits for Doom\'s
   assert.ok(cast, 'Doom cast');
   const next = log.find((a) => a.t > cast.t + 1e-9);
   assert.ok(next && next.t - cast.t >= doom.clip - 1e-6, 'no action inside the clip');
+});
+
+test('[CUSTOM 2026-11-25] 卢西恩 / 不祥幻影: the unblocked aoe stands for its clip, its blast on the clip\'s strike (Skill_2 0.5 / Skill 0.467)', () => {
+  // owner: "lucian blood diamond … when he uses them hes supposed to stand still but keeps moving in ours". The prefab's
+  // Aoe ability (enm_pfb_19) waits for its clip's attack event; the enemy does not walk while it plays.
+  for (const [key, hit, clip] of [['enemy_2017_csphts', 0.467, 'Skill'], ['enemy_2016_csphtm', 0.5, 'Skill_2']]) {
+    assert.equal(A.enemies[key].spine.hits[clip][0], hit, `${key}: ${clip}'s strike`);
+    const h = field([{ chessId: 't_wall', row: 11, col: 8 }], { kind: 'normal' });
+    const e = put(h, key, [10, 10], { move: true, tag: null, route: { motion: 'WALK', start: [10, 10], end: [10, 3], checkpoints: [] } });
+    const a = abilityOf(e, 'aoe');
+    const wall = h.allies()[0];
+    while (!(a.casts > 0) && h.b.time < 30) h.step();
+    assert.ok(a.casts === 1, `${key}: cast`);
+    assert.equal(e.blockedBy, null, `${key}: unblocked`);
+    const t0 = h.b.time, x0 = e.x, y0 = e.y, hp0 = wall.hp;
+    const blasts = () => h.eventsOf('fx').filter((f) => f[1] === 'explode' && f[4]?.kind === 'crimsonAoe').length;
+    const n0 = blasts();
+    while (h.b.time < t0 + hit - 0.05) { h.step(); assert.equal(wall.hp, hp0, `${key}: no damage before the strike`); }
+    assert.equal(blasts(), n0, `${key}: no blast before the strike`);
+    while (h.b.time < t0 + hit + 0.05) h.step();
+    assert.ok(wall.hp < hp0, `${key}: the blast lands on the strike`);
+    assert.equal(blasts(), n0 + 1);
+    assert.ok(h.eventsOf('fx').filter((f) => f[1] === 'explode' && f[4]?.kind === 'crimsonAoe').every((f) => f[4].nofx), 'drawn by the game\'s wave');
+    while (h.b.time < t0 + ATTACK_SKILL_CLIP[key].aoe - 0.05) { h.step(); assert.ok(Math.hypot(e.x - x0, e.y - y0) < 1e-9, `${key}: stands through the clip`); }
+    h.run(1);
+    assert.ok(Math.hypot(e.x - x0, e.y - y0) > 0.1, `${key}: walks on after it`);
+  }
 });

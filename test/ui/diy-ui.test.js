@@ -30,7 +30,8 @@ const { ChessDetail, resolveDetail } = await import('../../public/js/ui/detailPa
 const { BondPopup } = await import('../../public/js/ui/bondStrip.js');
 const { ownerBoard } = await import('../../public/js/ui/watchBonds.js');
 const { diyPieces } = await import('../../public/js/screens/game/standInTags.js');
-const { DiyPanelView, DiyPickerView } = await import('../../public/js/screens/diy.js');
+const { DiyPickerView, DiySlotCard, diyOptionMatches, diyDraftKit } = await import('../../public/js/screens/diy.js');
+const { MODULE_NONE } = await import('../../public/js/ui/loadoutModel.js');
 const { data } = await import('../../public/js/data.js');
 const { DATA } = await import('../match/harness.js');
 const { KITTED_CHARS } = await import('../../server/sim/content/kits/index.js');
@@ -61,7 +62,8 @@ function expand(v, depth = 6) {
   if (Array.isArray(v)) return v.map((x) => expand(x, depth));
   if (!v || typeof v !== 'object') return v;
   if (typeof v.type === 'function' && depth > 0) {
-    try { return expand(v.type(v.props || {}), depth - 1); } catch { return v; }
+    // (a component with hooks cannot be drawn here: its children are still expanded — the picker's deck wraps the cards)
+    try { return expand(v.type(v.props || {}), depth - 1); } catch { /* drawn as it is, its children below */ }
   }
   const children = v.props?.children;
   return children === undefined ? v : { ...v, props: { ...v.props, children: expand(children, depth) } };
@@ -196,137 +198,126 @@ test('diy sync: welcome brings the kit list and sends room.diy; edits are deboun
 
 // ---- the tab --------------------------------------------------------------------------------------------------------------
 
-describe('自选编队 tab (screens/diy.js)', () => {
+// [CUSTOM 2026-11-28] (owner: "for custom squads operator picking, remove that tab entirely … when you click on the custom
+// operator, transition to another card view only picker with the custom operators. these cards follow the same rules as
+// the other ones. one difference: when clicked on instead of opening details, have a confirm button to the left of save
+// status on bottom row … press again to open details") the slot's picker is the 干员调配 cards alone: a press chooses an
+// operator (the draft), its card's quick choices write the draft, a second press opens its details; 确认 (screens/loadout.js,
+// the bottom row) saves what diyDraftKit's `pick` says.
+describe('自选 slot picker (screens/diy.js)', () => {
+  const pickerView = (props) => expand(DiyPickerView({ m: null, kitted: KIT, filters: {}, onDetail() {}, ...props }));
+  const cardOf = (tree, charId) => [...walk(tree)].find((v) => hasClass(v, 'diy-card') && v.props['data-char'] === charId);
+  const press = (tree, charId) => {
+    const card = cardOf(tree, charId);
+    assert.ok(card, `the card of ${charId}`);
+    [...walk(card)].find((v) => hasClass(v, 'lo-op__pick')).props.onClick();
+  };
+  const quick = (tree, charId, key, value) => {
+    const hit = [...walk(cardOf(tree, charId))].find((v) => v.props?.[key] === value && typeof v.props.onClick === 'function');
+    assert.ok(hit, `${charId}: the card's quick choice ${key}=${value}`);
+    hit.props.onClick();
+  };
+
   for (const slotId of [T5A, T6A]) {
     for (const saved of [null, SIEGE_PICK]) {
-      test(`the picker: ${slotId}, ${saved ? 'saved' : 'empty'} slot retains edits when reselecting its operator`, () => {
+      test(`${slotId}, ${saved ? 'saved' : 'empty'} slot: a press chooses, the card's quick choices write the draft, a second press opens the details`, () => {
+        const slot = { slotId, tier: slotId === T5A ? 5 : 6 };
         const picks = saved ? { [slotId]: saved } : {};
-        const done = [];
+        const details = [];
         let draft = saved ? { ...saved } : null;
-        let filter = 'all';
         let query = '';
-        const view = () => expand(DiyPickerView({ m: null, slot: { slotId }, picks, kitted: KIT,
-          onDone: (p) => done.push(p), onClose() {}, filter, query, draft,
-          onFilter: (f) => { filter = f; }, onQuery: (q) => { query = q; }, onDraft: (d) => { draft = d; } }));
-        const click = (key, value, cls = null) => {
-          const node = [...walk(view())].find((v) => v.props?.[key] === value && typeof v.props.onClick === 'function' && (!cls || hasClass(v, cls)));
-          assert.ok(node, `${key}=${value}${cls ? ` (.${cls})` : ''} is clickable`);
-          node.props.onClick();
-        };
-        // the pane's cards (.lo-skill / .lo-mod, the roster's own) and a row's quick choice (.lo-q) carry the same
-        // data-skill / data-module, so the pane's are named by their class
-        const rowQuick = (charId, key, value) => {
-          const row = [...walk(view())].find((v) => hasClass(v, 'diy-opt') && v.props['data-char'] === charId);
-          assert.ok(row, `the row of ${charId}`);
-          const hit = [...walk(row)].find((v) => v.props?.[key] === value && typeof v.props.onClick === 'function');
-          assert.ok(hit, `${charId}: the row's quick choice ${key}=${value}`);
-          hit.props.onClick();
-        };
-        click('data-char', SIEGE);
-        click('data-skill', 0, 'lo-skill');
-        click('data-module', 'none', 'lo-mod');
-        const edited = { charId: SIEGE, skillIndex: 0, uniEquipId: null };
+        const view = () => pickerView({ slot, picks, filters: { query }, draft, onDraft: (d) => { draft = d; }, onDetail: (id) => details.push(id) });
+        if (!saved) press(view(), SIEGE);
+        assert.equal(draft.charId, SIEGE);
+        assert.deepEqual(details, [], 'the first press only chooses');
+        // (a card offers 不装备 only to an operator without modules — the detailed information menu offers it to all)
+        quick(view(), SIEGE, 'data-skill', 0);
+        quick(view(), SIEGE, 'data-module', 'uniequip_003_siege');
+        const edited = { charId: SIEGE, skillIndex: 0, uniEquipId: 'uniequip_003_siege' };
+        assert.ok(diyDraftKit(slot, draft, D).moduleOptions.some((x) => x.id === MODULE_NONE), 'the menu still offers 不装备');
         assert.deepEqual(draft, edited);
-        // a row's own quick choice writes the draft through the same path 确认 saves (the roster's quick choices, PR #301)
-        rowQuick(SIEGE, 'data-skill', 1);
-        assert.deepEqual(draft, { charId: SIEGE, skillIndex: 1, uniEquipId: null });
-        rowQuick(SIEGE, 'data-module', 'uniequip_003_siege');
-        assert.deepEqual(draft, { charId: SIEGE, skillIndex: 1, uniEquipId: 'uniequip_003_siege' });
-        click('data-skill', 0, 'lo-skill');
-        click('data-module', 'none', 'lo-mod');
-        assert.deepEqual(draft, edited);
-        click('data-char', SIEGE);
-        assert.deepEqual(draft, edited, 'reselecting keeps both the skill and explicit no-module choice');
-        // Filtering/searching the operator out and back in must not change the draft either.
-        filter = 'owned';
+        press(view(), SIEGE);
+        assert.deepEqual(draft, edited, 'a press on the chosen card keeps the draft');
+        assert.deepEqual(details, [SIEGE], 'and opens its details');
+        // filtering the operator out and back in changes nothing
         query = 'no matching operator';
-        assert.ok(![...walk(view())].some((v) => hasClass(v, 'diy-opt')));
+        assert.equal(cardOf(view(), SIEGE), undefined);
         query = '推进';
-        click('data-char', SIEGE);
+        assert.ok(cardOf(view(), SIEGE));
         assert.deepEqual(draft, edited);
-        click('data-testid', 'diy-confirm');
-        assert.deepEqual(done, [edited]);
+        // what 确认 saves
+        assert.deepEqual(diyDraftKit(slot, draft, D).pick, edited);
         assert.deepEqual(picks, saved ? { [slotId]: saved } : {}, 'the saved picks stay unchanged until the parent saves');
-        // Switching operators still initializes the new pick, and returning restores the saved/default pick.
-        filter = 'all';
+        // another operator starts from its default pick; back to the slot's own, the saved (or default) one
         query = '';
-        click('data-char', SHARP);
+        press(view(), SHARP);
         assert.deepEqual(draft, M.defaultPick(SHARP, slotId, D));
-        click('data-char', SIEGE);
+        press(view(), SIEGE);
         assert.deepEqual(draft, saved || M.defaultPick(SIEGE, slotId, D));
       });
     }
   }
 
-  test('four slots by tier: an empty slot to fill, a filled one shows the operator, its tag, skill and module', () => {
-    const tree = expand(DiyPanelView({ m: data.get('assets'), picks: { [T5A]: SIEGE_PICK, [T6A]: { charId: SHARP } }, legal: { [T5A]: SIEGE_PICK, [T6A]: { charId: SHARP } }, kitted: KIT, onSet() {}, picking: null, onPicking() {} }));
-    const slots = [...walk(tree)].filter((v) => hasClass(v, 'diy-slot'));
-    assert.deepEqual(slots.map((v) => v.props['data-slot']), [T5A, T5B, T6A, T6B]);
-    const siege = slots[0];
-    assert.equal(siege.props['data-char'], SIEGE);
-    const txt = textOf(siege);
-    assert.ok(txt.includes(DATA.backups.units[SIEGE].name) && txt.includes('已持有') && txt.includes('S3') && txt.includes('SOL-X'), txt);
-    assert.ok(textOf(slots[2]).includes('原型'));
-    assert.ok(hasClass(slots[1], 'is-empty') && textOf(slots[1]).includes('选择干员'));
+  test('a prototype: its one locked skill in the first place, nothing to tap; the kit offers only its locked selection', () => {
+    const slot = { slotId: T5A, tier: 5 };
+    let draft = null;
+    const view = () => pickerView({ slot, picks: {}, draft, onDraft: (d) => { draft = d; } });
+    press(view(), SHARP);
+    assert.deepEqual(draft, { charId: SHARP });
+    const card = cardOf(view(), SHARP);
+    assert.equal([...walk(card)].filter((v) => (v.props?.['data-skill'] != null || v.props?.['data-module'] != null) && typeof v.props.onClick === 'function').length, 0,
+      'no quick choice to tap');
+    const skillCol = [...walk(card)].find((v) => hasClass(v, 'lo-op__qs') && !hasClass(v, 'lo-op__qs--mod'));
+    const cells = [].concat(skillCol.props.children).flat().filter((c) => c && typeof c === 'object');
+    assert.ok(!hasClass(cells[0], 'lo-q--empty') && hasClass(cells[1], 'lo-q--empty') && hasClass(cells[2], 'lo-q--empty'), 'the skill first, the empty places under it');
+    const kit = diyDraftKit(slot, draft, D);
+    assert.equal(kit.ch.proto, true);
+    assert.deepEqual(kit.skillOptions.map((x) => x.index), [2]);
+    assert.deepEqual(kit.moduleOptions.map((x) => x.id), ['uniequip_002_acguad']);
+    assert.deepEqual(kit.pick, { charId: SHARP });
   });
 
-  test('the picker: the slot\'s operators; choosing one and its skill / module confirms the pick', () => {
-    const done = [];
-    let draft = { ...SIEGE_PICK };
-    const view = () => expand(DiyPickerView({ m: null, slot: { slotId: T5A, tier: 5, shopLevel: 5 }, picks: { [T5A]: SIEGE_PICK }, kitted: KIT, onDone: (p) => done.push(p), onClose() {},
-      filter: 'all', query: '', draft, onFilter() {}, onQuery() {}, onDraft: (d) => { draft = d; } }));
-    let tree = view();
-    const opts = [...walk(tree)].filter((v) => hasClass(v, 'diy-opt'));
-    assert.ok(opts.some((v) => v.props['data-char'] === SIEGE) && opts.some((v) => v.props['data-char'] === SHARP));
-    // the current pick is shown with its three skills and its modules (none + X + Y)
-    const skills = [...walk(tree)].filter((v) => v.props?.role === 'radio' && v.props['data-skill'] != null);
-    assert.deepEqual(skills.map((v) => v.props['data-skill']), [0, 1, 2]);
-    assert.equal(skills.find((v) => v.props['aria-checked'] === 'true').props['data-skill'], 2);
-    const mods = [...walk(tree)].filter((v) => v.props?.role === 'radio' && v.props['data-module'] != null);
-    assert.deepEqual(mods.map((v) => v.props['data-module']), ['none', 'uniequip_002_siege', 'uniequip_003_siege']);
-    // another skill and no module, then 确认
-    skills.find((v) => v.props['data-skill'] === 0).props.onClick();
-    tree = view();
-    [...walk(tree)].find((v) => v.props?.role === 'radio' && v.props['data-module'] === 'none').props.onClick();
-    tree = view();
-    [...walk(tree)].find((v) => v.props?.['data-testid'] === 'diy-confirm').props.onClick();
-    assert.deepEqual(done, [{ charId: SIEGE, skillIndex: 0, uniEquipId: null }]);
-    // a prototype: its skill and module are the locked selection of its 补位 rows — the pane offers that one card each
-    // (read-only: the shared cards have no disabled, the picker's own handler is a no-op) and the row's cells are static
-    [...walk(tree)].find((v) => hasClass(v, 'diy-opt') && v.props['data-char'] === SHARP).props.onClick();
-    tree = view();
-    const protoRow = [...walk(tree)].find((v) => hasClass(v, 'diy-opt') && v.props['data-char'] === SHARP);
-    assert.equal([...walk(protoRow)].filter((v) => v.props['data-skill'] != null || v.props['data-module'] != null).length, 0, 'the prototype row has no quick choice to tap');
-    const locked = [...walk(tree)].filter((v) => v.props?.role === 'radio');
-    assert.deepEqual(locked.map((v) => v.props['data-skill'] ?? v.props['data-module']), [2, 'uniequip_002_acguad'], 'only the locked skill and module');
-    locked[0].props.onClick();
-    tree = view();
-    assert.deepEqual(draft, { charId: SHARP }, 'tapping the locked skill changes nothing');
-    [...walk(tree)].find((v) => v.props?.['data-testid'] === 'diy-confirm').props.onClick();
-    assert.deepEqual(done.at(-1), { charId: SHARP });
+  // [CUSTOM 2026-11-28] (owner: "when an operator is selected, that card should look like the other cards, but with a custom
+  // overlayed on the bottom of their art, the part where it fades out")
+  test('a filled slot in the deck: its operator\'s card with 「自选」 on its picture; its quick choices edit the pick, a press opens the picker', () => {
+    const opened = [], edits = [];
+    const slot = { slotId: T5A, tier: 5 };
+    const tree = expand(DiySlotCard({ m: null, slot, pick: SIEGE_PICK, picks: { [T5A]: SIEGE_PICK }, kitted: KIT, onOpen: (id) => opened.push(id), onEdit: (id, p) => edits.push([id, p]) }));
+    const card = [...walk(tree)].find((v) => hasClass(v, 'diy-card'));
+    assert.ok(hasClass(card, 'diy-card--slot') && card.props['data-diy-slot'] === T5A && card.props['data-char'] === SIEGE);
+    const tag = [...walk(card)].find((v) => hasClass(v, 'diy-card__custom'));
+    assert.equal(textOf(tag), '自选');
+    assert.ok([...walk([...walk(card)].find((v) => hasClass(v, 'lo-op__pick')))].includes(tag), 'over the picture');
+    [...walk(card)].find((v) => v.props?.['data-skill'] === 0 && typeof v.props.onClick === 'function').props.onClick();
+    assert.deepEqual(edits, [[T5A, { ...SIEGE_PICK, skillIndex: 0 }]]);
+    [...walk(card)].find((v) => hasClass(v, 'lo-op__pick')).props.onClick();
+    assert.deepEqual(opened, [T5A]);
+    // a prototype's skill and module are locked: nothing to edit
+    const proto = expand(DiySlotCard({ m: null, slot, pick: { charId: SHARP }, picks: { [T5A]: { charId: SHARP } }, kitted: KIT, onOpen() {}, onEdit: (id, p) => edits.push([id, p]) }));
+    assert.equal([...walk(proto)].filter((v) => v.props?.['data-skill'] != null && typeof v.props.onClick === 'function').length, 0);
   });
 
-  test('the picker: the roster\'s 职业 chips filter the list by profession', () => {
-    let prof = null;
-    const view = () => expand(DiyPickerView({ m: null, slot: { slotId: T6A, tier: 6, shopLevel: 6 }, picks: {}, kitted: KIT, onDone() {}, onClose() {},
-      filter: 'all', prof, query: '', draft: null, onFilter() {}, onProf: (p) => { prof = p; }, onQuery() {}, onDraft() {} }));
-    const rows = (tree) => [...walk(tree)].filter((v) => hasClass(v, 'diy-opt')).map((v) => v.props['data-char']);
-    const chips = (tree) => [...walk(tree)].filter((v) => hasClass(v, 'lo-chip--prof'));
-    const all = rows(view());
+  test('the bottom row\'s 职业 / 盟约 / search filter the cards; one tier group, no header of its own', () => {
+    let filters = {};
+    const view = () => pickerView({ slot: { slotId: T6A, tier: 6 }, picks: {}, filters, draft: null, onDraft() {} });
+    const ids = (tree) => [...walk(tree)].filter((v) => hasClass(v, 'diy-card')).map((v) => v.props['data-char']);
+    const tree = view();
+    assert.ok(hasClass([...walk(tree)].find((v) => hasClass(v, 'diy-pick')), 'diy-pick--deck'));
+    assert.equal([...walk(tree)].filter((v) => v.type?.name === 'DiyDeck').length, 1, 'one deck (its tier group: ui/deck.js)');
+    assert.ok(![...walk(tree)].some((v) => hasClass(v, 'diy-opt') || hasClass(v, 'diy-pick__foot') || hasClass(v, 'lo-search')), 'no rows, footer or search of its own');
+    const all = ids(tree);
     assert.ok(all.length > 2, 'the tier-6 slot lists several operators');
-    assert.equal(chips(view()).length, 8, 'one chip per profession, the roster\'s own row');
-    assert.deepEqual(chips(view()).filter((v) => v.props['aria-pressed'] === 'true'), [], 'nothing pressed while the filter is off');
-    // pressing a chip asks for that profession; the row is the shared ProfFilter, so pressing it again clears it
-    chips(view())[0].props.onClick();
-    assert.equal(prof, 'PIONEER');
-    const pioneers = rows(view());
+    filters = { prof: 'PIONEER' };
+    const pioneers = ids(view());
     assert.ok(pioneers.length && pioneers.length < all.length, `${pioneers.length} of ${all.length} are 先锋`);
     for (const id of pioneers) assert.equal(DATA.backups.units[id].profession, 'PIONEER', `${id} is a 先锋`);
-    const on = chips(view()).find((v) => v.props['aria-pressed'] === 'true');
-    assert.ok(on && on.props.title === '先锋' && hasClass(on, 'is-on'), 'the pressed chip is the one that filters');
-    on.props.onClick();
-    assert.equal(prof, null, 'a second press clears the filter');
-    assert.deepEqual(rows(view()).length, all.length);
+    const opts = M.pickOptions(T6A, {}, D, KIT);
+    const bond = opts.find((o) => o.bonds?.length)?.bonds[0];
+    filters = { bond };
+    for (const id of ids(view())) assert.ok(opts.find((o) => o.charId === id).bonds.includes(bond), `${id} carries ${bond}`);
+    filters = { query: DATA.backups.units[SHARP].name };
+    assert.ok(ids(view()).includes(SHARP));
+    assert.ok(diyOptionMatches(opts.find((o) => o.charId === SHARP), { query: DATA.backups.units[SHARP].name }));
   });
 });
 

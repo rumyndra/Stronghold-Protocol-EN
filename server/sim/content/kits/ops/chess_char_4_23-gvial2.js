@@ -2,7 +2,7 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import {
-  num, tbb, grid, whileDeployed, toggleBuff, skillActive, isSel, alt, pullToFront, withDefaults,
+  num, tbb, grid, whileDeployed, toggleBuff, skillActive, isSel, alt, withDefaults,
 } from '../shared/tier4.js';
 
 export default withDefaults({
@@ -27,14 +27,21 @@ export default withDefaults({
           kind: 'duration',
           mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
           targeting: g ? { rangeGrid: g } : undefined,
-          attack: { onEachHit({ battle, unit, target }) { if (target && target.alive && !target.blockedBy) pullToFront(battle, unit, target, num(bb['attack@force'], 1)); } },
-          onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id }); },
+          // (her harpoon: thrown at the hit, the pull once it reaches the target — Battle.harpoonPull)
+          attack: { onEachHit({ battle, unit, target }) { if (target && target.alive && !target.blockedBy) battle.harpoonPull(target, unit, num(bb['attack@force'], 1)); } },
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S2 effects stand for the generic glow: her
+          // skill buffs gvial2_s_2[switch] → gvial2_skill_2_buff_01, gvial2_s_1 → gvial2_skill_2_buff_02 (bindings
+          // skchr_gvial2_2, played by ofx skill())
+          onStart({ battle, unit }) { battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
         }),
       }),
       skill: {
         kind: 'duration',
         mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed), blockCnt: num(bb.block_cnt, 2) },
-        onStart({ battle, unit }) { unit.mem.gvialDebt = 0; battle.fx('jungleSoul', { x: unit.x, y: unit.y, id: unit.id }); },
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S3 effects stand for the generic glow: her
+        // skill buffs gvial2_s_3 → gvial2_skill_3_buff_01_f, gvial2_s_3[switch] → gvial2_skill_3_buff_01_b (bindings
+        // skchr_gvial2_3, played by ofx skill())
+        onStart({ battle, unit }) { unit.mem.gvialDebt = 0; battle.fx('jungleSoul', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
         onEnd({ battle, unit, reason }) {
           const debt = unit.mem.gvialDebt ?? 0;
           unit.mem.gvialDebt = 0;

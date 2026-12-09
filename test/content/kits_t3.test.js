@@ -134,6 +134,8 @@ test('3_04 琳琅诗怀雅: coins → champagne bombs on range x-6 with no enemy
   h.step();
   // the 开启技能 coin (大买家) is thrown at once — her attack's turn, nobody on the field (client charpack: the S2 attack is
   // [SpawnToken if a free x-6 tile and a coin, else Attack]; PRTS 备注 "否则随机放置香槟至可部署的地块")
+  // ([CUSTOM 2026-12-05] the bomb lands at Skill_2's OnAttack, 0.333 of her interval into the throw)
+  h.run(u.s.interval * 0.4);
   assert.equal(trapsOf(h).length, t0.sp, 'the deployment coin became a bomb with no enemy around');
   assert.equal(u.mem.coins, 0);
   h.run(3.1);
@@ -300,7 +302,7 @@ test('3_08 薄绿: 聚能涡旋 pull + ATK% arts, end burst; 地质学者 DEF au
     h.run(0.5);
     const e = h.enemy('enemy_d');
     approx(ally.s.def, ally.base.def * (1 + TB('chess_char_3_16_a', 0).def + t0.def), 1e-6, 'geo aura');
-    approx(u.s.def, u.base.def * (1 + t0.def + tb.def), 1e-6, 'guard + own aura');
+    approx(u.s.def, u.base.def * (1 + tb.def), 1e-6, 'the guard alone: the aura leaves her out (_selfOption EXCLUDE)');
     fill(u);
     assert.ok(h.runUntil(() => u.skill.active, 5));
     h.run(0.5);
@@ -598,11 +600,15 @@ test('3_17 流星: 碎甲击·扩散 hits ≤5 enemies for ATK% + DEF shred; 空
     approx(fly.amount, u.s.atk * t0.atk_scale * (tb.atk_scale ?? 1), 1e-6, 'flying target');
     fill(u);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
-    const burst = tagged(h, 'burst', u);
-    assert.equal(burst.length, 5, 'at most 5 enemies');
+    // [CUSTOM 2026-11-20] the S2 is an attack (projectile_shotst_s2 at ≤5 targets): its hits land as the shots arrive
+    const t0n = h.hooksOf('damaged').length;
+    h.run(1.2);
+    const burst = h.hooksOf('damaged').slice(t0n).filter((c) => c.source === u && c.dmg?.isSkill);
+    assert.equal(new Set(burst.map((c) => c.target.id)).size, 5, 'at most 5 enemies');
+    assert.equal(burst.length, 5, 'one shot each');
     const g = burst.find((c) => c.target.defId === 'enemy_g');
     approx(g.amount, u.s.atk * bb.atk_scale - 100, 1e-6, 'ATK% phys');
-    approx(g.target.findBuff('skill:shotst_shred').mods.defPct, bb.def);
+    approx(g.target.findBuff('skill:shotst_shred').mods.defMul, 1 + bb.def, 1e-9, 'shotst_s_2 DEF FINAL_SCALER');
     approx(g.target.s.def, 100 * (1 + bb.def));
     h.run(bb.duration + 0.2);
     assert.ok(h.b.enemies.every((e) => !e.findBuff('skill:shotst_shred')), `shred lasts ${bb.duration} s`);
@@ -692,9 +698,13 @@ test('3_19 伺夜: wolf pack (2 → 3 wolves, block/bites, lose a wolf instead o
   const dp0 = p.dp;
   fill(u);
   assert.ok(h.runUntil(() => u.skill.active, 5));
+  // ([CUSTOM 2026-11-30] counted from the cast on: an attack under way when the skill starts is not one of its 三连击 —
+  // this check failed 6 ≠ 9 before)
+  const a0 = h.hooksOf('attack').length, d0 = h.hooksOf('damaged').length;
   h.run(2);
-  const sAtk = h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill).length;
-  const sHit = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack && c.dmg.isSkill).length;
+  const sAtk = h.hooksOf('attack').slice(a0).filter((c) => c.attacker === u && c.isSkill).length;
+  const sHit = h.hooksOf('damaged').slice(d0).filter((c) => c.source === u && c.dmg?.isAttack && c.dmg.isSkill).length;
+  assert.ok(sAtk >= 1, 'attacks while it runs');
   assert.equal(sHit, sAtk * 3, '三连击');
   const bonus = tagged(h, 'vigilBonus', u);
   assert.ok(bonus.length >= sHit);
@@ -755,7 +765,9 @@ test('3_17 流星 / 3_19 伺夜 with their 特质 弱点伤害: kit damage is re
   h.step();
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
-  const b0 = tagged(h, 'burst', u)[0];
+  const t0n = h.hooksOf('damaged').length;
+  h.run(1.2);
+  const b0 = h.hooksOf('damaged').slice(t0n).find((c) => c.source === u && c.dmg?.isSkill);
   assert.equal(b0.type, 'arts');
   approx(b0.amount, u.s.atk * sbb.atk_scale, 1e-6, 'weakness burst');
   assert.ok(b0.target.findBuff('skill:shotst_shred'));

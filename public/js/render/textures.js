@@ -920,7 +920,7 @@ export function fxAtlas() {
   return _fx;
 }
 
-export const STATUS_KEYS = ['stun', 'freeze', 'cold', 'stealth', 'shield', 'fragile', 'sleep', 'invuln', 'silence', 'slow', 'bind', 'fear', 'weaken', 'levitate', 'taunt', 'burn', 'neural', 'necrosis', 'blocked', 'skill', 'doll', 'healFree', 'refraction'];
+export const STATUS_KEYS = ['stun', 'freeze', 'cold', 'stealth', 'shield', 'fragile', 'sleep', 'invuln', 'silence', 'slow', 'bind', 'weaken', 'levitate', 'taunt', 'burn', 'neural', 'necrosis', 'blocked', 'skill', 'doll', 'healFree', 'refraction'];
 
 function drawStatusIcon(c, key, x, y, s) {
   const cx = x + s / 2, cy = y + s / 2;
@@ -987,11 +987,6 @@ function drawStatusIcon(c, key, x, y, s) {
       c.strokeStyle = '#a8ffe6'; c.lineWidth = 2.2;
       if (key === 'slow') { c.beginPath(); c.moveTo(cx + 6, cy - 7); c.lineTo(cx - 2, cy); c.lineTo(cx + 6, cy + 7); c.moveTo(cx, cy - 7); c.lineTo(cx - 8, cy); c.lineTo(cx, cy + 7); c.stroke(); }
       else { c.beginPath(); c.arc(cx - 4, cy, 5, 0, Math.PI * 2); c.arc(cx + 4, cy, 5, 0, Math.PI * 2); c.stroke(); }
-      break;
-    }
-    case 'fear': {
-      disc('rgba(50,10,40,0.92)', '#ff6ad5');
-      c.fillStyle = '#ffb3ec'; c.font = 'bold 18px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', cx, cy + 1);
       break;
     }
     case 'levitate': {
@@ -1082,8 +1077,25 @@ function drawChips(c, w, h) {
   }
 }
 
+// [CUSTOM] (owner's request 2026-11-09 "find the assets that make up the game's ui for shop, as well as tier numbers")
+// the chip over a piece is the game's own (ui/autochess/[uc]autochessbattle.ab autochess_level_1…6, 44 × 44 — the
+// AutoChessComLevel of the bench / board), when the local client's art lists it (render/app.js setTierChipArt);
+// the drawn plate below is only for a server without that art. [ASSUMED] an elite piece shows the same chip.
+let _chipArt = null;
+const _chipArtTex = new Map();
+/** @param {((tier: number) => string|null)|null} fn the chip sprite's URL for a tier, or null */
+export function setTierChipArt(fn) { _chipArt = typeof fn === 'function' ? fn : null; }
+
 /** Tier chip texture: tier 1–6, golden → gold plate. */
 export function tierChip(tier, golden) {
+  const tt = Math.max(1, Math.min(6, tier | 0 || 1));
+  let url = null;
+  try { url = _chipArt ? _chipArt(tt) : null; } catch { url = null; }
+  if (url) {
+    let tx = _chipArtTex.get(url);
+    if (!tx) { tx = PIXI().Texture.from(url); _chipArtTex.set(url, tx); }
+    return tx;
+  }
   if (!_chips) {
     const P = PIXI();
     const w = 64, h = 44;
@@ -1256,25 +1268,123 @@ export function shadowTexture() {
   return _shadow;
 }
 
-/** Item pedestal composite (icon in a rounded frame coloured by tier), keyed by resolved icon URL, never item id. */
+/**
+ * [CUSTOM 2026-11-26] (owner: "Give a discernable look to elite equipment. Right now I cannot tell apart tier 5 and elite
+ * tier 5 equipment in one look") the elite (进阶, isGolden) item's marks, one look for every item icon: the plate's
+ * top-right corner is a solid gold tab with a dark four-point star (the DOM twin is ui/gameComponents.js EliteMark, same
+ * geometry), and a pale-gold outer ring stands round the frame. Gold alone could not tell them apart — tier 5's colour is
+ * the elite gold (render/style.js TIER_COLORS[5], theme --tier-5) —, so the corner tab is the mark: a shape, readable on an
+ * 18 px pip. A golden operator has the ring / glow but never a corner tab or star (diamondTexture, .uthumb.is-golden), so
+ * the two stay apart in one visual language. The tier chip is untouched.
+ * The corner tab of a `size` px plate whose top-right corner is (x, y): clipped by the caller to the plate.
+ */
+export function drawEliteCorner(c, x, y, size) {
+  const g = c.createLinearGradient(x - size, y, x, y + size);
+  g.addColorStop(0, '#ffe680'); g.addColorStop(1, '#ffb300');
+  c.beginPath(); c.moveTo(x - size, y); c.lineTo(x, y); c.lineTo(x, y + size); c.closePath(); c.fillStyle = g; c.fill();
+  c.beginPath(); c.moveTo(x - size, y); c.lineTo(x, y + size); c.lineWidth = Math.max(1, size * 0.05); c.strokeStyle = '#3b2e05'; c.stroke();
+  const cx = x - size * 0.34, cy = y + size * 0.34, r = size * 0.25, ri = r * 0.3;
+  c.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4 - Math.PI / 2, rr = i % 2 ? ri : r;
+    if (i) c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); else c.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+  }
+  c.closePath(); c.fillStyle = '#2a1f00'; c.fill();
+}
+
+/** Item pedestal composite (icon in a rounded frame coloured by tier), keyed by resolved icon URL, never item id.
+ *  `o.elite`: an elite (进阶) item — the gold corner tab, star and outer ring of drawEliteCorner's note. */
 const _items = new Map();
-export function itemTexture(url, img, color) {
-  const k = `${url}|${img ? 1 : 0}|${color}`;
+export function itemTexture(url, img, color, o = {}) {
+  const elite = !!o?.elite;
+  const bare = !!o?.bare;
+  const k = `${url}|${img ? 1 : 0}|${color}${elite ? '|elite' : ''}${bare ? '|bare' : ''}`;
   let tex = _items.get(k);
   if (tex) return tex;
   const P = PIXI();
   const S = 128;
   const canvas = makeCanvas(S, S);
   const c = canvas.getContext('2d');
+  // [CUSTOM 2026-11-30] (owner: "i want the border removed, the star removed, and i want just the coin with a golden glow
+  // effect") `bare`: the icon alone on the same 128 px canvas, no plate, frame, ring or corner tab (an elite item on the
+  // board: render/units.js ItemView — its glow is the elite shimmer, ofx/battle.js goldenFx)
+  if (bare) {
+    if (img && img.width) {
+      const sc = Math.min((S - 28) / img.width, (S - 28) / img.height);
+      try { c.drawImage(img, S / 2 - (img.width * sc) / 2, S / 2 - (img.height * sc) / 2, img.width * sc, img.height * sc); } catch { /* ignore */ }
+    }
+    tex = P.Texture.from(canvas);
+    _items.set(k, tex);
+    return tex;
+  }
   const col = '#' + (color >>> 0).toString(16).padStart(6, '0');
   c.save(); c.shadowColor = col; c.shadowBlur = 12;
   roundRect(c, 14, 14, S - 28, S - 28, 16); c.fillStyle = '#101517'; c.fill(); c.restore();
+  if (elite) {
+    // a warm gold sheen from the tab's corner, and the pale-gold ring outside the frame (diamondTexture's golden ring)
+    c.save(); roundRect(c, 14, 14, S - 28, S - 28, 16); c.clip();
+    const sh = c.createLinearGradient(S - 14, 14, S / 2, S / 2);
+    sh.addColorStop(0, 'rgba(255,198,0,0.38)'); sh.addColorStop(1, 'rgba(255,198,0,0)');
+    c.fillStyle = sh; c.fillRect(0, 0, S, S); c.restore();
+    c.save(); c.shadowColor = '#ffc600'; c.shadowBlur = 8;
+    roundRect(c, 6, 6, S - 12, S - 12, 22); c.lineWidth = 3; c.strokeStyle = '#fff3b8'; c.stroke(); c.restore();
+  }
   roundRect(c, 14, 14, S - 28, S - 28, 16); c.lineWidth = 5; c.strokeStyle = col; c.stroke();
   if (img && img.width) {
     const sc = Math.min((S - 40) / img.width, (S - 40) / img.height);
     try { c.drawImage(img, S / 2 - (img.width * sc) / 2, S / 2 - (img.height * sc) / 2, img.width * sc, img.height * sc); } catch { /* ignore */ }
   } else {
     c.fillStyle = col; c.font = 'bold 44px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', S / 2, S / 2 + 2);
+  }
+  if (elite) {
+    c.save(); roundRect(c, 14, 14, S - 28, S - 28, 16); c.clip();
+    drawEliteCorner(c, S - 14, 14, 54);
+    c.restore();
+    roundRect(c, 14, 14, S - 28, S - 28, 16); c.lineWidth = 3; c.strokeStyle = '#ffe680'; c.stroke();
+  }
+  tex = P.Texture.from(canvas);
+  _items.set(k, tex);
+  return tex;
+}
+
+/**
+ * [CUSTOM 2026-11-26] (owner: "I want three slots in a row. First 2 are item slots. Third slot is skill range icon. All are
+ * same size") the other plates of a selected operator's slot row (render/units.js _layoutSlots), on itemTexture's 128 px
+ * canvas with its 100 px plate so every slot reads the same size: `kind` 'empty' — a faint frame for an item slot nothing
+ * fills —, or 'srange' — the skill-range toggle: the official toggle_skill_range sprite (`img`, image_off / image_on) on
+ * the plate, else the same 3 × 3 grid ui/underframe.js drew in CSS (grey off, lime on). [CUSTOM 2026-11-27] (owner: "remove
+ * the slot from the range button") 'srange' is the button alone, filling the whole canvas (render/units.js hit-tests all of it).
+ * @param {'empty'|'srange'} kind @param {boolean} [on] @param {any} [img] @param {string} [url]
+ */
+export function slotTexture(kind, on = false, img = null, url = '') {
+  const k = `slot|${kind}|${on ? 1 : 0}|${img ? url : ''}`;
+  let tex = _items.get(k);
+  if (tex) return tex;
+  const P = PIXI();
+  const S = 128;
+  const canvas = makeCanvas(S, S);
+  const c = canvas.getContext('2d');
+  if (kind === 'srange') {
+    // [CUSTOM 2026-11-27] (owner: "remove the slot from the range button") the official sprite alone, filling the canvas
+    // (it is a button itself: the dark square, lit grid and frame when on); no plate behind it
+    if (img && img.width) {
+      const sc = Math.min(S / img.width, S / img.height);
+      try { c.drawImage(img, S / 2 - (img.width * sc) / 2, S / 2 - (img.height * sc) / 2, img.width * sc, img.height * sc); } catch { /* ignore */ }
+      tex = P.Texture.from(canvas);
+      _items.set(k, tex);
+      return tex;
+    }
+    const col = on ? '#d8ff4a' : '#9aa0a4';
+    // without the sprite: the same button drawn across the canvas (a dark square, the 3 × 3 grid; framed in lime when on)
+    c.save(); if (on) { c.shadowColor = col; c.shadowBlur = 8; }
+    roundRect(c, 6, 6, S - 12, S - 12, 10); c.fillStyle = on ? '#3a3a14' : '#4a3a26'; c.fill(); c.restore();
+    if (on) { roundRect(c, 6, 6, S - 12, S - 12, 10); c.lineWidth = 5; c.strokeStyle = col; c.stroke(); }
+    const cell = 24, gap = 7, x0 = S / 2 - (3 * cell + 2 * gap) / 2;
+    c.fillStyle = on ? '#d8ff4a' : '#f0f0f0';
+    for (let i = 0; i < 9; i++) c.fillRect(x0 + (i % 3) * (cell + gap), x0 + Math.floor(i / 3) * (cell + gap), cell, cell);
+  } else {
+    roundRect(c, 14, 14, S - 28, S - 28, 16); c.fillStyle = 'rgba(16, 21, 23, 0.45)'; c.fill();
+    roundRect(c, 14, 14, S - 28, S - 28, 16); c.lineWidth = 4; c.strokeStyle = 'rgba(78, 216, 175, 0.45)'; c.stroke();
   }
   tex = P.Texture.from(canvas);
   _items.set(k, tex);

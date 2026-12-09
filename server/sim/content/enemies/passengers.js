@@ -5,15 +5,17 @@
 // 0.1 floor (移动速度存在 0.1 数值下限). Unload scatters inside a 0.4-side square (±0.2) and replaces the
 // passenger's route with the carrier's remaining route.
 // “越长尘”: cap Bus.max_cnt (4). Unload is the centre of the carrier's tile.
-// bus.half_cnt (木驮兽 blackboard 2) is the PRTS model swap (已载客 ≥2, and again at the cap). The client draws
-// the default skin (docs/ASSETS.md); no snapshot field selects a Spine skin, so the key is not applied.
+// bus.half_cnt (木驮兽 blackboard 2) is the PRTS model swap (已载客 ≥2, and again at the cap): [CUSTOM] (owner's report
+// 2026-11-18: "how his asset changes when he picks other enemies up") the form 'half' from bus.half_cnt passengers and
+// 'full' at bus.max_cnt (render/units.js FORMS: the skeleton's Half / Full skins), none below; each boarding rings the
+// game's battle.ON_CUSTOM_TRIGGER.enemy_mntrjn_add (e_imp_wdnhrscy) — both on the 'busLoad' fx.
 // Shipped stages have no 云梯 (data/stages.json, data/waves.json). “首次到达云梯时释放” and the permanent
 // pickup disable after that first ladder are not implemented; nothing is invented in their place.
 // Removal (kill or leak, both emit `death`) unloads. Timeout does not emit `death`: each living unit, hidden
 // passengers included, is counted once by Battle._timeout and is not unloaded into a second leak.
 
 import { hypot } from '../../detmath.js';
-import { canCast, T } from './helpers.js';
+import { canCast, T, setForm } from './helpers.js';
 
 const BOARD_RADIUS = 0.5;
 /** Half-width of the camel's 0.4-side unload square. `rng.range` is [a, b), so the far edge is not a possible value. */
@@ -87,6 +89,7 @@ function unload(b, e, a) {
 export function passengerBus(ab, camel = false) {
   const max = T(ab, camel ? 'bus.max_cnt' : 'Bus.max_cnt', 'bus.max_cnt', 'Bus.max_cnt') ?? (camel ? 5 : 4);
   const speed = T(ab, 'bus.move_speed') ?? -0.2;
+  const half = T(ab, 'bus.half_cnt') ?? 2;
   return {
     camel,
     passengers: [],
@@ -125,7 +128,11 @@ export function passengerBus(ab, camel = false) {
         p.moving = false;
       }
       if (camel && a.seats !== a.passengers.length) {
+        const more = a.passengers.length > a.seats;
         a.seats = a.passengers.length;
+        // the model's load (Default / Half / Full skin) and, on a boarding, its sound
+        const form = a.seats >= max ? 'full' : a.seats >= half ? 'half' : null;
+        if (form !== (e.form ?? null) || more) setForm(b, e, form, 'busLoad', { n: a.seats, ...(more ? { sfx: 'battle.ON_CUSTOM_TRIGGER.enemy_mntrjn_add' } : {}) });
         // One replaced buff, so the cuts add: mul = max(0, 1 + n·bus.move_speed), not 0.8^n.
         // At 0 passengers the factor is 1 (no slow). The 0.1 floor is mem.moveSpeedFloor, after every other mul.
         b.addBuff(e, {

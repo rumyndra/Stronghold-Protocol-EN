@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/chess_char_2_08-bubble.js — 泡泡 (char_381_bubble) kit, tier 2.
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, traitBb, byEnemyDamage, toggleBuff } from '../shared/tier1.js';
+import { num, talentBb, traitBb, byEnemyDamage, toggleBuff, finalScale } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { onDefaultSkill } from '../shared/tier2.js';
 
@@ -9,7 +9,8 @@ export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 2_08 泡泡 “挨打”: stops attacking; DEF +def, taunt +taunt_level, each enemy damage instance received (its attack or not:
   // the official bubble_s_2 / bubble_t_1 fire on ON_TAKE_DAMAGE — tier1 byEnemyDamage) returns atk_scale × DEF phys damage
-  // to its source. 尖刺盾: that source gets ATK −atk for `duration` s. Elite module (PRO-X): DEF +def while blocking.
+  // to its source. 尖刺盾: that source gets ATK ×(1 + atk) for `duration` s (bubble_t_1[atk_down]: FINAL_SCALER; until r283 the
+  // additive atkPct). Elite module (PRO-X): DEF +def while blocking.
   // S1 防御力强化·β型 (alt, TAKE_DAMAGE from data): DEF +def for its duration; the counter belongs to “挨打” only.
   chess_char_2_08_a: (bb, chess) => {
     const t = talentBb(chess, 0);
@@ -23,7 +24,10 @@ export default {
             const src = ctx.source;
             if (!s2 || !unit.alive || !byEnemyDamage(ctx) || !src.alive) return;
             battle.dealDamage(unit, src, { amount: unit.s.def * num(bb.atk_scale), type: 'phys', isSkill: true, canDodge: false, ignoreSelect: true, tags: ['counter'] });
-            battle.fx('counter', { x: src.x, y: src.y, id: unit.id, target: src.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own hit on the attacker, not the generic counter
+            // spark: [uc]skills skchr_bubble_2 — buff bubble_s_2[inverse] (blackboard effect = bubble_skill_02_hit) does
+            // DamageViaAttr and CreateEffect of that effect on MODIFIER_SOURCE
+            battle.fx('ofx', { x: src.x, y: src.y, id: unit.id, on: src.id, name: 'bubble_skill_02_hit', target: src.id });
           } });
         },
         onEnd({ battle, unit }) { battle.removeBuff(unit, 'bubble:counter'); },
@@ -34,7 +38,7 @@ export default {
           if (!byEnemyDamage(ctx) || !unit.alive) return;
           const src = ctx.source;
           // Native bubble_t_1 verifies target selection; S2's direct counter has no such filter.
-          if (num(t.atk) < 0 && canTargetEnemy(unit, src, unit.profile)) battle.addBuff(src, { key: 'bubble:spike', duration: num(t.duration, 5), mods: { atkPct: num(t.atk) }, refresh: 'extend', source: unit });
+          if (num(t.atk) < 0 && canTargetEnemy(unit, src, unit.profile)) battle.addBuff(src, { key: 'bubble:spike', duration: num(t.duration, 5), mods: { atkMul: finalScale(t.atk) }, refresh: 'extend', source: unit });
         } });
         if (num(tb.def)) toggleBuff(battle, unit, 'bubble:guard', () => unit.blocking.length > 0, { defPct: num(tb.def) });
       } }],

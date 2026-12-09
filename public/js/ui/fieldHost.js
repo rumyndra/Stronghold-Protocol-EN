@@ -23,8 +23,12 @@ const METHODS = ['setStage', 'setCamera', 'setPrep', 'enterBattle', 'pushSnapsho
 // direction-step hooks (ui/facingWheel.js): optional — the wheel falls back to the engine's dev hooks when absent;
 // setPen (enemy preview pen list), prepField ({ kind, side, mirror } of the Final Assault prep), stripesUnder (the view
 // stripes range previews under the units itself), replayDeploys (the round start's Start-clip replay, PR #416) —
-// render/app.js; the DOM fallback lacks them (→ null)
-const OPTIONAL = ['finishBattle', 'pieceScreenRect', 'pieceAtClientPoint', 'setSettings', 'setMe', 'setSkins', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'replayDeploys'];
+// render/app.js, setSideBy (the game's side-by camera while an operator card is open, render/projection.js SIDE_BY) —
+// render/app.js, setCovered ([CUSTOM 2026-11-26] a dialog over the field: drawn at a quarter of its resolution) —
+// render/app.js, setItemFocus ([CUSTOM 2026-11-26] the tapped operator whose equipped-item plates and skill-range toggle
+// take presses; [CUSTOM 2026-11-27] itemSlotAtClient: what of that row a client point is on) — render/app.js; the DOM
+// fallback lacks them (→ null)
+const OPTIONAL = ['finishBattle', 'pieceScreenRect', 'pieceAtClientPoint', 'setSettings', 'setMe', 'setSkins', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'replayDeploys', 'setSideBy', 'setEventSink', 'setItemFocus', 'itemSlotAtClient', 'setCovered'];
 
 /**
  * Camera padding (px) that keeps the field clear of the DOM HUD (top bar + bond strip, team panel, shop bar /
@@ -46,7 +50,7 @@ export function hudPadding(kind, size) {
 
 /**
  * HUD geometry (rem) the prep cameras keep clear (they mirror the CSS; test/ui/playtest5-ui.test.js checks the rules):
- * the bond scroller's bottom edge (css/screens/game.css .gm__bonds top 1.36rem + a .bslot's disc and name ≈
+ * the bond scroller's bottom edge (css/screens/game.css .gm__bonds top .68rem + a .bslot's disc and name ≈
  * .8rem, or its 44 px arrow height, whichever is taller; negative margins offset the clip padding) and the shop bar's top edge
  * above the viewport's bottom (css/screens/game-shop.css .shopbar
  * bottom .2rem + .shopbar__row padding .1rem ×2 + card height 2.24rem, plus its 2 px + 1 px borders). The shop bar
@@ -58,8 +62,11 @@ export function hudPadding(kind, size) {
  * css/devices.css).
  */
 export const HUD_REM = Object.freeze({
-  bondStripTop: 1.36, bondStripBottom: 2.16, bondArrowPx: 44,
-  shopBarTop: 2.64, shopBarBorderPx: 3, shopTabTop: 0.8, shopTabBorderPx: 3, cornerTop: 0.8,
+  // [CUSTOM 2026-11-22] the official alliance bar now starts at .86rem (css/screens/game.css .gm__bonds.is-official: the
+  // owner's "move the alliance bar down a little")
+  bondStripTop: 0.86, bondStripBottom: 1.66, bondArrowPx: 44,
+  shopBarTop: 2.64, shopBarBorderPx: 3, shopTabTop: 0.8, shopTabBorderPx: 3, cornerTop: 1.46,
+  shopBarBottom: 0.2, shopCardTop: 1.8, // the game-skinned bar: right / bottom .2rem, card 1.76rem + its price badge's overhang
 });
 
 /**
@@ -81,18 +88,22 @@ export const HUD_REM = Object.freeze({
  * stays armed — less than under the unchanged official camera at 1920×1080 (13 px above the bar, ≈ 11 px over the pads).
  * @param {string} kind
  * @param {{ width: number, height: number }} size
- * @param {{ shop?: boolean }} [opts] `shop: false` = the folded shop's band
+ * @param {{ shop?: boolean, deploy?: boolean }} [opts] `shop: false` = the folded shop's band; `deploy` = a deploy's fold (no corner band)
  * @returns {{ top: number, bottom: number }|null}
  */
 export function hudBands(kind, size, opts) {
   if (kind !== 'prep' && kind !== 'bossPrep') return null;
   const folded = !!opts && opts.shop === false;
+  // [CUSTOM 2026-11-20] a deploy's fold (`deploy`: a drag, the direction wheel, a selected piece — gameLogic
+  // prepDeployCamera): the operator card docks over the corner buttons, so only the folded tab's band counts
+  const deploy = folded && !!opts.deploy;
   const h = size?.height || 1080;
   let rem = 100;
   let safeTop = 0;
   let safeBottom = 0;
   let corner = 0;
   let bondsBottom = 0;
+  let gameBarTop = 0;
   try {
     rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
     // 异形屏适配 (ui/screenFit.js): the board's host may not start at the viewport's top — the HUD rects are measured from it
@@ -100,18 +111,26 @@ export function hudBands(kind, size, opts) {
     // the HUD layer starts below the top safe-area inset and ends above the bottom one (css/devices.css .gm__hud)
     const hud = document.querySelector('.gm__hud')?.getBoundingClientRect();
     safeTop = Math.max(0, (hud?.top || 0) - oy);
-    // #678 adds 44 px arrows; a native scrollbar can make the strip taller still.
+    // the 44 px bonds toggle (its touch target) sets the band's floor; the strip itself scrolls by dragging (no arrows).
     // Keep the same minimum band before mount and while collapsed, so toggling cannot shrink it.
     const bonds = document.querySelector('.gm__bonds')?.getBoundingClientRect();
     if (bonds?.height > 0) bondsBottom = Math.max(0, bonds.bottom - oy);
+    // [CUSTOM] (owner's report 2026-11-10 "the entire shop is bigger than ours, covers up the entire vertical space up to
+    // the bench slots") the game-skinned bar (css .shopbar.is-game, scaled by --shop-k from its bottom-right corner): the
+    // band ends at its card row's top — the bench sits right above the cards, 冻结 / 刷新 beside it as in the game
+    const bar = !folded ? document.querySelector('.shopbar.is-game') : null;
+    if (bar) {
+      const k = parseFloat(getComputedStyle(bar).getPropertyValue('--shop-k')) || 1;
+      gameBarTop = rem * (HUD_REM.shopBarBottom + HUD_REM.shopCardTop * k) + HUD_REM.shopBarBorderPx;
+    }
     if (folded) {
       if (hud && hud.bottom - oy > 0) safeBottom = Math.max(0, h - (hud.bottom - oy));
-      corner = cornerBand(h, oy);
+      corner = deploy ? 0 : cornerBand(h, oy);
     }
   } catch { /* ignore */ }
   const bottom = folded
-    ? Math.max(safeBottom + rem * HUD_REM.shopTabTop + HUD_REM.shopTabBorderPx, corner || safeBottom + rem * HUD_REM.cornerTop)
-    : rem * HUD_REM.shopBarTop + HUD_REM.shopBarBorderPx;
+    ? Math.max(safeBottom + rem * HUD_REM.shopTabTop + HUD_REM.shopTabBorderPx, deploy ? 0 : corner || safeBottom + rem * HUD_REM.cornerTop)
+    : gameBarTop || rem * HUD_REM.shopBarTop + HUD_REM.shopBarBorderPx;
   return {
     top: Math.min(h * 0.4, Math.max(bondsBottom, safeTop + Math.max(rem * HUD_REM.bondStripBottom,
       rem * HUD_REM.bondStripTop + HUD_REM.bondArrowPx))),
@@ -235,7 +254,9 @@ export async function mountFieldView(host, { signal } = {}) {
   checkActive(signal);
   const pref = renderPref();
   let fallbackReason = 'explicit';
-  const opts = { data, assets: data.get('assets'), audio, settings: settingsStore.get(), padding: hudPadding, hud: hudBands };
+  // [CUSTOM 2026-11-20] (owner: "it should not be affected by hud elements because that doesn't make any sense") the prep
+  // cameras are the game's own framing: no HUD band pans them (hudBands stays for reference / tests, wired to nothing)
+  const opts = { data, assets: data.get('assets'), audio, settings: settingsStore.get(), padding: hudPadding, hud: null };
   if (pref !== 'fallback') {
     const controller = new AbortController();
     const onAbort = () => controller.abort(abortError(signal));

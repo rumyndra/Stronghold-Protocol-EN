@@ -20,6 +20,8 @@ export const EXPECTED_LOCAL_GROUPS = Object.freeze([
   "map/autochesssand",
   "map/common",
   "map/fx",
+  "map/infection_flow",
+  "map/infection_mask",
   "map/water",
   "mesh/map_autochess_bkg",
   "mesh/s_background_common",
@@ -28,6 +30,7 @@ export const EXPECTED_LOCAL_GROUPS = Object.freeze([
   "mesh/trap_110",
   "module",
   "projectiles",
+  "projsprite",
   "scene/act1autochess_m01",
   "scene/act1autochess_m02",
   "scene/act1autochess_m03",
@@ -89,8 +92,13 @@ export const EXPECTED_LOCAL_GROUPS = Object.freeze([
   "spine/token/token_10069_mcnist_mcgraf",
   "spine/token/token_10070_aphris_pc",
   "ui/battle",
+  "ui/battlecommon",
+  "ui/battlefx",
   "ui/common",
+  "ui/fx",
   "ui/outer",
+  "ui/rarity",
+  "ui/skillrange",
 ]);
 
 // Manifest `scene` record version (kind Scene on each scene/<stageId> group). scene.json's mesh version stays 1.
@@ -98,7 +106,7 @@ export const EXPECTED_LOCAL_GROUPS = Object.freeze([
 // 4 removes exact redundant scene renderers (#684); older extracts still contain the source duplicates.
 // [ASSUMED] A group with no kind:Scene record is not a version problem (the group-key check still applies).
 export const EXPECTED_SCENE = Object.freeze({
-  version: 4,
+  version: 5,
 });
 
 export const EXPECTED_FX = Object.freeze({

@@ -1,8 +1,8 @@
 // server/sim/content/enemies/times.js — TIMES 频次 kits (hit-count units and the enemies that create them) and their part
 // of KITS (split from content/enemies.js).
 
-import { TEA_SPLASH_RADIUS, grantHitShield, T, hurt, areaAllies, spawnChildren } from './helpers.js';
-import { splashAttack, husk, skill, kitTimes, kitDeathSpawn, kitEmber } from './archetypes.js';
+import { TEA_SPLASH_RADIUS, grantHitShield, T, hurt, areaAllies, auraBuff } from './helpers.js';
+import { splashAttack, husk, skill, kitTimes, kitDeathSpawn, kitEmber, kitEmberGuard, spawnLater, SUI_SPAWN_RANDOM_DELAY } from './archetypes.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // constants (numbers that exist nowhere in the data)
@@ -24,8 +24,8 @@ const TEA_BOOM_RADIUS = 1.25;
  * 新硎's 80 %, the blackboard says 0.7 — / 新硎 0.8) from the spawn while it holds a blade (DeadSpawn.cnt = 4), removed when
  * an attack spends the last one; that attack's cooldown is then cleared (ai.js sets it after the 'attack' hook, so this
  * tick's 'tick' clears it and the next attack comes on the next tick). Unspent blades (cnt + cnt_add × spent, ≥ 1)
- * become 矛头 when it is killed (a leak is no death; the mode has no 坠落), at once and side by side (spawnChildren — the
- * 0.7 s random delay and the 1.0 square of the text are not modelled). Until 0.2.0 each attack stacked one more layer
+ * become 矛头 when it is killed (a leak is no death; the mode has no 坠落), side by side, each up to 0.7 s late (since r278:
+ * SummonEnemiesFollowMyRoute _useRandomDelay / _randomDelayRange 0.7; the 0.5 random offset is not modelled). Until 0.2.0 each attack stacked one more layer
  * and none was ever removed (GitHub #107: 新硎 1350 → 3510 ATK after two hits).
  */
 function kitBlades(ab) {
@@ -43,21 +43,35 @@ function kitBlades(ab) {
       a.clearCd = true;
     },
     tick(b, e, a) { if (a.clearCd) { a.clearCd = false; e.atkCd = 0; } },
-    death(c, b, e, a) { if (c.reason === 'killed' && key) spawnChildren(b, e, key, Math.max(1, cnt + add * a.used)); },
+    // enemy_dead_spawn[sfji]: cnt ≤ 0 ⇒ 1; SummonEnemiesFollowMyRoute _useRandomDelay ≤ 0.7 s each (until r278 at once)
+    death(c, b, e, a) { if (c.reason === 'killed' && key) spawnLater(b, e, key, Math.max(1, cnt + add * a.used), {}, { randomDelay: SUI_SPAWN_RANDOM_DELAY }); },
   }];
 }
 
-function kitInvisShield(ab, e) {
+// InvisibleShieldAbility (_durationKey duration = InvisibleShield.duration) wraps AuraInvisible: an AuraAbility (CircleCollider2D
+// r 1.0, _selfOption EXCLUDE, _removeBuffWhenTargetLeave) whose enemy_sfden_invisible makes each other enemy inside it
+// INVISIBLE while not blocked (FinishDerivedBuff on a block, back on its end). Until r278 the enemies within its rangeRadius
+// (2) at the cast kept a 3 s veil wherever they went.
+const SFDEN_VEIL_RADIUS = 1.0;
+function kitInvisShield(ab) {
   const s = ab.sk.InvisibleShield;
-  const r = (e.def.raw && e.def.raw.stats && e.def.raw.stats.rawRangeRadius) || 2;
+  const r = SFDEN_VEIL_RADIUS;
+  const P = { until: 0 };
   return [...kitDeathSpawn()(ab), skill(s, (b, e2) => {
     // 辉光照耀 "使【范围隐匿】生效3s" (PRTS 清明 / 堂皇) = the talent's InvisibleShield.duration (3 for both); 清明's skill
     // blackboard says 5 — until 0.1.3 that 5 was used
     const dur = T(ab, 'InvisibleShield.duration') ?? s.bb.duration ?? 0;
-    b.fx('telegraph', { x: e2.x, y: e2.y, r, kind: 'invisShield', id: e2.id });
-    // "获得隐匿（解除阻挡0秒后恢复）" (PRTS 清明 / 堂皇 天赋): the veil's 隐匿 is back as soon as a block ends
-    for (const o of b.enemiesInRadius(e2.x, e2.y, r)) if (o !== e2 && dur > 0) b.addBuff(o, { key: 'ab:veiled', duration: dur, flags: { stealth: true }, visible: true, data: { stealthRestore: 0 } });
-  })];
+    P.until = b.time + dur;
+    b.fx('telegraph', { x: e2.x, y: e2.y, r, kind: 'invisShield', id: e2.id, dur });
+  }), {
+    iv: 0.1,
+    tick(b, e2) {
+      if (!(P.until > b.time) || !e2.alive) return;
+      // "获得隐匿（解除阻挡0秒后恢复）" (PRTS 清明 / 堂皇 天赋): the veil's 隐匿 is back as soon as a block ends
+      // ([CUSTOM 2026-11-26] its enemy_sfden_invisible[real] wears common_invisible: snapshot.js stealthFxView)
+      for (const o of b.enemiesInRadius(e2.x, e2.y, r)) if (o !== e2) auraBuff(b, o, 'ab:veiled', 0.1, null, { stealth: true }, true, { data: { stealthRestore: 0, stealthFx: 'common_invisible' } });
+    },
+  }];
 }
 
 /** 假想敌：再生 (PRTS 假想敌：再生 天赋) · knock-out ⇒ 1 s 重生 ⇒ 再生状态: a 傀儡 of prop_max_hp (15) hits that is 不可阻挡 for
@@ -134,6 +148,6 @@ export const TIMES_KITS = Object.freeze({
   enemy_1203_sfhu_2: kitTeapot,                                      // 沏虹 · death: 4 彩瓷茶器 + blast zone
   enemy_1288_duskls: kitEmber,                                       // 深池逐火战士 · every KO: 1 s 重生 ⇒ walking 隐匿 5-hit ember (block it to hit it), back after 10 s
   enemy_1288_duskls_2: kitEmber,                                     // 深池逐火精锐战士 · same
-  enemy_1292_duskld: kitEmber,                                       // 深池逐火护卫 · 10-hit 火灰
+  enemy_1292_duskld: kitEmberGuard,                                  // 深池逐火护卫 · 10-hit 火灰
   enemy_9010_acpupp: kitRegen,                                       // 假想敌：再生 · every KO: 1 s 重生 ⇒ walking unblockable 15-hit puppet (15 s) + 5-hit shields within 1.8
 });

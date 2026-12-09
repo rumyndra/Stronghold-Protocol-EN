@@ -19,7 +19,9 @@ export default withDefaults({
           kind: 'duration',
           mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
           targeting: { allInRange: true },
-          onStart({ battle, unit }) { battle.fx('overclock', { x: unit.x, y: unit.y, id: unit.id }); },
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own S3 effects stand for the generic buff glow:
+          // hsguma_skill_3 → hsguma_skill_03_buff and the spin hsguma_skill_03_start (bindings skchr_hsguma_3 buffs / play)
+          onStart({ battle, unit }) { battle.fx('overclock', { x: unit.x, y: unit.y, id: unit.id, nofx: true }); },
         }),
       }),
       skill: { kind: 'passive', mods: { defPct: num(bb.def) } },

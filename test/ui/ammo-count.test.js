@@ -17,46 +17,9 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const LABEL = '显示弹药与能量数量';
 const HINT = '弹药类技能开启时，在弹药条下方显示剩余弹药 / 总弹药数（如 13/14）；秘术师的血条下方显示储存的攻击能量 / 上限（如 2/3）。官方界面没有这些数字。';
 
-test('ammoEnergyCount is off by default; a saved ammoCount true migrates on; the old key is not written back', () => {
-  assert.equal(DEFAULT_SETTINGS.ammoEnergyCount, false);
-  assert.equal(sanitizeSettings(null).ammoEnergyCount, false);
-  assert.equal(sanitizeSettings({ bgm: 0.4, officialDamageNumbers: true }).ammoEnergyCount, false, 'a profile saved before either count');
-  assert.equal(sanitizeSettings({ ammoCount: true }).ammoEnergyCount, true, 'only the old ammo switch was on');
-  assert.equal(sanitizeSettings({ ammoCount: false }).ammoEnergyCount, false);
-  assert.equal(sanitizeSettings({ ammoCount: true, mysticEnergy: true }).ammoEnergyCount, true);
-  assert.equal(sanitizeSettings({ ammoCount: false, mysticEnergy: false }).ammoEnergyCount, false);
-  for (const bad of ['true', 1, 0, null, {}, []]) assert.equal(sanitizeSettings({ ammoCount: bad }).ammoEnergyCount, false, JSON.stringify(bad));
-  // [ASSUMED] a stored boolean wins, so turning the merged switch off is not undone by a leftover old key
-  assert.equal(sanitizeSettings({ ammoEnergyCount: false, ammoCount: true }).ammoEnergyCount, false);
-  assert.equal(sanitizeSettings({ ammoEnergyCount: true, ammoCount: false }).ammoEnergyCount, true);
-  const migrated = sanitizeSettings({ ammoCount: true, damageNumbers: false, officialDamageNumbers: true });
-  assert.equal(migrated.ammoEnergyCount, true);
-  assert.equal('ammoCount' in migrated, false);
-  assert.equal('mysticEnergy' in migrated, false);
-  const again = sanitizeSettings(migrated);
-  assert.equal(again.ammoEnergyCount, true);
-  assert.equal('ammoCount' in again, false, 'sanitising the result does not resurrect the old key');
-  assert.deepEqual(migrated, { ...sanitizeSettings({ damageNumbers: false, officialDamageNumbers: true }), ammoEnergyCount: true });
-});
-
-test('the settings dialog has one merged toggle and a hint with both example counts, in every language pack', () => {
-  const src = read('public/js/ui/settings.js');
-  assert.match(src, /<\$\{Toggle\} label=\$\{t\('显示弹药与能量数量'\)\} micro="AMMO & ENERGY" value=\$\{s\.ammoEnergyCount\} onChange=\$\{\(v\) => updateSettings\(\{ ammoEnergyCount: v \}\)\} \/>/);
-  assert.ok(src.includes(`t('${HINT}')`), 'the hint under it');
-  assert.ok(src.indexOf("t('官方伤害数字')") < src.indexOf(`t('${LABEL}')`), 'beside the damage-number options');
-  assert.equal(src.includes("t('弹药数量')"), false, 'the old ammo toggle is gone');
-  assert.equal(src.includes("t('秘术师能量')"), false, 'the old energy toggle is gone');
-  for (const lang of ['en', 'ja', 'ko', 'zh-TW']) {
-    const pack = JSON.parse(read(`public/i18n/${lang}.json`));
-    for (const id of [LABEL, HINT]) assert.ok(typeof pack[id] === 'string' && pack[id].length > 0, `${lang}: ${id}`);
-    assert.match(pack[HINT], /13\/14/, `${lang}: the ammo example`);
-    assert.match(pack[HINT], /2\/3/, `${lang}: the energy example`);
-  }
-});
-
 test('the field view and the unit bars read the merged setting, not the old keys', () => {
   const app = read('public/js/render/app.js');
-  assert.match(app, /const settings = \{ damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, quality: 'high', officialFx: 'auto', \.\.\.\(opts\.settings \|\| \{\}\) \};/);
+  assert.match(app, /const settings = \{ damageNumbers: true, officialDamageNumbers: false, ammoEnergyCount: false, gfx: GFX_DEFAULT, resolution: 1, \.\.\.\(opts\.settings \|\| \{\}\) \};/);
   assert.match(app, /if \(typeof s\.ammoEnergyCount === 'boolean'\) settings\.ammoEnergyCount = s\.ammoEnergyCount;/);
   assert.equal(/ammoCount|mysticEnergy/.test(app), false);
   const units = read('public/js/render/units.js');

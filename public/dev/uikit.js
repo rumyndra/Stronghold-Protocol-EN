@@ -8,6 +8,7 @@
       UiHosts, Icon, ICONS,
     } from '/js/ui/components.js';
     import { ToastHost, toast } from '/js/ui/toasts.js';
+    import { initLang } from '/js/ui/lang.js'; // [CUSTOM 2026-11-27] English, as the game boots it (owner: "English ALWAYS")
     import { data, useData, getBond } from '/js/data.js';
     import { DIFFICULTIES, EMOTE_THEMES, EMOTES } from '/shared/constants.js';
     import { EmoteWheel, EmoteBubble, EmoteArt } from '/js/ui/emotes.js';
@@ -74,7 +75,7 @@
       const [tab, setTab] = useState('shop');
       const [modal, setModal] = useState(false);
       const [banner, setBanner] = useState(0);
-      const [name, setName] = useState('凯尔希');
+      const [name, setName] = useState("Kal'tsit");
       const [code, setCode] = useState('');
       const [deadline] = useState(() => Date.now() + 25000);
       const [progress, setProgress] = useState(62);
@@ -224,7 +225,7 @@
 
         <${Sec} n="10" title="头像框" micro="AVATAR FRAME">
           <div class="row">
-            <${AvatarFrame} name="凯尔希" size="lg" host=${true} self=${true} ready=${true} />
+            <${AvatarFrame} name="Kal'tsit" size="lg" host=${true} self=${true} ready=${true} />
             <${AvatarFrame} name="Doctor" size="lg" seat=${1} />
             <${AvatarFrame} name="AI·华法琳" size="lg" seat=${2} bot=${true} />
             <${AvatarFrame} name="阿米娅" size="lg" seat=${3} offline=${true} />
@@ -278,5 +279,5 @@
       <${ToastHost} />
       <${UiHosts} />`;
     }
-    render(html`<${Kit} />`, document.getElementById('kit'));
+    initLang().catch(() => {}).finally(() => render(html`<${Kit} />`, document.getElementById('kit')));
   

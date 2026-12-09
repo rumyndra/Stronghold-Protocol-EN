@@ -235,7 +235,9 @@ test('#650: a solo run keeps the single-player stock (8 at tier 5, 5 at tier 6);
   coop.m.dispose();
 });
 
-test('bans: a 自选 piece whose every bond is off this match has no stock (out of the shop); 协防 is never banned', REAL, () => {
+// (owner's report 2026-11-17, the game's ban list AutoChessUtil.CalculateBannedChessIdList: a DIY slot has no bonds of its
+// own, so it is never banned) a 自选 piece stays whatever bonds the match switched off
+test('bans: a 自选 piece is never banned, even when every bond of its operator is off this match', REAL, () => {
   // a seed whose drawn bans include 维多利亚 (推进之王's only bond)
   let h = null;
   for (let seed = 1; seed < 400 && !h; seed++) {
@@ -245,21 +247,16 @@ test('bans: a 自选 piece whose every bond is off this match has no stock (out 
   assert.ok(h, 'a seed banning 维多利亚');
   h.start();
   const p0 = h.ps('p_0');
-  assert.deepEqual([...p0.diyBanned], [T5A]);
-  assert.ok(!p0.diyStock.has(T5A));
-  assert.deepEqual(Object.keys(p0.diyStock.snapshot()).sort(), [T5B, T6A], 'the prototypes (协防) stay');
-  assert.ok(!h.m.disabledBonds.includes('emptyShip'));
+  assert.deepEqual([...p0.diyBanned], []);
+  assert.ok(p0.diyStock.has(T5A), 'its stock is there');
+  assert.deepEqual(Object.keys(p0.diyStock.snapshot()).sort(), [T5A, T5B, T6A].sort());
   h.toPrep(1);
   p0.shop.level = 5;
-  for (let i = 0; i < 300; i++) { p0.rollShop(); assert.ok(!p0.shop.slots.some((s) => s && s.id === T5A)); }
-  p0.shop.level = 4;
-  for (let i = 0; i < 40; i++) {
-    const o = p0.pushRewardOffer('merge');
-    assert.ok(!o || !o.slots.some((s) => s.id === T5A), 'a banned slot has no stock, so the tier-5 reward never holds it');
-    p0.offers = [];
-  }
+  let seen = false;
+  for (let i = 0; i < 300 && !seen; i++) { p0.rollShop(); seen = p0.shop.slots.some((s) => s && s.id === T5A); }
+  assert.ok(seen, 'it comes to the shop');
   h.m.flush(true);
-  assert.deepEqual(h.lastTo('p_0', 'm.private').diyBanned, [T5A]);
+  assert.deepEqual(h.lastTo('p_0', 'm.private').diyBanned, []);
   h.invariants();
   h.m.dispose();
 });

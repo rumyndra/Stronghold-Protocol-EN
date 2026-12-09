@@ -139,6 +139,8 @@ export function cameraLayers(field, pub, myId) {
   const left = at('L');
   const right = at('R');
   if ((field.kind === 'boss' || field.kind === 'hidden') && (!left || !right)) return [];
+  // [CUSTOM] (owner's request 2026-11-05, as the game) a lone helper's 联防 shows its own field only: no halves to pick
+  if (field.kind === 'unite' && (!left || !right)) return [];
   return [
     { key: 'L', label: label(left), self: left === myId, watch: !!left && left !== myId },
     { key: 'ALL', label: t('全景'), self: false, watch: false },
@@ -156,12 +158,86 @@ export function layerCamera(field, layer, mySide = 'L') {
 /**
  * The one occupied half ('L' | 'R') of a 联防 field with a lone helper, else null. That field
  * (act1autochess_escaped_single) routes every enemy through the helper's half and the other half holds no player, so
- * the camera starts on the helper's half and the ‹ › pill keeps 全景 (GitHub #635, PR #637).
+ * the camera starts on the helper's half (GitHub #635, PR #637) — [CUSTOM] (owner's request 2026-11-05) framed like the
+ * individual battle, without the ‹ › pill (uniteOpening).
  */
 export function loneHalf(field) {
   if (field?.kind !== 'unite') return null;
   const occupied = ['L', 'R'].filter((side) => Object.values(sidesOf(field)).includes(side));
   return occupied.length === 1 ? occupied[0] : null;
+}
+
+/**
+ * [CUSTOM] (owner's request 2026-11-05, as the game) How a 联防 field opens: two helpers → the RIGHT half (where the
+ * enemies come in, `auto`: until the first enemy passes the middle red box into the left field — uniteCrossed — or the
+ * player picks a camera with ‹ ›; then 全景); a lone helper → its own field framed like the individual battle (`lone`: its half, the
+ * other dimmed as a normal battle dims it, no ‹ › pill — cameraLayers). Null for any other field.
+ * @returns {null | { layer: 'L'|'R', auto: boolean, lone: 'L'|'R'|null }}
+ */
+export function uniteOpening(field) {
+  if (!isObj(field) || field.kind !== 'unite' || field.prep) return null;
+  const lone = loneHalf(field);
+  if (lone) return { layer: lone, auto: false, lone };
+  return { layer: 'R', auto: true, lone: null };
+}
+
+/** The camera of a lone helper's 联防 (uniteOpening `lone`): the individual battle's own camera on its half of the field. */
+export function loneUniteCamera(field, side) {
+  const r = isObj(field?.rect) ? field.rect : { r0: 9, r1: 12, c0: 0, c1: 20 };
+  const mid = Math.floor((r.c0 + r.c1) / 2);
+  return { kind: 'normal', opts: { rect: side === 'R' ? { ...r, c0: mid } : { ...r, c1: mid }, side } };
+}
+
+/**
+ * The column of the middle red boxes (tile_start) of a 联防 field — the left field's entrances, where the enemies leave
+ * the right field: the right-most entrance in the field rows of the stage (`rows` / `tiles` of data/stages.json) left of
+ * the field's middle column; 10 on every stage of the event (the right field's own red boxes are at 18).
+ */
+export function uniteEntryCol(stage, rect = { r0: 9, r1: 12, c0: 0, c1: 20 }) {
+  const rows = Array.isArray(stage?.rows) ? stage.rows : null;
+  const tiles = isObj(stage?.tiles) ? stage.tiles : null;
+  const mid = Math.floor(((rect.c0 ?? 0) + (rect.c1 ?? 20)) / 2);
+  if (!rows || !tiles) return mid;
+  let col = -1;
+  for (let r = rect.r0; r <= rect.r1; r++) {
+    const line = typeof rows[r] === 'string' ? rows[r] : '';
+    for (let c = 0; c <= Math.min(mid, line.length - 1); c++) if (tiles[line[c]]?.tileKey === 'tile_start' && c > col) col = c;
+  }
+  return col >= 0 ? col : mid;
+}
+
+/** Adds the enemies of `ev` (b.ev tuples: ['spawn', UnitInfo]) to the 联防 watch of uniteCrossed. */
+export function noteUniteEnemies(watch, ev) {
+  if (!isObj(watch) || !Array.isArray(ev)) return;
+  for (const e of ev) if (Array.isArray(e) && e[0] === 'spawn' && isObj(e[1]) && e[1].side === 'enemy' && e[1].id != null) watch.enemies.add(e[1].id);
+}
+
+/**
+ * Has an enemy passed the middle red box yet (out of the right field into the left one)? `watch` = { col, enemies: Set of enemy ids (their spawn events),
+ * atBox: Set } is updated in place: an enemy seen on or right of the box tile (x ≥ col − ½) that is then past it
+ * (x < col − ½) counts — so an enemy born past it (a split, a summon) never does. `units`: b.snap tuples [id, x, y, …].
+ */
+export function uniteCrossed(watch, units) {
+  if (!isObj(watch) || !Array.isArray(units)) return false;
+  const edge = watch.col - 0.5;
+  for (const u of units) {
+    if (!Array.isArray(u) || !watch.enemies.has(u[0]) || !Number.isFinite(u[1])) continue;
+    if (u[1] >= edge) watch.atBox.add(u[0]);
+    else if (watch.atBox.has(u[0])) return true;
+  }
+  return false;
+}
+
+/**
+ * The 策略 badge of an effects column (server player/views.js effectsView's band entry): [entry], or [] for no / an unknown
+ * strategy.
+ * @param {string|null|undefined} bandId
+ */
+export function bandEffects(bandId) {
+  if (typeof bandId !== 'string' || !bandId) return [];
+  const band = data.lookup('bands', bandId);
+  if (!band) return [];
+  return [{ id: band.effectId || band.bandId, name: band.effectName || band.name, desc: band.desc || '', iconKind: 'band', iconId: band.iconId || band.bandId }];
 }
 
 /**
@@ -176,7 +252,9 @@ export function spectateEffects(spec, members) {
   if (!Array.isArray(members) || members.length !== 1 || !isObj(spec)) return undefined;
   const p = Array.isArray(spec.players) ? spec.players.find((x) => isObj(x) && x.playerId === members[0]) : null;
   if (!p || !Array.isArray(p.playerEffects)) return undefined;
-  const out = [];
+  // [CUSTOM] (owner's report 2026-11-05) the player's 策略 badge first, as the own column has it (server player/views.js
+  // effectsView adds it from bandId; a battle spec's playerEffects carry the player's effects only)
+  const out = p.playerEffects.some((pe) => isObj(pe) && pe.source === 'band') ? [] : bandEffects(p.bandId);
   for (const pe of p.playerEffects) {
     if (!isObj(pe) || typeof pe.id !== 'string' || !pe.id) continue;
     const counter = pe.counter != null ? { counter: pe.counter } : {};

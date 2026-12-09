@@ -180,7 +180,7 @@ export function GuideHost() {
             </button>`;
           })}
         </nav>` : null}
-        <button type="button" class="guide__close" aria-label=${t('关闭')} title=${t('关闭 (Esc)')} onClick=${closeGuide}><${Icon} name="close" /></button>
+        <button type="button" class="guide__close" aria-label=${t('关闭')} title=${t('关闭')} onClick=${closeGuide}><${Icon} name="close" /></button>
       </header>
       ${version !== DEFAULT_VERSION ? html`<p class="guide__vernote" data-testid="guide-version-note"><${Icon} name="info" />${t('玩法说明的图片来自第二期下半，「{version}」中部分规则不同', { version: versionLabel(version) })}</p>` : null}
 

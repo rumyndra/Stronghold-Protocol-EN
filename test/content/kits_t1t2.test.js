@@ -90,7 +90,7 @@ test('1_02 角峰: 抗寒体质 (重装 TAKE_DAMAGE) HP/DEF/RES ×(1+x); 雪原�
     const u = h.unit(id);
     approx(u.s.res, u.base.res + t.magic_resistance, `${id} talent RES`);
     assert.ok(h.runUntil(() => u.skill.active, 3), 'cast by the first hit');
-    assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'TAKE_DAMAGE');
+    assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'DEFAULT');
     approx(u.s.maxHp, u.base.maxHp * (1 + bb.max_hp), 'HP');
     approx(u.s.def, u.base.def * (1 + bb.def), 'DEF');
     approx(u.s.res, (u.base.res + t.magic_resistance) * (1 + bb.magic_resistance), 'RES');
@@ -148,6 +148,22 @@ test('1_04 深巡: fin darts pierce attack@max_target enemies on the line + 1 s 
   assert.ok(dots.some((c) => c.target.defId.endsWith('e_sea') && Math.abs(c.amount - t.damage_seamonster) < 1e-6), '海怪 DoT');
   assert.ok(dots.some((c) => !c.target.defId.endsWith('e_sea') && Math.abs(c.amount - t.damage) < 1e-6), 'normal DoT');
   assert.ok(dots.every((c) => Math.abs(c.amount - (c.target.defId.endsWith('e_sea') ? t.damage_seamonster : t.damage)) < 1e-6));
+  // the DoT is the game's udflow_t_1: reported on each poisoned enemy with her as its source (client: its haze effect)
+  const tfx = h.eventsOf('tfx').filter((e) => e[2] === 'udflow_t_1');
+  assert.ok(tfx.some((e) => e[3] > 0 && e[5] === u.id), 'udflow_t_1 on with its source');
+  assert.ok(tfx.every((e) => e[1] !== u.id), 'never on herself');
+  done(h);
+});
+
+test('1_04 深巡 S2: darts go to the nearest enemies along her line first (selector DIRECTIONAL_DIST_TO_SOURCE_ASC)', () => {
+  const id = 'chess_char_1_04_a';
+  const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 10, col: 4, dir: 'LEFT' }], enemies: [{ key: 'e', pos: [10, 3] }, { key: 'e', pos: [10, 1] }] });
+  h.run(0.2);
+  const u = h.unit(id);
+  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u && c.isSkill && c.targets.length >= 2), 5));
+  const a = h.hooksOf('attack').find((c) => c.attacker === u && c.isSkill && c.targets.length >= 2);
+  assert.equal(a.targets[0].x, 3, 'the nearer one first (the farther one is nearer the exit)');
   done(h);
 });
 
@@ -289,6 +305,9 @@ test('1_08 德克萨斯: 战术快递 +DP at start; 剑雨 +cost DP, 2×atk_scal
   const u = h.unit(id);
   h.step();
   approx(h.b.players[0].dp, 10 + t.cost + bb.cost + h.b.dt, 'DP after 剑雨');
+  // (its swords fall after the 0.5 s pre-delay, each after a random delay below 0.5 s, hitting 0.2 s later; the second
+  // wave 0.7667 s after the first — official, chess_char_1_08-texas.js TEXAS_S2 / TEXAS_S2_REPEAT)
+  h.run(2.0);
   const [near1, near2, far] = h.enemies();
   for (const e of [near1, near2]) {
     const d = dealt(h, u, (c) => c.target === e && c.dmg.isSkill);
@@ -540,6 +559,8 @@ for (const [idA, idB] of [['chess_char_1_16_a', 'chess_char_1_16_b'], ['chess_ch
     const h2 = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: idB, row: 10, col: 4 }], enemies: [{ key: 'e', pos: [10, 5] }] });
     const u2 = h2.unit(idB);
     h2.runUntil(() => u2.skill.activations === 1, 30);
+    // (the unit opens where the flask lands — owner 2026-11-05: thrown at the skill clip's event)
+    assert.ok(h2.runUntil(() => (u2.mem.tinZones ?? 0) > 0, 3), 'the flask landed');
     const sp0 = u2.skill.sp, t0 = h2.b.time;
     h2.run(4);
     approx((u2.skill.sp - sp0) / (h2.b.time - t0), u2.s.spRecovery + mb.sp_recovery_per_sec, 'SP rate with a unit on the field', 1e-3);
@@ -778,8 +799,11 @@ test('2_05 哈洛德: 重症优先 heals the heaviest element load first with ×
   h.step();
   const first = h.hooksOf('attack').find((c) => c.attacker === u);
   assert.equal(first.targets[0], elem, 'element-damaged ally first');
+  // (the heal rides his projectile — speed 7, 1 tile here — and lands when it reaches the ally)
+  assert.equal(elem.elem.neural, 900, 'nothing before the projectile lands');
+  h.run(0.2);
   approx(elem.elem.neural, 900 - u.s.atk * tbOf(id).ep_heal_ratio * bb.trait_scale, 'recovery ×1.6');
-  h.run(0.3);
+  h.run(0.1);
   // 我即军营 cuts the 元素损伤 (gauge fill) of an ally over half, on the hit itself — not elemTakenMul (元素伤害 / 元素脆弱)
   assert.ok(elem.elem.neural > 500, 'still over half');
   const b0 = elem.elem.burn;
@@ -816,15 +840,26 @@ test('2_06 莎草: 巧思乍现 next heal heal_scale × ATK; 博览古卷 barrie
   h.step();
   yak.hp = yak.s.maxHp * 0.2;
   h.step();
+  // (her heal lands with her projectile: one tile at speed 10)
+  assert.ok(h.runUntil(() => heals(h, u).length > 0, 1), 'healed');
   const hh = heals(h, u)[0];
   approx(hh.amount, u.s.atk * bb.heal_scale, 'skill heal');
   approx(yak.findBuff('papyrs:shield').shield, u.s.atk * t['attack@scale'] * bb.shield_scale_skill, 'skill barrier');
+  // papyrs_t_1: the next (normal, weaker) heal keeps the bigger remaining barrier and restarts its timer
+  const n0 = heals(h, u).length;
+  u.skill.charges = 0; u.skill.sp = 0; // no stored cast: the next heal is a normal one
+  yak.hp = yak.s.maxHp * 0.2;
+  assert.ok(h.runUntil(() => heals(h, u).length > n0, 5), 'healed again');
+  approx(heals(h, u)[n0].amount, u.s.atk, 'a normal heal');
+  approx(yak.findBuff('papyrs:shield').shield, u.s.atk * t['attack@scale'] * bb.shield_scale_skill, 'the bigger barrier stays');
+  assert.ok(yak.findBuff('papyrs:shield').timeLeft > t['attack@shield_duration'] - 0.2, 'timer restarted');
   done(h);
   const h2 = run({ units: [{ chessId: id, row: 10, col: 4 }, { chessId: 'chess_char_1_02_a', row: 10, col: 5 }] });
   const u2 = h2.unit(id), y2 = h2.unit('chess_char_1_02_a');
   h2.step();
   y2.hp = y2.s.maxHp * 0.2;
   h2.step();
+  assert.ok(h2.runUntil(() => heals(h2, u2).length > 0, 1), 'healed');
   approx(heals(h2, u2)[0].amount, u2.s.atk);
   approx(y2.findBuff('papyrs:shield').shield, u2.s.atk * t['attack@scale'], 'talent barrier');
   assert.equal(y2.findBuff('papyrs:shield').timeLeft <= t['attack@shield_duration'], true);
@@ -871,6 +906,7 @@ test('2_08 泡泡: “挨打” no attacks, DEF +def, taunt, counter atk_scale �
   for (const c of counters) approx(c.amount, u.s.def * bb.atk_scale);
   const e = h.enemies()[0];
   approx(e.s.atk, e.base.atk * (1 + t.atk), 'spike');
+  approx(e.findBuff('bubble:spike').mods.atkMul, 1 + t.atk, 'bubble_t_1[atk_down]: ATK FINAL_SCALER');
   done(h);
   const idb = 'chess_char_2_08_b';
   const h2 = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: idb, row: 9, col: 5 }], enemies: [{ key: 'e', pos: [9, 5] }] });

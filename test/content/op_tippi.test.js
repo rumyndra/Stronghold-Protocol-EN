@@ -114,3 +114,63 @@ test('Tippi: death cancels pending talent acquisition and redeployment starts a 
   assert.ok(u.findBuff('tippi:evade'));
   done(b);
 });
+
+// [CUSTOM 2026-11-27] (owner: "audit tippi i think her projectile missing") every ability of her battle prefab fires a
+// projectile (projectile_chr_tippi / _s1 / _s2): her attack is a shot ('atk' kind 'arrow', the client's official
+// projectile) that lands when it arrives — not a melee strike ('none': nothing drawn, the damage at once)
+test('Tippi: her attacks are shots that land on arrival, in both forms, with and without her skills', async () => {
+  const { enemyRec } = await import('../helpers/battleHarness.js');
+  for (const id of ['chess_char_2_13_a', 'chess_char_2_13_b']) {
+    for (const skill of [null, 'skchr_tippi_1', 'skchr_tippi_2']) {
+      const h = makeBattle({ autoFinish: false, defs: { enemies: { enemy_probe: enemyRec({ key: 'enemy_probe', hp: 1e6, speed: 0 }) } },
+        units: [{ uid: 'tippi', chessId: id, row: 10, col: 3, dir: 'RIGHT', skillIndex: skill === 'skchr_tippi_1' ? 0 : 1 }] });
+      h.step();
+      const u = h.unit('tippi');
+      assert.equal(u.profile.attack, 'ranged');
+      if (skill) {
+        assert.equal(u.skill.id, skill);
+        assert.ok(u.skill.activate('test', { free: true }), `${id} ${skill}`);
+      } else b0(h, u);
+      const e = h.spawn('enemy_probe', { pos: [10, 5] });
+      h.runUntil(() => h.eventsOf('dmg').some((d) => d[1] === e.id), 5);
+      const atk = h.eventsOf('atk').find((a) => a[1] === u.id && a[2] === e.id);
+      assert.ok(atk, `${id} ${skill}: attacked`);
+      assert.equal(atk[3], 'arrow', `${id} ${skill}: a projectile attack`);
+      if (skill === 'skchr_tippi_2') assert.equal(atk[4], 3, 'S2: 3连射');
+      checkInvariants(h.b);
+      assert.deepEqual(h.b.errors, []);
+    }
+  }
+  function b0(h, u) { h.b.addBuff(u, { key: 'test:noSkill', persist: true, flags: { silence: true } }); }
+});
+
+test('Tippi: the shot lands after its flight, not as it is fired', async () => {
+  const { enemyRec } = await import('../helpers/battleHarness.js');
+  const h = makeBattle({ autoFinish: false, defs: { enemies: { enemy_probe: enemyRec({ key: 'enemy_probe', hp: 1e6, speed: 0 }) } },
+    units: [{ uid: 'tippi', chessId: ID, row: 10, col: 3, dir: 'RIGHT' }] });
+  h.step();
+  const u = h.unit('tippi');
+  h.b.addBuff(u, { key: 'test:noSkill', persist: true, flags: { silence: true } });
+  let fired = null, landed = null;
+  h.b.on('attack', (c) => { if (c.attacker === u && fired == null) fired = h.b.time; });
+  h.b.on('damaged', (c) => { if (c.source === u && landed == null) landed = h.b.time; });
+  const e = h.spawn('enemy_probe', { pos: [10, 5] });
+  h.runUntil(() => landed != null, 5);
+  assert.ok(e && fired != null && landed != null);
+  assert.ok(landed - fired > 0.05, `flight ${landed - fired}`);
+});
+
+// [CUSTOM 2026-11-27] (owner: "audit tippi i think her projectile missing" — full kit audit) the held dodge of 片场工作指南
+// shows its official effect (bindings talentFx tippi_t[evade] → tippi_buff_01) while it is held, gone as it is spent
+test('Tippi: the held talent dodge shows tippi_buff_01 until it is spent', () => {
+  const { h, b, u, hit } = setup();
+  const fx = () => h.events.filter((e) => e[0] === 'fx' && e[1] === 'ofx' && e[4]?.key === `tippi:evade:${u.id}`).map((e) => e[4]);
+  h.run(stackTime + 0.1);
+  assert.ok(u.findBuff('tippi:evade'));
+  assert.deepEqual(fx().map((d) => d.name ?? (d.stop ? 'stop' : '?')), ['tippi_buff_01']);
+  assert.equal(fx()[0].id, u.id);
+  assert.equal(hit(), 0);
+  h.step();
+  assert.deepEqual(fx().map((d) => d.name ?? (d.stop ? 'stop' : '?')), ['tippi_buff_01', 'stop']);
+  done(b);
+});

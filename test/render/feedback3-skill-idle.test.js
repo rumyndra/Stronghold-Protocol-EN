@@ -87,7 +87,9 @@ test('a loop that is the skill idle (蕾缪安 S3) is unchanged; 宴 S1 holds it
   u2.setSkill(true);
   assert.deepEqual(u2.log.filter((x) => /^Skill/.test(x[1])), [], '宴 S2: no skill clip');
   const u = actor('char_337_utage', 0);
-  assert.equal(u.roles.skill.idle, null);
+  // [CUSTOM] skill stances (render/spine.js withStances): her loop is the stance, held through her attacks
+  assert.equal(u.roles.skill.idle, 'Skill_Loop');
+  assert.equal(u.roles.skill.stance, true);
   u.setSkill(true);
   assert.deepEqual(u.log, [['set', 'Skill_Start', false], ['queue', 'Skill_Loop', true]], 'begin → loop, as before');
   u.log.length = 0;

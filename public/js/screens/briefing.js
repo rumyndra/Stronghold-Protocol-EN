@@ -11,6 +11,10 @@
 // under it), 本局禁用干员 — with 已就绪 x/N over the person pips (已就绪 2/4 as research 06 §4.1 reads it, no colon) and
 // the big 准备就绪 in the bottom-right corner. The sections come in from the right one after another
 // (css/screens/briefing.css 开局转场).
+// [CUSTOM 2026-12-04] (owner: "each player can star the main alliance they plan to go for") a tap on a core bond stars it
+// as the player's 主盟约 (g.star; again clears it); every player's star is a bookmark in their seat colour on the disc's
+// top right, the AI teammates' included (they move off a bond a human stars — server/match/botStar.js). The core row's
+// micro label says so in place of CORE ALLIANCES.
 
 import { useState } from '../../vendor/hooks.module.js';
 import { html, Button, Icon } from '../ui/components.js';
@@ -49,6 +53,9 @@ export function BriefingScreen() {
   // (+ the own 自选 pieces this match leaves out of the shop: m.private.diyBanned)
   const info = matchInfoModel(pub, { bonds: gd.list('bonds'), chess: gd.chess, mode, priv, diyData: { chess: data.get('chess'), backups: data.get('backups') } });
 
+  // [CUSTOM 2026-12-04] (owner: "each player can star the main alliance they plan to go for") tap a core bond: g.star
+  const star = (bondId) => { if (me) actions.star(bondId); };
+
   const ready = async () => {
     if (busy || me?.ready) return;
     setBusy(true);
@@ -66,16 +73,16 @@ export function BriefingScreen() {
         <${MatchEnemies} pub=${pub} gd=${gd} />
       </section>
 
-      <section class="brief-sec brief-sec--core" style="--i:2"><${MatchBondRow} title=${t('核心盟约')} micro="CORE BONDS" bonds=${info.core} model=${info} /></section>
+      <section class="brief-sec brief-sec--core" style="--i:2"><${MatchBondRow} title=${t('核心盟约')} micro=${t('点击盟约标记你的主盟约')} bonds=${info.core} model=${info} myId=${myId} onStar=${me ? star : null} /></section>
       <section class="brief-sec brief-sec--addon" style="--i:3">
-        <${MatchBondRow} title=${t('附加盟约')} micro="ADD-ON BONDS" bonds=${info.addon} model=${info} />
+        <${MatchBondRow} title=${t('附加盟约')} micro="ADD-ON ALLIANCES" bonds=${info.addon} model=${info} myId=${myId} />
         <${MatchLegend} model=${info} />
       </section>
       <section class="brief-sec brief-sec--banned" style="--i:4"><${BannedOperators} model=${info} /></section>
     </main>
-    <${SetupReroll} pub=${pub} />
     <footer class="brief__foot">
       <${LoadoutButton} from="briefing" size="lg" class="brief-loadout" />
+      <${SetupReroll} pub=${pub} />
       <div class="brief-ready">
         <span class="brief-ready__txt">${t('已就绪')}<b class="num">${readyN}</b><span class="num">/${players.length}</span></span>
         <span class="brief-ready__pips">${players.map((p) => html`<i key=${p.playerId} class=${cx(p.ready && 'on', p.playerId === myId && 'me')} title=${p.name}><${Icon} name="user" /></i>`)}</span>

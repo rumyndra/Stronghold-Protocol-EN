@@ -158,7 +158,9 @@ function grantTargets(battle, it) {
   const u = it.unit;
   const desc = it.g.desc || '';
   const need = it.bbStr.check_bond_id || null;
-  const ok = (t) => !!t && (!need || S.isMember(battle, t, need));
+  // [CUSTOM] (owner's question 2026-11-24) the client's _GrantGarrisonToInst checks `check_bond_id` against the target's own
+  // bond list (AutoChessBattleUtil.GetCharBondIds: the chess's bonds + equipment grants) — a 调和 operator is no member
+  const ok = (t) => !!t && (!need || S.unitBonds(t).includes(need));
   const front = () => { const [fr, fc] = frontOf(u.homeR, u.homeC, u.dir); return opAtHome(battle, u.ownerId, fr, fc); };
   if (desc.includes('所有')) return opsOf(battle, u.ownerId).filter(ok);
   if (desc.includes('同一行最右边')) {

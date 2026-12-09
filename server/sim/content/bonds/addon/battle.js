@@ -31,28 +31,18 @@
 //                      无来源 damage uses the chance and hits nobody, a 流失 never does — PRTS 备注 / 作战机制)
 //                      + 脆弱 ×damage_scale for weak[limit] s
 //   助力 deputShip     all operators DEF +(base + per·L), redeploy time ×(1 + respawn_time)
-//   突袭 raidShip      member idle ≥ no_attack_duration s (or skill ready — a passive skill that is on counts, GitHub
-//                      #49, and so does a deploy-timed skill while it runs, #109) with no enemy in range → "保留技力立即再部署"
-//                      next to the most advanced ground enemy it can reach — a 隐匿 (unrevealed) ground enemy too, and one
-//                      in its range counts for 「范围内没有敌人」 (the owner's decision of 2026-10-08 from the official game,
-//                      GitHub #316; asleep, untargetable and flying ones stay out: raidGroundEnemy): on a free tile of a board of its field
-//                      (Battle.onFieldBoard: its own or a teammate's on the same field — the two-helper 联防 field and a
-//                      pair field open both halves, the owner's decision of 2026-10-07; #475 also opens an empty half
-//                      for multiplayer boss/hidden Raid only, approved 2026-10-10; never a boss field's hand /
-//                      临时整备区 rows, never the empty other half of a lone 联防 helper or a single-mode boss field — community
-//                      reports of 2026-10-06, items 40 and 16.3) its position may be deployed
-//                      on from which its range covers that enemy (GitHub issue #51 [ASSUMED]: the first of the 8 most
-//                      advanced that has such a tile; none → it stays and the next poll looks again, never a jump that
-//                      hits nothing) — for a melee member that blocks, a tile where its block applies first (ground
-//                      units pass it, an enemy path runs through it: not a 围墙 — the owner's decision of 2026-10-06,
-//                      GitHub #148); grid.canStand: never the 深水区 (player report #3 after 0.1.0, members dropped
-//                      into 战场#08's pool after an enemy wading in it); Battle.isReservedTile: never a tile a knocked-out
-//                      operator lies on (player report F5, members landed on a fallen teammate). A real redeployment
-//                      (retreat + free redeploy on the landing tile, full HP, `deploy` fires — 部署时 traits such as
-//                      史尔特尔, 突袭手雷, 卡西米尔, 叙拉古) with its SP / charges kept (engine redeploy tile + keepSp);
-//                      ATK/HP +(base + per·L) until it leaves the field; knocked out after a jump it lies where it fell
-//                      and comes back there (the engine's rest tile, Battle._layBody — PRTS 卫戍协议/帮助 "原地留下一个
-//                      “倒地干员”…自动部署至该位置"; its own home when it fell on another board piece's home);
+//   突袭 raidShip      [CUSTOM 2026-12-08] the game's scripts (act1autochess_bond_eff_raid and its parts; "突袭
+//                      relocation" below): a PASSIVE-skill member jumps once per deployment; any other one while its
+//                      skill is ready and not running with no enemy on its own tile or the one in front; an AUTO skill
+//                      starting while it blocks nothing jumps it once per deployment (0.3 s later, full SP); no attack
+//                      for no_attack_duration s jumps it whatever is in range (SP ratio kept). The jump: the targetable
+//                      walking enemies (隐匿 ones included) in hatred order, landing on the enemy's tile or the one behind
+//                      it against the member's facing, on a board of its field (Battle.onFieldBoard; #475's empty half
+//                      for multiplayer boss/hidden, approved 2026-10-10; never a boss field's hand / 临时整备区 rows —
+//                      community reports of 2026-10-06), grid.canStand, no operator or knocked-out body there. A real
+//                      redeployment (retreat + free redeploy on the landing tile, full HP, `deploy` fires — 部署时
+//                      traits); ATK/HP +(base + per·L) while its skill runs; knocked out after a jump it lies where it
+//                      fell and comes back there (Battle._layBody).
 //                      L ≥ power_bond_stack_cnt: every operator ASPD +power_attack_speed.
 //                      Ordinary polls order candidates by remaining path distance, then id (the 0.2.3 rule). The one
 //                      reselect right after a revive — knocked out, and back before the respawn timer (不屈 / 阿戈尔 /
@@ -71,15 +61,14 @@
 // Hooks registered only when a bond needs them. Priorities: `hit` −20 (坚守 redirect, after other modifiers had their
 // say), `death` 10 (不屈, the bond slot of the revive/redeploy convention); everything else 0.
 
-import { canTargetEnemy, enemyStealthed, extendedGrid } from '../../../targeting.js';
-import { normDir, rotateOffset, localOrder, localBefore } from '../../../dir.js';
-import { bodyKeys, bodyInRange } from '../../../body.js';
+import { normDir, rotateOffset } from '../../../dir.js';
+import { bodyKeys } from '../../../body.js';
 import { isHpLoss, reserveTransfer } from '../../../attack.js';
 import { BOSS_ROW_OFFSET } from '../../../constants.js';
 import { GEO } from '../../../../../shared/constants.js';
 import {
   num, bondRecord, buffParams, bondTier, bondLayers, isMember, isElite, isGroundOp, onField, playerOps, passiveBuff,
-  fxOn, N4, N8, directMods, COLS, isFirstPeriod,
+  fxOn, N4, N8, directMods, COLS, isFirstPeriod, isClassToken,
 } from '../../support/index.js';
 
 export const ID = Object.freeze({
@@ -96,8 +85,7 @@ const LAYERED = new Set([ID.preci, ID.swift, ID.skillful, ID.arcane, ID.stead, I
 const STEAD_CD = 'bond:steadShip:cd';
 const AURA_POLL = 0.25;
 const RAID_POLL = 0.25;
-const RAID_SEARCH = 2; // landing tiles within this Chebyshev distance of the target enemy
-const RAID_TARGETS = 8; // candidate enemies a poll tries per member, the most advanced first (raidTargets)
+const RAID_TRIG_DELAY = 0.3; // [trig]: its first trigger (triggerInterval 0.3, waitFirstTriggerInterval)
 
 /** 奥术 vulnerability mods for a multiplier (battle.applyStrongest). */
 const arcaneMods = (v) => ({ artsTakenMul: v });
@@ -265,23 +253,26 @@ function updateAura(battle, st) {
 // =====================================================================================================================
 // 突袭 relocation
 //
-// Either trigger (技能就绪, or no attack for no_attack_duration s) jumps only to a landing tile from which the member's
-// attack range covers the enemy it jumps to: the first candidate (raidTargets order, the RAID_TARGETS most advanced)
-// that has one; when none has, the member stays where it is and the next poll looks again (its idle time keeps
-// counting, so it jumps as soon as one can be reached). The official text only says "再部署至一名地面敌人周围" —
-// "never a useless landing" is [ASSUMED] after GitHub issue #51 (up to 0.1.1 the idle trigger landed where nothing was
-// in range, hopped between such tiles every 10 s and ignored a second enemy it could have reached; DESIGN §22.2).
-
-/**
- * The member's attack range as offsets from its tile: its own grid + rangeExtend (targeting.js extendedGrid, the
- * relative form of absoluteRangeKeys) turned by its direction — flat [dRow, dCol, dRow, dCol, …].
- */
-function raidReach(u) {
-  const d = normDir(u.dir);
-  const out = [];
-  for (const [dr, dc] of extendedGrid(u.rangeGrid || [[0, 0]], num(u.s.rangeExtend))) out.push(...rotateOffset(dr, dc, d));
-  return out;
-}
+// [CUSTOM 2026-12-08] (owner: "check if raid works differently in ours … change it to how the game does it") rebuilt on
+// the game's own scripts (gamedata battle/buff_template_data.json act1autochess_bond_eff_raid and its [trig] / [attack] /
+// [skill] / [all] templates; the jump itself: Nodes.AutoChessRebuildCharacterOnTile.Execute in the client):
+//  - a member with a PASSIVE skill (skill data skillType) jumps once per deployment, at the first poll it can — no range
+//    or readiness test (the main template's PASSIVE branch: only "not carrying act1autochess_bond_eff_raid[spawn]", the
+//    buff a jump puts on the operator it rebuilds — `u.mem.raidSpawnSeq` here);
+//  - any other member jumps while its skill is ready (CheckCharSkillAvailable), not running (CheckCharSkillAffecting) and
+//    no enemy stands on its own tile or the one in front of it (CheckHasEnemyInRange, range "1-1", not the attack range);
+//  - an AUTO skill starting while the member blocks nothing and has not jumped this deployment ([trig]: ON_SKILL_START,
+//    CheckBlocked → a buff whose first trigger, 0.3 s later, jumps), landing with full SP ([spawn] sp 1);
+//  - no attack for no_attack_duration s ([attack] / [attacked]: the timer restarts with every attack and with the new
+//    deployment a jump makes), whatever stands in range, keeping its SP ratio;
+//  - its ATK / HP (+ attack speed) bonus while its skill runs ([skill]: CheckCharSkillAffecting … ON_SKILL_FINISH), not
+//    from the jump.
+// The jump: the targetable (not TARGET_FREE) walking enemies — a 隐匿 one too: CAMOUFLAGE is another flag the game's
+// target options do not test — in hatred order (FilterUtil HATRED_DES: taunt, then the nearest to its goal); for each,
+// each tile it stands on (a huge enemy's root sub-tiles), the first buildable tile of range "1-1" turned to face away
+// from the member's direction: the enemy's own tile, then the one behind it — so the member lands with the enemy on its
+// tile or right in front of it, facing as before. The client's rebuild spawns a new deployment of the operator
+// (Character._MoveLikeRespawn).
 
 /** #475: multiplayer boss/hidden Raid may use an absent partner's deployment half (maintainer-approved, §29.13).
  * Keep this exception local to Raid: onFieldBoard/onOwnBoard still describe actual players' deployment regions.
@@ -293,168 +284,93 @@ function raidBoard(battle, r, c) {
     && c >= GEO.FIELD.c0 && c <= COLS - 1 - GEO.FIELD.c0;
 }
 
+/** The tile in front of a unit facing `dir` as [dRow, dCol] (range grid cell row 0, col 1). */
+function raidFront(dir) { return rotateOffset(0, 1, normDir(dir)); }
+
 /**
- * Landing tile [row, col] of a jump to enemy `e`, or null: a tile from which the member's range (`reach`, raidReach)
- * covers the enemy's body (a huge enemy: any tile it occupies — body.js) — and is within RAID_SEARCH tiles (Chebyshev) of
- * that body, measured as the gap to the body's nearest tile, never to the tile the enemy's position rounds to: the
- * anchor tile is not the body, and a huge leader's hitArea offset plus its route anchor split one body differently
- * (community report of 2026-10-13), which moved the window and, in the hidden round's leader alone, lost every landing
- * on the far side of that body — inside the field rect and on a board of its field (Battle.onFieldBoard — "再部署" goes
- * where a player of the field deploys: its own board or a teammate's half when both halves are taken, the two-helper
- * 联防 field and a pair field — the owner's decision of 2026-10-07, DESIGN §26.1; never a boss field's hand row 0 or
- * 临时整备区 row 1, both inside BOSS_RECT and buildable high ground, nor the empty other half of the one-helper 联防
- * map or a single-mode boss field;
- * community reports of 2026-10-06, items 40 and 16.3: a ranged member landed on the 临时整备区 row of a solo leader
- * round, and on the right half of the one-helper 联防 map). #475 additionally opens the empty deployment half only
- * in multiplayer boss/hidden battles (raidBoard, approved 2026-10-10, §29.13). The tile must be one that the member's
- * position may be deployed on (grid.canStand: never the 深水区 —
- * player report #3 after 0.1.0 —, and for a melee member low ground only, never a 高台: GitHub #148) and that is free
- * (Battle.isReservedTile: no living unit, no knocked-out operator's body — player report F5 —, no waiting piece's tile).
- * A melee member that blocks takes a tile where its block applies first — ground units pass it (not a 围墙 / 围栏 tile,
- * where a unit blocks no ground enemy: Battle._blockerFor) and an enemy ground path runs through it
- * (Battle.groundPathTiles) or its enemy stands on it — over one where it would block nothing (the owner's decision of
- * 2026-10-06 after GitHub
- * #148: a member landed on a 围墙 tile, drawn raised, while a road tile covered its enemy too [ASSUMED: the official
- * landing picks among the legal tiles at random]); then the nearest (Chebyshev, then 0.01·Manhattan); last tie-break
- * the offset in the member's facing-RIGHT frame (sim/dir.js localOrder; for a RIGHT-facing unit the plain tile-key
- * order), so the landing tile turns with its direction. Only the tiles a range offset leads back to from a body tile
- * are looked at, so a search that finds nothing stays cheap.
+ * Landing tile [row, col] of a jump to enemy `e`, or null: for each tile its body covers, the enemy's tile itself, then
+ * the tile one step back from it against the member's facing — the first one on the field rect, on a deployable board
+ * of the field (raidBoard: never a boss field's hand / 临时整备区 rows, the community reports of 2026-10-06), where the
+ * member's position can stand (grid.canStand: low ground for melee, high for ranged; never 深水区) and no operator,
+ * knocked-out body or waiting piece is (isReservedTile — an enemy there does not stop it, as in the game's build test).
  */
-function raidTile(battle, u, e, reach) {
-  const er = Math.round(e.y), ec = Math.round(e.x);
+function raidTile(battle, u, e) {
   const ranged = u.def?.position === 'RANGED';
-  const body = bodyKeys(e);
-  // The window is measured to the tiles the enemy occupies, never to the tile its position rounds to: a huge unit's
-  // hitArea offset and its route anchor split the same body differently (enemy_9021_acduml dx 0 from col 10 and
-  // enemy_9021_acduml_2 dx 1 from col 9 are one body, cols 8–12), and the anchor-relative window dropped every landing
-  // on the far side of that body — the hidden round's leader then stopped being jumped to at all.
-  let bR0 = Infinity, bR1 = -1, bC0 = Infinity, bC1 = -1;
-  for (const k of body) {
+  const [fr, fc] = raidFront(u.dir);
+  for (const k of bodyKeys(e)) {
     const br = Math.floor(k / COLS), bc = k - br * COLS;
-    bR0 = Math.min(bR0, br); bR1 = Math.max(bR1, br); bC0 = Math.min(bC0, bc); bC1 = Math.max(bC1, bc);
-  }
-  const path = !ranged && u.s.blockCnt > 0 ? battle.groundPathTiles() : null;
-  let best = null, bp = 2, bd = Infinity, bo = null;
-  for (const k of body) {
-    const br = Math.floor(k / COLS), bc = k - br * COLS;
-    for (let i = 0; i < reach.length; i += 2) {
-      const r = br - reach[i], c = bc - reach[i + 1], dr = r - er, dc = c - ec;
-      const wr = Math.min(Math.max(r, bR0), bR1) - r, wc = Math.min(Math.max(c, bC0), bC1) - c;   // gap to the body
-      if (Math.abs(wr) > RAID_SEARCH || Math.abs(wc) > RAID_SEARCH) continue;
+    for (const [r, c] of [[br, bc], [br - fr, bc - fc]]) {
       if (!battle.grid.inRect(r, c) || !raidBoard(battle, r, c) || !battle.grid.canStand(r, c, { ranged }) || battle.isReservedTile(r, c)) continue;
-      const t = r * COLS + c;
-      const p = path && battle.grid.tile(r, c).pass === 'ALL' && (path.has(t) || body.includes(t)) ? 0 : 1;   // its block applies
-      const d = Math.max(Math.abs(dr), Math.abs(dc)) + 0.01 * (Math.abs(dr) + Math.abs(dc));
-      const o = localOrder(dr, dc, u.dir);
-      if (p < bp || (p === bp && (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && localBefore(o, bo))))) { best = [r, c]; bp = p; bd = d; bo = o; }
+      return [r, c];
     }
   }
-  return best;
+  return null;
 }
 
-/**
- * A ground enemy 突袭 jumps toward, and that counts for 「范围内没有敌人」 while it stands in a member's range: one an
- * operator may target (canTargetEnemy, ground), or a 隐匿 one that only its 隐匿 keeps out — the owner's decision of
- * 2026-10-08 from the official game (GitHub #316 "Raid operator doesn't deploy to invisible enemy units, it does in
- * official"; the bond text says 敌人 / 地面敌人). Asleep, untargetable and flying enemies stay out, as before.
- */
-function raidGroundEnemy(u, e) {
-  if (!e || e.isFlying) return false;
-  if (canTargetEnemy(u, e, { canHitFly: false })) return true;
-  if (!e.alive || e.hidden || !e.deployed || !enemyStealthed(e)) return false;
-  const f = e.s.flags;
-  if (f.untargetable || f.sleep) return false;
-  const skip = u.profile && u.profile.skipEnemy;
-  return !(typeof skip === 'function' && skip(e));
+/** A jump target: a living, deployed walking enemy that may be targeted (not untargetable — a 隐匿 one counts). */
+function raidGroundEnemy(e) {
+  return !!(e && e.alive && e.deployed && !e.hidden && !e.isFlying && !e.s.flags.untargetable);
 }
 
-/** A 隐匿 ground enemy (raidGroundEnemy) on `u`'s range: enemiesInKeys leaves 隐匿 out, so the poll checks this too. */
-function raidStealthInRange(battle, u) {
-  const keys = u.rangeKeySet || u.rangeKeys;
-  if (!keys) return false;
-  for (const e of battle.enemies) if (e.alive && enemyStealthed(e) && raidGroundEnemy(u, e) && bodyInRange(e, keys)) return true;
+/** An enemy on the member's own tile or the one in front of it (range "1-1", CheckHasEnemyInRange). */
+function raidEnemyAhead(battle, u) {
+  const [fr, fc] = raidFront(u.dir);
+  const own = u.tileR * COLS + u.tileC, ahead = (u.tileR + fr) * COLS + (u.tileC + fc);
+  for (const e of battle.enemies) {
+    if (!e.alive || !e.deployed || e.hidden) continue;
+    for (const k of bodyKeys(e)) if (k === own || k === ahead) return true;
+  }
   return false;
 }
 
-/**
- * Jump candidates of player `pid`: the ground enemies of raidGroundEnemy (visible, or 隐匿; not flying, asleep or
- * untargetable) — those of the player's own field (`ownerId`), the others only when it has none. Ordinary polls sort
- * by remaining path distance, then stable id. `taunt` is only the one reselect after a revive (maintainer 2026-10-10):
- * highest taunt, then that distance, then id. The two orders are not one shared list.
- */
-function raidTargets(battle, u, pid, { taunt = false } = {}) {
-  const own = [], other = [];
-  for (const e of battle.enemies) {
-    if (!raidGroundEnemy(u, e)) continue;
-    (e.ownerId === pid ? own : other).push(e);
-  }
-  const list = own.length ? own : other;
+/** The jump candidates in hatred order: highest taunt, then the least path left to its goal, then stable id. */
+function raidTargets(battle) {
+  const list = battle.enemies.filter(raidGroundEnemy);
   const dist = new Map(list.map((e) => [e, num(battle.remainingDistance ? battle.remainingDistance(e) : 0)]));
-  list.sort((a, b) => (taunt ? num(b.s.taunt) - num(a.s.taunt) : 0) || dist.get(a) - dist.get(b) || a.id - b.id);
+  list.sort((a, b) => num(b.s.taunt) - num(a.s.taunt) || dist.get(a) - dist.get(b) || a.id - b.id);
   return list;
 }
 
-/**
- * The block pass has not run yet this tick (the poll is in the scheduled phase, and `_deploy` clears `blocking`).
- * Refresh contact the same way `updateEnemy` does before an enemy moves: an enemy already on this tile is blocked
- * now, so a revive does not treat that tile as empty and jump away.
- */
-function raidRefreshContact(battle, u) {
-  for (const e of battle.enemies) {
-    if (!e.alive || e.blockedBy || e.hidden) continue;
-    if (Math.abs(Math.round(e.y) - u.tileR) > 1 || Math.abs(Math.round(e.x) - u.tileC) > 1) continue;
-    battle._checkBlock(e);
-  }
+/** The member's skill type of the skill data: 'PASSIVE' | 'AUTO' | 'MANUAL'. */
+function raidSkillType(u) {
+  const sk = u.skill;
+  if (!sk || sk.noSkill) return null;
+  if (sk.kind === 'passive') return 'PASSIVE';
+  return String(sk.def?.skillType ?? 'MANUAL').toUpperCase();
 }
 
 function raidPoll(battle, st) {
   const bb = st.bb[ID.raid];
   const idle = num(bb.no_attack_duration, isFirstPeriod() ? Infinity : 10);
-  // Ordinary and post-revive orders stay separate: one poll can hold a member of each.
-  let plain = null, taunted = null;
+  let list = null;
   for (const u of st.members[ID.raid]) {
     if (!onField(u) || !u.canAct) continue;
-    // Maintainer 2026-10-10: one fresh target check after revival when unblocked, even with enemies in attack range.
-    // Ordinary later polls retain their original empty-range rule and distance order. A Raid jump cannot arm another check.
-    const revived = u.mem.raidReviveSeq === u.deploySeq;
-    if (revived) {
-      u.mem.raidReviveSeq = 0;
-      raidRefreshContact(battle, u);
-    }
-    if (revived && u.blocking.some((e) => e.alive && e.blockedBy === u)) continue;
-    const since = Math.max(u.lastAttackAt ?? -Infinity, u.deployedAt ?? -Infinity, u.mem[KEY.raid] ?? -Infinity);
-    // 技能就绪: a charged skill, or a passive skill that is on (GitHub #49: skills.js `ready` is false for every passive,
-    // so 缄默德克萨斯 / 宴 … only ever jumped on the idle trigger; the reporter's footage of the official game shows
-    // 缄默德克萨斯 jumping within her passive's 10 s with no enemy in range). The engine keeps a passive on for the whole
-    // deployment, so such a member may jump whenever nothing is in its range [ASSUMED: "技能就绪" of a passive = the
-    // skill being on]; the landing rule below keeps it from hopping. Here only — the global `ready` stays as it is.
-    // A deploy-timed skill (#109: kind 'duration' with no SP — spType 'none' — run from the deployment: 宴 S2, 斯卡蒂 S2,
-    // 伊内丝 S3, 缄默德克萨斯 S1–S3, 耀骑士临光 S2, the generic "部署后…N秒内" passives) counts the same way while its
-    // window runs — the 10 s of the reporter's footage; once it has ended only the idle trigger is left.
     const sk = u.skill;
-    const deploySkillOn = !!(sk && sk.active && (sk.kind === 'passive' || sk.spType === 'none'));
-    const ready = !!(sk && !sk.noSkill && ((sk.ready && !(sk.active && sk.isTimed)) || deploySkillOn));
-    const idleOk = battle.time - since >= idle - 1e-9;
-    if (!(revived || ready || idleOk)) continue;
-    // 「若范围内没有敌人」: a targetable enemy, or a 隐匿 ground one (the owner's decision of 2026-10-08, raidGroundEnemy)
-    if (!revived && (battle.enemiesInKeys(u.rangeKeys || [], u, u.profile).length || raidStealthInRange(battle, u))) continue;
-    const list = revived ? (taunted ??= raidTargets(battle, u, st.pid, { taunt: true })) : (plain ??= raidTargets(battle, u, st.pid));
-    if (!list.length) continue;
-    // either trigger: raidTile only offers tiles with the target in range (without that a ready skill that finds no
-    // target would redeploy — firing every 部署时 effect — at every poll; the idle trigger, which lacked it up to
-    // 0.1.1, hopped every 10 s: issue #51)
-    const reach = raidReach(u);
-    for (let i = 0; i < list.length && i < RAID_TARGETS; i++) {
-      const tile = raidTile(battle, u, list[i], reach);
+    const type = raidSkillType(u);
+    const jumped = u.mem.raidSpawnSeq === u.deploySeq;
+    let how = null;   // 'keep' (SP ratio kept) | 'full' (SP to full, [spawn] sp 1)
+    if (type === 'PASSIVE') { if (!jumped) how = 'full'; }
+    else if (sk && !sk.noSkill && sk.ready && !sk.active && !raidEnemyAhead(battle, u)) how = 'full';
+    if (!how && u.mem.raidTrigSeq === u.deploySeq) {
+      if (!sk?.active) u.mem.raidTrigSeq = 0;
+      else if (battle.time >= u.mem.raidTrigAt - 1e-9) how = 'full';
+    }
+    if (!how) {
+      const since = Math.max(u.lastAttackAt ?? -Infinity, u.deployedAt ?? -Infinity);
+      if (battle.time - since >= idle - 1e-9) how = 'keep';
+    }
+    if (!how) continue;
+    list ??= raidTargets(battle);
+    for (const e of list) {
+      const tile = raidTile(battle, u, e);
       if (!tile) continue;
-      plain = taunted = null; // the retreat / redeploy handlers (部署时 effects) may change the enemies: the next member re-sorts
-      const res = raidRedeploy(battle, u, tile[0], tile[1]);
-      u.mem.raidReviveSeq = 0;
-      if (!res) continue;
-      u.mem[KEY.raid] = battle.time; // with deployedAt: the idle time starts again from the landing
+      list = null;   // the retreat / redeploy (部署时 effects) may change the enemies: the next member re-sorts
+      const res = raidRedeploy(battle, u, tile[0], tile[1], how === 'full');
+      if (!res) break;
+      u.mem.raidTrigSeq = 0;
       if (res === 'raid') {
-        battle.addBuff(u, { key: KEY.raid, mods: st.raidMods });
-        fxOn(battle, 'blink', u, KEY.raid, 'relocate', { target: list[i].id });
+        u.mem.raidSpawnSeq = u.deploySeq;
+        fxOn(battle, 'blink', u, KEY.raid, 'relocate', { target: e.id });
       }
       break;
     }
@@ -463,16 +379,17 @@ function raidPoll(battle, st) {
 
 /**
  * "保留技力立即再部署": retreat the unit and redeploy it for free on (r, c) with its SP / charges kept (engine redeploy
- * `tile` + `keepSp`: restored before the `deploy` handlers run; the board tile stays its home). Should the landing fail
- * (raidTile skips taken, reserved and body tiles, so only content refusing it), the unit goes straight back to its home
- * tile (never stranded off the field).
- * Returns 'raid' | 'home' | false.
+ * `tile` + `keepSp`: restored before the `deploy` handlers run; the board tile stays its home); `fullSp`: then filled
+ * (the skill-ready / passive / AUTO-skill jumps' [spawn] sp 1). Should the landing fail (only content refusing it), the
+ * unit goes straight back to its home tile (never stranded off the field). Returns 'raid' | 'home' | false.
  */
-function raidRedeploy(battle, u, r, c) {
+function raidRedeploy(battle, u, r, c, fullSp) {
   battle.retreat(u, { reason: 'raid' });
   if (u.alive) return false;
-  if (battle.redeploy(u, { free: true, tile: [r, c], keepSp: true })) return 'raid';
-  return battle.redeploy(u, { free: true, keepSp: true }) ? 'home' : false;
+  const res = battle.redeploy(u, { free: true, tile: [r, c], keepSp: true }) ? 'raid'
+    : battle.redeploy(u, { free: true, keepSp: true }) ? 'home' : false;
+  if (res && fullSp && u.skill && !u.skill.noSkill && u.skill.kind !== 'passive' && !u.skill.active) u.skill.setSpTotal(u.skill.spCost * u.skill.maxCharges);
+  return res;
 }
 
 // =====================================================================================================================
@@ -489,6 +406,16 @@ export function install(battle) {
   const byPid = Object.create(null);
   for (const st of states) { byPid[st.pid] = st; applyPassives(battle, st); applyStatic(battle, st); }
   const has = (id, tier = 1) => states.some((st) => (st.tiers[id] ?? 0) >= tier);
+  // [CUSTOM] (owner's request 2026-11-24) a token of an operator class (外勤医疗's 预备干员-医疗 / Touch, spawned at battle
+  // start) is reached by the alliances' global buffs like an operator (support isClassToken): it joins `ops` — the
+  // "所有干员" / "所有远程干员" passives — and no member set (it has no bonds)
+  battle.on('deploy', ({ unit: u }) => {
+    const st = u && isClassToken(u) ? byPid[u.ownerId] : null;
+    if (!st || st.ops.includes(u)) return;
+    st.ops.push(u);
+    applyPassives(battle, st);
+    applyStatic(battle, st);
+  });
 
   if (states.some((st) => st.tiers[ID.preci] >= 2 && num(st.bb[ID.preci]?.silence) > 0)) {
     battle.on('attack', ({ attacker, targets }) => {
@@ -527,14 +454,27 @@ export function install(battle) {
   if (has(ID.raid)) {
     const raid = states.filter((st) => st.tiers[ID.raid] && st.members[ID.raid].size);
     if (raid.length) {
-      battle.on('deploy', (c) => {
-        const u = c.unit;
-        // Only a revive: the previous exit was a knock-out and the operator is back before its respawn timer.
-        // A retreat (宴 / 史尔特尔 / 伊内丝 / 耀骑士临光), a move, a timer redeploy and the initial deploy stay on the old poll.
-        if (!u || c.initial || c.move || u.removeReason !== 'killed' || !(u.respawnAt > battle.time + 1e-9)) return;
-        if (raid.some((st) => st.members[ID.raid].has(u))) u.mem.raidReviveSeq = u.deploySeq;
-      });
+      const stOfMember = (u) => (u ? raid.find((st) => st.members[ID.raid].has(u)) : null);
       battle.every(RAID_POLL, () => { for (const st of raid) raidPoll(battle, st); });
+      // [CUSTOM 2026-12-08] [trig]: an AUTO skill starting while the member blocks nothing and has not jumped in this
+      // deployment — the jump comes at its first trigger, 0.3 s later, if the skill still runs (raidPoll)
+      battle.on('skillStart', (c) => {
+        const u = c.unit;
+        if (!stOfMember(u) || raidSkillType(u) !== 'AUTO' || u.mem.raidSpawnSeq === u.deploySeq) return;
+        if (u.blocking?.some((e) => e.alive && e.blockedBy === u)) return;
+        u.mem.raidTrigSeq = u.deploySeq;
+        u.mem.raidTrigAt = battle.time + RAID_TRIG_DELAY;
+      });
+      // [CUSTOM 2026-12-08] [skill]: the ATK / HP (+ attack speed) bonus while the member's skill runs
+      battle.on('skillStart', (c) => {
+        const st = stOfMember(c.unit);
+        if (st && st.raidMods) battle.addBuff(c.unit, { key: KEY.raid, mods: st.raidMods });
+      });
+      battle.on('skillEnd', (c) => { if (stOfMember(c.unit)) battle.removeBuff(c.unit, KEY.raid); });
+      // a passive skill is on from its deployment without a skillStart
+      const passiveOn = (u) => { const st = stOfMember(u); if (st && st.raidMods && u.skill?.kind === 'passive' && u.skill.active) battle.addBuff(u, { key: KEY.raid, mods: st.raidMods }); };
+      battle.on('deploy', (c) => passiveOn(c.unit));
+      for (const st of raid) for (const u of st.members[ID.raid]) if (onField(u)) passiveOn(u);
     }
   }
 
@@ -542,7 +482,7 @@ export function install(battle) {
   if (has(ID.swift)) {
     battle.on('skillEnd', (c) => {
       const u = c.unit;
-      if (!u || u.kind !== 'op' || c.reason === 'death' || !u.alive || !u.skill) return;
+      if (!u || (u.kind !== 'op' && !isClassToken(u)) || c.reason === 'death' || !u.alive || !u.skill) return;
       const st = byPid[u.ownerId];
       if (!st || !st.tiers[ID.swift]) return;
       const bb = st.bb[ID.swift];
@@ -551,7 +491,12 @@ export function install(battle) {
       let gained = 0;
       if (st.members[ID.swift].has(u) && battle.rng() < p) gained += u.skill.gainSp(num(bb.normal_sp), 'bond');
       if (lv >= num(bb.power_bond_stack_cnt, Infinity) && battle.rng() < p) gained += u.skill.gainSp(num(bb.power_sp), 'bond');
-      if (gained > 0) fxOn(battle, 'sp', u, 'bond:swiftShip', 'proc', { n: gained });
+      if (gained > 0) {
+        fxOn(battle, 'sp', u, 'bond:swiftShip', 'proc', { n: gained });
+        // [CUSTOM] (alliance audit 2026-11-18) the game's own effect of the restore (act1autochess_bond_eff_swift:
+        // CreateEffect bond_charge_battle_01 on the operator, battle/prefabs/effects/bond.ab)
+        battle.fx('ofx', { x: u.x, y: u.y, id: u.id, on: u.id, name: 'bond_charge_battle_01' });
+      }
     });
   }
 
@@ -617,15 +562,20 @@ export function install(battle) {
   if (stead) {
     battle.on('hpDamage', (c) => {
       const t = c.target, dmg = c.dmg;
-      if (!t || t.side !== 'ally' || t.kind !== 'op' || dmg.tags?.includes('bond:stead:share')) return;
+      if (!t || t.side !== 'ally' || (t.kind !== 'op' && !isClassToken(t)) || dmg.tags?.includes('bond:stead:share')) return;
       const st = byPid[t.ownerId];
       if (!st || (st.tiers[ID.stead] ?? 0) < 2 || st.members[ID.stead].has(t)) return;
       const members = [...st.members[ID.stead]].filter(onField);
       if (!members.length) return;
       const ratio = Math.max(0, Math.min(1, num(st.bb[ID.stead].damage_resistance)));
       reserveTransfer(c, ratio, 'bond:stead:share', (amount, tags) => {
-        for (const m of members) battle.dealDamage({ source: null, target: m, amount: amount / members.length,
-          type: 'true', dodgeMode: 'ignore', calculation: 'resolved', tags });
+        for (const m of members) {
+          battle.dealDamage({ source: null, target: m, amount: amount / members.length,
+            type: 'true', dodgeMode: 'ignore', calculation: 'resolved', tags });
+          // [CUSTOM] (alliance audit 2026-11-18) the share's official hit effect (act1autochess_bond_eff_stead[other]:
+          // AutoChessDamageSplit _hitEffectKey bond_shield_buff_hit) [ASSUMED: on each member bearing a part]
+          if (m.alive) battle.fx('ofx', { x: m.x, y: m.y, id: m.id, on: m.id, name: 'bond_shield_buff_hit' });
+        }
       });
     }, { priority: -2000 }); // [ASSUMED] existing parallel-share contract with Skadi; research 12.
   }

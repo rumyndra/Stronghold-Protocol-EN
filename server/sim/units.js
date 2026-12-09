@@ -3,7 +3,7 @@
 // Aggregation (recomputed lazily whenever buffs change — `unit.markDirty()`):
 //   ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul        (Πmul includes the unit's 练度 `cultMul`, 0.2.2)
 //   res           = clamp((base + Σflat) × Πmul, 0, 100)
-//   aspd          = clamp(base + Σaspd, 20, 600)          (base is 100 for almost everyone; floor 20 = PRTS 数值范围)
+//   aspd          = clamp((base + Σaspd) × (1 + ΣaspdPct), 20, 600)         (base is 100 for almost everyone; floor 20 = PRTS 数值范围)
 //   interval      = bat × (1 + ΣbatPct) × 100 / aspd      (ΣbatPct floored at −0.9)
 //   moveSpeed     = max(mem.moveSpeedFloor ?? 0, (base + ΣmoveFlat) × ΠmoveMul)   (tiles/s = moveSpeed × MOVE_SCALE)
 //   massLevel     = max(0, base + ΣmassFlat)                (重量: displacement, 浮空 halving; 失重 = massFlat −1)
@@ -83,6 +83,13 @@ export class Unit {
     this.skill = null;          // SkillRuntime
     this.kit = null;
     this.atkCd = 0;
+    this.atkCdFixed = false;
+    // [CUSTOM 2026-12-06] the mode whose attack the operator uses (0 Default; a skill's own — shared/skillAttackModes.js)
+    // and the cooldowns of the others, held while they are not in use (switchAttackMode)
+    this.attackMode = 0;
+    this.atkTimers = null;    // [CUSTOM 2026-12-06] atkCd holds a fixed-length clip / reload: no interval rescale (markDirty)
+    this._rateScale = 0;        // [CUSTOM 2026-12-06] the same, for the next 'rate' event (battle/events.js)
+    this._swingScale = 0;       // [CUSTOM 2026-12-06] interval moves since the last tick, for the swing in progress (markDirty)
     this.lastAttackAt = -Infinity;
     this.lastHitAt = -Infinity;
     this.deployedAt = -Infinity;
@@ -123,10 +130,61 @@ export class Unit {
     this.cultMul = null;
   }
 
-  markDirty() { this._dirty = true; }
+  /**
+   * Stats are stale (a buff came or went, a base value moved). [CUSTOM 2026-12-06] (owner: "sometimes enemies look like
+   * they still have the debuff after they exit the deep water zone, until the take their next swing that was affected by
+   * the debuff. is that how the game install does it?") an attack interval that moves while the attack cooldown runs
+   * keeps the cooldown's PROGRESS, at once — GameAssembly AbstractAnimatedAbility.OnAttackTimeChanged: for an ability timed
+   * FROM_ATTACK_SPEED (_timeMode 0) it calls DoUpdatePlaybackSpeed(FORCE_UPDATE) (the clip playing re-fitted to the new
+   * interval) and PeriodicTimer.ResetButKeepProgress(newAttackTime) on its cooldown timer (progress = clamp01(1 −
+   * remaining / period), kept on the new period). So the time left scales by new / old interval, and so does a swing
+   * short of its strike (`_swingScale`, ai.js updateAlly; an enemy's swing is its `atkCd`). A cooldown a FROM_ANIMATION
+   * clip or a reload holds (`atkCdFixed`: the clip at its own speed, a 猎手's / 雷蛇's reload — "攻速不影响") is left.
+   * Eager (here, not in the lazy _recalc) so a hold set after the change is not scaled with it.
+   */
+  markDirty() {
+    if (this.atkCd > 0 && this._s && !this.atkCdFixed) {
+      if (this._dirty) this._recalc();   // (a change not yet counted: its own interval is the one the cooldown ran on)
+      const was = this._s.interval;
+      this._dirty = true;
+      this._recalc();
+      const now = this._s.interval;
+      if (was > 0 && now > 0 && Math.abs(now - was) > 1e-9) {
+        const k = now / was;
+        this.atkCd *= k;
+        this._swingScale = (this._swingScale || 1) * k;
+        this._rateScale = (this._rateScale || 1) * k;   // (the client's clip in progress: battle/events.js 'rate' e[3])
+      }
+      return;
+    }
+    this._dirty = true;
+  }
+
+  /**
+   * [CUSTOM 2026-12-06] Move to mode `m`'s attack (server/sim/skills.js _enterMode / _leaveMode). Every mode of an
+   * operator is its own attack ability with its own cooldown (charpack `_modes`): Unit.InactiveMode detaches the old
+   * mode's attack — its cooldown stops where it is — and ActivateMode attaches the new one's, whose
+   * AbstractAnimatedAbility.DoAttach → PeriodicTimer.ResetButKeepPastTime(attack time) keeps the time already passed on
+   * its cooldown and counts the rest on the current interval; an attack not used yet this deployment is ready.
+   */
+  switchAttackMode(m) {
+    if (!Number.isInteger(m) || m === this.attackMode) return;
+    const iv = this.s.interval;
+    const T = (this.atkTimers ||= {});
+    T[this.attackMode] = { p: iv, r: Math.max(0, this.atkCd || 0), fixed: !!this.atkCdFixed };
+    const t = T[m];
+    this.attackMode = m;
+    if (!t) { this.atkCd = 0; this.atkCdFixed = false; return; }
+    if (t.fixed) { this.atkCd = t.r; this.atkCdFixed = t.r > 0; return; }
+    const past = Math.max(0, t.p - t.r);
+    this.atkCd = Math.max(0, iv - past);
+    this.atkCdFixed = false;
+  }
 
   /** Horizontal sign of the direction (LEFT ⇒ −1, else +1): sprite flip only — geometry uses `dir` / `fwd`. */
-  get facing() { return this.dir === 'LEFT' ? -1 : 1; }
+  // ([CUSTOM] 2026-11-20) UP / DOWN: the side the model faces (`faceUD`, default right; a mirrored half's unit left — the
+  // game's CharacterAnimator turns the model only on a LEFT / RIGHT face)
+  get facing() { return this.dir === 'LEFT' ? -1 : this.dir === 'RIGHT' ? 1 : this.faceUD === -1 ? -1 : 1; }
   /** Legacy setter: ±1 ⇒ RIGHT / LEFT (prefer assigning `dir`). */
   set facing(v) { this.dir = normDir(v, this.dir); }
   /** Forward vector [dRow, dCol] (UP = +row). */
@@ -153,9 +211,10 @@ export class Unit {
     // PRTS 游戏数据基础 属性基本公式 A_f = F_t[(A + D_p)(1 + D_t) + F_p]: `atkFinal` is the 最终加算 (FINAL_ADDITION) —
     // added after the percentages, inside the Πmul (阿戈尔's devoured base ATK, DESIGN §24.7)
     const atk = Math.max(0, fin(((b.atk + a('atkFlat')) * Math.max(0, 1 + a('atkPct')) + a('atkFinal')) * m('atkMul') * cm.atk, fin(b.atk, 0)));
-    const def = Math.max(0, fin((b.def + a('defFlat')) * Math.max(0, 1 + a('defPct')) * m('defMul') * cm.def, fin(b.def, 0)));
+    const def = Math.max(0, fin(((b.def + a('defFlat')) * Math.max(0, 1 + a('defPct')) + a('defFinal')) * m('defMul') * cm.def, fin(b.def, 0)));
     const res = clamp(fin((b.res + a('resFlat')) * m('resMul'), fin(b.res, 0)), 0, 100);
-    const aspd = clamp(fin(b.aspd + a('aspd'), 100), ASPD_MIN, ASPD_MAX);
+    // `aspdPct`: an attack_speed MULTIPLIER modifier (D_t of the same 属性基本公式): (base + Σaspd) × (1 + ΣaspdPct)
+    const aspd = clamp(fin((b.aspd + a('aspd')) * Math.max(0, 1 + a('aspdPct')), 100), ASPD_MIN, ASPD_MAX);
     const bBat = fin(b.bat, 1) > 0 ? fin(b.bat, 1) : 1;
     const bat = fin(bBat * Math.max(0.1, 1 + a('batPct')), bBat);
     const s = {
@@ -194,7 +253,8 @@ export class Unit {
       spCostFlat: a('spCostFlat'),
       redeployMul: m('redeployMul'),
       costMul: m('costMul'),
-      hpRegen: fin(b.hpRecoveryPerSec + a('hpRegen') + a('hpRegenRatio') * maxHp, 0),
+      // `hpRegenMul`: a FINAL_SCALER on HP_RECOVERY_PER_SEC (+ _BY_MAX_HP_RATIO) — 荆棘 S2's "回复效果降低"
+      hpRegen: fin((b.hpRecoveryPerSec + a('hpRegen') + a('hpRegenRatio') * maxHp) * m('hpRegenMul'), 0),
       shield,
       flags: flags || EMPTY,
     };

@@ -33,7 +33,7 @@ test('a real layer gain plays once regardless of amount; invalid gains are silen
 test('each new layer cue immediately replaces the playing cue, with no cooldown', async () => {
   const { a, sources } = harness();
   a.layerGain('sargonShip', 1); await flush();
-  a.handleBattleEvents([['layer', 'p_1', 'sargonShip', 2]]); await flush();
+  a.handleBattleEvents([['layer', 'p_1', 'sargonShip', 2, [2, 2]]]); await flush();
   assert.equal(sources.length, 2); assert.equal(sources[0].stopped, true);
   assert.equal(sources[1].started, true); assert.equal(sources[1].stopped, false);
   sources[0].onended(); assert.equal(a.bondCueNode.src, sources[1], 'late cleanup must not clear the replacement');
@@ -71,7 +71,7 @@ test('locked/muted audio and missing assets never queue old layer sounds', async
 test('returning to prep cancels old battle audio but preserves a new prep gain received before the phase view', async () => {
   const { a, sources } = harness(); let resolve;
   a._buffer = () => new Promise(r => { resolve = r; });
-  a.handleBattleEvents([['layer', 'p_0', 'sargonShip', 1]]);
+  a.handleBattleEvents([['layer', 'p_0', 'sargonShip', 1, [0, 0]]]);
   a.stopBondCue('battle'); resolve({ duration: 1 }); await flush();
   assert.equal(sources.length, 0);
   a.layerGain('sargonShip', 1);
@@ -82,25 +82,24 @@ test('returning to prep cancels old battle audio but preserves a new prep gain r
 
 test('battle layer tuples use the same exclusive channel; late field replay has no layer cue', async () => {
   const { a, sources } = harness();
-  const events = [['layer', 'p_0', 'sargonShip', 1], ['layer', 'p_1', 'kjeragShip', 2]];
+  const events = [['layer', 'p_0', 'sargonShip', 1, [0, 0]], ['layer', 'p_1', 'kjeragShip', 2, [1, 1]]];
   a.handleBattleEvents(events); await flush(); assert.equal(sources.length, 1);
   a.stopBondCue();
   assert.equal(events.some(keepEarly), false);
   a.handleBattleEvents(audioEarly(events)); await flush(); assert.equal(sources.length, 1);
 });
 
-test('a prep update that adds layers and activates a bond plays one cue, not a cut-off restart', async () => {
+// [CUSTOM 2026-11-25] the game plays ON_ACT1AUTOCHESS_ADD_BOND only with a gain's ball (AutoChessEffectManager.
+// _EmmitBoundEffect): no cue for a bond becoming active, none for a battle gain without its tile
+test('no activation cue; a battle gain plays only with its tile', async () => {
+  const fs = await import('node:fs');
+  const game = fs.readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
+  const audioSrc = fs.readFileSync(new URL('../../public/js/audio.js', import.meta.url), 'utf8');
+  assert.ok(!/bondCueRecent/.test(game + audioSrc) && !/activeBonds > prevActive/.test(game));
   const { a, sources } = harness();
-  a.layerGain('sargonShip', 2);
-  await flush();
-  // screens/game.js: the active-bond count rose in the same update — it keeps the layer cue
-  if (!a.bondCueRecent('prep')) a.sfx('bondUp', { volume: 0.7, scope: 'prep' });
-  await flush();
-  assert.equal(sources.length, 1, 'one source');
-  assert.equal(sources[0].stopped, false, 'the layer cue is not cut off');
-  // an activation with no layer cue of its own still sounds
-  const b = harness();
-  if (!b.a.bondCueRecent('prep')) b.a.sfx('bondUp', { volume: 0.7, scope: 'prep' });
-  await flush();
-  assert.equal(b.sources.length, 1);
+  a.handleBattleEvents([['layer', 'p_0', 'sargonShip', 1, null]]); await flush();
+  assert.equal(sources.length, 0, 'no tile: no cue');
+  a.handleBattleEvents([['layer', 'p_0', 'sargonShip', 1, [3, 4]]]); await flush();
+  assert.equal(sources.length, 1, 'with its tile');
+  a.stopBondCue();
 });

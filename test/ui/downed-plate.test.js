@@ -39,11 +39,12 @@ test('the official map, the project\'s Modal, no drawn crest; not ready without 
   assert.equal(D.downedArtReady(), false, 'in Node (no Image) it never turns ready');
 });
 
-test('screens/game.js: the dialog once the own alive turns false from real data; 离开模拟 opens the exit dialog', () => {
+test('screens/game.js: the dialog once the own alive turns false from real data; 离开模拟 leaves at once (owner\'s request 2026-11-19: no confirmation there)', () => {
   const g = read('public/js/screens/game.js');
   assert.match(g, /if \(!spectator && !priv && !meP\) return;/);
-  assert.match(g, /if \(downedArtReady\(\) && downedDue\(\{ was, alive, spectator, pub, myId \}\)\) setDowned\(true\);/);
-  assert.match(g, /<\$\{DownedPlate\} open=\$\{downed\} onWatch=\$\{\(\) => setDowned\(false\)\} onLeave=\$\{\(\) => \{ setDowned\(false\); setExitOpen\(true\); \}\} \/>/);
+  // ([CUSTOM 2026-12-08] the client's own self_dead_dialog first once its art is in: ui/officialPlates.js SelfDeadPlate)
+  assert.match(g, /if \(!downedDue\(\{ was, alive, spectator, pub, myId \}\)\) return;\n\s+if \(officialPlateReady\('SELF_DEAD'\)\) setDowned\('official'\);\n\s+else if \(downedArtReady\(\)\) setDowned\(true\);/);
+  assert.match(g, /<\$\{DownedPlate\} open=\$\{downed === true\} onWatch=\$\{\(\) => setDowned\(false\)\} onLeave=\$\{\(\) => \{ setDowned\(false\); quitMatch\(\); \}\} \/>/);
 });
 
 test('the stylesheet: keyframes defined, text follows 文字大小, reduced motion stops it, the project\'s rules', () => {

@@ -26,7 +26,11 @@ function fixture() {
   const factory = new Function('renderInfo', 'ctx', 'settings', 'infos', 'views', 'dropView', 'UnitView', `
     let mode = 'battle', lastPrep = null;
     const board3d = null;
+    const ofx = { holdWeapon() {} };
     function resize() {} function syncOfficialFx() {} function heightAt() { return 0; }
+    // (设置「画面预设」, public/js/graphics.js: what setSettings reads beside the skins)
+    const gfxOf = (s) => s.gfx || {}; let impInterval = 0, clipAllowed = true; const boardPref = 'auto';
+    function pickImpostorInterval() { return 0; } function pickClipping() { return true; } const view = { setBoardMode: async () => false };
     function setPrep() { syncReadOnlyPrepUnits(lastPrep.units); }
     ${source.slice(start, end)}
     ${['applyInfo', 'refreshSkins', 'setMe', 'setSkins', 'syncReadOnlyPrepUnits'].map(bodyOf).join('\n')}

@@ -31,13 +31,38 @@ export class BattleLifecycle {
     // dockSkillSummons) stays off the field, its tile reserved (isReservedTile), until content deploys it
     // (_startDeploying: a board piece content brings in during this deployment — a tactician's 流形 / 狼群 comes with
     // its owner's deploy — takes its 联防 carry on that first deployment too)
-    this._startDeploying = true;
+    // [CUSTOM → official] (user report 2026-10-26: every operator came in at once) the game deploys them one at a time:
+    // AutoChessBattleTrigger.AutoTrigger (GameAssembly, il2cpp) runs every AUTO_TRIGGER_INTERVAL = 0.2 s of battle time
+    // (AsyncUtil.WaitForFixedSeconds), the first time 0.2 s after the start, and each run's _TryDeployAvailableCharacter
+    // deploys the first deployable card of the list and stops (it returns on the first _AutoDeploy that succeeds).
+    // flags.deployInterval (s; default DEPLOY_INTERVAL) — 0: all at the start (the test harness default)
+    const slots = [];
     for (const kind of ['op', 'token']) {
       const per = lists.map((l) => l.filter((u) => u.kind === kind && !u.deferDeploy));
       const n = Math.max(0, ...per.map((l) => l.length));
-      for (let i = 0; i < n; i++) for (const l of per) if (l[i]) this._safe(() => this._deploy(l[i], { initial: true }), 'initialDeploy', l[i]);
+      // (on a shared field the i-th unit of every player comes in on the same run [ASSUMED], as before)
+      for (let i = 0; i < n; i++) { const slot = per.map((l) => l[i]).filter(Boolean); if (slot.length) slots.push(slot); }
     }
-    this._startDeploying = false;
+    const deploySlot = (slot) => {
+      this._startDeploying = true;
+      for (const u of slot) this._safe(() => this._deploy(u, { initial: true }), 'initialDeploy', u);
+      this._startDeploying = false;
+    };
+    const iv = Number(this.flags.deployInterval);
+    if (!(iv > 0) || !slots.length) {
+      for (const slot of slots) deploySlot(slot);
+      this._afterInitialDeploy(seq0);
+      return;
+    }
+    this.initialDeploying = true;
+    slots.forEach((slot, k) => this.after(iv * (k + 1), () => {
+      deploySlot(slot);
+      if (k === slots.length - 1) { this.initialDeploying = false; this._afterInitialDeploy(seq0); }
+    }, { holdsBattle: true }));   // (a field with no enemy left yet does not end before its units are in)
+  }
+
+  /** The end of the battle-start deployment: summon aggro order, 联防 forced exits, then `battleStart`. */
+  _afterInitialDeploy(seq0) {
     // 仇恨 (targeting.js sortAllyTargets: the later deployed is attacked first): every summon that came in during the
     // initial deployment — also one an operator's deploy brought along (a tactician's 援军, a start-of-battle summon)
     // — ranks after all the operators (of every player on the field [ASSUMED]), in the order it came
@@ -53,8 +78,8 @@ export class BattleLifecycle {
       }
     }
     this.emit('battleStart', {});
-    // 联防 restores the previous phase's state after all opening effects have established the new stats. In
-    // particular, Egir rebuilds devour attributes without charging carried targets for its opening damage again.
+    // 联防 restores the previous phase's state after all opening effects have established the new stats (阿戈尔's
+    // devour attributes included; its marks resolve after this restore — 'startRestored' below).
     // Keep fractional HP: a legal survivor below 1% (or below 1 HP after max-HP changes) must not be healed by carry.
     if (this.kind === 'unite') for (const u of this.allyUnits) {
       const cs = u.carry;
@@ -62,6 +87,10 @@ export class BattleLifecycle {
       if (u.kind === 'op' && Number.isFinite(cs.hpPct) && cs.hpPct > 0) u.hp = u.s.maxHp * Math.min(1, cs.hpPct);
       if (Number.isFinite(cs.sp) && u.skill) u.skill.setSpTotal(cs.sp);
     }
+    // [CUSTOM 2026-12-08] (owner's 联防 footage: the chain devoured again) the opening effects that land once the carried
+    // state is in — 阿戈尔's devour marks resolve here in 联防 (content/bonds/core.js installEgir; the game's
+    // ON_BUFF_LATE_ENABLE, after _ApplyChessStatus). Every battle kind sends it, right after battleStart elsewhere.
+    this.emit('startRestored', {});
     // redeploy-time effects that start with the battle (机变 征召 "所有干员的再部署时间-50%", added by a battleStart
     // handler) cover the operators forced out above too: their timer is re-read with them, as a later knock-out's is
     for (const u of this.allyUnits) {

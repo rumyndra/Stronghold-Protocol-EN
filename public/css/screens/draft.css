@@ -46,6 +46,10 @@
   background: linear-gradient(90deg, #1d2223, #262b2c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
 .dorder__art { position: absolute; inset: 0 0 0 28%; width: 72%; height: 100%; object-fit: cover; object-position: 50% 16%; opacity: .62; pointer-events: none;
   -webkit-mask: linear-gradient(90deg, transparent, #000 45%); mask: linear-gradient(90deg, transparent, #000 45%); }
+/* [CUSTOM 2026-11-23] (owner: "on the choose strategy page make the banner like on the banner we worked on") the doctor's
+   name card banner fills the row, as on the room's seat plate */
+.dorder__namecard { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.dorder__card.has-namecard { background: #111414; }
 .dorder__face { position: relative; flex: none; }
 .dorder .pavatar { --pa: .9rem; box-shadow: 0 0 0 .03rem #e6e9e9; border: 0; }
 .dorder__me { position: absolute; left: -.14rem; top: -.14rem; width: .32rem; height: .32rem; display: grid; place-items: center; background: var(--mint-500); color: #062019; box-shadow: 0 0 0 .02rem #062019; }
@@ -56,6 +60,9 @@
 /* the player's best trophy medal (local records) before the name, at the name's height */
 .dorder__medal { flex: none; width: .34rem; height: .34rem; object-fit: contain; filter: drop-shadow(0 1px 2px #000); }
 .dorder__ai { flex: none; font-family: var(--font-num); font-size: calc(.11 * var(--t)); padding: 0 .04rem; background: #a9c3d8; color: #0b1520; }
+/* [CUSTOM 2026-12-04] the player's 主盟约 beside the name (bandDraft.js StarChip): the bond's small disc with its bookmark */
+.dorder__star { flex: none; display: inline-flex; margin-left: .04rem; }
+.dorder__star .bond { --disc: .26rem; }
 .dorder__state { font-size: calc(.15 * var(--t)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dorder__box { position: relative; width: 1.2rem; height: 1.2rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .04rem; padding: 0;
   background: #2b2f30; color: #767c7e; font-size: calc(.2 * var(--t)); font-weight: 700; }
@@ -311,7 +318,8 @@
    stays at ≥ 9–15 px and the dialog's body scrolls inside the screen (756×366, 844×390) while the header and the
    footer (the turn's countdown, 关闭) stay in view. */
 .modal__box.minfo-dlg {
-  width: min(max(17rem, 32px, calc(900px * var(--sp-ui, 1))), calc(100vw - .6rem - var(--sa-l, 0px) - var(--sa-r, 0px)));
+  /* [CUSTOM 2026-11-23] (owner: "make add-on alliances fit into one row, increase the banner width if you need") wider */
+  width: min(max(19rem, 32px, calc(1100px * var(--sp-ui, 1))), calc(100vw - .6rem - var(--sa-l, 0px) - var(--sa-r, 0px)));
   max-height: calc(100vh - .6rem);
   max-height: calc(100svh - .6rem);
 }
@@ -320,13 +328,20 @@
 .minfo-dlg .modal__title { font-size: max(.26rem, 15px); }
 .minfo-dlg .modal__body { display: flex; flex-direction: column; gap: max(.16rem, calc(6px * var(--sp-ui, 1))); padding: .1rem .3rem .2rem; }
 .minfo-dlg__content { flex: none; min-width: 0; }
-.minfo-dlg__content.has-enemies { display: grid; grid-template-columns: minmax(0, 6.2rem) minmax(0, 1fr); gap: max(.2rem, calc(10px * var(--sp-ui, 1))); }
+/* [CUSTOM] (owner's request 2026-11-20) one block per row across the whole dialog: the enemies, then 核心盟约, 附加盟约,
+   本局禁用干员 (was enemies | bonds side by side, which left the banned list a narrow column) */
+.minfo-dlg__content.has-enemies { display: flex; flex-direction: column; gap: max(.16rem, calc(6px * var(--sp-ui, 1))); }
+/* (same request) no grey micro label beside the dialog's and the blocks' titles, no grey/red-badge legend line */
+.minfo-dlg .modal__head .micro, .minfo-dlg .brief-h .micro { display: none; }
+.minfo-dlg .brief-legend { display: none !important; }
 .minfo-dlg__enemies, .minfo-dlg__bonds { display: flex; flex-direction: column; gap: max(.16rem, calc(6px * var(--sp-ui, 1))); min-width: 0; }
 .minfo-dlg__enemies > *, .minfo-dlg__bonds > * { flex-shrink: 0; }
 /* the shared 本局遭遇敌方 block (ui/matchEnemies.js; its briefing layout is scoped under .brief) stacked into the
    dialog's column: portrait + 敌方领袖 | name, round, abilities, battlefield; the special enemies as rows under them */
 .minfo-dlg .brief-enemies { padding: max(.16rem, calc(6px * var(--sp-ui, 1))) max(.2rem, calc(8px * var(--sp-ui, 1))) max(.2rem, calc(8px * var(--sp-ui, 1))); background: rgba(12, 15, 14, .8); border: 1px solid var(--line); }
-.minfo-dlg .brief-enemy { display: grid; grid-template-columns: max(1.4rem, 32px, calc(70px * var(--sp-ui, 1))) minmax(0, 1fr); align-items: start; gap: max(.16rem, calc(8px * var(--sp-ui, 1))); }
+/* [CUSTOM 2026-11-23] (owner: "change the enemy types to a more vertical design, and move them to the right side of the
+   enemy boss, occupying more unused screen estate") portrait | the leader's text | the special enemies stacked */
+.minfo-dlg .brief-enemy { display: grid; grid-template-columns: max(1.4rem, 32px, calc(70px * var(--sp-ui, 1))) minmax(0, 1fr) max-content; align-items: start; gap: max(.16rem, calc(8px * var(--sp-ui, 1))); }
 .minfo-dlg .brief-boss { display: flex; flex-direction: column; align-items: center; gap: max(.04rem, calc(2px * var(--sp-ui, 1))); }
 .minfo-dlg .brief-boss__art {
   position: relative; width: max(1.4rem, 32px, calc(70px * var(--sp-ui, 1))); height: max(1.4rem, 32px, calc(70px * var(--sp-ui, 1))); display: grid; place-items: center; overflow: hidden;
@@ -344,7 +359,7 @@
 .minfo-dlg .brief-stage .icon { width: max(.2rem, 12px); height: max(.2rem, 12px); color: var(--mint-500); }
 .minfo-dlg .brief-stage__pool { font-size: max(calc(.14 * var(--t)), 10px); }
 .minfo-dlg .brief-stage__name { font-size: max(calc(.19 * var(--t)), 12px); color: var(--text-hi); }
-.minfo-dlg .brief-factions { grid-column: 1 / -1; display: flex; flex-direction: column; gap: max(.08rem, calc(4px * var(--sp-ui, 1))); min-width: 0; }
+.minfo-dlg .brief-factions { grid-column: auto; display: flex; flex-direction: column; gap: max(.08rem, calc(4px * var(--sp-ui, 1))); min-width: 0; }
 .minfo-dlg .brief-faction__tt { min-width: 0; }
 .minfo-dlg .brief-faction { flex: 1; min-width: 0; display: flex; align-items: center; gap: max(.14rem, calc(6px * var(--sp-ui, 1))); padding: max(.1rem, calc(5px * var(--sp-ui, 1))) max(.14rem, calc(6px * var(--sp-ui, 1)));
   background: rgba(255, 255, 255, .03); border-left: 3px solid var(--amber); cursor: help; }
@@ -352,6 +367,12 @@
   flex: none; width: max(.72rem, 32px); height: max(.72rem, 32px); display: grid; place-items: center; border-radius: 50%; outline: none;
   background: radial-gradient(circle at 50% 45%, #2a3a38, #121817 70%);
 }
+/* [CUSTOM 2026-11-23] (owner: "a more vertical design … do not stack them top to bottom, left to right please") the special
+   enemies side by side right of the leader, each a tall cell: its icon over its name */
+.minfo-dlg .brief-enemy .brief-factions { flex-direction: row; align-items: stretch; }
+.minfo-dlg .brief-enemy .brief-faction { flex: none; flex-direction: column; justify-content: center; gap: max(.08rem, calc(4px * var(--sp-ui, 1))); width: max(2rem, 32px, calc(104px * var(--sp-ui, 1)));
+  padding: max(.14rem, calc(8px * var(--sp-ui, 1))) max(.08rem, calc(4px * var(--sp-ui, 1))); border-left: 0; border-top: 3px solid var(--amber); text-align: center; }
+.minfo-dlg .brief-enemy .brief-faction__text { align-items: center; }
 .minfo-dlg .brief-faction__icon:focus-visible { box-shadow: 0 0 0 2px var(--mint-400); }
 .minfo-dlg .brief-faction__icon img { width: 78%; height: 78%; object-fit: contain; filter: grayscale(1) brightness(1.6); }
 /* the name; the description in the tooltip (ui/matchEnemies.js, the maintainer's decision of 2026-10-22) */
@@ -369,7 +390,7 @@
 .minfo-dlg .brief-bonds, .minfo-dlg .brief-banned { padding: max(.16rem, calc(6px * var(--sp-ui, 1))) max(.2rem, calc(8px * var(--sp-ui, 1))) max(.2rem, calc(8px * var(--sp-ui, 1))); }
 .minfo-dlg .brief-h { font-size: max(.21rem, 12px); margin-bottom: max(.12rem, calc(5px * var(--sp-ui, 1))); }
 .minfo-dlg .brief-h::before { width: max(.06rem, 3px); height: max(.2rem, 11px); }
-.minfo-dlg .brief-bonds__row { gap: max(.16rem, calc(6px * var(--sp-ui, 1))) max(.1rem, calc(4px * var(--sp-ui, 1))); }
+.minfo-dlg .brief-bonds__row { gap: max(.16rem, calc(6px * var(--sp-ui, 1))) max(.06rem, calc(3px * var(--sp-ui, 1))); }
 .minfo-dlg .brief-bond { width: max(1rem, 32px, calc(50px * var(--sp-ui, 1))); }
 .minfo-dlg .brief-bond .bond { --disc: max(.66rem, 32px); }
 .minfo-dlg .brief-bond .bond__name { font-size: max(.16rem, 10px); }
@@ -382,9 +403,15 @@
 .minfo-dlg .brief-banned__n { font-size: max(.22rem, 13px); }
 .minfo-dlg .brief-banned__grid { grid-template-columns: repeat(auto-fill, minmax(max(.6rem, 32px, calc(34px * var(--sp-ui, 1))), 1fr)); gap: max(.08rem, calc(3px * var(--sp-ui, 1))); }
 .minfo-dlg .brief-banned__grid .uthumb { --ut: max(.6rem, 32px, calc(34px * var(--sp-ui, 1))); }
+/* [CUSTOM 2026-11-23] (owner: "in banned operators, move the alliance icon and text and number down so that its in the
+   same row as operators. make the operators bigger, but ensure they still stay one row each still") the bond on the left
+   of its row; the operators larger, shrinking only as far as one row of --n of them needs (ui/matchInfo.js sets --n) */
+.minfo-dlg .brief-banned__group { display: grid; grid-template-columns: max(1.9rem, 32px, calc(100px * var(--sp-ui, 1))) minmax(0, 1fr); align-items: center; column-gap: max(.14rem, calc(6px * var(--sp-ui, 1))); }
+.minfo-dlg .brief-banned__group .brief-banned__grid { --g: max(.08rem, 4px); display: flex; flex-wrap: nowrap; gap: var(--g); min-width: 0; container-type: inline-size; }
+.minfo-dlg .brief-banned__group .brief-banned__grid .uthumb { flex: none; --ut: min(max(1.1rem, 32px, calc(56px * var(--sp-ui, 1))), calc((100cqw - (var(--n, 8) - 1) * var(--g)) / var(--n, 8))); }
 .minfo-dlg .brief-banned__diy { font-size: max(.14rem, 12px); }
 .minfo-dlg .t-dim { font-size: max(.16rem, 10px); }
 @media (max-width: 1000px) {
-  .modal__box.minfo-dlg { width: min(max(12rem, 32px, calc(600px * var(--sp-ui, 1))), calc(100vw - .6rem - var(--sa-l, 0px) - var(--sa-r, 0px))); }
+  .modal__box.minfo-dlg { width: calc(100vw - .6rem - var(--sa-l, 0px) - var(--sa-r, 0px)); }  /* [CUSTOM 2026-11-23] the whole width: 附加盟约 in one row */
   .minfo-dlg__content.has-enemies { grid-template-columns: minmax(0, 1fr); }
 }

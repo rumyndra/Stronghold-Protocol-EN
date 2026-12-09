@@ -5,7 +5,7 @@
 import { bondTimerView } from '../content/bonds/timers.js';
 import { EVENT_BUFFER_CAP } from '../constants.js';
 import { elementView } from '../attack.js';
-import { unitInfo, snapshotUnits, ammoView, wolfView, negView, moteView, coinView, mysticView, layerView, chargeView } from '../snapshot.js';
+import { unitInfo, snapshotUnits, ammoView, magView, wolfView, negView, shieldView, moteView, coinView, mysticView, layerView, chargeView, stealthFxView } from '../snapshot.js';
 
 export class BattleEvents {
   fx(kind, params = {}) {
@@ -41,14 +41,19 @@ export class BattleEvents {
     for (const u of this.units) {
       if (!u._rateDirty) continue;
       u._rateDirty = false;
+      const k = u._rateScale;
+      u._rateScale = 0;
       if (!u.alive || !u.deployed) continue;
       const iv = Number(u.s && u.s.interval);
       if (!(iv > 0)) continue;
       const r = Math.round(iv * 1000) / 1000;
+      // [CUSTOM 2026-12-06] e[3]: the factor the attack in progress was re-timed by (Unit.markDirty — the game's
+      // OnAttackTimeChanged re-fits the clip playing at once), absent when nothing was under way
       // unitInfo seeds the birth value; the first changed value must reach the client too.
       if (u._rateSent === r) continue;
       u._rateSent = r;
-      this._ev(['rate', u.id, r]);
+      if (k && Math.abs(k - 1) > 1e-6) this._ev(['rate', u.id, r, Math.round(k * 10000) / 10000]);
+      else this._ev(['rate', u.id, r]);
     }
   }
 
@@ -75,32 +80,40 @@ export class BattleEvents {
    *         come back on: _layBody — where they fell, or their home);
    *   elem: [[id, element, fill, cooldownEnd, cooldown]] — the element gauge each unit shows (attack/element.js elementView);
    *   ammo: [[id, rounds left, rounds in the magazine]] — a running ammo skill, whole rounds (snapshot.js ammoView): the segmented bar;
+   *   mag: [[id, rounds left, rounds held]] — [CUSTOM] a 猎手's magazine (snapshot.js magView): the bullet bar;
    *   wolves: [[id, 狼影 left, the talent's maximum]] — 伺夜's 狼群 (snapshot.js wolfView): the pips under the HP bar;
    *   neg: [[id, fill]] — the share of its cap a negative-HP pool holds (snapshot.js negView; 斩业星熊's 我执): the red bar;
+   *   shield: [[id, hp]] — [CUSTOM] the 护盾 HP a unit holds (snapshot.js shieldView): its part of the HP bar;
    *   energy: [[id, stored, the trait's maximum]] — a 秘术师's stored attack energies (snapshot.js mysticView): the
    *         count under the HP bar;
    *   layers: [[id, n]] — the hit-negating 护盾 layers a unit holds (snapshot.js layerView: 泥岩's): the official layer
    *         effect it shows;
    *   charges: [[id, stored, maximum]] — the charges an ally's charge skill stores (snapshot.js chargeView: 卡涅利安's): the
    *         official sand armour of her charges;
+   *   sfx: [[id, effect]] — [CUSTOM 2026-11-26] the official effect a hidden unit's 隐匿 / 迷彩 wears (snapshot.js
+   *         stealthFxView: the Siracusa bond's grey fog, …);
    *   bondTimers: [[id, [{ id: effectId, count, remaining }]]] — selected-unit timed bond readouts (#746);
    *         count + next expiry in simulation seconds; omitted when no declared effect is active.
-   *   motes: [[id, count, wide]] — the orbiting 「微尘」 of a unit (snapshot.js moteView; 魔王's T1 过往尘埃): how many
+   *   motes: [[id, count, wide, total?, mask?, ang?]] — the orbiting 「微尘」 of a unit (snapshot.js moteView; 魔王's T1 过往尘埃): how many
    *         still circle her and whether S2's wider radius is up (display only: render/motes.js draws them);
    *   stand: [[id, until]] — when each enemy's attack recovery ends (atkStandUntil; alive, deployed, visible, not
    *         feared or stunned) — display metadata (render/interp.js holds the position until then);
+   *   drones: [[ownerId, index, x, y, headingX, headingY, kind?, phase?, targetId?]] — [CUSTOM] a unit's virtual drones
+   *         (unit.mem.drones: 荒芜拉普兰德 S3; phase 'c' chasing / 'l' on targetId) and 赤刃明霄陈 S3's wave (kind 'dragon'),
+   *         display only (render/drones.js, render/ofx battle.js drones);
+   *   funnels: [[id, n]] — [CUSTOM] a 驭械术师's drone count (profile hits), display only (render/ofx battle.js drones at home);
    *   standCut: [[id, at]] — the latest time each listed enemy's recovery was cut or ignored (_cutAttackStand), the
    *         dying ones in their death window included.
    *   face: [[id, ±1]] — a scripted horizontal sign (心虚设计师, mem.publishFacing): the model turns with the front
    *         cut while it stands. Display only; the nine-field tuples and the golden canon omit it.
-   * ammo / wolves / neg / motes / energy / layers / charges / stand / standCut / face are display only: no sim state
+   * ammo / wolves / neg / shield / motes / energy / layers / charges / stand / standCut / face are display only: no sim state
    * reads them, and the nine-field unit tuples are unchanged. bondTimers is also display only (golden canon excludes it).
    */
   snapshot() {
     const snap = {
       fieldId: this.fieldId,
       t: Math.round(this.time * 1000) / 1000,
-      units: snapshotUnits(this.units, this.time),
+      units: snapshotUnits(this.units, this.time, this),
       dp: this.players.length ? Math.floor(this.players[0].dp) : 0,
       killed: this.killed,
       total: this.total,
@@ -120,7 +133,7 @@ export class BattleEvents {
       (down || (down = [])).push([u.id, r2(u.respawnAt), r2(Math.max(0, u.respawnAt - u.deathAt)), this._downState(u), ...this.restTile(u)]);
     }
     if (down) snap.down = down;
-    let elem = null, ammo = null, wolves = null, neg = null, motes = null, energy = null, stand = null, standCut = null, face = null;
+    let funnels = null, elem = null, ammo = null, wolves = null, neg = null, motes = null, energy = null, stand = null, standCut = null, face = null, drones = null;
     let listed = null;   // the ids in snap.units, built for the first enemy with a cut to report
     for (const u of this.units) {
       if (u.side === 'enemy' && u.atkStandCutAt >= 0) {
@@ -141,10 +154,35 @@ export class BattleEvents {
       if (am) (ammo || (ammo = [])).push([u.id, am[0], am[1]]);
       const wv = wolfView(u);
       if (wv) (wolves || (wolves = [])).push([u.id, wv[0], wv[1]]);
+      const mg = magView(u);
+      if (mg) (snap.mag || (snap.mag = [])).push(mg[2] ? [u.id, mg[0], mg[1], 1] : [u.id, mg[0], mg[1]]);
+      // [CUSTOM] (user report 2026-10-25) a 驭械术师's drones at the moment (its profile's hit count: the trait's, the
+      // skill's 浮游单元+N, a talent's): the client shows that many beside it
+      // ([CUSTOM 2026-11-27] (owner: "audit kjera her drone missing") a kit whose skill releases drones of its own names
+      // their count in `mem.funnelN`: 耶拉 S2's 1 + attack@cnt — her profile keeps one hit, so her second token never showed)
+      if (u.profile?.sub === 'funnel' && u.side === 'ally') (funnels || (funnels = [])).push([u.id, Math.max(1, Math.floor(Number(u.mem?.funnelN ?? u.profile.hits) || 1))]);
       const ng = negView(u);
       if (ng) (neg || (neg = [])).push([u.id, ng]);
+      const sh = shieldView(u);
+      if (sh) (snap.shield || (snap.shield = [])).push([u.id, sh]);
+      // [CUSTOM] (user request 2026-10-14) virtual drones (荒芜拉普兰德 S3's wolf heads, unit.mem.drones): drawn by the client
+      const D = u.mem?.drones;
+      if (Array.isArray(D)) {
+        for (let i = 0; i < D.length; i++) {
+          const d = D[i];
+          // (+ [CUSTOM] its phase — 'c' chasing a target, 'l' on it — and that target's id: the client marks the
+          // chased enemy and hides a drone on its target, whose official attach projectile draws nothing)
+          if (d && Number.isFinite(d.x) && Number.isFinite(d.y)) {
+            const ph = d.phase === 'lock' ? 'l' : d.phase === 'chase' ? 'c' : null;
+            (drones || (drones = [])).push(ph && d.t ? [u.id, i, r2(d.x), r2(d.y), r2(d.hx || 0), r2(d.hy || 0), null, ph, d.t.id] : [u.id, i, r2(d.x), r2(d.y), r2(d.hx || 0), r2(d.hy || 0)]);
+          }
+        }
+      }
+      // [CUSTOM] 赤刃明霄陈 S3's 龙剑气 (kits/ops/op-chen3.js unit.mem.chen3Wave), drawn by the client as the official red dragon
+      const W = u.mem?.chen3Wave;
+      if (W && Number.isFinite(W.x) && Number.isFinite(W.y)) (drones || (drones = [])).push([u.id, 99, r2(W.x), r2(W.y), W.dc || 0, W.dr || 0, 'dragon']);
       const mo = moteView(u);
-      if (mo) (motes || (motes = [])).push([u.id, mo[0], mo[1]]);
+      if (mo) (motes || (motes = [])).push([u.id, ...mo]);
       const purse = coinView(u);
       if (purse) (snap.coins || (snap.coins = [])).push([u.id, ...purse]);
       const en = mysticView(u);
@@ -152,14 +190,18 @@ export class BattleEvents {
       const ly = layerView(u);
       if (ly) (snap.layers || (snap.layers = [])).push([u.id, ly]);
       const ch = chargeView(u);
-    if (motes) snap.motes = motes;
       if (ch) (snap.charges || (snap.charges = [])).push([u.id, ch[0], ch[1]]);
+      const sf = stealthFxView(u);
+      if (sf) (snap.sfx || (snap.sfx = [])).push([u.id, sf]);
     }
     if (elem) snap.elem = elem;
     if (ammo) snap.ammo = ammo;
     if (wolves) snap.wolves = wolves;
+    if (funnels) snap.funnels = funnels;
     if (neg) snap.neg = neg;
+    if (drones) snap.drones = drones;
     if (energy) snap.energy = energy;
+    if (motes) snap.motes = motes;
     if (stand) snap.stand = stand;
     if (standCut) snap.standCut = standCut;
     if (face) snap.face = face;
@@ -172,7 +214,7 @@ export class BattleEvents {
    */
   fieldMeta() {
     return {
-      fieldId: this.fieldId, kind: this.kind, rect: { ...this.rect }, stageId: this.stageId,
+      fieldId: this.fieldId, kind: this.kind, rect: { ...(this.fieldRect ?? this.rect) }, stageId: this.stageId,
       units: this.units.filter((u) => (u.alive && u.deployed && !u.hidden) || this.isDown(u)).map(unitInfo),
     };
   }

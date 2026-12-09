@@ -239,10 +239,17 @@ test('stalker dodges and hits everything in range; hunter consumes and reloads a
     defs: { chess: { t_hunter: mk('hunter', 'SNIPER', { stats: { atk: 100, bat: 0.5 } }) }, enemies: { enemy_dummy: dummy() } },
     units: [{ chessId: 't_hunter', row: 10, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [10, 6] }], content: 'none', captureNoisy: true, hooks: ['damaged'],
   });
-  h2.run(5);
+  h2.run(4.1);
   const hu = h2.unit('t_hunter');
   assert.equal(hu.stats.attacks, 8, '8 bullets then empty');
+  assert.equal(hu.trait.ammo, 0);
   assert.equal(Math.round(h2.hooksOf('damaged')[0].amount), 120);
+  // [CUSTOM 2026-11-27] (owner: "Audit Snow hunter reload animation timing") the official loop (char_4211_snhunt: Reload on
+  // an empty magazine even with a target, a round per Reload_Loop of BAT + reload_interval, then ReloadAttack fires it):
+  // empty with the dummy still in range, she reloads one round and shoots it — was: no reload while anyone is in range
+  assert.equal(hu.trait.reloading, true, 'reloading at once with the target still in range');
+  h2.run(0.9);
+  assert.equal(hu.stats.attacks, 9, 'the reloaded round is fired');
   h2.b.enemies[0].x = 20; // out of range → reload
   h2.b.enemies[0].hidden = true;
   h2.run(4);

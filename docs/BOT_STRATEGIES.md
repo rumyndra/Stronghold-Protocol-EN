@@ -153,6 +153,133 @@ failure-cleanup tests; the existing delegated-rehearsal tests exercise the uncha
 and actual effects as well as scores. Follow [CONTRIBUTING](../CONTRIBUTING.md): run related tests, full CI and Golden
 before a PR; a framework-only change must leave all legacy Golden scenarios unchanged.
 
+## Difficulty levels (recruit, tactician)
+
+[CUSTOM 2026-12-04] (owner: "three different choices for bots, recruit, tactician, strategist"; "ai takeover difficulty
+will be able to be chosen in ai settings"; "legacy will be legacy, as in won't be in play unless custom server
+parameters".) Every AI seat in a room plays a difficulty level ([`botStyles.js`](../server/match/botStyles.js),
+`shared/protocol.js` `BOT_STYLES`):
+
+* each AI teammate its own — the gear at the top right of its banner (host only, before the match; a new bot plays
+  `DEFAULT_BOT_STYLE`, tactician, and keeps its level on a reroll; message `room.setBotStyle`, `room.state`
+  `seats[].botStyle`), passed as its match seat's `botStrategy` (`PlayerState.botStrategyId`, `Match.botOf`);
+* a human seat under AI 托管 the room's 「AI 托管难度」 — the room's AI settings (host only, before the match, every
+  mode; `room.setAiTakeoverLevel`, `room.state.aiTakeoverLevel`), passed as the match strategy (`opts.botStrategy`).
+
+A server started with `SP_BOT_STRATEGY` (legacy, adaptive, ioleta …) plays that strategy on every seat instead: the
+lobby then passes no seat strategy and the server's as the match strategy. Without it, legacy plays nowhere in a room
+(it stays the default of a bare `new Match` — tools and tests).
+
+| Level | Plays | Prep |
+|---|---|---|
+| `recruit` | a new player: no layout rehearsal (`rehearse: false`, the heuristic plan only), the wave's armour unread, no 获得时 buy-and-sell trades, every layer engine worth the same flat bonus, at most 4 refreshes a prep | legacy |
+| `tactician` | a careful player: the learned operator table, learned layers and layer engines, the boss points, the 调度中心 one round after legacy's curve, a small taste (below) | adaptive |
+| `strategist` | planned: builds and stacks toward a late-game board | — |
+
+Measured (`coop4:ABYSS`, teams of four seats of one strategy, seeds 7001–7040, 40 matches a team; "wiped" = a
+battle with more than 10 leaks):
+
+| Team | Rounds passed | Reached R14 | Leaks / round R1–3 | R4–6 | R7–9 | R10–12 | Wiped R7–9 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `recruit` | 10.18 | 2 | 0.4 | 3.4 | 9.6 | 9.6 | 42 % |
+| `legacy` | 10.75 | 9 | 0.2 | 2.5 | 8.9 | 8.2 | 40 % |
+| `tactician` | 12.40 | 25 | 0.2 | 0.9 | 5.6 | 7.7 | 19 % |
+
+The recruit holds the opening rounds and falls apart from the R7 spike on. Recruit variants measured with it: no
+rehearsal alone 10.50; with the armour unread 10.60; with the focus bond held loosely as well 10.45.
+
+A level reads only what a player sees: its own state, the shop, the shared pool's copies left, every player's public
+board and bond strip, the round's enemy preview and its own battle results — and the tactician knows which operators
+are good the way a player does, from matches played (the learned table below). Legacy plays the defaults, so its
+decisions are unchanged (botbench `coop4:HARD` seeds 1–3: identical decisions before and after every dial).
+`botbench --seat-bots recruit,tactician,…` gives each seat its own strategy; its round rows carry `core6`, `coreMax`,
+`econLayers`, `dealt`, the level's dials `phase`, each bond's layers (`blayers`), the bot's `focus` and the board's
+unit stats (`us`).
+
+### The 主盟约 star
+
+[CUSTOM 2026-12-04] (owner: "each player can star the main alliance they plan to go for. the bots can also do this, but
+will change what alliance they star to not overlap with another player's or bot's. this way the bot's plan is visible.")
+In the briefing (INFO_CHECK) a player taps a core bond to star it as their main alliance (`g.star {bondId?}`, again or
+null clears it; `PlayerState.star`, `m.public players[].star`). Every star is a bookmark in its player's seat colour on
+the bond disc's top right — in the briefing, in the strategy draft (beside the name on the order row and in the
+本局信息 dialog) and on the bond strip of that player's board in the match (a starred bond with no member yet leads the
+strip as a dim disc). [`botStar.js`](../server/match/botStar.js):
+
+* every AI seat stars a core bond when the briefing starts (a setup reroll included): the 6 best operators the shared
+  pool has of it (`power` with the level's dials), its learned active points and the level's taste per bond and match
+  (no random draw), never a bond another player stars — a human's star moves an AI seat off it, humans may share one;
+* after each prep an AI seat's star follows the core bond it has committed to (3 counted members, the bondPlan focus)
+  when nobody else stars that one, so the bookmark shows what it builds;
+* a level plays toward its star — `starFocus` (8 for both levels): bondPlan gives the own star that many points, may
+  focus it before a member is owned, and counts the other players' stars as taken (`matePenalty`). Legacy's
+  `starFocus` is 0: its star is display only and its decisions are unchanged.
+
+### What the tactician plays with
+
+[CUSTOM 2026-12-04] (owner: "competent bots, varied playstyles"; "I think we train our own".)
+
+**Learned operator values** (`learned`; [`botRatings.js`](../server/match/botRatings.js), generated by
+[`tools/bot-ratings.mjs`](../tools/bot-ratings.mjs)). Legacy values an operator by its tier (`TIER_POWER`, an elite
+× 1.9). The tactician takes the operator's own value from a table fitted on bot matches: a ridge regression of a seat's
+leak share in a round (终极, rounds 5–13) on who stood on its board — one coefficient per chess id, shrunk towards
+its tier's mean — next to the round, each active bond and its layers, and the items. The fit behind the shipped
+table: 520 exploration matches (`--dials '{"taste":12}'`: a large random taste per operator and seat, so operators
+stand on boards the bots would not have picked), 14 549 boards. Cross-validated by match, the round alone explains
+25 % of the leak share, tier and elite counts 30 %, the operators' own values 39 %, with the bonds and their layers
+43 %. The tier means come out where legacy's constants are (T1 10, T2 13.4, T3 15.7, T4 19.2, T5 23.1, T6 23.6;
+elites 19 – 52) — what legacy cannot see is that operators of one tier differ by a factor of ten (圣聆初雪 56,
+佩佩 46, 玛恩纳 43 … 深靛 3.8, 至简 3.8, 赫默 2.4). The same table scales how hard an elite is hunted (`mergeWorth`:
+the elite's value over the normal one's).
+
+**Learned layers** (`learnedLayers`, `layerValue`, `tradePoints`; [`botLayers.js`](../server/match/botLayers.js)).
+The same regression gives each bond's points per layer (`BOND_FX`: 谢拉格 0.63, 炎 0.59, 维多利亚 0.38, 萨尔贡 0.38,
+突袭 0.38 … 坚守 0.08, 助力 0.05; a negative slope counts 0, a bond no layer scales counts 0; legacy counts 0.1 a
+layer up to 12 points). The tactician counts an active bond's layers at those points,
+uncapped; values a layer engine by the layers its 特质 add per round and where they land (`layerIncome`: every
+prep-side family as its handler in `server/sim/content/garrisons/meta.js` computes it, the in-battle families at
+assumed trigger counts), a 获得时 unit by its one-shot layers × 投资人's repeats (bought and sold again when the
+points per net fund pass `tradePoints`), a 盟誓 card by the layers it gives the bot's bonds; and puts the operator
+whose bonds are worth the most layers in the tile a 「身前 / 身后一格干员」 engine acts on (`engineAdjust`).
+
+**Final Assault** (`bossLearned`, `bossAhead`). `BOSS_VALUES`: the damage each operator dealt to the leader in the
+boss-round boards of the same matches (shrunk towards its tier's mean): the boss round's lineup takes 70 % of an
+operator's power from it, and the three rounds before credit bench and shop operators with half of it.
+
+**Taste** (`taste`). ± 2 points per operator, fixed for a match and a seat (`unitTaste`, a hash — no RNG stream):
+two tacticians do not build the same board. Measured: a taste of ± 12 costs a team nothing it could be
+measured by (11.5 against 11.6 rounds), so most of the variety between boards is the shop's.
+
+Measured and not shipped (终极 co-op, 40 seeds each against the same teams without it): a hand-written model of
+what each bond multiplies (+0.5 rounds alone, nothing on top of the learned values); staying at shop level 1 – 3
+(level 1: five tier-1 elites by R12 and no gain; level 3 – 4: +0.4 for legacy, nothing with the learned values, which
+buy the tier 5 – 6 operators the levels unlock); more pairs and a higher elite bonus (−0.3); a faster level curve
+(−0.2); a boss lineup from the learned boss values alone (2.1 → 2.3 M damage per seat).
+
+### Earlier measurement: three play styles on the tactician's base
+
+Before the levels, the AI teammates played three play styles — forcer, anchor, scaler — each the tactician's base plus
+its own phase dials. On `coop4:ABYSS` seeds 6001–6080 (80 matches a team; the table was fitted on seeds 3001–3400)
+they passed 12.51 / 12.70 / 12.61 rounds against legacy's 11.31 and adaptive's 11.97, reached the Final Assault in
+55 – 58 of 80 matches (legacy 19), were wiped in 18 % of their R7–R11 battles (legacy 37 %) and cleared it in 5 – 6
+(legacy 2). Their phases barely changed how they played (the forcer reached its 6-operator tier in 70 % of its seats,
+the others 57 – 60 %; the rounds passed were within 0.2 of each other), which is why they gave way to one tactician.
+The Final Assault is still lost nine times in ten: a seat deals about 2.1 M to the leader and the matches won needed
+about 4.3 M a seat — layers and elites of the strong operators would close that (legacy teams given twice a
+competent player's layers from R1 cleared 5 of 8). Variety: a team fields 92 – 95 different operators over its R10
+boards (legacy 107), the main bonds spread evenly over the eight, and two boards of one team share about 12 % of
+their operators.
+
+To re-fit the table after a change to operators, bonds or waves:
+
+```powershell
+node tools/botbench.mjs --configs coop4:ABYSS --seeds 100 --seed 3001 --bot adaptive --dials '{\"taste\":12}' --jobs 6 --json .cache/explore1.json
+# … more exploration runs on other seeds / dials (the shipped fit: 5 runs, 520 matches)
+node tools/bot-ratings.mjs --out server/match/botRatings.js .cache/explore1.json .cache/explore2.json --boss .cache/eval.json
+```
+
+Evaluate on seeds the fit has not seen.
+
 ## Opt-in Russell procurement
 
 `ioleta` prefers available `band_ioleta` at the opening; its other-band prep is legacy. It adds no exclusions for
@@ -198,7 +325,8 @@ The registered `ioleta` strategy selects procurement alone; measurements are in 
 The registered Russell definition passes through createBotRegistry → defineBotStrategy. The resulting frozen
 object has exactly the five hooks above; pickCard and bountyKillChance inherit the legacy function references.
 Match resolves one strategy object for all AI and autoplay seats. Russell procurement branches on each player's
-bandId inside the prep hooks; mutable plans live on that player. Per-seat strategy selection is a proposal.
+bandId inside the prep hooks; mutable plans live on that player. Per-seat strategy selection was a proposal then
+(since 2026-12-03 an AI seat's difficulty level is its own strategy, `Match.botOf` — see the difficulty levels above).
 
 The current contact implementation enters arrangeSteps → createRehearsalSteps and uses the existing job and
 scheduler lifecycle. The optional adaptive strategy retains synchronous iterators, delegate forwarding,

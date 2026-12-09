@@ -138,6 +138,7 @@ export class BattleSpawns {
     e.atkCd = 0;
     e.pauseUntil = -Infinity;      // content holds (暴鸰's drop)
     e.atkStandUntil = -Infinity;   // standing for its attack clip (ai.js attackStand)
+    e.palsyUntil = -Infinity;      // [CUSTOM 2026-12-08] 麻痹震颤 (ai.js enemyAttack / updateEnemy)
     e.unbalanceUntil = -Infinity;  // 失衡 (UNBALANCE) after a push / pull (battle/displacement.js _unbalance, ai.js)
     e.atkStandCutAt = -Infinity;   // display metadata: when its stand was last cut or ignored (snapshot standCut)
     e.swing = false;               // a normal attack swung, its damage frame not reached yet (ai.js enemyAttack)
@@ -157,7 +158,11 @@ export class BattleSpawns {
     // (unite.js uniteSurvivors / spec.js uniteLeft filter exactly this flag). It is a real enemy of the fight like any
     // other: `counted` (kills, 破坏完美作战) reads as on every field. `_scheduled` is the stage's own queue above, the
     // wave itself.
-    if (this.kind === 'unite' && !opts._scheduled) e.uniteRuntime = true;
+    // [CUSTOM] (owner's request 2026-11-02, reversing the 2026-10-16 rule for them) the offspring of an enemy the wave
+    // sent in — a split child or a summon that inherits its source (enemies/helpers.js spawnChildren: 磨砻's two
+    // 木制瑞印) — are that leaker's too: each one through the objective costs its LP, and the ×N counts them while they
+    // stand. Only what appears with no leaker behind it stays runtime.
+    if (this.kind === 'unite' && !opts._scheduled && !(typeof opts.sourcePlayerId === 'string' && opts.sourcePlayerId)) e.uniteRuntime = true;
     // inTotal (the HUD capsule's own counter, DESIGN §14): only an enemy the stage scheduled (`_queueSpawn`, which
     // pre-counts it) — or, for future content, an explicit `opts.inTotal: true` — and that counts. Everything spawned
     // while the battle runs (a split child, a summon — bosses included —, a part, a 变身 copy) stays out of the capsule's

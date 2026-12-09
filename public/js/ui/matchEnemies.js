@@ -57,10 +57,11 @@ function factionCell({ type, info, m, scope }) {
 
 /**
  * The briefing's 本局遭遇敌方 section body, also shown in the strategy draft's 本局信息 dialog.
- * @param {{ pub: any, gd: ReturnType<typeof import('./gameComponents.js').makeLookups>, idScope?: string }} props
- *   `idScope`: the prefix of the descriptions' ids (the draft dialog passes its own)
+ * @param {{ pub: any, gd: ReturnType<typeof import('./gameComponents.js').makeLookups>, idScope?: string, title?: string|null }} props
+ *   `idScope`: the prefix of the descriptions' ids (the draft dialog passes its own); `title`: another section header
+ *   [CUSTOM 2026-11-23] (owner: "enemy this match change to match details … that was bad wording") the header 本局详情
  */
-export function MatchEnemies({ pub, gd, idScope = 'brief' }) {
+export function MatchEnemies({ pub, gd, idScope = 'brief', title = null }) {
   if (!pub) return null;
   const mode = gd.config?.modes?.[pub.modeId];
   const boss = pub.bossId ? gd.boss(pub.bossId) : null;
@@ -74,7 +75,7 @@ export function MatchEnemies({ pub, gd, idScope = 'brief' }) {
   const m = gd.m;
 
   return html`<div class="brief-enemies">
-    <h3 class="brief-h"><span>${t('本局遭遇敌方')}</span><${MicroLabel}>ENEMY LEADER // SPECIAL ENEMIES</${MicroLabel}></h3>
+    <h3 class="brief-h"><span>${title || t('本局详情')}</span><${MicroLabel}>ENEMY LEADER // SPECIAL ENEMIES</${MicroLabel}></h3>
     <div class="brief-enemy">
       <div class="brief-boss">
         <div class="brief-boss__art">

@@ -6,7 +6,7 @@
 // the player state).
 
 import { hasTraitFor } from '../operatorTraits.js';
-import { pieceDir, parseDir, mergeTile } from '../board.js';
+import { pieceDir, pieceFace, setPieceDir, parseDir, mergeTile } from '../board.js';
 import { MAX_OFFER_SLOTS } from './common.js';
 import { onMerge } from '../botEmotes.js';
 
@@ -104,8 +104,8 @@ export class PlayerAcquire {
     const elite = this.newPiece('chess', goldenId, { poolCopies: copies });
     // the copies are gone; a refresh dispatch that saw them still runs their 刷新时 特质 (effectsMeta.js _garrisons, #627)
     for (const l of consumed) if (l.area !== 'new') l.piece.mergedInto = elite.uid;
-    const deployed = consumed.filter((l) => l.key && !this.board.has(l.key)).map((l) => ({ key: l.key, dir: pieceDir(l.piece) }));
-    const toTile = (t) => { elite.dir = parseDir(t.dir) || 'RIGHT'; this.board.set(t.key, elite); return 'board'; };
+    const deployed = consumed.filter((l) => l.key && !this.board.has(l.key)).map((l) => ({ key: l.key, dir: pieceDir(l.piece), face: pieceFace(l.piece) }));
+    const toTile = (t) => { setPieceDir(elite, parseDir(t.dir) || 'RIGHT', t.face); this.board.set(t.key, elite); return 'board'; };
     const tile = mergeTile(deployed, (r, c) => this._legal(elite, r, c));
     const where = tile ? toTile(tile) : this.stow(elite, { allowTemp: true });
     for (const it of items) this.stow(it, { allowTemp: true });

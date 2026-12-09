@@ -101,6 +101,13 @@ const CURRENT_REHIT = 0.6;
 const CURRENT_GAP = 0.28;
 /** PRTS: "依次生成向上/向右/向下/向左移动的电流" — screen directions as [dRow, dCol] (row 0 is the bottom). */
 const CURRENT_DIRS = Object.freeze([[1, 0], [0, 1], [-1, 0], [0, -1]]);
+/**
+ * [CUSTOM] (owner's request 2026-11-03: no fallbacks) A current's official look: projectile_char_leizi2_s3's flight
+ * leizi2_skill_03_hit_trail_up (speed 1.0 = CURRENT_SPEED), held at its spot and moved every CURRENT_FX_EVERY s
+ * (drawing only).
+ */
+const CURRENT_FLY = 'leizi2_skill_03_hit_trail_up';
+const CURRENT_FX_EVERY = 0.1;
 const FOUR = Object.freeze([[1, 0], [0, 1], [-1, 0], [0, -1]]);
 const AIR = Object.freeze({ canHitFly: true });
 const GROUND = Object.freeze({ canHitFly: false });
@@ -162,7 +169,11 @@ export default {
       battle.after(STRIKE_DELAY, () => {
         if (!up(unit) || unit.deploySeq !== seq) return;    // _stopWhenSourceInvalid
         const r = Math.floor(key / COLS), c = key % COLS;
-        battle.fx('lightning', { x: c, y: r, id: unit.id, skill: accuse ? 'leizi2:accuse' : 'leizi2:thunder' });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) T2's accusation strike: her talent 2 effects
+        // leizi2_talent_02_hit / _hit_02 (ground effects) on the tile; T1's thunder keeps the generic 'lightning' — its
+        // projectile_char_leizi2_t_1 carries no exported effect
+        if (accuse) battle.fx('ofx', { x: c, y: r, id: unit.id, at: 'spot', name: ['leizi2_talent_02_hit', 'leizi2_talent_02_hit_02'], skill: 'leizi2:accuse' });
+        else battle.fx('lightning', { x: c, y: r, id: unit.id, skill: 'leizi2:thunder' });
         const scale = num(accuse ? t1.atk_scale_t2 : t0.atk_scale_t, 1);
         for (const e of battle.enemiesInKeys([key], unit, AIR)) {
           if (!e.alive) continue;
@@ -189,10 +200,15 @@ export default {
             const seq = unit.deploySeq, act = skill.activations;
             battle.after(S1_STRIKE_AT, () => {
               if (!up(unit) || unit.deploySeq !== seq || skill.activations !== act) return;
-              battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'leizi2:s1' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the strike is her S1_Landing mode's attacks:
+              // s1_m's cast leizi2_skill_01_start_01 on her and the s1_m / s1_l / s1_r hit leizi2_skill_01_hit on each enemy
+              // struck, instead of the generic 'aoe'
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'leizi2_skill_01_start_01' });
               for (const arm of S1_ARMS) {
                 for (const e of battle.enemiesInKeys(keysOf(unit, arm), unit, GROUND)) {
-                  if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1['attack@atk_scale_s1'], 1) * unit.s.atkScaleMul, type: 'phys', isSkill: true, tags: ['skill', 'leizi2:s1'] });
+                  if (!e.alive) continue;
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1['attack@atk_scale_s1'], 1) * unit.s.atkScaleMul, type: 'phys', isSkill: true, tags: ['skill', 'leizi2:s1'] });
+                  if (e.alive) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'leizi2_skill_01_hit' });
                 }
               }
             }, { owner: unit });
@@ -223,12 +239,15 @@ export default {
               CURRENT_DIRS.forEach(([dr, dc], i) => {
                 const spawn = () => {
                   if (!up(unit) || unit.deploySeq !== seq) return;
-                  (unit.mem.leiziCurrents ??= []).push({ x, y, dr, dc, life: CURRENT_LIFE, seq, hitAt: new Map() });
+                  const cur = { x, y, dr, dc, life: CURRENT_LIFE, seq, hitAt: new Map(), fxAcc: 0, key: `leizi2:cur:${unit.id}:${battle.time}:${i}` };
+                  (unit.mem.leiziCurrents ??= []).push(cur);
+                  battle.fx('ofx', { x, y, id: unit.id, at: 'spot', name: CURRENT_FLY, key: cur.key, dur: CURRENT_LIFE }); // [CUSTOM] its official flight
                 };
                 if (i === 0) spawn();
                 else battle.after(CURRENT_GAP * i, spawn, { owner: unit });
               });
-              battle.fx('pulse', { x, y, id: unit.id, skill: 'leizi2:current' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no 'pulse' where they leave: each current is
+              // drawn as its own official projectile (CURRENT_FLY above)
             },
           },
         },
@@ -326,7 +345,7 @@ export default {
           const keep = [];
           for (const cur of list) {
             cur.life -= dt;
-            if (cur.life <= 1e-9 || !up(unit) || unit.deploySeq !== cur.seq) continue;
+            if (cur.life <= 1e-9 || !up(unit) || unit.deploySeq !== cur.seq) { battle.fx('ofx', { x: cur.x, y: cur.y, id: unit.id, key: cur.key, stop: true }); continue; } // [CUSTOM] its effect ends
             const nx = cur.x + cur.dc * CURRENT_SPEED * dt, ny = cur.y + cur.dr * CURRENT_SPEED * dt;
             const r = Math.round(ny), c = Math.round(nx);
             if (r !== Math.round(cur.y) || c !== Math.round(cur.x)) {
@@ -334,6 +353,8 @@ export default {
               if (!battle.grid.inRect(r, c) || battle.grid.tile(r, c).height === 'HIGH' || (r === unit.tileR && c === unit.tileC)) { cur.dr = 0 - cur.dr; cur.dc = 0 - cur.dc; } else { cur.x = nx; cur.y = ny; }
             } else { cur.x = nx; cur.y = ny; }
             keep.push(cur);
+            cur.fxAcc += dt;
+            if (cur.fxAcc + 1e-9 >= CURRENT_FX_EVERY) { cur.fxAcc = 0; battle.fx('ofx', { x: cur.x, y: cur.y, id: unit.id, key: cur.key }); } // [CUSTOM] it moves along
             const s3On = !!(unit.skill?.active && unit.skill.id === S3);
             for (const e of battle.enemiesInKeys([Math.round(cur.y) * COLS + Math.round(cur.x)], unit, GROUND)) {
               const at = cur.hitAt.get(e);

@@ -117,7 +117,7 @@ describe('phase capsule scenes (headless Chrome)', { skip: !ENABLED && 'set SP_E
     c = await cap(page);
     assert.equal(c.cls, 'gtop__cap is-fx-unite');
     assert.equal(c.faces, 2);
-    assert.equal(c.word, '联防开始');
+    assert.equal(c.word, '联防'); // [CUSTOM 2026-11-26] the word is the phase name alone (owner: "just say unite")
     await sleep(2900);
     assert.equal((await cap(page)).kills, true);
     assert.deepEqual(problems, []);

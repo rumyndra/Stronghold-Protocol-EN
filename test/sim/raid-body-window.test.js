@@ -10,6 +10,8 @@
 // 管 was cols 8–12, the hidden 管's cols 7–11. The body tiles on the far column 12 fell outside the hidden window and
 // became unreachable, so a member whose only free landings are there kept standing still (the poll repeats every
 // RAID_POLL with the same geometry) — which is a property of the window, not of the round's kind.
+// [CUSTOM 2026-12-08] the landing window is gone (the game's landing: a body tile or the one behind it); the test keeps
+// the report's point — one body, one answer whatever its route anchor.
 // Run: node --test test/sim/raid-body-window.test.js
 
 import { test } from 'node:test';
@@ -65,9 +67,11 @@ test('a huge leader: the window reaches its whole body, so the round it appears 
     assert.deepEqual(r.home, [5, 3], `${l.why}: the member's home`);
     assert.deepEqual([...r.held].sort(), [...GUARD_TILES].sort(), `${l.why}: the blockers hold cols 8–11`);
     // the landings on the far column are the empty half's board tiles (#475 opens it to Raid on a boss/hidden field)
+    // [CUSTOM 2026-12-08] the game's landing (AutoChessRebuildCharacterOnTile): for each body tile, that tile, else the one
+    // behind it against the member's facing (RIGHT: one column left) — the first body tile (3,8) is held, so (3,7)
     const [lr, lc] = r.landed;
-    assert.ok(r.body.some(([br, bc]) => br === lr && bc === lc), `${l.why}: lands on a body tile, got (${lr},${lc})`);
-    assert.deepEqual(r.landed, [3, 12], `${l.why}: the body tile on col 12 — the hidden round stayed home before the fix`);
+    assert.ok(r.body.some(([br, bc]) => br === lr && (bc === lc || bc - 1 === lc)), `${l.why}: a body tile or the one behind it, got (${lr},${lc})`);
+    assert.deepEqual(r.landed, [3, 7], `${l.why}: behind the first body tile`);
   }
   assert.deepEqual(out[0].r.landed, out[1].r.landed, 'one body, one answer');
 });

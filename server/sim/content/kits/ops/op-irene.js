@@ -28,7 +28,8 @@
 // - S2 裂潮 (MANUAL, attack SP, 2 charges, 技能范围 3-12, data SKILL_RANGE): at once, up to max_target ground enemies of the
 //   skill range take atk_scale × ATK physical, and those of 重量 ≤ value (3) are levitated `levitate` s. It cannot be opened
 //   while its range holds no ground enemy at all [ASSUMED: PRTS's S3 note "仅存在飞行单位时，该技能也可开启" marks the opposite
-//   as the rule for this ground-only skill; the strategy's SKILL_RANGE still counts unselectable ones, "无视其不可选中"].
+//   as the rule for this ground-only skill; the strategy's SKILL_RANGE still counts unselectable ones, "无视其不可选中" —
+//   [CUSTOM 2026-11-23] (owner) not an unseen 隐匿 one, here or in the strategy (skills.js SKILL_RANGE)].
 // - S3 判决 (MANUAL, attack SP, 技能范围 x-1, data SKILL_RANGE — PRTS: opens with only flyers in range): every ground enemy of
 //   the skill range takes atk_scale × ATK physical and is levitated `levitate` s, then multi_times (10) bombardments, one
 //   every multi_hit_interval (0.3) s, each on a random enemy of the skill range (flyers included) hitting every enemy within
@@ -37,7 +38,7 @@
 //   the skill range is skipped].
 
 import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, giveSp, onHitBy } from '../shared/tier1.js';
-import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
+import { absoluteRangeKeys, sortEnemyTargets, enemyStealthed } from '../../../targeting.js';
 
 const S1 = 'skchr_irene_1';
 const S2 = 'skchr_irene_2';
@@ -67,7 +68,7 @@ function guardActivation(battle, unit, grid) {
   const sk = unit.skill;
   if (!sk || Object.prototype.hasOwnProperty.call(sk, 'activate')) return;
   const activate = sk.activate;
-  const ok = () => battle.unitsInGrid(unit, grid, { side: 'enemy' }).some((e) => !e.isFlying);
+  const ok = () => battle.unitsInGrid(unit, grid, { side: 'enemy' }).some((e) => !e.isFlying && !enemyStealthed(e));
   Object.defineProperty(sk, 'activate', {
     configurable: true, writable: true, enumerable: false,
     value(reason, opts) { return ok() ? activate.call(this, reason, opts) : false; },
@@ -107,9 +108,11 @@ export default {
             const list = battle.enemiesInKeys(keysOf(unit, grid2), unit, GROUND);
             sortEnemyTargets(battle, unit, list, null);
             const v = list.slice(0, Math.max(1, Math.floor(num(b2.max_target, 1))));
-            battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length, skill: 'irene:tide' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no 'slash' on her (S2's cast effects
+            // irene_skill_02_range_01 / _start_01 play): its ability's hit irene_skill_02_hit_01 on each target struck
             for (const e of v) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
+              if (e.alive) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'irene_skill_02_hit_01' });
               // "使其中重量小于等于3的目标浮空"
               if (e.alive && e.weight <= num(b2.value, 3)) levitate(battle, unit, e, num(b2.levitate));
             }
@@ -125,9 +128,11 @@ export default {
           onStart({ battle, unit }) {
             unit.mem.ireneS3 = { t: 0, n: 0 };
             const v = [...battle.enemiesInKeys(keysOf(unit, grid3), unit, GROUND), ...battle.allyTargetsInKeys(keysOf(unit, grid3), unit)];
-            battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1.5, id: unit.id, skill: 'irene:judgment' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no 'aoe' on her (S3's cast effects
+            // irene_skill_03_range_01 / _start_01 / _range_03 play): its StartAttack hit irene_skill_03_type1_hit_01 on each
             for (const e of v) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(b3.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
+              if (e.alive) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'irene_skill_03_type1_hit_01' });
               levitate(battle, unit, e, num(b3.levitate));
             }
           },
@@ -142,7 +147,9 @@ export default {
               const cands = foes.length ? foes : battle.allyTargetsInKeys(keysOf(unit, grid3), unit);   // (the 铁钳号 when no enemy)
               if (!cands.length) continue;
               const c = battle.rng.pick(cands);
-              battle.fx('aoe', { x: c.x, y: c.y, radius: S3_SPLASH, id: unit.id, skill: 'irene:judgment' });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) each slash: its MultiAttack projectile
+              // projectile_chr_irene_s_3's hit irene_skill_03_type2_hit_01 on the one picked, instead of the generic 'aoe'
+              battle.fx('ofx', { x: c.x, y: c.y, id: unit.id, on: c.id, name: 'irene_skill_03_type2_hit_01' });
               for (const e of [...battle.foesInRadius(c.x, c.y, S3_SPLASH, true), ...battle.allyTargetsInRadius(c.x, c.y, S3_SPLASH, unit)]) {
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(b3.multi_atk_scale, 1), type: 'phys', isSkill: true, isSplash: e !== c, tags: ['skill'] });
               }

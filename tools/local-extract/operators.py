@@ -39,6 +39,9 @@ def merge_chars(old, new):
         out[cid] = {**prev, **art}
         if prev.get('spine') or art.get('spine'):
             out[cid]['spine'] = {**prev.get('spine', {}), **art.get('spine', {})}
+        # [CUSTOM 2026-11-28] an operator's outfits (skins.py): each skin re-extracted replaces its own record only
+        if prev.get('skins') or art.get('skins'):
+            out[cid]['skins'] = {**prev.get('skins', {}), **art.get('skins', {})}
     return dict(sorted(out.items()))
 
 

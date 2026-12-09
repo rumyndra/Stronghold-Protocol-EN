@@ -24,6 +24,25 @@ const ART = ['battleReady/rhodes', 'battleReady/bg_terrain', 'battleReady/bg_mou
 
 /** Whether every sprite has loaded (preloadBootArt): null = not fetched yet, false = missing or still loading. */
 let bootArt = null;
+/**
+ * [CUSTOM 2026-11-23] (owner: "The protocol start animation … tends to be laggy and frame drops often") the ship's
+ * near-white copy drawn once (brightness 2.6, saturate .3 — the filter css/screens/protocol-boot.css put on it) into an
+ * object URL as the sprite loads, so the zoom moves a plain picture rather than a filtered one each frame. null: not
+ * drawn (a browser whose canvas has no `filter`) — the CSS filter then (.is-css).
+ */
+let hotShipUrl = null;
+function bakeHotShip(img) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d');
+    if (!g || typeof g.filter !== 'string') return;
+    g.filter = 'brightness(2.6) saturate(0.3)';
+    if (g.filter === 'none') return;   // (the property exists but ignores the value)
+    g.drawImage(img, 0, 0);
+    c.toBlob?.((b) => { if (b) hotShipUrl = URL.createObjectURL(b); });
+  } catch { /* the CSS filter stays */ }
+}
 
 /**
  * True once the pre-game sprites are all in: screens/game.js shows the 0.3.0 banner until then, screens/bandDraft.js no
@@ -62,6 +81,7 @@ export function preloadBootArt() {
     const img = new Image();
     imgs.push(img);
     img.onload = () => {
+      if (src === urls[0]) bakeHotShip(img);
       left -= 1;
       if (left !== 0) return;
       imgs.length = 0;
@@ -122,7 +142,9 @@ export function ProtocolBoot({ players, myId, leaving = false }) {
         ${[[117, 393], [117, 732], [1800, 393], [1800, 732]].map(([x, y]) => html`<i key=${`${x}-${y}`} class="pboot__cross"
           style=${`--x:${x};--y:${y}`}></i>`)}
       </div>
-      <div class="pboot__ship" aria-hidden="true"><${Art} k="battleReady/rhodes" class="pboot__shipimg" /><${Art} k="battleReady/rhodes" class="pboot__shipimg pboot__shipimg--hot" /></div>
+      <div class="pboot__ship" aria-hidden="true"><${Art} k="battleReady/rhodes" class="pboot__shipimg" />${hotShipUrl
+        ? html`<img class="pboot__shipimg pboot__shipimg--hot" src=${hotShipUrl} alt="" draggable="false" />`
+        : html`<${Art} k="battleReady/rhodes" class="pboot__shipimg pboot__shipimg--hot is-css" />`}</div>
       <svg class="pboot__lines" viewBox="0 0 1920 1080" aria-hidden="true">
         ${spots.filter((s) => s.from).map((s, i) => html`<g key=${i} style=${`--i:${i}`}>
           <line x1=${s.from[0]} y1=${s.from[1]} x2=${s.to[0]} y2=${s.to[1]} pathLength="1" />

@@ -6,6 +6,7 @@
 import { PHASE } from '../../../shared/constants.js';
 import { testSlice } from '../testTrace.js';
 import { DELAYS } from './common.js';
+import { followBotStar } from '../botStar.js';
 
 export class MatchPrep {
   enterPrep() {
@@ -73,6 +74,8 @@ export class MatchPrep {
       this.later(0, () => { if (valid()) drive(gen, label, then); });
     };
     const ready = () => {
+      // [CUSTOM 2026-12-04] an AI seat's 主盟约 star follows the core bond it has committed to (botStar.js)
+      if (followBotStar(this, ps)) this.markPublic();
       if (!ps.ready) {
         this.autoPickPersonalChoice(ps, 'random');
         ps.resolveTemp();
@@ -81,7 +84,7 @@ export class MatchPrep {
     };
     const end = (job) => {
       let gen = null;
-      try { gen = this.bot.prepEnd(this, ps, job); } catch (e) { this.reportError(`bot ${ps.playerId}`, e); }
+      try { gen = this.botOf(ps).prepEnd(this, ps, job); } catch (e) { this.reportError(`bot ${ps.playerId}`, e); }
       if (!gen) { ready(); return; }
       drive(gen, '', ready);
     };
@@ -106,7 +109,7 @@ export class MatchPrep {
     const begin = () => {
       if (!valid()) return;
       let gen;
-      try { gen = this.bot.prepBegin(this, ps, { delegate: this.botRehearsalDelegate, pooled: !!this.simPool }); }
+      try { gen = this.botOf(ps).prepBegin(this, ps, { delegate: this.botRehearsalDelegate, pooled: !!this.simPool }); }
       catch (e) { this.reportError(`bot ${ps.playerId}`, e); end(null); return; }
       drive(gen, '', (job) => {
         if (!job) { end(null); return; }
@@ -133,7 +136,7 @@ export class MatchPrep {
     };
     this.later(this.scaled(DELAYS.BOT_ACTION + i * DELAYS.BOT_STAGGER), () => {
       if (!valid()) return;
-      if (this.bot.decide?.(this, ps, { kind: 'prep', valid, complete: () => ps.ready,
+      if (this.botOf(ps).decide?.(this, ps, { kind: 'prep', valid, complete: () => ps.ready,
         fallback: () => this.later(0, begin) })) return;
       begin();
     });

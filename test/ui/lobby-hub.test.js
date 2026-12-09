@@ -65,7 +65,8 @@ test('the entries: 独立模拟 / 同盟模拟 keep the .mode-card hook and open
   for (const id of ['solo', 'coop']) {
     const opened = [];
     const wrap = HubEntry({ card: MODES[id], onOpen: (m) => opened.push(m) });
-    assert.ok(textOf(byClass(wrap, 'hub-entry__group')[0]).includes(MODES[id].points[0]), 'its line above it');
+    // [CUSTOM 2026-11-22] (owner) no line above the entry any more
+    assert.equal(byClass(wrap, 'hub-entry__group').length, 0, 'no line above it');
     const v = buttons(wrap)[0];
     assert.ok(hasClass(v, 'mode-card') && hasClass(v, 'hub-entry'));
     assert.equal(v.props['data-mode'], id);
@@ -607,7 +608,7 @@ test('official versions (DESIGN §35.23): the cards of the version shown, the wa
   assert.match(lobbySrc, /mode, difficulty: mode === 'solo' \? shownSolo : shownCoop, \.\.\.\(testMode && asTest \? \{ test: true \} : \{\}\), \.\.\.\(versions \? \{ version \} : \{\}\),\n {4}\.\.\.\(mode === 'solo' && soloFree && soloTimed === true \? \{ soloUnlimited: true \} : \{\}\),/);
   assert.match(lobbySrc, /const shownSolo = fallbackDifficulty\(solo, difficulty\);/);
   assert.match(lobbySrc, /const pickDifficulty = \(d\) => \{ setDifficulty\(d\); savePref\('lobby\.difficulty', d\); \};/, 'the pref changes only on a pick');
-  assert.match(lobbySrc, /<\$\{VersionSwitch\} \/>\s*<\$\{ResumeMatchButton\} \/>/, 'the chip before 恢复本机对局');
+  assert.doesNotMatch(lobbySrc, /<\$\{VersionSwitch\}/, 'no version chip in the lobby [CUSTOM 2026-11-20]');
   assert.match(lobbySrc, /data-testid="hub-version"/);
 });
 

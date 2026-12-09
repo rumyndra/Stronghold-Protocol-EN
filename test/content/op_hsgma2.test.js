@@ -169,10 +169,14 @@ test('S2 无始无明 (AUTO, attack SP 9 / 7): the cast\'s attack throws the shi
     }
     const sp0 = u.skill.sp;
     const n1 = h.hooksOf('damaged').length;
-    assert.ok(h.runUntil(() => !u.skill.active, 10), `T${tier}: the turn ends it`);
+    // ([CUSTOM 2026-12-06] SP read while the skill runs: as it ends her Default attack — held since the cast, ready — may go
+    // off in the same tick, an attack of her own that gives SP again: server/sim/units.js switchAttackMode)
+    let spMax = sp0, nOn = n1;
+    assert.ok(h.runUntil(() => { if (u.skill.active) { spMax = Math.max(spMax, u.skill.sp); nOn = h.hooksOf('damaged').length; } return !u.skill.active; }, 10), `T${tier}: the turn ends it`);
     approx(h.b.time - t0, 365 / 90, `T${tier}: 365° at 90°/s`, 0.02);
-    assert.equal(u.skill.sp, sp0, `T${tier}: no SP during the flight`);
-    const flight = mine(h, u, n1).filter((c) => c.dmg.isAttack);
+    assert.equal(spMax, sp0, `T${tier}: no SP during the flight`);
+    // (up to the last tick it ran: in the tick it ended her Default attack may already go off — above)
+    const flight = h.hooksOf('damaged').slice(n1, nOn).filter((c) => c.source === u && c.target?.side === 'enemy' && c.dmg.isAttack);
     assert.ok(flight.length >= 2 && flight.every((c) => c.type === 'arts'), `T${tier}: ${flight.length} arts attacks during it`);
     assert.ok(!mine(h, u, n1).some((c) => c.dmg.tags?.includes('hsgma2:shield')), `T${tier}: nothing within 1.0 of the shield`);
     const n2 = h.hooksOf('damaged').length;

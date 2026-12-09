@@ -174,10 +174,11 @@ describe('render engine in headless Chrome', { skip }, () => {
       await page.waitForFunction(id => window.__demo.view.debug.views.get(id)?.coinHud?.root.visible, {}, u.id);
       const bounds = await page.evaluate(id => {
         const v = window.__demo.view.debug.views.get(id), coins = v.coinHud.root.getBounds(), elem = v._elBar.root.getBounds();
-        return { label: v.coinHud.text.text, coinBottom: coins.bottom, elementTop: elem.top };
+        return { label: v.coinHud.text.text, coinBottom: coins.bottom, elementTop: elem.top, elementBottom: elem.bottom };
       }, u.id);
       assert.equal(bounds.label, `1/${u.skill.bb.sp}`);
-      assert.ok(bounds.coinBottom <= bounds.elementTop, JSON.stringify(bounds));
+      // [CUSTOM] (owner's request 2026-11-14) the EP meter sits on the game's HUD at the feet, under the bars' rows
+      assert.ok(bounds.coinBottom <= bounds.elementBottom, JSON.stringify(bounds));
       await page.screenshot({ path: path.join(OUT, 'swire-coins-element.png') });
       assert.deepEqual(problems, []);
     } finally { await page.close(); }

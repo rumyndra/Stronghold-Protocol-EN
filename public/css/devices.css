@@ -44,7 +44,22 @@ input, textarea, select { -webkit-user-select: text; user-select: text; }
    render/projection.js clearHud, user playtest #5 item 9). Its right edge stays inside the inset (the notch / rounded
    corner). */
 .gm__hud > .shopbar { bottom: calc(.2rem - var(--sa-b)); }
-.gm > .spov { left: calc(2.8rem + var(--sa-l)); right: var(--sa-r); }
+/* [CUSTOM 2026-11-27] (owner: "ensure this banner stays fully visible during bounty pick if it wasn't already") and no
+   nearer than .1rem past the player list's right edge (the list is drawn over the pick screen, game-panels.css .team
+   z-index 21; its status column follows the widest name, so long names widen it — at 1920 × 1080 a 26-letter bot name
+   put it .05rem over the first card column): --team-right, measured by ui/teamPanel.js; the pick screen's stage keeps
+   .3rem inside the overlay */
+/* [CUSTOM 2026-11-27] (owner: "Bounty screen now cut off right side. Fix and check if any other cases caused by player list")
+   the overlay reaches the right edge again: ending .1rem short of the list cut its veil and its header band off there
+   (the list is fixed in the top-right corner now and drawn above the overlay, game-panels.css .team z-index 21); the
+   cards keep their centred stage, whose right margin (--spov-l + .3rem) is wider than the list (12 letters + icons) */
+.gm > .spov { --spov-l: calc(2.8rem + var(--sa-l)); left: var(--spov-l); right: var(--sa-r); }
+/* [CUSTOM 2026-11-30] (owner: "move the player list back to its original position") the list is on the left again: the pick
+   screen starts .1rem past its right edge (--team-right, ui/teamPanel.js) when a long name widens it past the column */
+.gm > .spov { --spov-l: max(calc(2.8rem + var(--sa-l)), calc(var(--team-right, 0px) + .1rem)); }
+/* [CUSTOM 2026-11-27] (owner: "Player portrait banner status icons all that. Move to top right") the list is in the top-right
+   corner now: the pick screen keeps its left column for the corner buttons and ends .1rem short of the list's left edge
+   (--team-left, ui/teamPanel.js) — was: it started past the list's right edge on the left */
 /* every other screen is laid out inside the safe area (the app backdrop fills the notch strip) */
 .screen:not(.gm) { top: var(--sa-t); right: var(--sa-r); bottom: var(--sa-b); left: var(--sa-l); }
 .guide, .awayov { padding: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); }
@@ -57,12 +72,12 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 /* An invisible hit area of at least --tap-min around small controls on touch screens: centred, never smaller than the
    control, no layout change. Only controls that do not use ::before themselves are listed. */
 :where(.sp-coarse) :where(.tapx, .gtop__exit, .gtop__iconbtn, .enemybtn, .readybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
-  .toolbtn, .funds__collapse, .team__btn, .effect, .bslot .bond, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
+  .toolbtn, .funds__collapse, .team__btn, .effect, .bslot .bond, .vswitch__arrow, .edrawer__close, .dpanel__close,
   .modal__close, .uf__btn, .chud__back, .tabs__tab, .btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button, .set-fit__step) {
   position: relative;
 }
 .sp-coarse :is(.tapx, .gtop__exit, .gtop__iconbtn, .enemybtn, .readybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
-  .toolbtn, .funds__collapse, .team__btn, .effect, .bslot .bond, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
+  .toolbtn, .funds__collapse, .team__btn, .effect, .bslot .bond, .vswitch__arrow, .edrawer__close, .dpanel__close,
   .modal__close, .uf__btn, .chud__back, .tabs__tab, .btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button, .set-fit__step)::before {
   content: '';
   position: absolute; left: 50%; top: 50%; z-index: 0;
@@ -78,6 +93,10 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .sp-coarse .ewheel__panel .ewheel__nav::before { top: .03rem; bottom: -.15rem; height: auto; transform: none; }
 .sp-coarse .ewheel__panel .ewheel__nav.is-prev::before { left: auto; right: 0; }
 .sp-coarse .ewheel__panel .ewheel__nav.is-next::before { left: 0; right: auto; }
+/* [CUSTOM] (owner's report 2026-11-19: the FPS Limit choices' hit areas were offset) a segmented group's buttons touch each
+   other: a centred 44 px area wider than a narrow button (30 / 60 …) covered the next one's left part, and the later
+   button's area wins — a tap on the right of 30 picked 60. Their hit areas grow up and down only. */
+.sp-coarse .set-list .set-seg button::before { width: 100%; }   /* (≥ the generic rule's specificity: its :is() counts as `.bslot .bond`) */
 .sp-coarse .ewheel__dot::before { inset: -.02rem -.05rem -.2rem; width: auto; height: auto; transform: none; }
 
 /* Phones in landscape (short touch screens: 1rem ≈ 40 px here): the most used controls grow a little so they are
@@ -104,9 +123,22 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .fsbtn { display: grid; place-items: center; padding: 0; background: rgba(8, 11, 10, .85); border: 1px solid var(--line-2); color: var(--text-lo); transition: color var(--t-fast), border-color var(--t-fast); }
 .fsbtn .icon { width: .26rem; height: .26rem; }
 .fsbtn:hover, .fsbtn[aria-pressed="true"] { color: var(--mint-400); border-color: var(--mint-700); }
-.title-fs, .title-settings { width: .4rem; height: .4rem; margin-left: .06rem; }
+.title-fs { width: .4rem; height: .4rem; margin-left: .06rem; }
+/* [CUSTOM 2026-11-23] the title's gear is the hub's own (ui/settings.js SettingsButton): its size, the row's spacing */
+.title-settings { margin-left: .06rem; }
+.title-settings.is-hidden { visibility: hidden; }
+/* [CUSTOM 2026-11-23] (owner: "make it smaller and more in line with ping") a little taller than the ping pill beside it
+   (.title-conn .ping: max(.26rem, 1.6em) at .15 × --t), on every device */
+.title-conn .settings-btn.btn--square.btn--sm { --sq: max(.3rem, calc(.27 * var(--t))); height: var(--sq); min-width: var(--sq); }
+/* (a touch screen: the same drawn size, the press area reaching 10 px [ASSUMED] past it for a fingertip)
+   [CUSTOM 2026-11-27] (owner: "In start menu, the settings icon has a bigger tap hitbox than expected. When tapping bottom
+   right of start it goes in settings") the generic touch area (above: a 44 px square, left/top 50 % and translate −50 %)
+   kept its width, height and transform under this rule's inset, so the press area was a 44 px square shifted 32 px up and
+   left — over START's bottom-right corner. Now only the inset counts, and it stays off its neighbours: 4 px up (START ends
+   7 px above the row), to the row's .06rem margin on the left (the players pill), 10 px right and down. */
+.sp-coarse .title-conn .settings-btn.btn--square.btn--sm::before { content: ''; position: absolute; inset: -4px -10px -10px -.06rem;
+  width: auto; height: auto; transform: none; }
 /* standalone / fullscreen: the browser bars are gone, nothing to reserve */
-.sp-standalone .rotate-hint__micro::after { content: ' · PWA'; }
 
 /* reduced motion: camera-free UI pieces that animate continuously stop (the global rule in theme.css shortens the rest) */
 @media (prefers-reduced-motion: reduce) {
@@ -118,35 +150,20 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
    generic rule above — covered the bottom-right quarter of a phone's 67 × 97 px card and half of its 确认购买 strip, so
    the confirming tap re-opened the detail instead; user playtest #6 item 10) */
 
-/* Narrow viewports (< 768 CSS px: the root scale is clamped at 40 px, so the layout is narrower than the 19.2 rem
-   design): the shop bar would cover the corner's ⚙ / 📖 / ⛶ buttons — they wrap into a row above the 交流 button. */
+/* The corner's ⚙ / 📖 / ⛶ buttons sit in a row above the 交流 button on every screen ([CUSTOM 2026-11-20], game.css
+   .gm__corner-tools). Narrow viewports (< 768 CSS px: the root scale is clamped at 40 px): */
 /* The left-docked detail card then ends above that two-row corner (.24rem + 交流 + .1rem gap + ⚙ row + .1rem): at its
    desktop bottom (1.02rem) it hid ⚙ / 📖 / ⛶. (gameLogic panelSlots keeps the taller desktop slot: conservative.)
    The bottom copies the 交流 / ⚙ size floors exactly, their 32 px minimum included, or at 界面大小 ≤ 90 % it ends below
    the ⚙ row (DESIGN §35.43; test/ui/ui-size.test.js checks such mirrors). */
 @media (max-width: 767px) {
-  .gm__corner { flex-wrap: wrap-reverse; align-content: flex-start; width: max(32px, calc(72px * var(--sp-ui, 1)), calc(3 * .56rem + .2rem)); }
   .dpanel:not(.dpanel--right) { bottom: calc(.44rem + max(1.51rem, 32px, calc(72px * var(--sp-ui, 1))) * 55 / 151 + .56rem); }
 }
 @media (max-width: 767px) and (pointer: coarse), (max-width: 767px) and (any-pointer: coarse) {
-  .gm__corner { width: max(32px, calc(96px * var(--sp-ui, 1)), calc(3 * max(.56rem, 32px, calc(34px * var(--sp-ui, 1))) + .2rem)); }
   /* the 机变 overlay starts right of that corner (§35.51: at 2.8rem, 112 px on a 667 px phone, it covered 8 px of ⛶) */
-  .gm.has-sp > .spov { left: calc(max(2.8rem, .24rem + max(32px, calc(96px * var(--sp-ui, 1)), calc(3 * max(.56rem, 32px, calc(34px * var(--sp-ui, 1))) + .2rem)) + 2px) + var(--sa-l)); }
+  .gm.has-sp > .spov { --spov-l: calc(max(2.8rem, .24rem + max(32px, calc(96px * var(--sp-ui, 1)), calc(3 * max(.56rem, 32px, calc(34px * var(--sp-ui, 1))) + .2rem)) + 2px) + var(--sa-l)); left: var(--spov-l); }   /* ([CUSTOM 2026-11-27] the player list is on the right now: above) */
   .dpanel:not(.dpanel--right) { bottom: calc(.44rem + max(1.51rem, 32px, calc(96px * var(--sp-ui, 1))) * 55 / 151 + max(.56rem, 32px, calc(34px * var(--sp-ui, 1)))); }
 }
-/* With the shop folded (收起) no bar covers the corner: one row again, so the folded shop's prep camera, which keeps the
-   bench above the corner's hit areas (ui/fieldHost.js hudBands), grows the board on narrow phones too (public issue #5). */
-@media (max-width: 767px) {
-  .gm.is-collapsed .gm__corner { flex-wrap: nowrap; width: auto; }
-}
-/* … but not under the 机变 overlay, which starts at the corner's wrapped width (§35.51) */
-@media (max-width: 767px) {
-  .gm.is-collapsed.has-sp .gm__corner { flex-wrap: wrap-reverse; width: max(32px, calc(72px * var(--sp-ui, 1)), calc(3 * .56rem + .2rem)); }
-}
-@media (max-width: 767px) and (pointer: coarse), (max-width: 767px) and (any-pointer: coarse) {
-  .gm.is-collapsed.has-sp .gm__corner { width: max(32px, calc(96px * var(--sp-ui, 1)), calc(3 * max(.56rem, 32px, calc(34px * var(--sp-ui, 1))) + .2rem)); }
-}
-
 /* Short landscape phones (≤ 460 CSS px tall, 1rem = 40 px): the detail card's header is shorter (no romanised name,
    a shorter portrait) so the operator's own effect (特质) under it stays in view even in the short card docked above
    the shop bar (user playtest #3 item 8). The lobby's own short-phone rules are in screens/lobby.css. */

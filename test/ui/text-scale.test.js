@@ -94,7 +94,10 @@ function plainRem(value) {
 
 describe('文字大小: the setting', () => {
   test('the default is 小 (the design\'s own sizes) and a saved profile without it keeps it', () => {
-    assert.deepEqual([...TEXT_SIZES], ['sm', 'md', 'lg', 'xl'], 'the steps, in the settings order');
+    // [CUSTOM 2026-12-06] (owner: "remove medium text size as option, it does nothing. shift large extra L to medium large")
+    // three steps — 小 / 中 / 大 — on the stored ids sm / lg / xl; the old 中 ('md') is 小
+    assert.deepEqual([...TEXT_SIZES], ['sm', 'lg', 'xl'], 'the steps, in the settings order');
+    assert.equal(sanitizeSettings({ textSize: 'md' }).textSize, 'sm');
     assert.equal(DEFAULT_SETTINGS.textSize, 'sm');
     assert.equal(sanitizeSettings(null).textSize, 'sm');
     assert.equal(sanitizeSettings({ bgm: 0.4 }).textSize, 'sm', 'a profile saved before the setting existed');
@@ -105,7 +108,7 @@ describe('文字大小: the setting', () => {
     for (const bad of ['huge', 'SM', 'xl2', 'md ', 1, true, null, undefined, {}, []]) {
       assert.equal(sanitizeSettings({ textSize: bad }).textSize, 'sm', String(bad));
     }
-    assert.equal(sanitizeSettings({ textSize: 'xl', quality: 'low' }).quality, 'low', 'the other settings are untouched');
+    assert.equal(sanitizeSettings({ textSize: 'xl', powerSaver: true }).powerSaver, true, 'the other settings are untouched');
   });
 
   test('applyTextSize writes the step to <html data-text>, and 小 when it is not a step', async () => {
@@ -146,22 +149,12 @@ describe('文字大小: the setting', () => {
     }
   });
 
-  test('the settings modal offers the four steps (data-testid text-size), below 画面质量', () => {
+  test('the settings modal offers the three steps on the three-place switch (testid text-size), in 显示', () => {
     const src = read('public/js/ui/settings.js');
-    assert.match(src, /data-testid="text-size"/);
-    assert.match(src, /const TEXT_SCALES = \[\[?.*'sm'.*'md'.*'lg'.*'xl'/s, 'the steps with their labels');
+    assert.match(src, /const TEXT_SCALES = \[\['sm', N_\('小'\)\], \['lg', N_\('中'\)\], \['xl', N_\('大'\)\]\];/, 'the steps with their labels');
+    assert.match(src, /<\$\{Tri\} label=\$\{t\('文字大小'\)\} testid="text-size" value=\$\{s\.textSize\}/);
     assert.match(src, /applyTextSize\(settingsStore\.get\(\)\.textSize\)/, 'applied at module load (before main.js renders)');
-    assert.ok(src.indexOf("t('文字大小')") > src.indexOf("t('画面质量')"), 'the row is below the quality row');
-    assert.match(read('public/css/screens/game.css'), /\.set-seg\.set-textsize button \{ min-width: \.62rem; \}/,
-      'four steps fit the row on a phone (1rem = 40 px)');
-  });
-
-  test('画面质量 is listed 低 / 中 / 高, the same direction as 官方特效 关 / 精简 / 完整', () => {
-    const src = read('public/js/ui/settings.js');
-    assert.match(src, /const QUALITY = \[\['low', N_\('低'\)\], \['medium', N_\('中'\)\], \['high', N_\('高'\)\]\];/);
-    const fx = src.indexOf('const OFFICIAL_FX');
-    assert.ok(fx > src.indexOf('const QUALITY'));
-    assert.match(src.slice(fx, fx + 120), /const OFFICIAL_FX = \[\['off', N_\('关'\)\], \['lite', N_\('精简'\)\], \['full', N_\('完整'\)\]\];/);
+    assert.ok(src.indexOf("t('文字大小')") > src.indexOf("group(t('显示')") && src.indexOf("t('文字大小')") < src.indexOf("group(t('音频')"), 'a row of 显示');
   });
 
   test('语音语言 wraps four across or two by two (never 3 + 1) and 本土语言 stays beside it, without a container query', () => {

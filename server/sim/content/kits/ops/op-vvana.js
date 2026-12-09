@@ -41,6 +41,11 @@
 //   ON_SKILL_FINISH ends it; S1_Attack, `_additionalTimes` 2 on 3-2, needs its mark): with both charges stored her own range is
 //   3-2 (the DEFAULT trigger's initial range and the card follow it) until the next end of the skill; a cast then hits
 //   S1_CHARGED_HITS times and spends every charge, a cast below that spends one charge.
+//   [CUSTOM 2026-11-27] (owner: "gnosis and viviana: audit the ambiguity against his code in game install, verify whether
+//   they are exceptions or the charged effect actually consumes the minimum sp") verified in the EN client: an exception —
+//   skchr_vvana_1 has no enhance_judge; its only ClearCharacterSp is vvana_s_1[mode]'s ON_SKILL_START (Buff.Event 33),
+//   a buff its ExtraAbility0 toggles on with an SpRatioToggleChecker (min 1.0, max 1.0: the SP at 2× the cost) and that
+//   ends ON_SKILL_FINISH; below that the cast is NextAttackOrCombatSkill.DoCast's ReduceSp(SkillData.spCost) alone.
 // - S2 烛燃影息 (MANUAL, data DEFAULT, 28 / 30 s; mode 2): ATK +atk, DEF +def, block +block_cnt, every attack hits all the
 //   enemies she blocks; each attack picks Attack_Once / Attack_Twice (attack@prob_once / attack@prob_twice: one roll per
 //   attack), the double hit at attack@atk_scale_twice × ATK carrying vvana_s_2[steal] (ON_BEFORE_TARGET_APPLY_MODIFIER of each
@@ -206,15 +211,22 @@ export default {
           const p = num(t1.prob), max = Math.max(1, Math.floor(num(t1.max_stack_cnt, 1)));
           const s3Scale = num(b3.talent_scale, 1);
           const layers = () => unit.findBuff(SHIELD_KEY)?.data?.n ?? 0;
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the layers are the game's vvana_t_2[block_melee]
+          // (vvana_t_2 → overrideEffectKey vvana_buff_01, buff templates): that loop on her while a layer holds — not the
+          // generic shield / shatter
+          const fxKey = () => `vvana:layers:${unit.id}:${unit.deploySeq}`;
+          const fxStop = () => battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: fxKey(), stop: true });
+          battle.on('death', (c) => { if (c.unit === unit) fxStop(); }, { owner: unit });
           const setLayers = n => {
-            if (!(n > 0)) { battle.removeBuff(unit, SHIELD_KEY); return; }
+            if (!(n > 0)) { battle.removeBuff(unit, SHIELD_KEY); fxStop(); return; }
             const held = unit.findBuff(SHIELD_KEY);
             if (held) { held.data.n = n; return; }
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'vvana_buff_01', key: fxKey() });
             battle.addBuff(unit, { key: SHIELD_KEY, data: { n }, visible: true, tags: ['talent'], injury(c) {
               if (c.source?.side !== 'enemy' || damageApplyWay(c.dmg) === 'RANGED' || !(c.buff.data.n > 0)) return;
               if (!c.block()) return;
               setLayers(c.buff.data.n - 1);
-              battle.fx('shieldBreak', { x: unit.x, y: unit.y, id: unit.id });
+              battle.fx('shieldBreak', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
             } });
           };
           battle.on('hit', (c) => {
@@ -224,7 +236,7 @@ export default {
             const prob = p * (unit.skill?.active && unit.skill.id === S3 ? s3Scale : 1);
             if (!(prob > 0) || !battle.rng.chance(prob)) return;
             setLayers(have + 1);
-            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
           }, { owner: unit, priority: OUTPUT_PRIORITY });
 
         } },

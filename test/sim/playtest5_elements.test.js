@@ -252,8 +252,8 @@ test('a 无来源 burst still passes on through content that shares damage: 圣�
   const c0 = c.hp, o0 = o.hp;
   h.b.dealDamage(w, o, { type: 'element', element: 'burn', amount: o.gaugeMax });
   const burst = ELEMENT.burn.enemy.elemDamage;
-  approx(c0 - c.hp, Math.min(c0, burst * share), 1e-9, 'the chalice takes its share of 7000 (not ×2)');
-  approx(o0 - o.hp, Math.min(o0, burst * (1 - share)), 1e-9);
+  approx(c0 - c.hp, Math.min(c0, burst * (1 - share)), 1e-9, 'the chalice takes all but the kept share of 7000 (not ×2)');
+  approx(o0 - o.hp, Math.min(o0, burst * share), 1e-9);
   approx(w.stats.dmg, (c0 - c.hp) + (o0 - o.hp), 1e-9, 'both parts credited to the filler');
   // 盲信之誓: a spring passes PART_TRANSFER of what it takes to 假想敌：铳 — a burst too
   const hb = arena({ kind: 'boss', sharedBoss: { hp: 1e6, maxHp: 1e6, damage(pid, a) { this.hp = Math.max(0, this.hp - a); } }, units: [{ chessId: 't_wall', row: 12, col: 3 }] });
@@ -424,4 +424,22 @@ test('卢西恩 / 不祥幻影 in their only stage (boss_5 = act2autochess_h07_0
     assert.equal(first.dmg.element, 'neural');
     approx(first.amount, atk * 0.12, 1e-9, `${tpl} ${E[key].name}: ATK × 0.12 (base data: ${E[key].stats.atk} × ${E[key].talents.bb['combat.attack@ep_damage_ratio']})`);
   }
+});
+
+// [CUSTOM 2026-11-30] (owner: "in the game, i remember he was stationary when his fire went off. he walks ahead while
+// firing in ours") he stands for the whole channel, even revealed and unblocked; walks again once it ends
+test('节日爵士乐手: stands still while his channel runs (revealed, unblocked), free to walk after it', () => {
+  const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }] });
+  h.step();
+  const e = put(h, 'enemy_10034_cnvsax', [10, 3]);   // 2 tiles off: in his 2.5 range, not blocked
+  h.b.addBuff(e, { key: 'test:reveal', flags: { reveal: true } });   // revealed (反隐) without a block
+  assert.ok(h.runUntil(() => !!e.findBuff('ab:channel'), 8), 'the channel starts once revealed with an operator in range');
+  assert.ok(!e.blockedBy, 'not blocked: only the channel holds him');
+  assert.equal(e.s.flags.noMove, true, 'the channel roots him');
+  h.step();
+  assert.equal(e.moving, false, 'drawn standing');
+  h.b.addBuff(e, { key: 'test:silence', duration: 0.5, flags: { silence: true } });   // ends the channel at once
+  h.run(1);
+  assert.ok(!e.findBuff('ab:channel'), 'silence ended it');
+  assert.ok(!e.s.flags.noMove, 'free to walk again');
 });

@@ -88,7 +88,7 @@ describe('room.card (lobby, stub match)', () => {
     for (const charId of list) await ok(c, { t: 'room.card', charId });
   });
 
-  test('every member sees it as room.state seats[].card; "" clears it; bots and card-less seats carry no key', async () => {
+  test('every member sees it as room.state seats[].card; "" clears it; card-less seats carry no key, a bot its name\'s operator', async () => {
     const host = await pool.player('Host');
     const guest = await pool.player('Guest');
     const st0 = await createRoom(host);
@@ -100,10 +100,48 @@ describe('room.card (lobby, stub match)', () => {
     assert.ok(!('card' in seatOf(seen, guest.id)), 'the guest picked none');
     await ok(host, { t: 'room.addBot' });
     const withBot = await guest.waitFor('room.state', (s) => s.seats.some((x) => x && x.isBot));
-    assert.ok(withBot.seats.filter((x) => x && x.isBot).every((b) => !('card' in b)));
+    // [CUSTOM 2026-11-20] an AI teammate's card is the operator it is named after
+    assert.ok(withBot.seats.filter((x) => x && x.isBot).every((b) => typeof b.card === 'string' && /^char_/.test(b.card)));
     await ok(host, { t: 'room.card', charId: '' });
     const cleared = await guest.waitFor('room.state', (s) => !!seatOf(s, host.id) && !('card' in seatOf(s, host.id)));
     assert.equal(cleared.code, st0.code);
+  });
+
+  // [CUSTOM 2026-11-23] (owner: rerolled AI teammates never take another seat card's operator, and their banner roll is new)
+  test('an AI teammate never shows an operator another seat card shows; each add and reroll draws a new banner roll', async () => {
+    const host = await pool.player('Host');
+    await createRoom(host);
+    await ok(host, { t: 'room.card', charId: OPERATOR });
+    await ok(host, { t: 'room.addBot' });
+    await ok(host, { t: 'room.addBot' });
+    let st = await host.waitFor('room.state', (s) => s.seats.filter((x) => x && x.isBot).length === 2);
+    const rolls = new Set();
+    for (let i = 0; i < 40; i++) {
+      const bots = st.seats.filter((x) => x && x.isBot);
+      for (const b of bots) { assert.ok(Number.isInteger(b.roll)); rolls.add(b.roll); }
+      const cards = st.seats.filter(Boolean).map((x) => x.card);
+      assert.ok(!bots.some((b) => b.card === OPERATOR), 'not the host\'s pick');
+      assert.equal(new Set(cards).size, cards.length, `two seats share an operator: ${cards}`);
+      const prev = bots[0];
+      await ok(host, { t: 'room.rerollBot', seat: prev.seat });
+      st = await host.waitFor('room.state', (s) => s.seats.filter((x) => x && x.isBot).length === 2 && Number.isInteger(s.seats[prev.seat]?.roll) && s.seats[prev.seat].roll !== prev.roll);
+    }
+    assert.ok(rolls.size > 30);
+  });
+
+  test('a doctor who picks an AI teammate\'s operator: that AI is rerolled (a new operator and banner roll)', async () => {
+    const host = await pool.player('Host');
+    await createRoom(host);
+    await ok(host, { t: 'room.addBot' });
+    const st = await host.waitFor('room.state', (s) => s.seats.some((x) => x && x.isBot && x.card));
+    const bot = st.seats.find((x) => x && x.isBot);
+    await ok(host, { t: 'room.card', charId: bot.card });
+    const after = await host.waitFor('room.state', (s) => seatOf(s, host.id)?.card === bot.card);
+    const now = after.seats[bot.seat];
+    assert.ok(now.isBot && now.playerId === bot.playerId);
+    assert.notEqual(now.card, bot.card);
+    assert.notEqual(now.name, bot.name);
+    assert.notEqual(now.roll, bot.roll);
   });
 
   test('the card follows the player: picked outside a room it is on the seat of the next room', async () => {

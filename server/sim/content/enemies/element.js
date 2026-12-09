@@ -1,13 +1,17 @@
 // server/sim/content/enemies/element.js — ELEMENT 元素 kits (element damage, 海嗣 / 萨卡兹 / 孽生 enemies) and their part of
 // KITS (split from content/enemies.js).
 
-import { periodicDamage } from '../../attack.js';
+import { periodicDamage, isHpLoss } from '../../attack.js';
 import { hypot } from '../../detmath.js';
 import {
   stOf, T, elem, hurt, targetsNear, areaAllies, areaAlliesInTiles, targetAndArea, byPriority, setForm, onTerrain, stepToward,
   attackSkillOf,
 } from './helpers.js';
 import { taunt, ep, deathSpawn, deathBoom, setFloat, float, skill, kitEp, kitStun3 } from './archetypes.js';
+
+/** 术师快艇's DeathRattle buff (magmot_deathrattle, enemy_magmot_summon) blackboard delay: its 控潮术师 comes this long after
+ *  the death (SummonEnemiesFollowMyRoute reads 'delay'; until r278 at once). */
+const MAGMOT_SUMMON_DELAY = 0.8;
 
 // ---------------------------------------------------------------------------------------------------------------
 // constants (numbers that exist nowhere in the data)
@@ -48,8 +52,12 @@ function kitTidmag(ab) {
       const t0 = c.targets[0];
       if (!t0) return;
       const l = c.targets.slice();
-      for (const u of areaAlliesInTiles(b, e, t0.tileR, t0.tileC, 'plus', 1)) if (!l.includes(u)) l.push(u);
+      // [CUSTOM] (user report 2026-10-31) the 周围四格 are the area of the one shot at the target (ai.js enemyAttack
+      // `ctx.area`): hit as it lands, no shot of their own — the game's cross hit effect plays once, on the target
+      const area = [];
+      for (const u of areaAlliesInTiles(b, e, t0.tileR, t0.tileC, 'plus', 1)) if (!l.includes(u)) { l.push(u); area.push(u); }
       c.targets = l;
+      c.area = area;
     },
   }];
 }
@@ -76,6 +84,13 @@ function kitSyufo(ab) {
   }];
 }
 
+/** [CUSTOM] (owner's report 2026-11-15) 死亡之眼's sounds (audio_data): its cast, each tick of the line, the burst. */
+export const DEATH_EYE_SFX = Object.freeze({
+  cast: 'battle.ON_ABILITY_START.enemy_1275_dwlock_2.DeathEye.1',
+  tick: 'battle.ON_PROJECTILE_HIT.projectile_enemy_dwlock_line',
+  burst: 'battle.ON_PROJECTILE_HIT.projectile_enemy_dwlock_charge',
+});
+
 function kitDeathEye(ab, e) {
   const s = ab.sk.DeathEye;
   const r = e.base.rangeRadius || 2.5;
@@ -83,17 +98,31 @@ function kitDeathEye(ab, e) {
     const t = byPriority(e2, targetsNear(b, e2, r))[0];
     if (!t) return;
     const dur = s.bb.hit_duration ?? 0;
-    b.addBuff(e2, { key: 'ab:channel', duration: dur, flags: { disarm: true } });
-    b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'deathEye', dur });
+    // [CUSTOM 2026-12-02] (owner: "stays stationary for a long time. However on client side the beam comes out and it looks
+    // like he used the skill and keeps attacking and walking like normal") he stands for the whole channel (noMove, as the
+    // other 持续施法 casters) and is drawn in his Skill_Begin / Skill_Loop / Skill_End (skillAnimUntil: snapshot ANIM.SKILL)
+    // — he walked on in his Move clip, and the Attack clip played between ticks
+    b.addBuff(e2, { key: 'ab:channel', duration: dur, flags: { disarm: true, noMove: true } });
+    e2.skillAnimUntil = b.time + dur;
+    const stop = () => { b.removeBuff(e2, 'ab:channel'); e2.skillAnimUntil = b.time; };
+    b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'deathEye', dur, sfx: DEATH_EYE_SFX.cast });
     let n = 0;
     const h = b.every(1, () => {
-      if (!e2.alive) { h.cancel(); return; }
-      // a stun / silence (SILENCE-flagged ability) or the locked target's fall interrupts the channel: no burst
-      if (e2.s.flags.stun || e2.s.flags.silence || !t.alive) { h.cancel(); b.removeBuff(e2, 'ab:channel'); b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'deathEyeEnd' }); return; }
+      // [CUSTOM] (owner's report 2026-11-17: the beam stayed on after its caster died) the caster's fall ends the channel's
+      // effects too
+      if (!e2.alive) { h.cancel(); b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'deathEyeEnd' }); return; }
+      // a stun or the locked target's fall interrupts the channel: no burst. A silence does not: LineAttack / ChargeAttack each
+      // carry dwlock_skill_anti_flag[silence] (abnormalAntis SILENCED) — it only keeps the skill from starting (until r278 it
+      // broke the channel)
+      if (e2.s.flags.stun || !t.alive) { h.cancel(); stop(); b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'deathEyeEnd' }); return; }
       hurt(b, e2, t, e2.s.atk * (s.bb.atk_scale ?? 0), 'arts');
+      b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'deathEyeTick', sfx: DEATH_EYE_SFX.tick });
       if (++n >= dur) {
         h.cancel();
-        b.fx('explode', { x: t.x, y: t.y, r: 1, kind: 'apoptosis' });
+        stop();
+        // [CUSTOM] (owner's report 2026-11-15) the burst is the game's ChargeAttack (enemy_dwlock_skill_hit_02 on the target,
+        // render/ofx deathEye) — the channel's end with `burst`, not the generic apoptosis blast
+        b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'deathEyeEnd', burst: 1, sfx: DEATH_EYE_SFX.burst });
         // "对目标及其周围4格的我方单位": the locked target (a 隐匿 it gained mid-channel does not save it) + an area around it
         for (const u of targetAndArea(t, areaAllies(b, e2, t.x, t.y, 1))) elem(b, e2, u, 'apoptosis', e2.s.atk * (s.bb.ep_damage_ratio ?? 0));
       }
@@ -123,12 +152,15 @@ function kitParasite(ab) {
     tick(b, e, a) {
       const host = e.blockedBy && e.blockedBy.alive ? e.blockedBy : null;
       if (a.host && a.host !== host) {
-        b.removeBuff(a.host, 'ab:parasite');
-        b.removeBuff(e, 'ab:parasiteAttached');
-        a.host = null;
+          b.removeBuff(a.host, 'ab:parasite');
+          b.removeBuff(e, 'ab:parasiteAttached');
+          a.host = null;
+          b.fx('parasiteForm', { x: e.x, y: e.y, id: e.id, form: null });   // [CUSTOM] back to its own clips
       }
       if (!host || a.host === host) return;
       a.host = host;
+      // [CUSTOM] the client plays its Parasitic clip while it holds a host (render/units.js FORMS)
+      b.fx('parasiteForm', { x: e.x, y: e.y, id: e.id, form: 'parasite' });
       ensureParasiteHook(b);
       // PRTS parasite: blink to the blocker's tile centre and stay self-bound until the block ends.
       const fromX = e.x, fromY = e.y;
@@ -147,20 +179,47 @@ function kitParasite(ab) {
   }];
 }
 
+// [CUSTOM] (owner's report 2026-11-15: the 灼藤 / 卷心籽 flames and sounds were missing) the game's effects and banks:
+// 卷心籽 lit (enemy_ftzlc[on_fire]: its 'onfire' skill — battle.ON_ABILITY_START.enemy_10065_ftzlc.onfire — then mode
+// OnFire: the 2_* clips and the looping enemy_ftzlc_buff_02, render/units.js FORMS / ofx enemyMode), its blast when it
+// falls lit (projectile_enemy_ftzlc: enemy_ftzlc_boom_01, battle.ON_PROJECTILE_BORN.projectile_enemy_ftzlc), 灼藤's
+// first attack (enemy_ftsjc[aoe]: enemy_ftsjc_boom_01 + PlayAudio → battle.ON_CUSTOM_TRIGGER.enemy_ftsjc.aoe) and its ATK
+// ramp (enemy_ftsjc_buff: enemy_ftsjc_buff_01 / _02 / _03 by the ramp's ratio, < effect_1 0.5 / < effect_2 0.99 — the
+// enemy prefab's buff blackboard)
+export const FTZLC_ONFIRE_SFX = 'battle.ON_ABILITY_START.enemy_10065_ftzlc.onfire';
+export const FTZLC_BOOM_FX = 'enemy_ftzlc_boom_01', FTZLC_BOOM_SFX = 'battle.ON_PROJECTILE_BORN.projectile_enemy_ftzlc';
+export const FTSJC_BOOM_FX = 'enemy_ftsjc_boom_01', FTSJC_BOOM_SFX = 'battle.ON_CUSTOM_TRIGGER.enemy_ftsjc.aoe';
+const FTSJC_RAMP_FX = ['enemy_ftsjc_buff_01', 'enemy_ftsjc_buff_02', 'enemy_ftsjc_buff_03'];
+// 灼藤's burn_mark aura (its Ability0: a 0.5 trigger collider, enemies holding enemy_ftsjc[can_burn] — the 卷心籽) on a
+// 卷心籽's 0.1 collider (ENEMY_COLLIDER_RADIUS): lit on contact, checked every 0.2 s as the seedling's can_burn buff does
+const IGNITE_REACH = 0.5 + 0.1;
+
 function kitIgnitable(ab) {
-  return [deathBoom({ scale: T(ab, 'boom.atk_scale') ?? 0, type: 'arts', cond: (e) => !!e.mem.ab.ignited, sil: true })];
+  return [deathBoom({ scale: T(ab, 'boom.atk_scale') ?? 0, type: 'arts', cond: (e) => !!e.mem.ab.ignited, sil: true, ofx: FTZLC_BOOM_FX, sfx: FTZLC_BOOM_SFX })];
+}
+
+function ignite(b, o) {
+  o.mem.ab.ignited = true;
+  setForm(b, o, 'onfire', 'ignite', { sfx: FTZLC_ONFIRE_SFX });
 }
 
 function kitFlameVine(ab) {
   const add = T(ab, 'pow.add_max_atk') ?? 0, time = T(ab, 'pow.time') ?? 0;
   const first = T(ab, 'pow.attack@ep_damage_ratio') ?? 0, normal = T(ab, 'pow.attack@ep_damage_ratio_normal') ?? 0;
+  const rampFx = (b, e, a, lvl) => {
+    if (a.lvl === lvl) return;
+    if (a.lvl != null) b.fx('ofx', { x: e.x, y: e.y, id: e.id, key: `ftsjc:ramp:${e.id}`, stop: true });
+    a.lvl = lvl;
+    if (lvl != null) b.fx('ofx', { x: e.x, y: e.y, id: e.id, src: e.id, on: e.id, name: FTSJC_RAMP_FX[lvl], dur: 9999, key: `ftsjc:ramp:${e.id}` });
+  };
   return [{
     iv: 0.5,
-    spawn(b, e, a) { a.t0 = b.time; a.first = true; },
+    spawn(b, e, a) { a.t0 = b.time; a.first = true; a.lvl = null; },   // (the ramp's effect from its first tick: the view is in by then)
     tick(b, e, a) {
       if (!a.first || !(time > 0)) return;
       const k = Math.min(1, (b.time - a.t0) / time);
       b.addBuff(e, { key: 'ab:pow', mods: { atkPct: add * k }, persist: true });
+      rampFx(b, e, a, k < 0.5 ? 0 : k < 0.99 ? 1 : 2);
     },
     dealt(c, b, e, a) {
       const t = c.target;
@@ -169,24 +228,61 @@ function kitFlameVine(ab) {
         // arts splash and everyone there 25 % ATK burn — an area selection (no unblocking 隐匿 ally); then the ATK ramp
         // ends and later attacks add 20 %
         a.first = false;
-        b.fx('explode', { x: t.x, y: t.y, r: 1.5, kind: 'flameVine' });
+        b.fx('ofx', { x: t.x, y: t.y, id: e.id, src: e.id, at: 'spot', name: FTSJC_BOOM_FX, sfx: FTSJC_BOOM_SFX });
+        b.fx('explode', { x: t.x, y: t.y, r: 1.5, kind: 'flameVine', nofx: true });
         for (const u of targetAndArea(t, areaAlliesInTiles(b, e, t.tileR, t.tileC, 'box', 1))) { if (u !== t) hurt(b, e, u, e.s.atk, 'arts'); elem(b, e, u, 'burn', e.s.atk * first); }
         b.removeBuff(e, 'ab:pow');
+        rampFx(b, e, a, null);
       } else elem(b, e, t, 'burn', e.s.atk * normal);
     },
-    attack(c, b, e) {
-      // ignites nearby 卷心籽
-      for (const o of b.enemiesInRadius(e.x, e.y, 1.5)) if (o.defId === 'enemy_10065_ftzlc' && o.mem.ab && !o.mem.ab.ignited) { o.mem.ab.ignited = true; b.fx('ignite', { x: o.x, y: o.y, id: o.id }); }
+    death(c, b, e, a) { rampFx(b, e, a, null); },
+  }, {
+    iv: 0.2,
+    // lights the 卷心籽 its aura touches
+    tick(b, e) {
+      for (const o of b.enemiesInRadius(e.x, e.y, IGNITE_REACH)) if (o.defId === 'enemy_10065_ftzlc' && o.mem.ab && !o.mem.ab.ignited) ignite(b, o);
     },
   }];
 }
 
+/** [CUSTOM 2026-11-27] (owner: "Nucleic maleficent needs audit") the official buff key of 元核孽生者's neural aura
+ *  (battle prefab bindings talentFx: dslntf_tr_1[aura_effect] → enemy_dslntf_buff_03).
+ *  [CUSTOM 2026-11-28] (owner: "nucleic maleficient's ripple effect is supposed to be from himself i think, not on operators
+ *  taking damage") worn by the enemy itself while its combat state lasts: its talent's own buff (talentFx: the effects a
+ *  talent shows on its owner), and the ripple is the aura's ring — a band 1.08 × startSize 1.5 ≈ 1.6 tiles in radius
+ *  around its feet, far wider than a mark on one unit (it was drawn on every operator the pulse reached). */
+const NUCLEUS_AURA_FX = 'dslntf_tr_1[aura_effect]';
+/** The battle prefab's mode the combat state switches to (bindings modeOrder ["Default", "1"]): Skill_Idle / Skill_Move
+ *  and its Combat ability (Skill_Attack, enemy_dslntf_attack_01_start / _hit) — the Default mode has no ability at all. */
+const NUCLEUS_COMBAT_MODE = '1';
+
 function kitNucleus(ab) {
+  const r = T(ab, '1.range_radius') ?? 0, iv = T(ab, '1.interval') ?? 1, ratio = T(ab, '1.ep_damage_ratio') ?? 0;
   return [{
-    taken(c, b, e, a) { if (a.on) return; a.on = true; b.addBuff(e, { key: 'ab:combat', persist: true, visible: true, mods: { moveMul: T(ab, '0.move_speed') ?? 1 } }); },
-    iv: T(ab, '1.interval') ?? 1,
+    // [CUSTOM 2026-11-27] (owner: "Nucleic maleficent needs audit") talent "初始状态下不进行攻击" (wiki 异光体孽生者; the
+    // battle prefab's Default mode has no ability and the skeleton no plain Attack clip): no normal attack until the
+    // combat state — until then a blocker only holds it
+    spawn(b, e) { e.profile.noAttack = true; },
+    // dslntf_tr_1[take_damage]: MOVE_SPEED MULTIPLIER (formulaItem 1) — ×(1 + 0.move_speed), ×5 (until r278 ×4)
+    // [CUSTOM 2026-11-27] (owner: "Nucleic maleficent needs audit") "受到伤害时进入临战状态": a 流失 is no 受到伤害 (PRTS
+    // 作战机制, attack/helpers.js isHpLoss); the state arms its attack and switches the model to mode "1" (sim form → render
+    // units.js FORMS: Skill_Begin, then Skill_Idle / Skill_Move; ofx enemyForm: that mode's attack effects)
+    taken(c, b, e, a) {
+      if (a.on || !e.alive || isHpLoss(c.dmg)) return;
+      a.on = true;
+      e.profile.noAttack = false;
+      b.addBuff(e, { key: 'ab:combat', persist: true, visible: true, mods: { moveMul: 1 + (T(ab, '0.move_speed') ?? 0) } });
+      // ([CUSTOM 2026-11-28] the aura's ripple on itself, for as long as it lives in that state: NUCLEUS_AURA_FX)
+      b.addBuff(e, { key: 'ab:nucleusAura', persist: true, official: NUCLEUS_AURA_FX });
+      setForm(b, e, NUCLEUS_COMBAT_MODE, 'nucleusCombat', { nofx: true });
+    },
+    iv,
     // 【孽生者的神经毒素】 "（无视迷彩，同名效果不叠加…）": an area selection (no unblocking 隐匿 ally)
-    tick(b, e, a) { if (!a.on) return; for (const u of areaAllies(b, e, e.x, e.y, T(ab, '1.range_radius') ?? 0)) elem(b, e, u, 'neural', e.s.atk * (T(ab, '1.ep_damage_ratio') ?? 0)); },
+    // ([CUSTOM 2026-11-28] the units it reaches carry no ring of their own any more: the ripple is the aura's, on itself)
+    tick(b, e, a) {
+      if (!a.on) return;
+      for (const u of areaAllies(b, e, e.x, e.y, r)) elem(b, e, u, 'neural', e.s.atk * ratio);
+    },
   }];
 }
 
@@ -202,7 +298,7 @@ export const ELEMENT_KITS = Object.freeze({
   enemy_1160_hvyslr_2: (ab) => [...kitStun3(ab), ...kitDeepsea(ab, { drown: true })], // 码头水手长 · same
   enemy_1161_tidmag: kitTidmag,                                      // 控潮术师 · attack hits target + 4 neighbours, erosion
   enemy_1161_tidmag_2: kitTidmag,                                    // 领潮员 · same
-  enemy_1162_magmot: (ab) => [...kitTidmag(ab), deathSpawn(ab.tS['DeathRattle.enemy_key'], 1)], // 术师快艇 · same + 控潮术师 on death
+  enemy_1162_magmot: (ab) => [...kitTidmag(ab), deathSpawn(ab.tS['DeathRattle.enemy_key'], 1, {}, { delay: MAGMOT_SUMMON_DELAY })], // 术师快艇 · same + 控潮术师 on death
   enemy_1305_mhslim: kitEp('burn', 'EpDamage.attack@ep_damage_ratio'),        // 灼热源石虫 · burn on hit
   enemy_1305_mhslim_2: kitEp('burn', 'EpDamage.attack@ep_damage_ratio'),      // 炽焰源石虫 · burn on hit
   enemy_2021_syfish: kitEp('erosion', 'EpDamage.attack@ep_damage_ratio'),     // 骨海漂流体 · erosion on hit

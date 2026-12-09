@@ -14,6 +14,8 @@ function reed2(bb, chess, def) {
   const sProb = num(bb['talent@prob'], num(t0.prob)), dot = num(bb['talent@s3_atk_scale']);
   const aoe = num(bb['talent@aoe_scale']), aoeR = num(bb['talent@range_radius'], 1.7);
   const scorchAtk = num(t0.atk), scorchFragile = num(t0.damage_scale, 1) - 1;
+  // (S3's talent@atk 0 / talent@damage_scale 1 are placeholders: the char's talent-copy component overwrites them with the
+  // talent's values during S3 — charpack char_1020_reed2 _config _sourceKey/_targetKey — so 灼痕 keeps its debuffs)
   // 灼痕: ATK −22 % (marker buff, 不可叠加) + 32 % 法术脆弱 at full potential (the catalogue status: 同名效果取最高 with other sources)
   const scorch = (battle, unit, e) => {
     if (!e || !e.alive) return;
@@ -39,7 +41,10 @@ function reed2(bb, chess, def) {
         unit.mem.reedFire = cands.slice(0, n).map((a) => ({ a, acc: 0 }));
         for (const F of unit.mem.reedFire) {
           battle.addBuff(F.a, { key: `reed2:fireball:${unit.id}`, duration: skill.timeLeft, visible: true, source: unit });
-          battle.fx('ember', { x: F.a.x, y: F.a.y, id: F.a.id, src: unit.id, n: 3 });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the carrier's fireballs: the official fireball of her S2
+          // projectile projectile_chr_reed2_fire (main reed2_skill_02_fireball_01, looping) held on the carrier for the
+          // skill's life (stopped in onEnd), instead of the generic embers
+          battle.fx('ofx', { x: F.a.x, y: F.a.y, id: unit.id, on: F.a.id, name: 'reed2_skill_02_fireball_01', mount: 'hit', dur: skill.timeLeft, key: `reed2:fire:${unit.id}:${F.a.id}` });
         }
       },
       onTick({ battle, unit, dt }) {
@@ -56,11 +61,16 @@ function reed2(bb, chess, def) {
           // "每1.5秒对一名敌人造成…法术伤害并仅对该干员触发焰影苇草特性": the trait heal (professions.js
           // installIncantation) runs for this damage and names the carrier instead of the lowest-HP ally in range
           battle.dealDamage(unit, c[0], { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'fireball'], traitAlly: F.a });
-          battle.fx('strike', { x: c[0].x, y: c[0].y, id: c[0].id, src: F.a.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the fireball shot: her official S2 projectile
+          // projectile_chr_reed2_fire (ability Skill_2_FireBall) from the carrier, its hit reed2_skill_02_hit on the enemy
+          battle.fx('shot', { x: c[0].x, y: c[0].y, id: unit.id, proj: 'projectile_chr_reed2_fire', from: F.a.id, to: c[0].id });
         }
       },
       onEnd({ battle, unit }) {
-        for (const F of unit.mem.reedFire || []) battle.removeBuff(F.a, `reed2:fireball:${unit.id}`);
+        for (const F of unit.mem.reedFire || []) {
+          battle.removeBuff(F.a, `reed2:fireball:${unit.id}`);
+          battle.fx('ofx', { id: unit.id, key: `reed2:fire:${unit.id}:${F.a.id}`, stop: true });   // [CUSTOM] (no fallbacks) its fireball ends
+        }
         unit.mem.reedFire = null;
       },
     },
@@ -106,7 +116,11 @@ function reed2(bb, chess, def) {
           // deferred to the next scheduler pass: chained explosions must not nest kill → damage → kill hooks
           battle.after(0, () => {
             if (!live(unit)) return;
-            battle.fx('scorchBurst', { x, y, id: unit.id, r: aoeR });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the kill explosion: her S3's official blast
+            // reed2_debuff_boom_01 (bindings skchr_reed2_3 ability hit; projectile_chr_reed2_aoe_effect reached) at the spot
+            // [CUSTOM 2026-11-21] (owner: "when enemies die they explode, that sound is missing") with its official sound:
+            // the reached projectile_chr_reed2_aoe_effect's bank (p_aoe_fireexplo_h)
+            battle.fx('ofx', { x, y, id: unit.id, name: 'reed2_debuff_boom_01', at: 'spot', r: aoeR, sfx: 'battle.ON_PROJECTILE_REACH.projectile_chr_reed2_aoe_effect' });
             for (const e of battle.foesInRadius(x, y, aoeR, true)) { // splash around the victim: 中点判定
               if (!e.alive) continue;
               battle.dealDamage(unit, e, { amount: unit.s.atk * aoe, type: 'arts', isSkill: true, isSplash: true, tags: ['skill', 'scorch'] });

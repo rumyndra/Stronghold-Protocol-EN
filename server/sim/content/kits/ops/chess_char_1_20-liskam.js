@@ -35,10 +35,15 @@ export default {
               injury(c) {
                 if (!c.block()) return;
                 battle.removeBuff(unit, c.buff);
-                battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+                // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the game draws no effect of its own for the
+                // blocked hit (liskam_s_1[b] is template damage_block_once: BlockDamage with no _specifyBlockEffect, no
+                // overrideEffectKey)
+                battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
               },
             });
-            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: the skill's own buff effect plays for it —
+            // bindings skchr_liskam_1 buff liskam_s_1[a] → common_ignite_defense
+            battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
           },
           onEnd({ battle, unit }) { battle.removeBuff(unit, blockKey); },
         },

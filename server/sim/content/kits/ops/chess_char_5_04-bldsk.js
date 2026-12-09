@@ -50,7 +50,9 @@ export default {
           unit.mem.bldskBonus = null;
           // the bonus is part of the same heal: the healer's and the target's healing multipliers apply to it too
           c.amount += c.target.s.maxHp * ratio * num(unit.s.healingDealtMul, 1) * num(c.target.s.healingTakenMul, 1);
-          battle.fx('healAoe', { x: c.target.x, y: c.target.y, id: c.target.id, r: 0.5 });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) no fx: the bonus is part of the skill's heal, whose
+          // official ability (bindings skills.skchr_bldsk_1.abilities: cast bldsk_skill_01_start, hit bldsk_skill_01_hit on
+          // the target) the client plays for that attack — the generic heal ring is gone
         }, { owner: unit, priority: 10 });
         lowHpHealUp(battle, unit, tb, { atOrBelow: true });   // PHY-X: heal_scale_up[hpratio][LE] (≤)
       },

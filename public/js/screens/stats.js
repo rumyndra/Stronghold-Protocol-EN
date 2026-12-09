@@ -30,7 +30,7 @@
 
 import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS } from '../../../shared/constants.js';
-import { html, Icon, MicroLabel, Spinner, Button, Modal, confirmDialog } from '../ui/components.js';
+import { html, Icon, MicroLabel, Spinner, Button, Modal, confirmDialog, EliteMark } from '../ui/components.js';   // EliteMark: an elite (进阶) item's corner tab ([CUSTOM 2026-11-26])
 import { useGameData, makeLookups, BandIcon, BondGlyph, Img } from '../ui/gameComponents.js';
 import { data, useData } from '../data.js';
 import { fmtNum, diyRecordFor, cardStandIn } from '../ui/gameLogic.js';
@@ -271,7 +271,7 @@ function AchievementOperator({ unit, gd }) {
     </div>` : null}
     <div class="st-achievement-unit__items">${Array.from({ length: 2 }, (_, i) => html`<div key=${i} class="st-achievement-unit__slot"
       style=${`background-image:url(${uiUrl(gd.m, 'statistics/achievementItemSlot')})`}>
-      ${unit.items?.[i] ? html`<${Img} src=${itemIconUrl(gd.m, gd.item(unit.items[i]))} class="st-achievement-unit__item" />` : html`<i aria-hidden="true"></i>`}
+      ${unit.items?.[i] ? html`<${Img} src=${itemIconUrl(gd.m, gd.item(unit.items[i]))} class="st-achievement-unit__item" />${gd.item(unit.items[i])?.isGolden ? html`<${EliteMark} />` : null}` : html`<i aria-hidden="true"></i>`}
     </div>`)}</div>
   </li>`;
 }
@@ -707,7 +707,7 @@ function StatsScreen({ tab }) {
     <div class="st__bg" aria-hidden="true"></div>
     <header class="st-top">
       <div class="st-top__left">
-        <${Button} variant="ghost" size="md" icon="chevronLeft" class="st-back" onClick=${closeStats} aria-label=${t('返回')} title=${t('返回 (Esc)')}>${t('返回')}<//>
+        <${Button} variant="ghost" size="md" icon="chevronLeft" class="st-back" onClick=${closeStats} aria-label=${t('返回')} title=${t('返回')}>${t('返回')}<//>
       </div>
       <div class="st-top__center">
         <${MicroLabel} tone="mint">STATISTICS // ${tabInfo.micro}<//>

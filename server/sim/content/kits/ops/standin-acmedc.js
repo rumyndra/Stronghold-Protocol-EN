@@ -46,7 +46,9 @@ export default {
         onHit({ battle, unit, target, heal }) {
           if (!(p > 0) || !target || !(heal > 0) || !battle.rng.chance(p)) return;
           battle.heal(unit, target, heal);
-          battle.fx('heal', { x: target.x, y: target.y, id: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) nothing generic: acmedc_s_1 has no effect of its own (buff
+          // templates; S1's acmedc_skill_01_buff loops on her) — the heal shows its number
+          battle.fx('heal', { x: target.x, y: target.y, id: unit.id, nofx: true });
         },
       };
     }

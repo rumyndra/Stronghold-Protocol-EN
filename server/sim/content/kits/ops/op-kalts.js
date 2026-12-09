@@ -88,8 +88,13 @@ function holdBuff(battle, u, key, want, mods) {
 }
 
 /** 不毁重构's blast from Mon3tr's tile: `value` true damage (溅射) + `stun` s on every selectable enemy of its 3×3. */
-function rattle(battle, m, { value, stun, grid }) {
-  battle.fx('aoe', { x: m.x, y: m.y, radius: 1.5, id: m.id, skill: TAG_RATTLE });
+function rattle(battle, m, { value, stun, grid }, killed = false) {
+  // [CUSTOM] (owner's request 2026-11-03: no fallbacks) knocked out: Mon3tr's own death effect token_kalts_die_01_start
+  // (token_kalts.json, loc 5 ground — the game plays it as it falls, where the blast goes off) at its spot, from her
+  // document (a token_kalts_* name resolves to token_kalts). PHY-X stage 3's half-HP blast has no effect of its own in
+  // the data (uniequip.json: only uniequip_002_musha_02): `nofx`, nothing generic.
+  if (killed) battle.fx('ofx', { x: m.x, y: m.y, id: m.id, src: m.ownerUnit?.id ?? m.id, at: 'spot', name: 'token_kalts_die_01_start' });
+  battle.fx('aoe', { x: m.x, y: m.y, radius: 1.5, id: m.id, skill: TAG_RATTLE, nofx: true });
   const keys = absoluteRangeKeys(grid, m.tileR, m.tileC, m.dir, 0);
   for (const e of battle.enemiesInKeys(keys, m, { canHitFly: true })) {
     if (!e.alive) continue;
@@ -156,7 +161,7 @@ function mon3trKit(owner, { t0, b1, b2, b3 }) {
       }
       battle.on('death', (c) => {
         if (c.unit !== m || battle.finished) return;
-        if (c.reason === 'killed') rattle(battle, m, blast);   // 被击倒后（不包括撤退）
+        if (c.reason === 'killed') rattle(battle, m, blast, true);   // 被击倒后（不包括撤退）
         // the piece stays (退场时返还1个可部署的Mon3tr): back on its tile once ready, while she stands
         m.removed = false;
         m.mem.readyAt = battle.time + Math.max(0, num(m.base.respawnTime));

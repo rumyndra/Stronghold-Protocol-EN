@@ -267,7 +267,7 @@ test('6_03 余 S1 今日做东: taunt +1 while carried; TAKE_DAMAGE cast, HP/DEF
     h.step();
     assert.equal(u.s.taunt, bb.taunt_level, 'passive taunt');
     assert.ok(h.runUntil(() => u.skill.active, 10), 'cast when hit');
-    assert.equal(started(h, u)[0].reason, 'TAKE_DAMAGE');
+    assert.equal(started(h, u)[0].reason, 'DEFAULT');
     approx(skillBuff(u).mods.hpPct, bb.max_hp);
     approx(skillBuff(u).mods.defPct, bb.def);
     const t0 = h.b.time;
@@ -1116,13 +1116,43 @@ test('6_18 荒芜拉普兰德 S2 逐猎狂飙: 1 + attack@cnt drones lock random
     assert.ok(atks.length >= 2);
     for (const a of atks) assert.equal(a.targets.length, 1 + bb['attack@cnt'], '4 drones');
     const f = u.profile.funnel;
-    const first = dealt(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill)[0];
+    // ([CUSTOM 2026-12-06] the drones' strikes (tag 'drone'); her own shot is a 100 % hit beside them — owner: "drone
+    // casters own attacks do damage on top of drones own damage")
+    const isDrone = (c) => (c.dmg.tags || []).includes('drone');
+    const first = dealt(h, u, (c) => isDrone(c) && c.dmg.isSkill)[0];
     approx(first.amount / (u.s.atk * u.s.dmgDealtMul), f.init, 'a fresh lock starts at the initial scale', 1e-3);
-    const all = dealt(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill);
+    const all = dealt(h, u, (c) => isDrone(c) && c.dmg.isSkill);
     assert.ok(all.some((c) => c.amount > first.amount * 1.01), 'ramps up');
     assert.ok(all.every((c) => c.amount <= u.s.atk * u.s.dmgDealtMul * f.max * 1.0001), 'capped');
+    const own = dealt(h, u, (c) => (c.dmg.tags || []).includes('casterHit') && c.t >= t0 - 1e-9);
+    assert.ok(own.length >= 2, `her own hits: ${own.length}`);
+    assert.equal(new Set(own.map((c) => c.dmg.attackId)).size, own.length, 'one of hers a volley');
+    for (const c of own) { assert.ok(c.dmg.isAttack && !isDrone(c)); approx(c.amount / (u.s.atk * u.s.dmgDealtMul), 1, 'her 100 % ATK', 1e-3); }
     done(h);
   }
+});
+
+// [CUSTOM 2026-12-03] (owner: "Audit lappland alter s2")
+test('6_18 荒芜拉普兰德 S2: every drone hit is a drone strike (tag drone); each drone ramps on its own', () => {
+  const id = 'chess_char_6_18_a', sid = 'skchr_whitw2_2';
+  // three enemies for four drones: two drones share one — each ramps apart (init on its first strike)
+  const h = run({ defs: { enemies: { e: dummy('e') } }, units: [U(id, sid, 10, 4, { carryState: READY })], enemies: [{ key: 'e', pos: [10, 6] }, { key: 'e', pos: [10, 7] }, { key: 'e', pos: [9, 6] }] });
+  const u = h.unit(id);
+  assert.ok(h.runUntil(() => u.skill.active, 5));
+  // ([CUSTOM 2026-12-06] the drones' strikes; her own 100 % shot beside them is tagged casterHit, not drone)
+  const droneHit = (c) => (c.dmg.tags || []).includes('drone');
+  assert.ok(h.runUntil(() => dealt(h, u, droneHit).length >= 4, 5));
+  const first = dealt(h, u, droneHit).slice(0, 4);
+  assert.ok(first.every((c) => (c.dmg.tags || []).includes('drone')), 'drone strikes');
+  const f = u.profile.funnel, unit = u.s.atk * u.s.dmgDealtMul;
+  for (const c of first) approx(c.amount / unit, f.init, 'every drone starts at init', 1e-3);
+  // the locked enemies carry the skill's whitw2_s_2[effect_1] (its mark over them, client _talentHit) until the skill ends
+  const marked = () => h.b.enemies.filter((e) => e.buffs.some((b) => b.official === 'whitw2_s_2[effect_1]' && b.source === u));
+  assert.equal(marked().length, 3, 'every locked enemy marked');
+  assert.ok(h.events.some((e) => e[0] === 'tfx' && e[2] === 'whitw2_s_2[effect_1]' && e[3] > 0 && e[5] === u.id), 'tfx names her as its source');
+  assert.ok(h.runUntil(() => !u.skill.active, 30));
+  assert.equal(marked().length, 0, 'gone with the skill');
+  done(h);
 });
 
 // =================================================================================================================

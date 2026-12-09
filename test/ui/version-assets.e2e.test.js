@@ -61,10 +61,10 @@ for (const version of VERSIONS.filter((v) => v.dir)) test(`${version.label}: lob
     await c.click('[data-testid="loadout-view-deck"]');
     await images(c, '.lo-op img');
     await shot(c, `${name}-loadout-cards`);
-    await c.click('[data-testid="loadout-ownership"]');
+    await c.click('[data-tab="ownership"]');
     await images(c, '.lo img');
     await shot(c, `${name}-ownership`);
-    await c.click('.lo-back');
+    await c.click('[data-tab="loadout"]');
     await c.page.$eval('.lo-op--diy[data-diy-tier="6"]', (e) => e.scrollIntoView({ block: 'center', inline: 'center' }));
     await c.click('.lo-op--diy[data-diy-tier="6"]');
     await images(c, '.lo img');

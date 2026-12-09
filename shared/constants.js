@@ -6,6 +6,11 @@ export const PROTOCOL_VERSION = 1;
 /** Release version shown to players (title screen, server banner, /healthz). Kept equal to package.json "version"
  * (test/version.test.js); PROTOCOL_VERSION above is the separate wire-format number. */
 export const APP_VERSION = '0.3.3';
+/** [CUSTOM 2026-11-27] (owner: "with all these changes since the fork's v0.3.3, if we had our own version numbers we would
+ * have updated along the way … what would you say the current v number would be") this fork's own release number
+ * (CHANGELOG.md "Fork releases"), shown on the title screen beside the upstream base. APP_VERSION stays the upstream
+ * base: the bundled plugins declare `app: ">=0.3.0 <0.4.0"` and the update tool compares against it. */
+export const FORK_VERSION = '0.5.6';
 /** A development build (the public `dev` branch): the title screen, the boot banner and the README say so, and
  * tools/package.mjs refuses to build a release zip from it without --allow-dev. */
 export const DEV_BUILD = /-dev$/.test(APP_VERSION);
@@ -70,6 +75,7 @@ export const GEO = Object.freeze({
   FIELD: { r0: 9, r1: 12, c0: 2, c1: 10 },        // own deployable board region
   NORMAL_RECT: { r0: 9, r1: 12, c0: 0, c1: 10 },  // simulation rect for a normal battle
   UNITE_RECT: { r0: 9, r1: 12, c0: 0, c1: 20 },
+  LR_BOUNDARY_COL: 10,   // configBlackBoard player_map_lr_boundary_col: leftNormal cols 0–10, rightNormal 11–20
   BOSS_RECT: { r0: 0, r1: 5, c0: 0, c1: 20 },
   HAND_ROW: 7, HAND_SIZE: 10,                      // hand slot idx = col 0..9
   TEMP_ROW: 8, TEMP_C0: 4, TEMP_SIZE: 5,           // temp slot idx 0..4 = cols 4..8
@@ -135,6 +141,18 @@ export const BOSS_HIT_LIMIT = 300000;
 // Snapshot unit flag bits (DESIGN §8.2)
 export const UF = Object.freeze({
   BLOCKED: 1, STUNNED: 2, FROZEN: 4, STEALTH: 8, SKILL: 16, SHIELD: 32, INVULN: 64, COLD: 128, SLEEP: 256, FLYING: 512,
+  // [CUSTOM] an attacking ally with nothing left to attack in its range (snapshot.js idleBit): the client ends its
+  // attack loop after the current swing instead of ~1.4 attack intervals later (render/spine.js disengage)
+  NOTARGET: 1024,
+  // [CUSTOM] 起飞 (the skill flag `liftoff`: 蒂比's S1 / S2): the client raises the model (render/units.js LIFTOFF)
+  LIFTOFF: 2048,
+  // [CUSTOM] (owner's report 2026-11-19) 过载 (term ba.overdrive "技能持续拥有两段计量槽，技能进行到一半时触发额外效果"): the running skill is
+  // in its second gauge (洛洛 S2, 号角 S2 / S3) — the client draws the skill bar red (render/units.js)
+  OVERLOAD: 4096,
+  // [CUSTOM 2026-11-26] (owner: "the operator facing away from wind has a atk up symbol on top of them, also one for facing
+  // wind decreasing") 气流 (act2 m01's blowers, content/devices.js tickAirflowAlly): the operator's ATK is raised / lowered by
+  // the airflow it stands in — the client loops the game's wind_buff_02 / wind_buff_01 over its head (ofx/battle.js airflowFx)
+  AIR_UP: 8192, AIR_DOWN: 16384,
 });
 
 export const ANIM = Object.freeze({ IDLE: 0, MOVE: 1, ATTACK: 2, SKILL: 3, DIE: 4, STUN: 5, DEPLOY: 6 });

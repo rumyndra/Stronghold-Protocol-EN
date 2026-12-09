@@ -8,9 +8,9 @@
 //                             outside prep) it is the grey [🔍] (btn_check_enemy_unfold) — pressing it in the pen returns too.
 // Official sprites (local ui/battle extraction) when installed, CSS look-alikes otherwise.
 // Boss rounds (最终攻势 / 隐秘核心): the countdown is the level's 120 s maxPlayTime (m.public.deadline, gauge total from
-// gameLogic phaseTotalSeconds) and the red DOT overtime warning under it keys off m.public.overtimeAt (ui/matchStatus.js
-// overtimeState): "NN 秒后全队生命值开始流失" once the level time ran out, then a live "生命值 −1/秒" indicator while the
-// merged team LP drains (the LP tower turns red). Solo battles: a pause / resume button beside the countdown (g.pause);
+// gameLogic phaseTotalSeconds); [CUSTOM] (owner's decision 2026-11-15, as in the game's footage) no warning before the
+// drain — when it runs out the team LP drains (m.public.overtimeAt) and a live "生命值 −1/秒" indicator shows it (the LP
+// tower turns red). Solo battles: a pause / resume button beside the countdown (g.pause);
 // while m.public.paused every clock here is frozen at the pause moment (`frozenAt`).
 // Normal rounds (user playtest #3 item 2): the LP tower marks the own battle's leaks live as its enemies enter the blue
 // gate — the settled lp stays until settlement, in red with a −min(lpCapPerRound, counted leaks) tick (GitHub #479: the
@@ -28,11 +28,12 @@
 // (user playtest #3 item 3; the row's own label is ui/underframe.js TempRowNotice).
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { PHASE } from '../../../shared/constants.js';
-import { html, Button, Icon, PingPill, Countdown, Tooltip, MicroLabel, DifficultyTag, Modal, useTicker } from './components.js';
+import { PHASE, DIFFICULTY_NAMES, DIFFICULTY_COLORS } from '../../../shared/constants.js';
+import { html, Button, Icon, PingPill, FpsPill, Countdown, Tooltip, MicroLabel, DifficultyIcon, Modal, useTicker } from './components.js';
 import { Sprite, LpTower, GIcon, LocalSprite } from './gameComponents.js';
 import { data, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
+import { hd, useHdSprites } from './hdSprites.js';
 import { reducedMotion } from './device.js';
 import { serverNow } from '../store.js';
 import { isCombatPhase, isBossPhase, prepCapsuleLabel, bossFrac, bossPctText, fmtNum, shopBlockReason } from './gameLogic.js';
@@ -40,6 +41,7 @@ import { overtimeState, overtimeDrainPerSec, remainAt } from './matchStatus.js';
 import { hotkeyLabelOf } from './settings.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { UnofficialMark, ruleLine } from './pluginTag.js';
+import { DEFAULT_VERSION, versionById, versionColor } from '../versions.js';
 import { TestMark } from './testConsole.js';
 
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
@@ -87,7 +89,7 @@ export function SpectatorPill({ spectators, myId, isHost, onRemove }) {
  * Phase capsule: prep label, kills n/m (combat/unite), kills + boss HP bar (boss rounds).
  * @param {{ pub:any, hud:any }} props
  */
-export function PhaseCapsule({ pub, hud, miss = null }) {
+export function PhaseCapsule({ pub, hud }) {
   const phase = pub?.phase;
   if (isBossPhase(phase)) {
     // the battle on screen first: its snapshot carries the live pool (the local simulation's own damage on top of the
@@ -104,12 +106,13 @@ export function PhaseCapsule({ pub, hud, miss = null }) {
     </div>`;
   }
   if (isCombatPhase(phase) || (phase === PHASE.SETTLE && hud?.total != null)) {
+    // [CUSTOM 2026-11-26] (owner: "Remove the unite word in top during unite phase, center the enemy number") no 联防 word
+    // tag after the count any more (was: <span class="capsule__tag">): icon + count centred as in a normal battle; the
+    // coop plate and icon_coop still mark the phase, and the "联防中" note under the LP stays
     return html`<div class=${cx('capsule', 'capsule--combat', phase === PHASE.UNITE && 'capsule--unite')} role="status">
       <${Sprite} k=${phase === PHASE.UNITE ? 'hudPanel/icon_coop' : 'hudPanel/icon_battle'} class="capsule__icon"
         fallback=${html`<${Icon} name="sword" class="capsule__icon" />`} />
       <span class="capsule__kills num"><b>${hud?.resolved ?? hud?.killed ?? 0}</b>/${hud?.total ?? '--'}</span>
-      ${phase === PHASE.UNITE ? html`<span class="capsule__tag">${t('联防')}</span>` : null}
-      ${phase === PHASE.UNITE && Number.isFinite(miss) ? html`<${MissTag} n=${miss} />` : null}
     </div>`;
   }
   return html`<div class="capsule capsule--prep" role="status">
@@ -208,7 +211,9 @@ function CapsuleScene({ kind }) {
     </span>
     <span class="capfx__clash">
       <span class="capfx__swords">${trans(`${c}2`, 'capfx__x')}${trans(`${c}2`, 'capfx__x capfx__x--flip')}</span>
-      <b class="capfx__word">${unite ? t('联防开始') : t('开始作战')}</b>
+      ${/* [CUSTOM 2026-11-26] (owner: "The animation word for unite start is too long and doesn't fit, instead just say unite")
+         the 联防 scene's word is the phase's name alone (联防 / Unite), as the capsule's tag was; was 联防开始 */ ''}
+      <b class="capfx__word">${unite ? t('联防') : t('开始作战')}</b>
     </span>
   </span>`;
 }
@@ -218,7 +223,9 @@ function CapsuleScene({ kind }) {
  * may be one of the helpers fighting those enemies).
  * @param {number} n enemies still standing @param {string|null} [name] the leaker's name (null = the viewer)
  */
-export function missTip(n, name = null) {
+export function missTip(n, name = null, through = false) {
+  // [CUSTOM 2026-11-27] a normal battle's tag (`through`): the enemies through the blue gate so far this round
+  if (through) return name ? t('{name}：本回合已有 {n} 个敌人进入蓝门', { name, n }) : t('本回合已有 {n} 个敌人进入蓝门', { n });
   if (n > 0) return name ? t('{name} 漏过的敌人还剩 {n} 个（联防中）', { name, n }) : t('你漏过的敌人还剩 {n} 个（队友正在迎战）', { n });
   return name ? t('{name} 漏过的敌人已全部被击倒', { name }) : t('你漏过的敌人已全部被击倒');
 }
@@ -230,14 +237,71 @@ export function missTip(n, name = null) {
  * and the own team row, a teammate's in that teammate's row (`name`). CSS look-alike without the art.
  * @param {{ n: number, name?: string|null }} props name: the leaker's name on a teammate's row (null = the viewer)
  */
-export function MissTag({ n, name = null }) {
+export function MissTag({ n, name = null, through = false }) {
   const v = Math.max(0, Math.trunc(Number(n) || 0));
   const art = localAsset('ui/battle', 'bg_miss_enemy');
+  // [CUSTOM 2026-11-26] (owner: "the enemies leaked icon change it to the same style as pending lp loss, with the faded
+  // color back, remove the border. Keep the current running man and color. For both top bar and player") the pill art is
+  // no longer the tag's background (its bordered dark pill went): the tag is the pending-LP plate's feathered shape in its
+  // own colour (css .misstag::before, masked by bg_lose_hp), and only the art's orange runner × is kept — cut out of
+  // bg_miss_enemy at run time (missRunnerKey) into --miss-runner; the skull glyph stays the stand-in without the art
+  if (art) missRunnerKey(art);
   return html`<span class=${cx('misstag', art && 'has-art', v === 0 && 'is-clear')} data-testid="miss-tag"
-      title=${missTip(v, name)} aria-label=${t('剩余敌人 {v}', { v })}
-      style=${art ? `background-image:url("${art}")` : null}>
-    ${art ? null : html`<span class="misstag__icon" aria-hidden="true"><${GIcon} name="skull" />×</span>`}<b class="misstag__n num">${v}</b>
+      title=${missTip(v, name, through)} aria-label=${through ? t('进入蓝门的敌人 {v}', { v }) : t('剩余敌人 {v}', { v })}>
+    ${art ? html`<span class="misstag__run" aria-hidden="true"></span>`
+      : html`<span class="misstag__icon" aria-hidden="true"><${GIcon} name="skull" />×</span>`}<b class="misstag__n num">${v}</b>
   </span>`;
+}
+
+/** The art URL whose runner × has been (or is being) cut out into --miss-runner. */
+let missRunnerFor = null;
+
+/**
+ * [CUSTOM 2026-11-26] Pixel key of bg_miss_enemy's runner × (owner: "keep the current running man and color"): the art's
+ * glyph is a saturated orange (blue channel ~45, green/red ~.46) on a dark brown fill (blue ~6) inside a tan border (blue
+ * 0–16, green/red ~.32 or no blue at all) — alpha from the blue channel, the border's low green/red ratio dropped. Pure.
+ * @param {number} r @param {number} g @param {number} b @param {number} a 0–255
+ * @returns {number} the glyph's alpha 0–255
+ */
+export function missRunnerAlpha(r, g, b, a) {
+  if (!(r > 0) || g / r < 0.4) return 0;
+  return Math.round(Math.max(0, Math.min(1, (b - 10) / 34)) * a);
+}
+
+/**
+ * Cuts the runner × (the art's left part: x 13–55 %, y 0–83 %) out of bg_miss_enemy once per art URL, in the art's own
+ * orange, and hands it to CSS as `--miss-runner` on the root (a data URL — the game art itself never enters the code).
+ * @param {string} url
+ */
+function missRunnerKey(url) {
+  if (missRunnerFor === url || typeof document === 'undefined' || typeof Image === 'undefined') return;
+  missRunnerFor = url;
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const sx = Math.round(img.naturalWidth * 0.13), sw = Math.round(img.naturalWidth * 0.42), sh = Math.round(img.naturalHeight * 0.83);
+      const c = document.createElement('canvas');
+      c.width = sw; c.height = sh;
+      const g = c.getContext('2d');
+      g.drawImage(img, sx, 0, sw, sh, 0, 0, sw, sh);
+      const d = g.getImageData(0, 0, sw, sh);
+      const px = d.data;
+      let x0 = sw, x1 = -1, y0 = sh, y1 = -1;
+      for (let i = 0; i < px.length; i += 4) {
+        const al = missRunnerAlpha(px[i], px[i + 1], px[i + 2], px[i + 3]);
+        px[i] = 255; px[i + 1] = 117; px[i + 2] = 50; px[i + 3] = al >= 24 ? al : 0;
+        if (px[i + 3]) { const p = i / 4, x = p % sw, y = (p - x) / sw; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      }
+      if (x1 < 0) return;
+      g.putImageData(d, 0, 0);
+      const o = document.createElement('canvas');
+      o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+      o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+      document.documentElement.style.setProperty('--miss-runner', `url("${o.toDataURL('image/png')}")`);
+      document.documentElement.style.setProperty('--miss-runner-ar', String(o.width / o.height));
+    } catch { /* a tainted or broken image: the tag keeps its number on the plate */ }
+  };
+  img.src = url;
 }
 
 // ---- live LP of the own battle (user playtest #3 item 2) --------------------------------------------------------
@@ -298,18 +362,29 @@ export function uniteRemaining(local, server) {
  * `uniteLeft` (not a leaker, or no count yet) the own battle's count stays on show. The pending part goes when the
  * settlement lands. Boss rounds are not handled here (the merged team LP moves live through b.pool / m.public.teamLp).
  * @param {{ round: any, lp: number, statsLeaks: number|null } | null} base
- * @param {{ phase: string, round: any, lp: any, statsLeaks?: any, leaks?: any, cap?: number, alive?: boolean, uniteLeft?: number|null }} s
+ * @param {{ phase: string, round: any, lp: any, statsLeaks?: any, leaks?: any, cap?: number, alive?: boolean, uniteLeft?: number|null, uniteThrough?: number|null }} s
  * @returns {{ base: { round: any, lp: number, statsLeaks: number|null } | null, pending: number, shown: number|null, unite: boolean, left: number|null }}
  */
-export function liveLp(base, { phase, round, lp, statsLeaks = null, leaks = 0, cap = 10, alive = true, uniteLeft = null }) {
+export function liveLp(base, { phase, round, lp, statsLeaks = null, leaks = 0, cap = 10, alive = true, uniteLeft = null, uniteThrough = null }) {
   if (!Number.isFinite(lp)) return { base: null, pending: 0, shown: null, unite: false, left: null };
   if (!LEAK_PHASES.has(phase) || alive === false) return { base: null, pending: 0, shown: lp, unite: false, left: null };
   const sl = Number.isFinite(statsLeaks) ? statsLeaks : null;
   const b = base && base.round === round ? base : { round, lp, statsLeaks: sl };
   const landed = lp !== b.lp || (sl != null && b.statsLeaks != null && sl !== b.statsLeaks);
   const left = phase === PHASE.UNITE && Number.isFinite(uniteLeft) && uniteLeft >= 0 && !landed ? Math.trunc(uniteLeft) : null;
-  const pending = landed ? 0 : Math.min(lp, pendingLoss(left != null ? left : leaks, cap));
-  return { base: b, pending, shown: lp - pending, unite: phase === PHASE.UNITE && (pending > 0 || left != null), left };
+  // [CUSTOM] (user request 2026-10-30) in 联防 the loss counts the leaker's enemies through the objective so far
+  // (uniteThrough: nothing until one passes, then up as they do, like the own battle) — `left` stays the ×N tag
+  const through = Number.isFinite(uniteThrough) && uniteThrough >= 0 ? Math.trunc(uniteThrough) : 0;
+  const pending = landed ? 0 : Math.min(lp, pendingLoss(left != null ? through : leaks, cap));
+  // [CUSTOM 2026-11-26] (owner: "the pending enemy on the side is supposed to subtract 1 when the enemy escapes, because it
+  // got moved to pending lp loss") the ×N tag counts the leaker's enemies not through yet: uniteLeft (still standing + gone
+  // through) minus those through, which the −N now holds
+  const notThrough = left != null ? Math.max(0, left - through) : null;
+  // [CUSTOM 2026-11-27] (owner: "In solo, not unite, when an enemy passes, the top bar, -N, shows, but xN does not") a
+  // normal battle's ×N tag: the enemies through the own blue gate so far (uncapped — the −N stops at the cap), from the
+  // first one until the settlement lands
+  const combatLeft = phase === PHASE.COMBAT && !landed && Number.isFinite(leaks) && leaks > 0 ? Math.trunc(leaks) : null;
+  return { base: b, pending, shown: lp - pending, unite: phase === PHASE.UNITE && (pending > 0 || left != null), left: notThrough ?? combatLeft };
 }
 
 /**
@@ -319,8 +394,7 @@ export function liveLp(base, { phase, round, lp, statsLeaks = null, leaks = 0, c
 export function pendingTip(lp, pending, { unite = false, cap = 10, left = null } = {}) {
   if (!(pending > 0)) return null;
   if (unite && Number.isFinite(left)) {
-    const each = left > cap ? t('剩余不足 {cap} 个后，队友每击倒一个少扣 1 点', { cap }) : t('队友每击倒一个就少扣 1 点');
-    return t('目标生命值 {lp}：联防中，你漏过的敌人还剩 {left} 个，{each}；按现在结算扣除 {pending} 点（每回合至多 {cap} 点）', { lp, left, each, pending, cap });
+    return t('目标生命值 {lp}：联防中，你漏过的敌人还剩 {left} 个；再次通过蓝门的在结算时扣除，目前 {pending} 点（每回合至多 {cap} 点）', { lp, left, pending, cap });
   }
   return unite
     ? t('目标生命值 {lp}：联防中，队友正在迎战你漏过的敌人，结算时按联防后剩余的敌人扣除（至多 {pending} 点）', { lp, pending })
@@ -360,18 +434,43 @@ export function ReadyToggle({ priv, onToggle, busy, readyCount, total }) {
   const choice = !!priv?.personalChoice;
   const reason = !ready ? (choice ? shopBlockReason('ready', { priv, editable: true }) : tempReadyReason(priv) || shopBlockReason('ready', { priv, editable: true })) : null;
   const why = !ready && (choice || temp.count > 0);
-  const btn = html`<button type="button" class=${cx('readybtn', 'tapx', ready && 'is-on', busy && 'is-busy')} disabled=${!!reason || busy}
-      aria-pressed=${ready ? 'true' : 'false'} aria-describedby=${why ? 'readywrap-why' : undefined} onClick=${() => onToggle(!ready)}>
+  // [CUSTOM 2026-11-20] (owner's request: the game's own top HUD) the official panel_prep_ready when its sprites are in:
+  // btn_ready's group_ready (ready_bg, ready_icon ✓, black 准备就绪, the ready_frame outline) and, once pressed, group_cancel
+  // (cancel_bg, cancel_icon ✕, dark-grey 取消准备) with its panel_player under it — one panel_prep_ready_player figure per
+  // player of the match (player_ready: white at 15 % = not ready, #00FFC4 at 72 % = ready). Else the CSS button as before.
+  const official = !!(localAsset('ui/battle', 'ready_bg') && localAsset('ui/battle', 'cancel_bg'));
+  const multi = Number.isFinite(total) && total > 1;
+  useHdSprites();
+  const sprite = (n) => { const u = hd(localAsset('ui/battle', n)); return u ? `url("${u}")` : 'none'; };
+  const btn = official
+    ? html`<button type="button" class=${cx('prepready', 'tapx', ready && 'is-cancel', busy && 'is-busy')} disabled=${!!reason || busy}
+        aria-pressed=${ready ? 'true' : 'false'} aria-describedby=${why ? 'readywrap-why' : undefined} aria-keyshortcuts=${hotkeyLabelOf('ready')} onClick=${() => onToggle(!ready)}
+        style=${`--pr-bg:${sprite(ready ? 'cancel_bg' : 'ready_bg')};--pr-frame:${sprite('ready_frame')};--pr-icon:${sprite(ready ? 'cancel_icon' : 'ready_icon')}`}>
+        <span class="prepready__bg" aria-hidden="true"></span>
+        ${ready ? null : html`<span class="prepready__frame" aria-hidden="true"></span>`}
+        <span class="prepready__content"><i class="prepready__icon" aria-hidden="true"></i><span class="prepready__text">${ready ? t('取消') : t('准备就绪')}</span></span>
+        ${/* [CUSTOM 2026-11-26] (owner: "remove all hotkey indicators on screen not needed") no "Space" plate under the button
+          (here and in the CSS button below): the key still readies (game.js shortcutFor); screen readers get it from
+          aria-keyshortcuts, players from 设置 → 快捷键 */ ''}
+      </button>`
+    : html`<button type="button" class=${cx('readybtn', 'tapx', ready && 'is-on', busy && 'is-busy')} disabled=${!!reason || busy}
+      aria-pressed=${ready ? 'true' : 'false'} aria-describedby=${why ? 'readywrap-why' : undefined} aria-keyshortcuts=${hotkeyLabelOf('ready')} onClick=${() => onToggle(!ready)}>
     <span class="readybtn__box">${ready ? html`<${Icon} name="check" />` : null}</span>
     <span class="readybtn__label">${ready ? t('取消准备') : t('准备就绪')}</span>
-    <kbd class="readybtn__key">${hotkeyLabelOf('ready')}</kbd>
   </button>`;
-  return html`<div class="readywrap">
+  const lit = Math.max(0, Math.min(total | 0, readyCount | 0));
+  return html`<div class=${cx('readywrap', official && 'is-official', multi && 'is-multi')}>
     ${reason ? html`<${Tooltip} text=${reason} placement="bottom">${btn}<//>` : btn}
+    ${official && ready && multi ? html`<div class="prepready__players" role="img" aria-label=${t('已就绪 {n}/{total}', { n: lit, total })}
+        style=${`--pr-pbg:${sprite('player_bg')};--pr-pframe:${sprite('player_frame')};--pr-person:${sprite('player_ready')}`}>
+        <i class="prepready__pframe" aria-hidden="true"></i>
+        <span class="prepready__people">${Array.from({ length: total }, (_, i) => html`<i key=${i} class=${cx('prepready__person', i < lit && 'is-ready')}></i>`)}</span>
+        <i class="prepready__pframe is-r" aria-hidden="true"></i>
+      </div>` : null}
     ${why ? html`<span class="readywrap__why" id="readywrap-why" role="status" data-testid="ready-why">
       <${Icon} name="warn" />${choice ? html`<span>${reason}</span>`
         : html`<span>${tParts('临时整备区 {n} 个单位待处理', { n: html`<b class="num">${temp.count}</b>`, count: temp.count })}</span>`}</span>` : null}
-    ${Number.isFinite(total) && total > 1 ? html`<span class="readywrap__count">${t('已就绪')} <b class="num">${readyCount}</b>/<span class="num">${total}</span></span>` : null}
+    ${!official && multi ? html`<span class="readywrap__count">${t('已就绪')} <b class="num">${readyCount}</b>/<span class="num">${total}</span></span>` : null}
   </div>`;
 }
 
@@ -394,7 +493,8 @@ export function checkButtons({ pen, penAvail, infoOpen }) {
 
 /** One official 🔍 button: the sprite when installed, a CSS look-alike (icon + chevrons) otherwise. */
 function CheckBtn({ sprite, cls, label, chev, on, disabled, onClick, testid }) {
-  const url = localAsset('ui/battle', sprite);
+  useHdSprites();
+  const url = hd(localAsset('ui/battle', sprite));
   return html`<button type="button" class=${cx(cls, 'tapx', url && 'has-sprite', chev && 'is-wide', on && 'is-on')}
       style=${url ? `--chk-sprite:url("${url}")` : ''} aria-label=${label} aria-disabled=${disabled ? 'true' : 'false'}
       data-sprite=${sprite} data-testid=${testid} onClick=${onClick}>
@@ -419,13 +519,6 @@ function DecoType({ k, text, side }) {
  */
 export function OvertimeWarning({ ot }) {
   if (!ot) return null;
-  if (ot.state === 'pending') {
-    return html`<div class="otwarn otwarn--pending" role="alert" data-state="pending">
-      <${LocalSprite} name="icon_warn" class="otwarn__icon" fallback=${html`<${Icon} name="warn" class="otwarn__icon" />`} />
-      <span class="otwarn__tag">DOT</span>
-      <span class="otwarn__txt">${tParts('{n} 秒后全队生命值开始流失', { n: html`<b class="num">${ot.secs}</b>`, count: ot.secs })}</span>
-    </div>`;
-  }
   return html`<div class="otwarn otwarn--drain" role="alert" data-state="drain">
     <span class="otwarn__blood">
       <${LocalSprite} name="blood_icon" class="otwarn__icon" fallback=${html`<${Icon} name="rook" class="otwarn__icon" />`} />
@@ -457,6 +550,13 @@ export function PauseButton({ paused, busy = false, onToggle }) {
   <//>`;
 }
 
+/** The official top plate's sprites (autochess_hud_panel group_hud), all present in the client's art. */
+const PLATE_SPRITES = ['bg_board', 'bg_circle_left', 'bg_right', 'frame_deco_box', 'frame_left', 'frame_mid_normal', 'frame_mid_boss',
+  'frame_deco_txt1', 'frame_deco_txt2', 'frame_deco_txt3', 'bg_round', 'bg_lose_hp', 'bg_rest', 'bg_battle', 'bg_coop', 'boss_bg', 'bg_check_btn'];
+function hasPlateArt() { return PLATE_SPRITES.every((n) => localAsset('ui/battle', n)); }
+/** The plate's sprites as CSS variables (--s-<name>) for css/screens/game.css .ghud. */
+function plateVars() { return PLATE_SPRITES.map((n) => `--s-${n.replace(/_/g, '-')}:url("${hd(localAsset('ui/battle', n))}")`).join(';'); }
+
 /**
  * Top bar. Its centre (PR #643 / #827, the event's top bar, video 8:01): [🔍] in a bracket frame · + · a long thin band
  * with 回合 N on the left half and the LP tower on the right half, the phase capsule as a bevelled plate in the middle
@@ -478,48 +578,92 @@ export function PauseButton({ paused, busy = false, onToggle }) {
  *   live: the own battle's pending LP loss (liveLp): the tower keeps the settled lp and adds a red −N tick, 联防中 during 联防;
  *     `left` (a leaker in 联防): its enemies still standing — the capsule's ×N tag
  *   held: the HUD waits hidden under 协议启动！ — a phase change's capsule scene waits for it (useCapsuleFx)
+ *   bossLp: the live merged team LP of a boss round (battle/runner.js state().bossLp), or null
  */
+/**
+ * [CUSTOM 2026-11-26] The match's difficulty and official version (the default one too) as the room's pill bubbles — its
+ * glyph / a book and the name in the bubble's colour on a tint of it — each in a fixed grid cell (css .gtop__grid).
+ * @param {{ difficulty: string, version?: string|null }} props
+ */
+// [CUSTOM 2026-11-26] (owner: "you can omit 'simulation' … only for this bubble") the bubble's names without 模拟 / Simulation;
+// the full name stays in its tooltip and everywhere else
+const DIFFICULTY_SHORT = Object.freeze({ FUNNY: N_('标准'), NORMAL: N_('险境'), HARD: N_('绝境'), ABYSS: N_('终极') });
+function ModeBubbles({ difficulty, version = null }) {
+  const full = DIFFICULTY_NAMES[difficulty] ? t(DIFFICULTY_NAMES[difficulty]) : String(difficulty || '');
+  const name = DIFFICULTY_SHORT[difficulty] ? t(DIFFICULTY_SHORT[difficulty]) : full;
+  const v = versionById(version ?? DEFAULT_VERSION);
+  const vname = v ? t(v.label) : '';
+  return html`<span class="gtop__cell gtop__bub gtop__diff" style=${`--d-color:${DIFFICULTY_COLORS[difficulty] || 'var(--amber)'}`} title=${full} aria-label=${full} data-testid="hud-difficulty">
+      <${DifficultyIcon} difficulty=${difficulty} /><span class="gtop__bubname">${name}</span></span>
+    ${v ? html`<span class="gtop__cell gtop__bub gtop__ver" style=${`--pm-color:${versionColor(v.id)}`} data-version=${v.id} data-testid="version-tag"
+      title=${t('游戏版本：{name}', { name: vname })} aria-label=${t('游戏版本：{name}', { name: vname })}><${Icon} name="book" /><span class="gtop__bubname">${vname}</span></span>` : null}`;
+}
+
 export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, onReady, readyBusy, readyCount, playerCount, pen = false, penAvail = false, onPen = () => {},
   config = null, frozenAt = null, pause = null, live = null, spectator = false,
-  spectators = null, myId = null, isHost = false, onRemoveSpectator = null, room = null, held = false }) {
+  spectators = null, myId = null, isHost = false, onRemoveSpectator = null, room = null, held = false, lpOf = null, bossLp = null, tools = null }) {
+  useHdSprites();   // ([CUSTOM 2026-12-06] the plate's sprites switch to their sharp copies when ready: ui/hdSprites.js)
   const phase = pub?.phase;
   const boss = isBossPhase(phase);
-  const lp = boss && Number.isFinite(pub?.teamLp) ? pub.teamLp : Number.isFinite(priv?.lp) ? priv.lp : null;
+  // [CUSTOM] `lpOf`: another player's field is on screen — the tower shows THEIR 生命值 (`live` carries their pending loss)
+  const ownLp = lpOf ? (Number.isFinite(lpOf.lp) ? lpOf.lp : null) : Number.isFinite(priv?.lp) ? priv.lp : null;
+  // boss rounds: the merged team LP — [CUSTOM] (owner's report 2026-11-02) live: the runner's (b.pool, 4 Hz, with the
+  // LP the fields simulated here have cost beyond what the server charged so far) when lower than m.public's (~1 Hz)
+  const srcLp = boss && Number.isFinite(pub?.teamLp) ? (Number.isFinite(bossLp) ? Math.min(pub.teamLp, bossLp) : pub.teamLp) : ownLp;
+  // boss rounds: the overtime warning follows the clock (frozen while paused) — [CUSTOM 2026-11-27] ticked at 20 Hz so the
+  // drain's whole seconds land on the clock's second, as the countdown's own (components.js Countdown `battle`)
+  const otLive = boss && Number(pub?.overtimeAt) > 0;
+  useTicker(otLive && frozenAt == null ? 50 : 0);
+  const now = Number.isFinite(frozenAt) ? frozenAt : serverNow();
+  const ot = otLive ? overtimeState(pub, now, { perSec: overtimeDrainPerSec(config) }) : null;
+  // [CUSTOM 2026-11-27] (owner: "Ensure during boss fight, that the timer, -N, LP, flashes when number decrease, all sync")
+  // the overtime drain's points come off the shown LP on the clock's second (overtimeState: whole seconds past
+  // m.public.overtimeAt, on the same server clock as the countdown) instead of when the server's next LP reaches this
+  // client (m.public ~1 Hz, b.pool 4 Hz, plus the trip); the server's value, which carries the same drain a moment later,
+  // only ever takes the number lower (a leak) — or back up when it is higher and no point has come off for 1.5 s (a rise)
+  const predRef = useRef({ key: null, lost: 0, shown: null, at: 0 });
+  const predKey = boss ? `${phase}:${pub?.round ?? ''}` : null;
+  if (predRef.current.key !== predKey) predRef.current = { key: predKey, lost: 0, shown: null, at: 0 };
+  let lp = srcLp;
+  if (boss && Number.isFinite(srcLp)) {
+    const d = predRef.current;
+    const lost = ot?.state === 'drain' ? ot.lost : 0;
+    if (d.shown == null) { d.shown = srcLp; d.lost = lost; }
+    if (lost > d.lost) { d.shown -= lost - d.lost; d.lost = lost; d.at = now; }
+    if (srcLp < d.shown || (srcLp > d.shown && now - d.at > 1500)) d.shown = srcLp;
+    lp = Math.max(0, d.shown);
+  }
   // normal rounds: the leaks of the own battle so far (boss rounds: the team LP above already moves live)
   const pending = !boss && Number.isFinite(lp) && live && live.pending > 0 ? Math.min(lp, live.pending) : 0;
+  // [CUSTOM 2026-11-25] (owner: "during boss fight have the red pending lp loss counter be the live lp drain counter")
+  // a boss round's −N: the team LP lost since this fight began — the LP first seen in it (raised by a rise)
+  const drainRef = useRef({ key: null, from: null });
+  const drainKey = boss ? `${phase}:${pub?.round ?? ''}` : null;
+  if (drainRef.current.key !== drainKey) drainRef.current = { key: drainKey, from: null };
+  if (boss && Number.isFinite(lp) && !(drainRef.current.from >= lp)) drainRef.current.from = lp;
+  const drainFrom = boss ? drainRef.current.from : null;
+  // [CUSTOM 2026-11-25] (owner: "for the top bar the pending LP should be on right side. With pending enemies on left of lp")
+  // 联防's ×N escaped-enemy tag left of the LP (was: under the phase capsule), the −N tick right of it (a boss round's
+  // drain tick too)
+  // [CUSTOM 2026-11-27] (owner: "In solo, not unite, when an enemy passes … xN does not") a normal battle's too: the
+  // enemies through the blue gate so far (liveLp / rowLp `left` in COMBAT)
+  const miss = !boss && (phase === PHASE.UNITE || phase === PHASE.COMBAT) && Number.isFinite(live?.left)
+    ? html`<${MissTag} n=${live.left} through=${phase === PHASE.COMBAT} name=${lpOf?.name ?? null} />` : null;
   const hidden = phase === PHASE.HIDDEN_CORE || (Number.isFinite(pub?.lastRound) && pub.round > pub.lastRound);
   const roundText = hidden ? '??' : pub?.round > 0 ? String(pub.round) : '--';
   // a spectator seat (no m.private, community report #26) never readies
   const showReady = phase === PHASE.PREP && !spectator && priv?.alive !== false;
-  // boss rounds: the overtime warning follows the clock (4 Hz while live; frozen while paused)
-  const otLive = boss && Number(pub?.overtimeAt) > 0;
-  useTicker(otLive && frozenAt == null ? 250 : 0);
-  const now = Number.isFinite(frozenAt) ? frozenAt : serverNow();
-  const ot = otLive ? overtimeState(pub, now, { perSec: overtimeDrainPerSec(config) }) : null;
   const draining = ot?.state === 'drain';
   const lowLp = (Number.isFinite(lp) && lp - pending <= 5) || draining;
   const cap = Number(config?.lpCapPerRound) > 0 ? Number(config.lpCapPerRound) : 10;
   const frozenSecs = Number.isFinite(frozenAt) ? remainAt(pub?.deadline, frozenAt) : null;
+  const battleClock = boss || isCombatPhase(phase);
   const btn = checkButtons({ pen, penAvail, infoOpen: !!drawer });
   const fx = useCapsuleFx(phase, pub?.round, held);
   useEffect(() => { preloadCapsuleArt(); }, []);
   const onLeft = () => (pen ? onPen(false) : onDrawer('info'));
   const onRight = () => (pen ? onPen(false) : penAvail ? onPen(true) : null);
-  return html`<header class=${cx('gtop', pen && 'is-pen')}>
-    <div class="gtop__left">
-      <${Button} variant="danger" size="lg" square=${true} icon="exit" onClick=${onExit} aria-label=${t('离开')} title=${t('离开 / 暂离')} class="gtop__exit tapx" />
-      <div class="gtop__meta">
-        <div class="gtop__net">
-          <${PingPill} ms=${conn?.ping} online=${conn?.status === 'online'} />
-          <${SpectatorPill} spectators=${spectators} myId=${myId} isHost=${isHost} onRemove=${onRemoveSpectator} />
-        </div>
-        ${pub?.difficulty ? html`<${DifficultyTag} difficulty=${pub.difficulty} size="sm" />` : null}
-        ${pub?.test ? html`<${TestMark} class="gtop__test" />` : null}
-        <${UnofficialMark} room=${room} compact=${true} class="gtop__mod" />
-        ${ruleLine(room?.content?.rules) ? html`<span class="gtop__rules" data-testid="plugin-rules">${ruleLine(room?.content?.rules)}</span>` : null}
-      </div>
-    </div>
-
+  const legacyCenter = html`
     <div class="gtop__center">
       <span class="gtop__frame gtop__frame--l">
         <${Tooltip} text=${btn.left.tip} placement="bottom">
@@ -539,12 +683,14 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
           </div>
         </div>
         <div class=${cx('gtop__cap', fx.kind && `is-fx-${fx.kind}`)} key=${`cap${fx.seq}`}>
-          <${PhaseCapsule} pub=${pub} hud=${hud} miss=${!boss && Number.isFinite(live?.left) ? live.left : null} />
+          <${PhaseCapsule} pub=${pub} hud=${hud} />
           ${fx.kind && fx.kind !== 'enter' ? html`<${CapsuleScene} kind=${fx.kind} />` : null}
         </div>
         <div class="gtop__half gtop__half--r">
-          <${LpTower} value=${lp} size="lg" tone=${lowLp ? 'danger' : boss ? 'team' : null} pending=${pending}
-            note=${pending > 0 && live?.unite ? t('联防中') : null} tip=${pendingTip(lp, pending, { unite: !!live?.unite, cap, left: live?.left ?? null })} />
+          <${LpTower} value=${lp} size="lg" plate=${true} instant=${boss} tone=${lowLp ? 'danger' : boss ? 'team' : null} pending=${pending} drainFrom=${drainFrom} before=${miss}
+            count=${boss ? 'team' : lpOf ? `p:${lpOf.id ?? lpOf.name}` : 'me'}
+            note=${pending > 0 && live?.unite ? t('联防中') : null}
+            tip=${(!boss && lpOf?.name ? `${lpOf.name}: ` : '') + (pendingTip(lp, pending, { unite: !!live?.unite, cap, left: live?.left ?? null }) || t('目标生命值'))} />
         </div>
       </div>
       <i class="gtop__plus gtop__plus--r" aria-hidden="true"></i>
@@ -554,16 +700,89 @@ export function TopBar({ pub, priv, conn, hud, total, drawer, onExit, onDrawer, 
             chev=${btn.right.grey ? null : '▶▶'} disabled=${btn.right.grey && !pen} onClick=${onRight} testid="check-enemy" />
         <//>
       </span>
+    </div>`;
+  // [CUSTOM 2026-11-20] (owner: "You didn't import the alliance bar and top bar from game?") with the client's art, the
+  // official top plate (autochess_hud_panel group_hud, css/screens/game.css .ghud) in place of the CSS look-alike above
+  const plate = hasPlateArt();
+  const capKind = boss ? 'boss' : phase === PHASE.UNITE ? 'coop' : isCombatPhase(phase) || (phase === PHASE.SETTLE && hud?.total != null) ? 'battle' : 'rest';
+  const officialCenter = plate ? html`<div class=${cx('gtop__center', 'ghud', boss && 'is-boss')} style=${plateVars()} data-testid="hud-plate">
+      <span class="ghud__bg" aria-hidden="true">
+        <i class="ghud__circle ghud__circle--l"></i><i class="ghud__circle ghud__circle--r"></i>
+        <i class="ghud__board"></i><i class="ghud__dbox ghud__dbox--l"></i><i class="ghud__dbox ghud__dbox--r"></i>
+      </span>
+      <span class="ghud__frame" aria-hidden="true">
+        <i class="ghud__fl"></i><i class="ghud__fr"></i><i class="ghud__fmid"></i>
+        <i class="ghud__deco ghud__deco--1"></i><i class="ghud__deco ghud__deco--2"></i><i class="ghud__deco ghud__deco--3"></i>
+      </span>
+      ${/* [CUSTOM 2026-11-27] (owner: "Boss top HP bar: make sure it fits and doesn't overflow the top bar. Round number is
+        currently blocked") the round shows in a boss round too, the boss capsule fitted between it and the LP (css .ghud__mid.is-boss) */ ''}
+      <div class="ghud__round roundbox">
+        <span class="ghud__rtitle roundbox__label">${t('回合')}</span>
+        <b class="ghud__rnum roundbox__num num" key=${roundText}>${roundText}</b>
+      </div>
+      <div class="ghud__hp">
+        ${/* [CUSTOM 2026-11-27] (owner: "Same green fade for top bar LP too please") the tower and number on the player list's
+          green plate (LpTower plate; css .lp__plate) */ ''}
+        <${LpTower} value=${lp} size="lg" plate=${true} instant=${boss} tone=${lowLp ? 'danger' : boss ? 'team' : null} pending=${pending} drainFrom=${drainFrom} before=${miss}
+          count=${boss ? 'team' : lpOf ? `p:${lpOf.id ?? lpOf.name}` : 'me'}
+          note=${pending > 0 && live?.unite ? t('联防中') : null}
+          tip=${(!boss && lpOf?.name ? `${lpOf.name}: ` : '') + (pendingTip(lp, pending, { unite: !!live?.unite, cap, left: live?.left ?? null }) || t('目标生命值'))} />
+      </div>
+      <div class=${cx('gtop__cap', 'ghud__mid', `is-${capKind}`, fx.kind && `is-fx-${fx.kind}`)} key=${`cap${fx.seq}`}>
+        <${PhaseCapsule} pub=${pub} hud=${hud} />
+        ${fx.kind && fx.kind !== 'enter' ? html`<${CapsuleScene} kind=${fx.kind} />` : null}
+      </div>
+      <span class="ghud__chk ghud__chk--l">
+        <${Tooltip} text=${btn.left.tip} placement="bottom">
+          <${CheckBtn} sprite=${btn.left.sprite} cls=${cx('gtop__iconbtn', btn.left.back && 'is-back')} label=${btn.left.label}
+            chev=${btn.left.back ? '◀◀' : null} on=${!!drawer && !pen} onClick=${onLeft} testid="check-player" />
+        <//>
+      </span>
+      <span class="ghud__chk ghud__chk--r">
+        <${Tooltip} text=${btn.right.tip} placement="bottom">
+          <${CheckBtn} sprite=${btn.right.sprite} cls=${cx('enemybtn', btn.right.grey && 'is-grey')} label=${btn.right.label}
+            chev=${btn.right.grey ? null : '▶▶'} disabled=${btn.right.grey && !pen} onClick=${onRight} testid="check-enemy" />
+        <//>
+      </span>
+    </div>` : null;
+  return html`<header class=${cx('gtop', pen && 'is-pen')}>
+    <div class="gtop__left">
+      <${Button} variant="danger" size="lg" square=${true} icon="exit" onClick=${onExit} aria-label=${t('离开')} title=${t('离开 / 暂离')} class="gtop__exit tapx" />
+      <div class="gtop__meta">
+        ${/* [CUSTOM 2026-11-26] (owner: "for the ultimate simulation and part 2, use the same style of bubble and text as the lobby
+          picking one. so there would be 4 bubbles ping fps then row two ultimate part 2 … the bubbles are in a grid shape
+          doesn't move based on text length") a grid of fixed cells: latency | fps / the difficulty | the version in the room's
+          pill bubbles (room.css .rs-pill__diff / .rs-pill__ver); ⚙ / ⛶ and the spectators right of the first row */ ''}
+        <div class="gtop__grid">
+          <${PingPill} ms=${conn?.ping} online=${conn?.status === 'online'} class="gtop__cell" />
+          <${FpsPill} class="gtop__cell" />
+          <div class="gtop__net">
+            ${/* [CUSTOM 2026-11-26] (owner: "move settings and fullscreen to top left, to the right of fps"; then "Make it 2x2 grid
+              of buttons and change aesthetic to circle not square, align with the 4 bubbles to the left") the tool buttons in a
+              2 × 2 grid of circles, one row per bubble row: ⚙ / ⛶ on top, the bottom two cells free for two more `gtop__tool`s */ ''}
+            <div class="gtop__tools">${tools}</div>
+            <${SpectatorPill} spectators=${spectators} myId=${myId} isHost=${isHost} onRemove=${onRemoveSpectator} />
+          </div>
+          ${pub?.difficulty ? html`<${ModeBubbles} difficulty=${pub.difficulty} version=${pub?.version ?? null} />` : null}
+        </div>
+        ${pub?.test ? html`<${TestMark} class="gtop__test" />` : null}
+        <${UnofficialMark} room=${room} compact=${true} class="gtop__mod" />
+        ${ruleLine(room?.content?.rules) ? html`<span class="gtop__rules" data-testid="plugin-rules">${ruleLine(room?.content?.rules)}</span>` : null}
+      </div>
     </div>
+
+    ${plate ? officialCenter : legacyCenter}
 
     <div class="gtop__right">
       <div class="gtop__clock">
+        ${/* ([CUSTOM 2026-11-27] a battle's clock: ⌈remaining⌉ − 1, 0 through its last second — components.js Countdown) */ ''}
         ${frozenSecs != null
-          ? html`<${Countdown} seconds=${frozenSecs} total=${total ?? undefined} size="md" label="PAUSED" />`
-          : html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="md" />`}
+          ? html`<${Countdown} seconds=${frozenSecs} total=${total ?? undefined} size="md" label="PAUSED" battle=${battleClock} />`
+          : html`<${Countdown} deadline=${pub?.deadline} total=${total ?? undefined} size="md" battle=${battleClock} />`}
         ${pause && (pause.show || pause.paused) ? html`<${PauseButton} paused=${!!pause.paused} busy=${pause.busy} onToggle=${pause.onToggle} />` : null}
       </div>
-      <${OvertimeWarning} ot=${ot} />
+      ${/* [CUSTOM] (owner's report 2026-11-17) no overtime banner: its 已流失 count ran half a second apart from the top bar's
+        team LP; the drain shows on the LP itself (red, lp--danger) and the round ends when it reaches 0 (bossRounds.js) */ ''}
       ${showReady ? html`<${ReadyToggle} priv=${priv} onToggle=${onReady} busy=${readyBusy} readyCount=${readyCount} total=${playerCount} />` : null}
     </div>
   </header>`;

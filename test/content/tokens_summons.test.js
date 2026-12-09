@@ -50,7 +50,7 @@ function recordingAudio() {
 // =================================================================================================================
 // #4 香槟炸弹
 
-test('#4 香槟炸弹 (琳琅诗怀雅): used up by its blast = no knock-out — no death count, no operator-knocked-down sound, its explosion is heard', REAL, () => {
+test('#4 香槟炸弹 (琳琅诗怀雅): used up by its blast = no knock-out — no death count, no operator-knocked-down sound, its explosion is heard', REAL, async () => {
   const id = 'chess_char_3_04_a';
   const knocked = [];
   const h = makeBattle({
@@ -117,7 +117,7 @@ test('#4 audio classes (official ON_UNIT_DEAD/BORN defaults): only operators pla
   assert.equal(deathSfxUrl(hashed, op), hashed.audio.sfx.battle.charDie);
   assert.equal(deathSfxUrl(hashed, tok), TOKEN_DEAD, 'b_char_tokendead without charDie\'s hash');
   assert.equal(deathSfxUrl(manifest, enemy), SFX.battle.enemyDie);
-  assert.equal(deathSfxUrl(manifest, boss), SFX.battle.enemyDieHeavy);
+  assert.equal(deathSfxUrl(manifest, boss), SFX.battle.enemyDie, 'a leader without its own bank: battle.ON_UNIT_DEAD.enemy (no bank plays b_enemy_dead_h)');
   assert.equal(deathSfxUrl(manifest, op, { reason: 'retreat' }), null, 'a retreat is no knock-down');
   assert.equal(deathSfxUrl(manifest, op, { reason: 'killed' }), SFX.battle.charDie);
   assert.equal(deathSfxUrl(null, op), null);

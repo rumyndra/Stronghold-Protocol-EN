@@ -149,12 +149,13 @@ export class BattleQueries {
    * `unit`) — targetable or not (stealthed, untargetable, asleep, flying): the 技能范围 trigger "技能范围内存在敌人（无视其
    * 不可选中）" (skills.js SKILL_RANGE).
    */
-  anyEnemyInKeys(keys, unit = null) {
+  anyEnemyInKeys(keys, unit = null, { seen = false } = {}) {
     if (!keys) return false;
     const idx = unit && unit.profile && unit.profile.rangeTiles ? this._et : this._eb;
     for (let i = 0; i < keys.length; i++) {
       const b = idx[keys[i]];
-      if (b && b.length) for (const e of b) if (e.alive && e.deployed) return true;
+      // `seen`: [CUSTOM 2026-11-23] not a stealthed enemy (隐匿, enemyStealthed) — skills.js SKILL_RANGE
+      if (b && b.length) for (const e of b) if (e.alive && e.deployed && !(seen && enemyStealthed(e))) return true;
     }
     return false;
   }

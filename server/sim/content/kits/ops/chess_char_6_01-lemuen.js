@@ -27,9 +27,19 @@ function ensureWanted(battle) {
     for (const e of battle.enemies) {
       const marked = [...W.sources.values()].some((s) => s.marks.has(e));
       if (marked && e.alive && !e.findBuff('lemuen:wanted')) {
-        battle.addBuff(e, { key: 'lemuen:wanted', visible: true });
-        battle.fx('wanted', { x: e.x, y: e.y, id: e.id });
-      } else if (!marked && e.findBuff('lemuen:wanted')) battle.removeBuff(e, 'lemuen:wanted');
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's mark is char_lemuen_range_aim's derived
+        // char_lemuen_range_aim[effect] (buff_template_holder: overrideEffectKey lemuen_talent_buff_01), on the enemy
+        // while it is wanted — from the document of a 蕾缪安 who marked it; 'wanted' stays `nofx`
+        const by = [...W.sources].find(([, st]) => st.marks.has(e))?.[0];
+        const fxKey = by ? `lemuen:wanted:${e.id}:${S.wantedFxSeq = (S.wantedFxSeq ?? 0) + 1}` : null;
+        battle.addBuff(e, { key: 'lemuen:wanted', visible: true, data: { fxKey } });
+        if (by) battle.fx('ofx', { x: e.x, y: e.y, id: by.id, on: e.id, name: 'lemuen_talent_buff_01', key: fxKey });
+        battle.fx('wanted', { x: e.x, y: e.y, id: e.id, nofx: true });
+      } else if (!marked && e.findBuff('lemuen:wanted')) {
+        const fxKey = e.findBuff('lemuen:wanted').data?.fxKey;
+        if (fxKey) battle.fx('ofx', { x: e.x, y: e.y, key: fxKey, stop: true });   // ([CUSTOM] fx only: its mark ends)
+        battle.removeBuff(e, 'lemuen:wanted');
+      }
     }
     for (const refresh of W.refreshRanges) refresh();
   };
@@ -102,8 +112,9 @@ function lemuen(bb, chess, def) {
     return L;
   };
   const blast = (battle, unit, atk, x, y) => {
-    battle.fx('bombard', { x, y, id: unit.id, r: d2 });
-    for (const e of battle.foesInColliderRadius(x, y, d2)) {
+      // (sfx: the official shell's landing sound — ON_PROJECTILE_REACH of projectile_chr_lemuen_s3_attack)
+      battle.fx('bombard', { x, y, id: unit.id, r: d2, sfx: 'battle.ON_PROJECTILE_REACH.projectile_chr_lemuen_s3_attack' });
+      for (const e of battle.foesInColliderRadius(x, y, d2)) {
       if (e.s.flags.untargetable) continue;
       const d = bodyDist(e, x, y);
       battle.dealDamage(unit, e, { amount: atk * (d <= d1 + 1e-9 ? s1 : s2), type: 'phys', isSkill: true, isSplash: true, tags: ['skill', 'bombard'] });
@@ -124,7 +135,8 @@ function lemuen(bb, chess, def) {
       // the random offset is drawn in her facing frame (the square turns onto itself): a turned board plays alike
       const [oy, ox] = rotateOffset(battle.rng.range(-spread, spread), battle.rng.range(-spread, spread), unit.dir);
       const x = L.x + ox, y = L.y + oy;
-      battle.fx('bombardShell', { x, y, id: unit.id, r: d2, t: LEMUEN_SHELL_FLIGHT, i });
+      // (official look: projectile_chr_lemuen_s3_attack, emitted from each mark by lemuen_s3_end)
+      battle.fx('bombardShell', { x, y, id: unit.id, r: d2, t: LEMUEN_SHELL_FLIGHT, i, proj: 'projectile_chr_lemuen_s3_attack' });
       battle.after(LEMUEN_SHELL_FLIGHT, () => blast(battle, unit, atk, x, y), { owner: unit });
       if (i + 1 < n) battle.after(LEMUEN_SHELL_INTERVAL, () => fire(i + 1), { owner: unit });
     };
@@ -136,7 +148,11 @@ function lemuen(bb, chess, def) {
     main: num(bb['attack@main_atk_scale'], 1), ex: num(bb['attack@ex_atk_scale']), fin: num(bb['attack@fin_atk_scale'], 1),
     iv: Math.max(0.05, num(bb['attack@interval'], 0.25)), steps: Math.floor(num(bb['attack@trig_cnt'], 10)), dur: num(bb['attack@aim_duration'], 2.5),
   };
-  const endAim = (battle, unit) => { unit.mem.lemAim = null; battle.removeBuff(unit, 'lemuen:aim'); };
+  const endAim = (battle, unit) => {
+    // ([CUSTOM] fx only: the aim's official effects end with it)
+    if (unit.mem.lemAim?.fxKey) for (const k of ['c', 's']) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `${unit.mem.lemAim.fxKey}:${k}`, stop: true });
+    unit.mem.lemAim = null; battle.removeBuff(unit, 'lemuen:aim');
+  };
   const skills = {
     // S1 重逢问候: ammo 5, attacks at attack@atk_scale × ATK on one extra target
     skchr_lemuen_1: {
@@ -159,11 +175,18 @@ function lemuen(bb, chess, def) {
           const cands = battle.enemies.filter((e) => e.alive && !e.hidden && e.findBuff('lemuen:wanted') && canTargetEnemy(unit, e, ANY));
           if (!cands.length || skill.ammoLeft <= 0) return;
           sortEnemyTargets(battle, unit, cands, 'lowDef');
-          A = m.lemAim = { e: cands[0], t: 0 };
+          A = m.lemAim = { e: cands[0], t: 0, fxKey: `lemuen:aim:${unit.id}:${m.lemAimFxSeq = (m.lemAimFxSeq ?? 0) + 1}` };
           battle.addBuff(unit, { key: 'lemuen:aim', flags: { disarm: true } }); // aiming: no normal attack meanwhile
           skill.ammoLeft--;                                                      // "消耗子弹对其瞄准"
           battle.emit('ammoUsed', { unit, left: skill.ammoLeft, skill });
-          battle.fx('lock', { x: A.e.x, y: A.e.y, id: A.e.id, src: unit.id });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's aim: her S2 mode's Aim ability casts
+          // lemuen_skill_02_start_01 on her while it aims (bindings modes.S2 abilities Aim), and its
+          // lemuen_s2_aim_attack[effect] buff shows lemuen_skill_02_crosshair_02 on the target (buff_template_holder
+          // lemuen_s2_aim_attack: CreateBuffToCastedTargets); 'lock' stays `nofx` (the game's line between them,
+          // CreateLineEffect lemuen_skill_02_trail_01, is not drawn)
+          battle.fx('ofx', { x: A.e.x, y: A.e.y, id: unit.id, on: A.e.id, name: 'lemuen_skill_02_crosshair_02', key: `${A.fxKey}:c` });
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'lemuen_skill_02_start_01', key: `${A.fxKey}:s` });
+          battle.fx('lock', { x: A.e.x, y: A.e.y, id: A.e.id, src: unit.id, nofx: true });
         }
         A.t += dt;
         const scale = Math.min(aimS.fin, aimS.main + aimS.ex * Math.min(aimS.steps, Math.floor((A.t + 1e-9) / aimS.iv)));
@@ -171,6 +194,10 @@ function lemuen(bb, chess, def) {
         if (A.t + 1e-9 < aimS.dur && !(unit.s.atk * scale > e.hp + e.s.def)) return;
         endAim(battle, unit);
         battle.fx('crit', { x: e.x, y: e.y, id: e.id, src: unit.id });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the shot: her Aim ability's projectile
+        // projectile_chr_lemuen_s2 (flight lemuen_skill_02_trail_02) to the target's spot — its hit
+        // lemuen_skill_02_hit_01 is the client's damage path's (the sim's damage stays instant)
+        battle.fx('shot', { x: e.x, y: e.y, id: unit.id, proj: 'projectile_chr_lemuen_s2' });
         battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', canDodge: false, isSkill: true, tags: ['skill', 'snipe'] });
         if (skill.active && skill.ammoLeft <= 0) skill.end('ammo');
       },
@@ -204,7 +231,10 @@ function lemuen(bb, chess, def) {
         if (!e) { m.lemAcc = aim; return; }   // nothing to lock: wait, the next lock ready the moment an enemy comes
         m.lemAcc -= aim;
         m.lemLocks.push({ e, x: e.x, y: e.y });
-        battle.fx('lock', { x: e.x, y: e.y, id: e.id, src: unit.id, hold: 1 });
+        // (the client's official look: the S3 attack's projectile_chr_lemuen_s3_aim, and the crosshair its buff
+        // lemuen_proj_s3_effect plays on the target)
+        battle.fx('lock', { x: e.x, y: e.y, id: e.id, src: unit.id, hold: 1, proj: 'projectile_chr_lemuen_s3_aim', fx: ['lemuen_skill_03_crosshair_01'],
+          sfx: 'battle.ON_BUFF_START.lemuen_s3_audio_triggered' });   // (lemuen_s_3 ON_ABILITY_CAST_ON_TARGET: its sound buff)
         skill.ammoLeft--;
         battle.emit('ammoUsed', { unit, left: skill.ammoLeft, skill });
         if (skill.active && skill.ammoLeft <= 0) skill.end('ammo');
@@ -213,7 +243,12 @@ function lemuen(bb, chess, def) {
         // the shells follow one by one after the end (bombard); knocked out / withdrawn mid-lock ('death'): none
         const locks = unit.mem.lemLocks || [];
         unit.mem.lemLocks = null;
-        if (reason !== 'death' && unit.alive) bombard(battle, unit, locks);
+        if (reason !== 'death' && unit.alive) {
+          // the game's lemuen_s3_end (her S3_End mode) plays lemuen_skill_03_start_01 on her as the shells go
+          // (and its S3_End ability's start sound, signal char_4193_lemuen.attack.4)
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'lemuen_skill_03_start_01', sfx: 'battle.ON_ABILITY_START.char_4193_lemuen.attack.4' });
+          bombard(battle, unit, locks);
+        }
       },
     },
     // elite module: "攻击的敌人未被击倒时自身额外获得1点技力"
@@ -253,8 +288,10 @@ function lemuen(bb, chess, def) {
           const seq = unit.deploySeq;
           battle.after(iv, () => {
             if (!live(unit) || unit.deploySeq !== seq) return;
-            if (atk) battle.addBuff(unit, { key: 'lemuen:extradition', mods: { atkPct: atk } });
-            battle.fx('talent', { x: unit.x, y: unit.y, id: unit.id, name: 'extradition' });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `official`: the game's lemuen_t_2[buff] (bindings
+            // talentFx → lemuen_talent_buff_02, looped on her while it holds); 'talent' stays `nofx`
+            if (atk) battle.addBuff(unit, { key: 'lemuen:extradition', official: 'lemuen_t_2[buff]', mods: { atkPct: atk } });
+            battle.fx('talent', { x: unit.x, y: unit.y, id: unit.id, name: 'extradition', nofx: true });
           }, { owner: unit });
         }, { owner: unit });
         battle.on('skillStart', ({ unit: u, skill }) => {

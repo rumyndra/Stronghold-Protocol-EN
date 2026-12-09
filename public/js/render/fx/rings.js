@@ -57,11 +57,13 @@ export class FxRings {
    * Skill activation (on) / end (off). On: a flash at the body, a gold light pillar with a white-hot core from the
    * feet, a shockwave and a hex ring on the ground, rising motes — then the active aura (_aura) until it ends.
    */
-  skill(view, on) {
+  skill(view, on, opts) {
     if (!view) return;
     if (!on) { this._aura(view, false); return; }
+    // [CUSTOM] official skill effects (render/ofx/battle.js) replace the burst and / or the active aura
+    if (opts && opts.noBurst) { if (!opts.noAura) this._aura(view, true); return; }
     const z = (view.z || 0) + (view.hover || 0);
-    const g = this._proj(view.x, view.y, z, this._g);
+    const g = this._proj(view.x + (view.hoverX || 0), view.y + (view.hoverY || 0), z, this._g);
     const gx = g.x, gy = g.y, s = g.s;
     const c = this._chest(view, this._q);
     this.particle('pillar', gx, gy, { tint: SKILL_GOLD, life: 0.7, s0: (s / 64) * 1.05, s1: (s / 64) * 1.3, a0: 0.95, a1: 0, sx: 0.8, ay: 1 });
@@ -71,7 +73,7 @@ export class FxRings {
     this.ring(view.x, view.y, z, 0.15, 1.7, 0xffe7a0, 0.45, 'shock');
     this.ring(view.x, view.y, z, 0.3, 1.25, SKILL_GOLD, 0.6, 'hex');
     this.burst(c.x, c.y, s, this.rich ? 10 : 4, 0xffe28a, { speed: 1.4, up: 1.6, life: 0.7, tex: 'dot', size: 0.34 });
-    this._aura(view, true);
+    if (!(opts && opts.noAura)) this._aura(view, true);
   }
 
   /**

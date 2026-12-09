@@ -1,0 +1,166 @@
+// [CUSTOM] (owner's report 2026-11-13: "the tilt is still not smooth" on a phone in Hermit) A frame meter for a device
+// that has no developer tools: switched on in 设置 → 问题反馈 → 帧数计 (setPerfHud), or by `?perf=1` in the address,
+// off by `?perf=0` (both remembered: localStorage 'sp:perf'). It shows the frames of the last second (time between frames and the frame's own script time, as bars),
+// the board's share, the camera's side-by turn, and — kept until the next one — every frame of the last turn, so a
+// screenshot taken after a tilt shows where its time went.
+
+const KEY = 'sp:perf';
+
+/** Is the meter on (the address first, then the remembered choice)? */
+export function perfHudWanted(loc = globalThis.location, store = globalThis.localStorage) {
+  let q = null;
+  try { q = new URLSearchParams(loc?.search || '').get('perf'); } catch { q = null; }
+  try {
+    if (q === '1') store?.setItem(KEY, '1');
+    else if (q === '0') store?.removeItem(KEY);
+  } catch { /* storage off */ }
+  if (q === '1') return true;
+  if (q === '0') return false;
+  try { return store?.getItem(KEY) === '1'; } catch { return false; }
+}
+
+/** Turn the meter on / off from the settings (remembered); a field view open now follows at once ('sp-perf' event). */
+export function setPerfHud(on, store = globalThis.localStorage) {
+  try { if (on) store?.setItem(KEY, '1'); else store?.removeItem(KEY); } catch { /* storage off */ }
+  try { globalThis.dispatchEvent?.(new CustomEvent('sp-perf', { detail: !!on })); } catch { /* no events */ }
+}
+
+/** Is it remembered as on (the settings switch's state)? */
+export function perfHudOn(store = globalThis.localStorage) {
+  try { return store?.getItem(KEY) === '1'; } catch { return false; }
+}
+
+/** A frame record: the gap since the last frame, the frame body's own script time, the 3D board's part, the turn. */
+export class PerfHud {
+  constructor(doc = globalThis.document) {
+    this.frames = [];     // { at, gap, cpu, b3, sb }
+    this.turn = [];       // the frames of the turn running / last run
+    this.turnOn = false;
+    this.el = null;
+    this.next = 0;
+    this.lay = {}; this.layN = 0;   // ([CUSTOM 2026-12-02] per-layer draws / ms since the text was last drawn: _layLines)
+    if (!doc?.createElement) return;
+    const el = doc.createElement('div');
+    el.className = 'perfhud';
+    Object.assign(el.style, { position: 'fixed', left: '4px', top: '4px', zIndex: '99999', pointerEvents: 'none',
+      font: '11px/1.25 ui-monospace, monospace', color: '#cfe', background: 'rgba(0,0,0,.72)', padding: '4px 6px',
+      whiteSpace: 'pre', maxWidth: '96vw' });
+    this.txt = doc.createElement('div');
+    this.cv = doc.createElement('canvas');
+    this.cv.width = 240; this.cv.height = 48;
+    Object.assign(this.cv.style, { display: 'block', width: '240px', height: '48px', marginTop: '2px' });
+    el.append(this.txt, this.cv);
+    (doc.body || doc.documentElement).appendChild(el);
+    this.el = el;
+  }
+
+  /** One frame drawn. */
+  frame(rec) {
+    const f = { at: rec.at, gap: rec.gap, cpu: rec.cpu, b3: rec.b3, un: rec.un || 0, fx: rec.fx || 0, sb: rec.sb,
+      // ([CUSTOM 2026-12-01] render/perfStats.js: the battle sync, this frame's draw submission, posing, the network, the
+      // interface, the draw calls and uploads since the last frame)
+      bt: rec.bt || 0, pd: rec.pxNow || 0, pose: rec.pose || 0, poses: rec.poses || 0, net: rec.net || 0, ui: rec.ui || 0, draws: rec.draws || 0, up: rec.up || 0,
+      // ([CUSTOM 2026-12-01] the animated illustrations on this thread: posing, effect layers, drawing; how many)
+      l2p: rec.l2p || 0, l2f: rec.l2f || 0, l2d: rec.l2d || 0, l2n: rec.l2n || 0 };
+    this.l2w = rec.l2w || null;
+    this.l2x = rec.l2x || '';
+    this.fxw = rec.fxw ?? null; this.fxx = rec.fxx || '';
+    this.psw = rec.psw || null; this.psx = rec.psx || '';
+    this.px = rec.px || 0;
+    // ([CUSTOM 2026-12-02] the draw calls and ms per layer: perfStats countLayer — summed over the last second)
+    for (const [k, v] of Object.entries(rec.lay || {})) { const L = (this.lay[k] ||= [0, 0]); L[0] += v[0]; L[1] += v[1]; }
+    this.layN++;
+    this.frames.push(f);
+    while (this.frames.length && f.at - this.frames[0].at > 1000) this.frames.shift();
+    const moving = rec.sb > 0.001 && rec.sb < 0.999;
+    if (moving && !this.turnOn) { this.turnOn = true; this.turn = []; }
+    if (this.turnOn) this.turn.push(f);
+    if (!moving && this.turnOn && this.turn.length) this.turnOn = false;
+    if (this.el && f.at >= this.next) { this.next = f.at + 250; this.draw(rec); }
+  }
+
+  /**
+   * [CUSTOM 2026-12-02] (owner: "Alright start") the draw calls and ms per frame of each layer since the last text
+   * (perfStats countLayer; `board3d` the 3D board's canvas), the busiest first, a few to a line — then reset.
+   */
+  _layLines() {
+    const n = Math.max(1, this.layN);
+    const e = Object.entries(this.lay).map(([k, v]) => [k, v[0] / n, v[1] / n]).filter((x) => x[1] >= 0.5 || x[2] >= 0.05).sort((x, y) => y[1] - x[1]);
+    this.lay = {}; this.layN = 0;
+    const out = [];
+    for (let i = 0; i < e.length; i += 4) {
+      out.push((i ? '     ' : 'DRAW ') + e.slice(i, i + 4).map(([k, d, ms]) => `${k} ${Math.round(d)}/${ms.toFixed(1)}`).join('  '));
+    }
+    return out;
+  }
+
+  draw(rec) {
+    const F = this.frames;
+    if (!F.length) return;
+    const gaps = F.map((f) => f.gap), cpus = F.map((f) => f.cpu);
+    const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    const r = (v) => Math.round(v);
+    const a = (k) => avg(F.map((f) => f[k]));
+    const d1 = (v) => v.toFixed(1);
+    // [CUSTOM 2026-12-01] (owner: "Doing in game analysis is much easier") where a frame's time goes, ms per frame over the
+    // last second: the field's own loop (each part), the work outside it, what remains for the browser (its compositor and
+    // GPU process, garbage collection, waiting for the screen); then the draw calls and uploads handed to the GPU process
+    const gap = avg(gaps), cpu = avg(cpus), pd = a('pd'), pose = a('pose');
+    const parts = {
+      posing: pose, 'units (rest)': Math.max(0, a('un') - pose), effects: a('fx'), battle: a('bt'), board: a('b3'),
+      'loop (rest)': Math.max(0, cpu - a('un') - a('fx') - a('bt') - a('b3')), 'draw submit': pd, network: a('net'), interface: a('ui'),
+      illustrations: a('l2p') + a('l2f') + a('l2d'),
+    };
+    const busy = Object.values(parts).reduce((x, y) => x + y, 0);
+    parts['browser / wait'] = Math.max(0, gap - busy);
+    const top = Object.entries(parts).sort((x, y) => y[1] - x[1])[0];
+    const lines = [
+      `fps ${F.length}  frame avg ${r(gap)} max ${r(Math.max(...gaps))} ms`,
+      `LOOP ${d1(cpu + pd)}  pose ${d1(pose)} (${r(a('poses'))})  units ${d1(parts['units (rest)'])}  fx ${d1(parts.effects)}`,
+      `     battle ${d1(parts.battle)}  board ${d1(parts.board)}  rest ${d1(parts['loop (rest)'])}  draw ${d1(pd)}`,
+      `OUT  net ${d1(parts.network)}  ui ${d1(parts.interface)}  browser/wait ${d1(parts['browser / wait'])}`,
+      `GPU  ${r(a('draws'))} draws  ${r(a('up') / 1024)} KB up /frame`,
+      // ([CUSTOM 2026-12-02] where they go: draws / ms per frame of each layer, the busiest first)
+      ...this._layLines(),
+      // ([CUSTOM 2026-12-02] the effects' worker: its own time a frame — or why the page simulates them)
+      ...(this.fxw != null ? [`FX   worker ${d1(this.fxw)} ms`] : this.fxx ? [`FX   worker off: ${String(this.fxx).slice(0, 60)}`] : []),
+      // ([CUSTOM 2026-12-02] the units' posing worker: its own time a batch and how many models — or why the page poses them)
+      ...(this.psw ? [`POSE worker ${d1(this.psw[0])} ms (${r(this.psw[1])})`] : this.psx ? [`POSE worker off: ${String(this.psx).slice(0, 60)}`] : []),
+      // ([CUSTOM 2026-12-01] only while an animated illustration is mounted)
+      ...(F.some((f) => f.l2n > 0) ? [`L2D  pose ${d1(a('l2p'))}  fx ${d1(a('l2f'))}  draw ${d1(a('l2d'))}  (${r(Math.max(...F.map((f) => f.l2n)))})`] : []),
+      // (their worker was given up for this page: why — the page draws them)
+      ...(this.l2x ? [`L2D  worker off: ${String(this.l2x).slice(0, 60)}`] : []),
+      // (drawn by their worker — render/dynRemote.js: its own times, not this thread's)
+      ...(this.l2w && F.some((f) => f.l2n > 0) ? [`     worker: pose ${d1(this.l2w[0])}  fx ${d1(this.l2w[1])}  draw ${d1(this.l2w[2])}`] : []),
+      `most: ${top[0]} ${d1(top[1])} ms (${r((top[1] / Math.max(1, gap)) * 100)}%)`,
+      `units ${rec.units}  dpr ${rec.dpr}  ${rec.w}×${rec.h}  sb ${rec.sb.toFixed(2)}`,
+    ];
+    if (this.turn.length) {
+      lines.push(`last turn ${this.turn.length} frames:`);
+      lines.push(` gap ${this.turn.map((f) => r(f.gap)).join(' ')}`);
+      lines.push(` js  ${this.turn.map((f) => r(f.cpu)).join(' ')}`);
+      lines.push(` 3d  ${this.turn.map((f) => r(f.b3)).join(' ')}`);
+      lines.push(` unit ${this.turn.map((f) => r(f.un)).join(' ')}`);
+      lines.push(` fx  ${this.turn.map((f) => r(f.fx)).join(' ')}`);
+    }
+    this.txt.textContent = lines.join('\n');
+    const g = this.cv.getContext?.('2d');
+    if (!g) return;
+    const W = this.cv.width, H = this.cv.height;
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.15)';
+    g.fillRect(0, H - 16.7 * (H / 50), W, 1);   // the 60 fps line (50 ms full height)
+    const n = Math.min(F.length, W / 2);
+    for (let i = 0; i < n; i++) {
+      const f = F[F.length - n + i];
+      const x = i * 2;
+      const hg = Math.min(H, f.gap * (H / 50)), hc = Math.min(H, f.cpu * (H / 50));
+      g.fillStyle = f.gap > 34 ? '#f55' : f.gap > 20 ? '#fb4' : '#4d8';
+      g.fillRect(x, H - hg, 1, hg);
+      g.fillStyle = '#6cf';
+      g.fillRect(x + 1, H - hc, 1, hc);
+    }
+  }
+
+  destroy() { try { this.el?.remove(); } catch { /* gone */ } this.el = null; }
+}

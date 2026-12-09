@@ -31,6 +31,35 @@ export default withDefaults({
     const S1 = isSel(def, 'skchr_billro_1'), S2 = isSel(def, 'skchr_billro_2'), S3 = isSel(def, 'skchr_billro_3');
     const g = grid(def.skill?.rangeGrid);
     const isCharged = (skill) => skill.maxCharges > 1 && skill.charges + 1 >= skill.maxCharges; // cast with every charge stored
+    // [CUSTOM 2026-11-27] (owner: "the charged effect reads all sp will be consumed wheneer the skill is activated but
+    // that isn't the case") 蓄力 (gamedata_const ba.charged): "任何时候开启均消耗全部技力" — every cast empties the 技力: the
+    // charge it took, the one still stored after a charged cast (which re-cast her skill as soon as it ended) and the
+    // SP towards the next (as the 蓄力 kits of 斥罪 / 假日威龙陈: ClearCharacterSp). The engine took one charge; whether this cast is
+    // charged is read first and kept in unit.mem.billroCharged (the talent / module skillStart handlers read it there).
+    // [CUSTOM 2026-11-27] (owner: "…verify whether they are exceptions or the charged effect actually consumes the minimum
+    // sp") verified in the EN client: skchr_billro_1 / _2 / _3 ([uc]skills.ab) each carry the during-skill buff
+    // billro_talent_enhance_judge, whose ON_BUFF_START runs IfElse(CompareCharSkillAvailableCnt GE 2 →
+    // billro_talent_enhance_mark) and then, on both branches, ClearCharacterSp
+    const castStart = (unit, skill) => {
+      const charged = isCharged(skill);
+      unit.mem.billroCharged = charged;
+      skill.charges = 0;
+      skill.sp = 0;
+      return charged;
+    };
+    // [CUSTOM] (owner's request 2026-11-03: no fallbacks) her running skill's sand armour is the game's own: the effects
+    // its eff_cond buff shows while the skill is on (buff_template_holder.ab billro_s_N[eff_cond], CheckCharSkillAffecting:
+    // the talent's enhance mark — a cast with every charge stored — shows the [full] + [half] pieces, else [half]); the
+    // bindings name none for these skills, so the kit names them, for the skill's duration (ended with it)
+    const ARMOUR = {
+      1: { full: ['billro_skill_01_buff_02', 'billro_skill_01_buff_01_02'], half: ['billro_skill_01_buff_01_02'] },
+      2: { full: ['billro_skill_02_buff_02', 'billro_skill_02_buff_01_02'], half: ['billro_skill_02_buff_01_02'] },
+      3: { full: ['billro_skill_03_buff_01_02', 'billro_skill_03_buff_01_01_02', 'billro_skill_03_buff_02_02', 'billro_skill_03_buff_02_01'],
+        half: ['billro_skill_03_buff_02_01', 'billro_skill_03_buff_01_01_02'] },
+    };
+    const armourOn = (battle, unit, skill, n, charged) => battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id,
+      name: ARMOUR[n][charged ? 'full' : 'half'], ...(skill.duration > 0 ? { dur: skill.duration } : {}), key: `billro:armour:${unit.id}` });
+    const armourOff = (battle, unit) => battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `billro:armour:${unit.id}`, stop: true });
     return {
       // charged S1: the skill-off trait's 不攻击 stays in force while the skill lasts (PRTS S1 备注) — no attack at all
       trait: S1 ? { canAttack: (battle, u) => !(skillActive(u) && u.mem.billroCharged) } : null,
@@ -41,24 +70,28 @@ export default withDefaults({
           allyTargets: false,
           mods: { atkPct: num(bb.atk), defPct: num(bb.def) },
           onStart({ battle, unit, skill }) {
-            unit.mem.billroCharged = isCharged(skill);
+            castStart(unit, skill); // [CUSTOM 2026-11-27] (owner: "…all sp will be consumed wheneer the skill is activated…") every cast empties the SP
             // 蓄力额外效果：特性效果在技能期间继续生效 (the profession removes its own guard buff when a skill starts; the
             // kit trait's canAttack keeps the trait's 不攻击)
             if (unit.mem.billroCharged) battle.addBuff(unit, { key: 'billro:s1guard', mods: { defPct: num(unit.profile?.guardDef, 2), resFlat: num(unit.profile?.guardRes, 20) } });
             // (`charged`: display only — the client's 蓄力 sand armour, render/vfx/skillfx.js)
-            battle.fx('shell', { x: unit.x, y: unit.y, id: unit.id, charged: unit.mem.billroCharged || undefined });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) drawn by the game's own armour (ARMOUR), not the generic shell
+            battle.fx('shell', { x: unit.x, y: unit.y, id: unit.id, charged: unit.mem.billroCharged || undefined, nofx: true });
+            armourOn(battle, unit, skill, 1, unit.mem.billroCharged);
           },
-          onEnd({ battle, unit }) { unit.mem.billroCharged = false; battle.removeBuff(unit, 'billro:s1guard'); },
+          onEnd({ battle, unit }) { unit.mem.billroCharged = false; battle.removeBuff(unit, 'billro:s1guard'); armourOff(battle, unit); },
         }),
         skchr_billro_3: () => ({
           kind: 'duration',
           targeting: g ? { rangeGrid: g } : undefined,
           onStart({ battle, unit, skill }) {
-            unit.mem.billroCharged = isCharged(skill);
+            castStart(unit, skill); // [CUSTOM 2026-11-27] (owner: "…all sp will be consumed wheneer the skill is activated…") every cast empties the SP
             unit.mem.billroRamp = 0;
             unit.mem.billroMarked = new Set();
             battle.addBuff(unit, { key: 'billro:s3atk', mods: { atkPct: 0 } });
-            battle.fx('devour', { x: unit.x, y: unit.y, id: unit.id, charged: unit.mem.billroCharged || undefined });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) drawn by the game's own armour (ARMOUR), not the generic one
+            battle.fx('devour', { x: unit.x, y: unit.y, id: unit.id, charged: unit.mem.billroCharged || undefined, nofx: true });
+            armourOn(battle, unit, skill, 3, unit.mem.billroCharged);
           },
           onTick({ unit, dt }) { // 攻击力逐渐增至+N%: PRTS 备注 "从+0%开始在20秒内线性增加，攻击力每1秒更新1次"
             unit.mem.billroRamp = (unit.mem.billroRamp ?? 0) + dt;
@@ -67,6 +100,7 @@ export default withDefaults({
             if (b && b.mods.atkPct !== num(bb.atk) * steps / BILLRO_S3_RAMP) { b.mods = { atkPct: num(bb.atk) * steps / BILLRO_S3_RAMP }; unit.markDirty(); }
           },
           onEnd({ battle, unit }) {
+            armourOff(battle, unit);
             battle.removeBuff(unit, 'billro:s3atk');
             // "持续至技能结束": the marks she set end with her skill (stacks another 卡涅利安 added to them included)
             for (const id of unit.mem.billroMarked || []) {
@@ -82,18 +116,21 @@ export default withDefaults({
         kind: 'duration',
         mods: { batPct: batFlat(def, bb.base_attack_time) },
         onStart({ battle, unit, skill }) {
-          const charged = isCharged(skill);
-          unit.mem.billroCharged = charged;
+          const charged = castStart(unit, skill); // [CUSTOM 2026-11-27] (owner: "…all sp will be consumed wheneer the skill is activated…") every cast empties the SP
           if (charged) battle.addBuff(unit, { key: 'billro:charged', mods: { atkPct: num(bb.atk, 0.1) } });
-          battle.fx(charged ? 'sandChainsCharged' : 'sandChains', { x: unit.x, y: unit.y, id: unit.id, charged: charged || undefined });
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) drawn by the game's own armour (ARMOUR), not the generic chains
+          battle.fx(charged ? 'sandChainsCharged' : 'sandChains', { x: unit.x, y: unit.y, id: unit.id, charged: charged || undefined, nofx: true });
+          armourOn(battle, unit, skill, 2, charged);
         },
-        onEnd({ battle, unit }) { unit.mem.billroCharged = false; battle.removeBuff(unit, 'billro:charged'); },
+        onEnd({ battle, unit }) { unit.mem.billroCharged = false; battle.removeBuff(unit, 'billro:charged'); armourOff(battle, unit); },
       },
       talents: [
         { install(battle, unit) { // 生命之餐: every skill start heals 40 % max HP (×2 when charged)
           battle.on('skillStart', (c) => {
             if (c.unit !== unit) return;
-            const charged = isCharged(c.skill);
+            // [CUSTOM 2026-11-27] (owner: "…all sp will be consumed wheneer the skill is activated…") the skill's onStart
+            // emptied the charges (castStart): whether the cast was charged is kept in unit.mem
+            const charged = !!unit.mem.billroCharged;
             battle.heal(unit, unit, unit.s.maxHp * (charged ? num(t0['billro_t_1[enhance].heal_scale'], 0.8) : num(t0.heal_scale, 0.4)), { self: true });
           }, { owner: unit });
         } },
@@ -102,6 +139,18 @@ export default withDefaults({
         } },
       ],
       install(battle, unit) {
+        // [CUSTOM 2026-11-27] (owner: "carnelian kit audit, …") the charge sounds of the official banks
+        // (audio_data battle.ON_BUFF_START.billro_s_N_reach_half / _reach_enhance: p_skill_goldexplobuff[1]normal at the
+        // first stored charge, p_skill_goldexplobuff[1] at the 蓄力 mark) — played as the stored count rises (as 灵知's)
+        if ((unit.skill?.maxCharges ?? 1) > 1) {
+          const sn = S1 ? 1 : S3 ? 3 : 2;
+          let last = unit.skill.charges | 0;
+          whileDeployed(battle, unit, 0.1, () => {
+            const c = unit.skill.charges | 0;
+            if (c > last) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfx: `battle.ON_BUFF_START.billro_s_${sn}_${c >= 2 ? 'reach_enhance' : 'reach_half'}` });
+            last = c;
+          });
+        }
         // module PLX-X (elite default): 技能开启时保留部分效果 (any skill; a charged S1 keeps the whole guard instead)
         if (keepDef || keepRes) {
           battle.on('skillStart', (c) => {

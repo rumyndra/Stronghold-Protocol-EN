@@ -79,7 +79,7 @@ describe("2: the own LP's pending loss is marked live while the battle runs", ()
     assert.equal(ownLeaks(4, undefined), 4);
     for (const [a, b] of [[undefined, undefined], [NaN, null], [-2, 'x']]) assert.equal(ownLeaks(a, b), 0);
     // the game screen feeds liveLp with it
-    assert.match(read('public/js/screens/game.js'), /leaks: ownLeaks\(localLeaks, meP\?\.pendingLp\)/);
+    assert.match(read('public/js/screens/game.js'), /leaks: ownLeaks\(localLeaks, meP\?\.leaked \?\? meP\?\.pendingLp\)/);
   });
 
   /** Feed liveLp a sequence of states, keeping its base like the game screen (lpBaseRef). */
@@ -139,8 +139,9 @@ describe("2: the own LP's pending loss is marked live while the battle runs", ()
 
   test('team panel rows: the own row takes the top bar\'s live value, a teammate\'s m.public players[].pendingLp; only in COMBAT / 联防', () => {
     const pub = { phase: PHASE.COMBAT };
-    assert.deepEqual(rowLp({ lp: 30, pendingLp: 3 }, pub), { lp: 30, pending: 3, unite: false, left: null });
-    assert.deepEqual(rowLp({ lp: 2, pendingLp: 3 }, pub), { lp: 2, pending: 2, unite: false, left: null }, 'clamped at the LP left');
+    // [CUSTOM 2026-11-27] a normal battle's ×N tag (`left`): the leaks so far, the server's count when no `leaked` (test/ui/custom-combat-misstag.test.js)
+    assert.deepEqual(rowLp({ lp: 30, pendingLp: 3 }, pub), { lp: 30, pending: 3, unite: false, left: 3 });
+    assert.deepEqual(rowLp({ lp: 2, pendingLp: 3 }, pub), { lp: 2, pending: 2, unite: false, left: 3 }, 'clamped at the LP left');
     assert.deepEqual(rowLp({ lp: 30 }, pub), { lp: 30, pending: 0, unite: false, left: null });
     assert.deepEqual(rowLp({ lp: 30, pendingLp: 4 }, { phase: PHASE.UNITE }), { lp: 30, pending: 4, unite: true, left: null });
     assert.deepEqual(rowLp({ lp: 30, pendingLp: 4 }, { phase: PHASE.SETTLE }), { lp: 30, pending: 0, unite: false, left: null });
@@ -168,6 +169,50 @@ describe("2: the own LP's pending loss is marked live while the battle runs", ()
     assert.equal(textOf([...walk(unite)].find((n) => hasClass(n, 'lp__pend'))), '−5', 'the tick clamps at the LP left');
     assert.equal(textOf([...walk(unite)].find((n) => hasClass(n, 'lp__note'))), '联防中');
     assert.equal(textOf(LpTower({ value: null, pending: 3 })), '--');
+  });
+
+  test('[CUSTOM 2026-11-25] LP tower: the ×N tag before the LP (before), the −N tick after it, a boss fight\'s drain since its start (drainFrom)', async () => {
+    const { LP_RED_MS } = await import('../../public/js/ui/gameComponents.js');
+    assert.equal(LP_RED_MS, 1500, '(owner: "make the number red for 1.5s") — the count itself keeps LP_COUNT_MS');
+    const kids = (v) => [...walk(v)].filter((n) => n && n.props && typeof n.props.class === 'string' && /lp__(pend|icon|val)/.test(n.props.class)).map((n) => n.props.class.match(/lp__(pend|icon|val)/)[1]);
+    // (owner: "for the top bar the pending LP should be on right side. With pending enemies on left of lp")
+    const top = LpTower({ value: 24, size: 'lg', pending: 3, before: 'TAG' });
+    assert.ok(!hasClass(top, 'is-pend-left'));
+    assert.deepEqual(kids(top), ['icon', 'val', 'pend'], 'the tick after the LP');
+    assert.match(textOf(top), /^TAG/, 'the escaped-enemy tag before it');
+    assert.deepEqual(kids(LpTower({ value: 24, pending: 3 })), ['icon', 'val', 'pend'], 'the team rows the same');
+    const drain = LpTower({ value: 52, size: 'lg', drainFrom: 61, pending: 0 });
+    const tick = [...walk(drain)].find((n) => hasClass(n, 'lp__pend'));
+    assert.equal(textOf(tick), '−9', 'the loss since the fight began');
+    assert.ok(hasClass(tick, 'is-drain') && !hasClass(drain, 'is-pending'));
+    assert.equal([...walk(LpTower({ value: 61, drainFrom: 61 }))].find((n) => hasClass(n, 'lp__pend')), undefined, 'nothing lost yet: no tick');
+    const src = readFileSync(new URL('../../public/js/ui/gameComponents.js', import.meta.url), 'utf8');
+    assert.match(src, /if \(drop\) \{ st\.current\.redUntil = Date\.now\(\) \+ redMs;/, 'a drop is red for redMs (LP_RED_MS by default)');
+    // [CUSTOM 2026-11-27] (owner: "decrease to 1.2 red number") the player list's LP (size sm) is red for 1.2 s
+    const { LP_RED_MS_LIST } = await import('../../public/js/ui/gameComponents.js');
+    assert.equal(LP_RED_MS_LIST, 1200);
+    assert.match(src, /useCountDown\(ok \? value : null, count, instant \? LP_RED_MS_INSTANT : size === 'sm' \? LP_RED_MS_LIST : LP_RED_MS, instant\)/);
+    assert.match(src, /const counting = ok && \(shown !== value \|\| !!cd\?\.red\);/);
+    // ([CUSTOM 2026-11-27] owner: "The -N during boss fight the number change is out of sync with the flash timing")
+    assert.match(src, /const p = drain \? Math\.max\(0, Math\.trunc\(drainFrom - value\)\)/, 'the drain tick shows the whole drop at its pop');
+  });
+
+  test('[CUSTOM] LP count-down: 1 point a step, the whole count within LP_COUNT_MS (the 战斗结束 box)', async () => {
+    const { lpCountStepMs, LP_COUNT_MS } = await import('../../public/js/ui/gameComponents.js');
+    assert.equal(LP_COUNT_MS, 800);   // (owner's request 2026-11-20) the game's 0.8 s (_hpTweenDuration)
+    // (user request 2026-10-30) ease-out: quick at first, slower near the target, the whole count inside the box
+    // (owner's report 2026-11-06) the official curve: DOTween OutQuad
+    const steps = (a, b) => { const out = []; for (let v = a; v > b; v--) out.push(lpCountStepMs(v, b, a)); return out; };
+    for (const [a, b] of [[20, 10], [40, 10], [100, 0], [3, 2]]) {
+      const s = steps(a, b);
+      const sum = s.reduce((x, y) => x + y, 0);
+      // (owner's report 2026-11-06) the official OutQuad number tween over LP_COUNT_MS: the last point lands at
+      // T·(1 − √(½/n)), the tween's tail moving less than half a point
+      const end = LP_COUNT_MS * (1 - Math.sqrt(0.5 / (a - b)));
+      assert.ok(Math.abs(sum - end) <= s.length, `${a}→${b} ends at ${end.toFixed(0)} ms (${sum})`);
+      for (let i = 1; i < s.length; i++) assert.ok(s[i] >= s[i - 1], `${a}→${b}: never faster near the target`);
+      if (s.length > 2) assert.ok(s[s.length - 1] > 2 * s[0], `${a}→${b}: the last step is slower than the first`);
+    }
   });
 
   test('server: m.public players[].pendingLp = min(cap, the authority\'s reported leaks) during COMBAT, the own battle\'s count in 联防, gone at SETTLE', async () => {
@@ -395,7 +440,8 @@ describe('9: busy indicators and data loading', () => {
     const nodes = [...walk(v)];
     const busyCards = nodes.filter((n) => hasClass(n, 'spcard') && hasClass(n, 'is-busy'));
     assert.equal(busyCards.length, 1);
-    assert.equal(textOf(nodes.find((n) => hasClass(n, 'spcard__busy'))), '选择中');
+    // [CUSTOM 2026-11-22] (owner) the card no longer shows the 选择中 tag; it stays marked is-busy
+    assert.ok(!nodes.some((n) => hasClass(n, 'spcard__busy') && textOf(n) === '选择中'));
     assert.ok(!nodes.some((n) => n.type === Spinner), 'no spinner over the card text');
     // the pick landed (m.public) while the request still waits for its reply
     const landed = ChoiceView({ pub: { players: [] }, sp: { ...sp, pickOf: new Map([['me', 1]]), cards: [sp.cards[0], { ...sp.cards[1], takenBy: 'me' }] }, myId: 'me', solo: true, busyIdx: 1 });

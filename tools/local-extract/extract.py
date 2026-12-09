@@ -40,6 +40,13 @@ aklz4.py registers a decoder for it. This script pulls the art the web sources l
     scene.json + scene.bin + lightmap pages and scene/tex/ (the materials' albedo textures). The scene bundles ship
     only while the season runs: they are read from the client when it has them, else from --scenes <dir> (default
     .cache/official-scenes/*, filled by tools/local-extract/fetch_scenes.py)
+  - the name card banners (namecards.py, [CUSTOM] 2026-11-22): each name card skin's short banner, per template →
+    ui/namecard/<skinId>[__<tmpl>].png (the seat name plate's background)
+  - the operators' full-size illustrations (chararts.py, [CUSTOM] 2026-11-22): every roster operator's chararts
+    <charId>_1 / _2 picture with its [alpha] mask → char/art/<charId>_1.webp, _2.webp (the room's seat cards and the
+    operator card's side banner)
+  - the player avatars (avatars.py, [CUSTOM] 2026-11-20): the official avatar list's sprites → ui/avatar/<avatarId>.png and
+    the dynamic avatars' Spine skeletons and UI particle effects → ui/dynavatar/ (the room's seat name plates)
   - the official battle effects (特效) of the mode's operators, enemies and tokens (fx.py, DESIGN §33)
     → fx/index.json, fx/textures.json, fx/prefabs/*.json, fx/tex/**.webp (or .png), fx/mesh/*.json, listed in their own
     data/local-fx.json (next to --manifest; data/local-assets.json has no fx group);
@@ -58,6 +65,10 @@ Usage:
   .venv/bin/python tools/local-extract/extract.py --only fx [--fx-set sample|used] [--fx-keys k1,k2] [--fx-jobs N]
                                                         [--fx-texture-format webp|png]
   .venv/bin/python tools/local-extract/extract.py --only plugin-art [--plugin-root <installation>]
+  .venv/bin/python tools/local-extract/extract.py --only skins [--skin-ids char_102_texas,…]
+                                                        ([CUSTOM 2026-11-28] the roster operators' outfits — pictures,
+                                                        battle models, summons, animated illustrations — into the
+                                                        manifest's `chars`; skins.py, docs/SKINS.md "Official outfits")
 
 Writes <out>/**.png|.webp|.skel|.atlas and data/local-assets.json (manifest of what was extracted). With --only, just
 the jobs whose output subdir one of the prefixes names run (`enemy` selects `spine/enemy` as `spine/enemy` does), and
@@ -76,6 +87,10 @@ import scenes  # noqa: E402  (the battlefield scene table and exporter; imports 
 import fx  # noqa: E402  (the official battle effects, DESIGN §33; imports UnityPy only when it runs)
 import operators  # noqa: E402 (installed plugin operators' optional official art, §34.28)
 import versions  # noqa: E402 (the official-version roster's missing presentation art)
+import avatars  # noqa: E402 (the player avatars of the room's seat name plates, [CUSTOM] 2026-11-20)
+import chararts  # noqa: E402 (the operators' full-size illustrations, [CUSTOM] 2026-11-22)
+import namecards  # noqa: E402 (the name card banners of the room's seat name plates, [CUSTOM] 2026-11-22)
+import skins  # noqa: E402 (the operators' outfits and animated illustrations, [CUSTOM] 2026-11-28)
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME = Path.home()
@@ -261,8 +276,39 @@ JOBS = [
     *[(f'ui/emoticon/theme/[uc]{theme}.ab', f'emoticon/{sub}', {'Sprite'}, BATTLE_EMOTE) for theme, sub in EMOTE_THEMES],
     ('arts/guidebookpages/[pack]autochess.ab', 'guide', {'Sprite', 'Texture2D'}),
     ('battle/prefabs/[uc]projectiles.ab', 'projectiles', {'Sprite', 'Texture2D'}),
+    # [CUSTOM] (owner's report 2026-11-17: 流星's arrows were white stand-ins) the sprites the projectile prefabs' Body /
+    # Sprite SpriteRenderers draw (battle/prefabs/[uc]projectiles.ab → battle/[pack]common.ab): the arrow, the bolt and
+    # 白雪's darts (render/fx/projectiles.js PROJ_SPRITES)
+    ('battle/[pack]common.ab', 'projsprite', {'Sprite'}, r'^(projectile_arrow_new|projectile_crossbow_new|projectile_yuki|projectile_yuki_boc#2)$'),
+    # [CUSTOM] (owner's report 2026-11-23: the card view's stars — ui/outer rarity_N, 13 px tall — "look super low quality")
+    # the operator list's rarity stars, rarity_left_0..rarity_left_5 for 1★..6★ (43 px tall, white with their shadow; the
+    # plain rarity_4 is drawn as wide as rarity_5, its five stars stretched — the owner: "the five star looks stretched")
+    ('arts/rarity_hub.ab', 'ui/rarity', {'Sprite'}, r'^rarity_left_[0-5]$'),
     # official module (uniequip) type icons, keyed by lower-case type name (e.g. 'mar-x')
     ('spritepack/ui_equip_type_hub_h2_0.ab', 'module', {'Sprite'}),
+    # [CUSTOM] (user request 2026-10-31) the official skill-range button (a dark pill with a magnifier) the detail card shows
+    # under a skill that changes the operator's range (public/js/ui/detailPanel.js SkillRangeButton)
+    ('ui/skillrange/common_skill_range_button_black.ab', 'ui/skillrange', {'Sprite'}),
+    # [CUSTOM] (owner's request 2026-11-02) the battle underframe's skill-range toggle (underframe_panel/root/group_skill/
+    # toggle_skill_range: image_off / image_on) — the grid square at the selected operator's lower right
+    # [CUSTOM] (owner's request 2026-11-09) and the pieces of the game's operator card (UICharacterInfoPanel with the
+    # act2autochess status / tab-group subpanels of ui/autochess/[uc]autochessbattle.ab, which take these sprites from
+    # this bundle): the class icon box, the elite icons, the HP slider, the rounded panel backs, the tab backs, the
+    # detail panel's fading back, the sub-class icon back and the skill tag backs (public/js/ui/operatorBanner.js)
+    ('arts/ui/[uc]battlecommon.ab', 'ui/battlecommon', {'Sprite'},
+     r'^(sprite_skill_range_(on|off)|icon_profession_[a-z]+_lighten|icon_evolve_[0-3]|slider_hp_(back|fill)|sprite_hp_thumb'
+     r'|image_round_corner_bkg|black_back|light_black_over_black_back|text_back_alpha_80|sub_profession_icon_back'
+     # [CUSTOM 2026-11-23] (owner: the stored charges over the operator's head) char_skill_mark_panel/auto_skill_ready's disc and ring
+     r'|image_skill_(tag|duration)_bkg|sprite_circle|sprite_auto)$'),
+    # [CUSTOM] (owner's report 2026-11-10) the shop's effects: the textures of the UI effect materials (m_triple_sweep /
+    # m_card_triple_outline — the card that completes a merge —, the LEVEL card's level-up burst and loop light: their
+    # _BaseTex / _Dissolve1_Tex / the img_uifx_alphamask_01 sprite) from the shared UI effect bundle, and the card outline
+    # mask (_Mask_Tex frame_outline_notag, a Texture2D of the battle UI bundle). Two bundles, so two groups.
+    # [CUSTOM] (owner's request 2026-11-16) + the 机变 pick screen's glow and ring (img_uifx_basicglow_01 / img_uifx_circle:
+    # panel_player_select glow_behind / glow_front / root_circle, group_tip fx / glow2 — ui/turnPopup.js, ui/choiceOverlay.js)
+    ('arts/ui/[uc]fxcommon.ab', 'ui/fx', {'Texture2D'},
+     r'^(img_uifx_sweep_03|img_uifx_alphamask_01|uifx_dissolve_2|img_uifx_basicmask_03|img_uifx_basicglow_01|img_uifx_circle)$'),
+    ('ui/autochess/[uc]autochessbattle.ab', 'ui/battlefx', {'Texture2D'}, r'^frame_outline_notag$'),
     *[(rel, f'mesh/{sub}', {'Mesh', 'GameObject', 'Material', 'Texture2D'}) for rel, sub in MESH_BUNDLES],
     # the official 射击台 model (GitHub round 40: 战场#03's raised tiles by the blue gate were our flat grey slab): the
     # bundle holds every 卫戍协议 device model; keep 射击台 and 阻隔工事 (trap_1105_accrate, #663)
@@ -271,6 +317,12 @@ JOBS = [
     ('arts/effects/[pack]map.ab', 'map/fx', {'Mesh', 'GameObject', 'Material', 'Texture2D'}),
     ('arts/maps/common/res.ab', 'map/common', {'Material', 'Texture2D'}, r'^(TX|MT)_wind_device$'),
     ('arts/maps/effect.ab', 'map/water', {'Texture2D'}, r'water_normal|Caustics|WaterNoise|noise_clouds|Water_Foam|SmoothWaves'),
+    # the two textures of the 活性源石 tile's effect map_promote_01 (battle/prefabs/effects/map.ab: four upright quads
+    # on the tile's edges, material map_promote_04, Torappu/Particles/Dissolve/Dissolve(CustomData); user request
+    # 2026-10-31 "the active originium tiles supposed to have a glowing red border") — render/board3d/materials.js
+    # promoteMaterial. Two bundles, so two groups.
+    ('refs/fx/texture/flow.ab', 'map/infection_flow', {'Texture2D'}, r'^flow_26$'),
+    ('refs/fx/texture/mask.ab', 'map/infection_mask', {'Texture2D'}, r'^mask_123$'),
 ]
 
 # Local enemy battle Spine models: six earlier-season enemies, plus two no community dump carries
@@ -305,6 +357,10 @@ ENEMY_SPINE_SUB = 'spine/enemy'
 TOKEN_SPINES = [
     'token_10002_kalts_mon3tr', 'token_10003_cgbird_bird', 'token_10005_mgllan_drone1', 'token_10005_mgllan_drone2',
     'token_10005_mgllan_drone3', 'token_10007_phatom_twin', 'token_10008_cqbw_box', 'token_10009_weedy_cannon',
+    # [CUSTOM 2026-12-04] (owner: "Resolve the remaining known gaps" — the 浊心斯卡蒂 audit) 斯卡蒂的海嗣: the dump
+    # carries only its boc#4 outfit, which every 海嗣 wore (the web model stays as its fallback, like 香槟's); its own
+    # model is in pkgrps/btl_pfb_tokens_0.ab
+    'token_10017_skadi2_dedant',
     'token_10020_ling_soul1', 'token_10020_ling_soul2', 'token_10020_ling_soul3', 'token_10024_ebnhlz_rcube',
     'token_10025_doroth_recttp', 'token_10026_bgsnow_subbow', 'token_10027_ironmn_pile1', 'token_10027_ironmn_pile2',
     'token_10027_ironmn_pile3', 'token_10029_slent2_protrb', 'token_10031_swire2_gdtrap', 'token_10032_jesca2_jckshd', 'token_10034_ray_sndbst',
@@ -342,9 +398,15 @@ WEBP = [
     ('map/autochess', 'TX_autochessi_common_E', 'lossless'),
     ('map/common', 'TX_wind_device', 'lossy'),
     ('map/fx', '[opt]merged_textures', 'lossless'),
+    ('map/fx', 'T_ending_A', 'lossless'),   # [CUSTOM 2026-12-06] the objective tiles' base parts (end_02, render/board3d/load.js gateEnd)
     ('map/water', '[ucp]TX_water_normal', 'lossless'),
     ('map/water', 'TX_Caustics256', 'lossy'),
     ('map/water', 'T_noise_clouds_01', 'lossless'),
+    # StylizedWater's own normal and noise maps, the 活性源石 effect's flow / mask (data in A / R: lossless)
+    ('map/water', 'TX_SmoothWaves', 'lossless'),
+    ('map/water', 'TX_WaterNoise', 'lossless'),
+    ('map/infection_flow', 'flow_26', 'lossless'),
+    ('map/infection_mask', 'mask_123', 'lossless'),
     ('mesh/trap_110', 'TX_trap_1106_achplat', 'lossy'),
     ('mesh/trap_110', 'TX_trap_1105_accrate', 'lossy'),
 ]
@@ -753,7 +815,9 @@ def export_bundle(ab_root, job, out_root, manifest, log):
             elif t == 'TextAsset':
                 raw = data.m_Script
                 blob = raw.encode('utf-8', 'surrogateescape') if isinstance(raw, str) else bytes(raw)
-                if name.endswith('.atlas') or name.endswith('.skel'):
+                if blob.lstrip(b'\xef\xbb\xbf \t\r\n')[:1] == b'{' and b'"skeleton"' in blob[:200]:
+                    fname = name.removesuffix('.skel').removesuffix('.json') + '.json'  # a JSON skeleton (see write_spine)
+                elif name.endswith('.atlas') or name.endswith('.skel'):
                     fname = name
                 elif blob[:1] in (b'\n', b'') or b'size:' in blob[:200]:
                     fname = name + '.atlas'
@@ -781,6 +845,8 @@ def export_bundle(ab_root, job, out_root, manifest, log):
                 gos.append(data)  # summarised after every mesh got its manifest key
         except Exception as e:
             log(f'  warn {rel} #{obj.path_id}: {e}')
+    if 'TextAsset' in kinds:
+        n += export_bundle_spines(objects, sub, out_root, manifest, log, rel)
     for go in gos:
         try:
             prefab.append(prefab_node(go, mesh_keys))
@@ -801,6 +867,33 @@ def export_bundle(ab_root, job, out_root, manifest, log):
     k = run_webp(out_root, sub, manifest, log)
     if k:
         log(f'  {k} WebP copies -> {sub}')
+    return n
+
+
+def export_bundle_spines(objects, sub, out_root, manifest, log, rel):
+    """[CUSTOM] (owner's request 2026-11-10 "pull the robot") the Spine models a UI bundle carries (a MonoBehaviour
+    SkeletonDataAsset `<stem>_SkeletonData`, e.g. the folded shop's robot trap_1096_acshopup of [uc]autochessbattle.ab)
+    → write_spine into the job's own subdir: the .skel / .atlas the TextAsset pass wrote plus the page texture they need
+    (the job's kinds leave Texture2D out). Returns the file count."""
+    by_id, n = {o.path_id: o for o in objects}, 0
+    for o in objects:
+        if o.type.name != 'MonoBehaviour':
+            continue
+        try:
+            tree = o.read_typetree()
+        except Exception:
+            continue
+        name = tree.get('m_Name', '') or ''
+        if not name.endswith('_SkeletonData') or 'skeletonJSON' not in tree:
+            continue
+        try:
+            k = write_spine(by_id, tree, sub, name.removesuffix('_SkeletonData'), out_root, manifest, log)
+        except Exception as e:
+            log(f'  warn {rel} {name}: {e}')
+            continue
+        if k:
+            n += k
+            log(f'  {rel}: Spine {name} -> {sub} ({k} files)')
     return n
 
 
@@ -875,13 +968,15 @@ def normalize_atlas(text, sizes):
     return '\n'.join(out)
 
 
-def write_spine(objects, sda, sub, name, out_root, manifest, log):
+def write_spine(objects, sda, sub, name, out_root, manifest, log, safe_pages=False, page_webp=None):
     """Write one Spine model of a SkeletonDataAsset type tree — its skeleton TextAsset, its atlas TextAsset(s) (straight
     pages, no `pma`: normalize_atlas) and the page textures of the atlas materials (_MainTex with its _AlphaTex merged
     in: merge_alpha) — to <out_root>/<sub>/ as <stem>.skel, <stem>.atlas (one stem: pixi-spine finds the atlas by the
     skeleton's name) and <page>.png, and list them in the manifest group `sub`. Returns the file count; 0 when a part is
     missing or the textures do not match the atlas pages (nothing is written then). `name` labels the log lines and
-    names a skeleton without a name."""
+    names a skeleton without a name.
+    [CUSTOM 2026-11-28] `page_webp` (Pillow WebP save options): the pages are written as <page>.webp and named so in
+    the atlas — an animated illustration's 4096² page is 5–6 MB as a PNG (skins.py DYN_WEBP)."""
     get = lambda pptr: objects.get(pptr['m_PathID']) if pptr and not pptr.get('m_FileID') else None  # noqa: E731
     skel = get(sda.get('skeletonJSON'))
     if skel is None:
@@ -914,12 +1009,35 @@ def write_spine(objects, sda, sub, name, out_root, manifest, log):
         return 0
     atlas = texts[0] if len(texts) == 1 else '\n\n'.join(t.strip('\n') for t in texts) + '\n'
     names = atlas_pages(atlas)
+    if safe_pages and set(names) != set(pages):
+        # [CUSTOM 2026-11-28] an outfit's pages are named after its skin id (char_102_texas_epoque#7.png): a `#` cannot be
+        # in an asset URL, so the atlas page lines take the file-safe names the textures were given above (skins.py)
+        rename = {p: safe_name(p.rsplit('.', 1)[0]) + '.png' for p in names}
+        lines = atlas.replace('\r\n', '\n').replace('\r', '\n').lstrip('\ufeff').split('\n')
+        atlas = '\n'.join(rename.get(line.strip(), line) if _is_page_line(lines, i) else line for i, line in enumerate(lines))
+        names = atlas_pages(atlas)
     if set(names) != set(pages):
         if len(names) != 1 or len(pages) != 1:
             log(f'  warn {name}: atlas pages {names} do not match the textures {sorted(pages)}')
             return 0
         pages = {names[0]: next(iter(pages.values()))}  # one page under another name: saved as the atlas names it
-    files = {f'{stem}.skel': _text_bytes(ta),
+    if safe_pages:
+        # (a single page saved under the atlas's own name, above: the same file-safe name)
+        rename = {p: safe_name(p.rsplit('.', 1)[0]) + '.png' for p in pages}
+        if any(a != b for a, b in rename.items()):
+            lines = atlas.replace('\r\n', '\n').replace('\r', '\n').lstrip('\ufeff').split('\n')
+            atlas = '\n'.join(rename.get(line.strip(), line) if _is_page_line(lines, i) else line for i, line in enumerate(lines))
+            pages = {rename[p]: img for p, img in pages.items()}
+    if page_webp:
+        rename = {p: p.rsplit('.', 1)[0] + '.webp' for p in pages}
+        lines = atlas.replace('\r\n', '\n').replace('\r', '\n').lstrip('\ufeff').split('\n')
+        atlas = '\n'.join(rename.get(line.strip(), line) if _is_page_line(lines, i) else line for i, line in enumerate(lines))
+        pages = {rename[p]: img for p, img in pages.items()}
+    blob = _text_bytes(ta)
+    # a JSON skeleton (the UI robot trap_1096_acshopup: TextAsset "….skel" holding Spine 3.8 JSON) keeps a .json name —
+    # pixi-spine reads a .skel as binary
+    skel_name = f'{stem}.json' if blob.lstrip(b'\xef\xbb\xbf \t\r\n')[:1] == b'{' else f'{stem}.skel'
+    files = {skel_name: blob,
              f'{stem}.atlas': normalize_atlas(atlas, {p: img.size for p, img in pages.items()}).encode('utf-8')}
     out_dir = Path(out_root) / sub
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -927,7 +1045,10 @@ def write_spine(objects, sda, sub, name, out_root, manifest, log):
         (out_dir / fname).write_bytes(blob)
         manifest.setdefault(sub, {})[fname] = {'path': f'/assets/local/{sub}/{fname}', 'kind': 'TextAsset'}
     for fname, img in pages.items():
-        img.save(out_dir / fname)
+        if page_webp:
+            img.save(out_dir / fname, 'WEBP', **page_webp)
+        else:
+            img.save(out_dir / fname)
         manifest.setdefault(sub, {})[fname] = {'path': f'/assets/local/{sub}/{fname}', 'w': img.width, 'h': img.height,
                                                'kind': 'Texture2D'}
     return len(files) + len(pages)
@@ -957,6 +1078,8 @@ def expected_local_groups():
     keys += [f'{TOKEN_SPINE_SUB}/{i}' for i in TOKEN_SPINES]
     keys += [f'{scenes.SCENE_SUB}/{sid}' for sid, _deps in scenes.SCENES]
     keys.append(scenes.TEX_SUB)
+    # (the player avatars — avatars.SUB / DYN_SUB — are written by a full run but not required: an older extract without
+    # them is not stale; the seat plates keep the letter avatar until they are there)
     if len(keys) != len(set(keys)):
         raise RuntimeError('expected local groups are not unique')
     return sorted(keys)
@@ -1070,6 +1193,10 @@ def main():
     ap.add_argument('--manifest', default=str(ROOT / 'data/local-assets.json'))
     ap.add_argument('--plugin-root', default=str(ROOT), help='installation whose plugin JSON and roster are scanned')
     ap.add_argument('--plugin-art', action='store_true', help='explicitly include referenced official operator art in a full run')
+    ap.add_argument('--skins', action='store_true',
+                    help='include the operators\' outfits and animated illustrations (skins.py, ~2 GB) in a full run; '
+                         '--only skins selects them alone')
+    ap.add_argument('--skin-ids', default='', metavar='CHAR1,CHAR2', help='with skins: only these operators (charIds)')
     ap.add_argument('--only', action='append', default=[], metavar='SUBDIR',
                     help='only run the jobs whose output subdir this prefix names (repeatable), e.g. emoticon, enemy or '
                          'spine/token')
@@ -1131,7 +1258,12 @@ def main():
     art_on = wants_sub(args.only, operators.SUB) and (bool(args.only) or args.plugin_art)
     art_ids = spine_ids(args.only, operators.SUB, operators.references(Path(args.plugin_root))) if art_on else []
     versions_on = not args.only or 'versions' in args.only
-    if not jobs and not enemy_ids and not token_ids and not stage_ids and not fx_on and not art_on and not versions_on:
+    avatar_on, dynavatar_on = wants_sub(args.only, avatars.SUB), wants_sub(args.only, avatars.DYN_SUB)
+    namecard_on = wants_sub(args.only, namecards.SUB)
+    charart_on = wants_sub(args.only, chararts.SUB)
+    # [CUSTOM 2026-11-28] the outfits: `--only skins` (or one of their output folders), or a full run with --skins
+    skin_on = ('skins' in args.only or any(names_sub(args.only, sub) for sub in skins.SUBS)) if args.only else args.skins
+    if not skin_on and not jobs and not enemy_ids and not token_ids and not stage_ids and not fx_on and not art_on and not versions_on and not avatar_on and not dynavatar_on and not namecard_on and not charart_on:
         print(f'--only {args.only}: no job matches', file=sys.stderr)
         return 2
     out_root = Path(args.out)
@@ -1144,6 +1276,24 @@ def main():
         chars, n = operators.export(ab_root, out_root, manifest, print, art_ids)
         total += n
     print(f'AB root: {ab_root}')
+    if avatar_on or dynavatar_on:
+        total += avatars.export(ab_root, out_root, manifest, print, want_static=avatar_on, want_dyn=dynavatar_on)
+    if namecard_on:
+        total += namecards.export(ab_root, out_root, manifest, print)
+    if charart_on:
+        total += chararts.export(ab_root, out_root, manifest, print)
+    if skin_on:
+        only_chars = {c.strip() for c in args.skin_ids.split(',') if c.strip()} or None
+        raw, n = skins.export(ab_root, out_root, manifest, print, ids=only_chars)
+        total += n
+        chars = operators.merge_chars(chars, skins.finish(raw, out_root, ROOT, print))
+        # [CUSTOM 2026-11-28] (owner: "Continue with voice and sound effects that accompany the outfits") the sounds and the
+        # voice set an outfit brings, and the operators' voiced sounds (skin_audio.py: needs node and ffmpeg)
+        try:
+            import skin_audio
+            total += skin_audio.build(ab_root, out_root, chars, print)
+        except Exception as e:  # noqa: BLE001  (the outfits themselves are extracted: their audio is an extra)
+            print(f'warn: outfit sounds / voices not extracted ({e})', file=sys.stderr)
     for job in jobs:
         total += export_bundle(ab_root, job, out_root, manifest, print)
     if enemy_ids:
@@ -1176,6 +1326,10 @@ def main():
     count = sum(len(v) for v in groups.values())
     doc = {'version': 1, 'source': 'local-client', 'count': count, 'groups': groups}
     if old_chars or chars:
+        if skin_on:
+            # ([CUSTOM 2026-11-28] an outfit re-extracted without its audio keeps what an earlier run recorded)
+            import skin_audio
+            skin_audio.keep(old_chars, chars)
         doc['chars'] = operators.merge_chars(old_chars, chars)
     Path(args.manifest).write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f'done: {total} files extracted, manifest {args.manifest} ({count} entries)')

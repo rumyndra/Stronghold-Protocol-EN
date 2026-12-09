@@ -55,6 +55,8 @@ function realBattle({ elite = false, noEnemies = false, item = SOLVENT } = {}) {
   b.on('ammoUsed', ({ unit }) => { if (isMixer(unit)) rec.ammo.push({ t: b.time, enemies: b.enemies.filter((e) => e.alive).length }); });
   b.on('damaged', (c) => { if (isMixer(c.target) && c.source && c.source.side === 'enemy') rec.enemyHits.push(b.time); });
   b.on('layerGain', (c) => { if (c.bondId === 'lateranoShip') rec.layers.push({ t: b.time, n: c.n }); });
+  // SP counts from her deployment (battle start: one unit per 0.2 s, AutoChessBattleTrigger)
+  b.on('deploy', (c) => { if (isMixer(c.unit) && rec.deployAt == null) rec.deployAt = b.time; });
   return { h, m, ps, b, rec, mixId, mosId };
 }
 
@@ -64,6 +66,9 @@ test('D1 real path, drain alone: 信仰搅拌机 S3 fires on a 源石溶剂 tick
     const u = b.allyUnits.find(isMixer);
     const sk = ds.getChess(mixId).skill;
     assert.equal(sk.id, 'skchr_rmixer_3', 'S3 is her default loadout');
+    // the engine's TAKE_DAMAGE path (the official 重装 row): no chess is on it since the owner's 重装 rule of 2026-10-24
+    // (an enemy in range), so it is set here
+    u.skill.setTrigger('TAKE_DAMAGE');
     const res = b.runToEnd(400);
     assert.equal(b.errorCount, 0, JSON.stringify(b.errors));
     assert.equal(b.enemies.length, 0, 'no enemy ever entered the field');
@@ -72,7 +77,7 @@ test('D1 real path, drain alone: 信仰搅拌机 S3 fires on a 源石溶剂 tick
     assert.ok(rec.casts.length >= 1, `${mixId}: S3 cast from the drain alone`);
     const first = rec.casts[0];
     assert.equal(first.reason, 'TAKE_DAMAGE');
-    const ready = sk.spCost - sk.initSp;
+    const ready = (rec.deployAt ?? 0) + sk.spCost - sk.initSp;
     assert.ok(first.t >= ready - 1e-6 && first.t <= ready + 1 + 1e-6, `${mixId}: cast at the first tick after ${ready} s (${first.t})`);
     // counters with nobody in range: one bullet per drain tick, every one with no enemy on the field
     assert.ok(rec.ammo.length >= 6, `${mixId}: bullets spent (${rec.ammo.length})`);
@@ -90,16 +95,15 @@ test('D1 real path, drain alone: 信仰搅拌机 S3 fires on a 源石溶剂 tick
   }
 });
 
-test('D1 real path, the round-3 wave: the drain casts S3 before any enemy touched her; the counters and 莫斯提马 add 拉特兰 layers', () => {
+test('D1 real path, the round-3 wave: no enemy reaches her range, so S3 is not spent on the drain (the 重装 rule of 2026-10-24: an enemy in range)', () => {
   const { m, b, rec } = realBattle();
-  const res = b.runToEnd(400);
+  b.runToEnd(400);
   assert.equal(b.errorCount, 0, JSON.stringify(b.errors));
-  assert.ok(rec.casts.length >= 1, 'S3 cast');
-  const firstHit = rec.enemyHits.length ? rec.enemyHits[0] : Infinity;
-  assert.ok(rec.casts[0].t < firstHit, `the first cast (${rec.casts[0].t}) came before any enemy hit her (${firstHit})`);
-  assert.equal(rec.casts[0].reason, 'TAKE_DAMAGE');
-  assert.ok(rec.ammo.length >= 6, `bullets spent (${rec.ammo.length})`);
-  assert.ok((res.perPlayer.p_0.layerGains.lateranoShip ?? 0) >= 1, JSON.stringify(res.perPlayer.p_0.layerGains));
+  const u = b.allyUnits.find(isMixer);
+  assert.equal(u.skill.rule, 'ACTIVE_RANGE');
+  assert.equal(rec.enemyHits.length, 0, 'no enemy hit her');
+  assert.equal(rec.casts.length, 0, 'the drain alone casts nothing');
+  assert.ok(u.skill.ready, 'S3 kept ready');
   m.dispose?.();
 });
 
@@ -158,7 +162,8 @@ test('the drain feeds 受击回复 SP and the 重装 TAKE_DAMAGE trigger with no
     const g = makeBattle({ units: [{ chessId: YAK, row: 10, col: 4, items: drain ? [SOLVENT] : [], skillIndex: 0 }], timeLimit: 60, hooks: ['skillStart'] });
     g.step();
     const y = g.unit(YAK);
-    assert.equal(y.skill.rule, 'TAKE_DAMAGE');
+    assert.equal(y.skill.rule, 'DEFAULT', 'the 重装 rule (2026-10-24)');
+    y.skill.setTrigger('TAKE_DAMAGE'); // the engine's TAKE_DAMAGE path
     y.skill.gainSp(1000);
     if (!drain) g.b.every(1, () => { if (y.alive) g.b.loseHp(y, DRAIN); });
     g.run(1.5);
@@ -239,6 +244,7 @@ test('孽罪奇美拉 pollution aura on operators is 真实持续伤害 (not 流
   });
   h.step();
   const y = h.unit(YAK), mx = h.unit(MIXER);
+  y.skill.setTrigger('TAKE_DAMAGE'); // the engine's TAKE_DAMAGE path (no chess is on it since the 重装 rule of 2026-10-24)
   const e = h.spawn('enemy_1425_lrcmra', { pos: [10, 6] });
   h.b.applyStatus(e, 'stun', { duration: 60 });
   y.skill.gainSp(1000);

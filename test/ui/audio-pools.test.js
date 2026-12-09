@@ -17,6 +17,7 @@ function fixture(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   t.mock.method(performance, 'now', () => now);
   const a = new AudioManager({ win: null, random: () => 0.5 });
+  a.limiter.maxVoices = 8;   // ([CUSTOM] the game runs no voice ceiling — audio.js MAX_VOICES; these cases are written for 8)
   a.ctx = {
     currentTime: 10,
     createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }),

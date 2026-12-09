@@ -1,3 +1,246 @@
+# Fork releases (custom build)
+
+This fork branched from upstream **0.3.3** (2026-10-25). Its own release numbers below were reconstructed on 2026-11-27 from the dated `[CUSTOM …]` notes in the code and the delivery log. They follow upstream's habit: a minor version for a headline wave, a patch per batch of fixes. `APP_VERSION` stays at the upstream base (0.3.3), because the bundled plugins declare `app: ">=0.3.0 <0.4.0"` and the upstream update tool compares against it. The fork number is `FORK_VERSION` in `shared/constants.js` and is shown on the title screen. Upstream's own entries follow after 0.3.4.
+
+## 0.5.6 — 2026-11-27
+
+### Battle analytics
+
+- New categories: **Overview** (each operator's damage, damage taken, healing and kills in one ranked list, with a bar coloured by damage type), **Offense** (Damage Dealt with DPS and team share, Biggest Hit, Enemies Killed), **Defense** (Damage Taken, Damage Negated, Block Duration, Times Downed) and **Support** (Healing Done with HPS, Status Duration on enemies, Alliance Stacks, Skills Used). Biggest Hit, Times Downed and Skills Used are new stats.
+- The three rows of tabs are replaced by one header line: ‹ / › step through every stat, the stat name opens a menu of all stats grouped by category, and a small Battle | Match toggle sits on the right. Stats with a split (damage type, status, alliance) get one thin chip row that also works as the legend.
+- The button moves to the top-left 2 × 2 tool grid, under the settings gear.
+- The panel docks where the alliance banner opens and ends just above the chat button, or above the shop if the shop is underneath. Only the list scrolls, and only when it does not fit.
+
+## 0.5.5 — 2026-11-27
+
+### Interface
+
+- Top bar: the running-man ×N and pending −N numbers are thinner and centred on the LP in the right segment. Evenly spaced layout ("option 1"), and the grey seam lines above and below are gone.
+- Player list (layout C): LP and ready icons are aligned, and the status cell is centred. During the bounty pick, the check-mark circle that covered the strategy icon is gone (the status symbol and check mark are used instead), and the list stays fully visible.
+- The bot badge is a square like the shield, centred. The strategy icon at the portrait's corner is larger, with the face zoomed out slightly.
+- The red LP-loss number under a player's name holds for 1.2 s (was 1.5 s).
+- Items equipped on an operator are no longer tappable on their own; they become tappable once the operator is selected. Three equal slots in a row: two item slots and the skill-range button, which no longer has a slot frame.
+- Elite equipment now looks visibly different from normal equipment of the same tier.
+- The alliance banner scrolls only when it would otherwise cover the shop or the chat corner.
+- Menu buttons have click sounds.
+- All tooltips use the dark window with a green line on the left.
+- Removed the ✕ from enemy banners. Enemy tap areas now match their drawings (1×).
+- Removed the −N SP popup when an operator uses a skill. The Charged badge is hidden.
+- The unite-phase top bar has no "Unite" word, and the enemy count is centred at the same weight as the other numbers. The unite opening caption just says "Unite".
+- Opening Settings keeps 60 fps instead of dropping to 30.
+- The free-refresh ×N sits inside the black badge, in green.
+
+### Kits, effects and audio
+
+- Kit audits: Tippi (projectile), Kjera (drone), Snow Hunter (S2 sound), Papyrus (S1 animation limits, chain line), Carnelian, Gnosis, Lumen, Corrupted Knight and Nucleic Maleficent. Carnelian, Gnosis and Lumen now spend all SP when their skill activates, checked against the game code (Viviana is the exception).
+- Withered Knight: the official 爆炸箭 (explosive arrow) visuals.
+- Gavial the Invincible's S2 pull now moves enemies as the game does.
+- Animation length limits for 20 skills. Four projectile fixes. Minimalist beam texture tiling fixed.
+- Barricades now hide the lower part of an operator on the tile above, to show depth.
+- Where an operator's range overlaps a boss's sliding bar, both colours blend.
+- Stealth effects are drawn at the right size for our larger models. Enemy alpha in stealth is 0.894.
+- Fixed a faint line that followed an enemy and stayed after it left (seen on lower-spec laptops).
+
+## 0.5.4 — 2026-11-26
+
+### Interface
+
+- Top-left HUD: latency, fps, difficulty and version in a fixed 2 × 2 grid of bubbles (lobby style). Settings and fullscreen are circle buttons beside them, with two free slots.
+- Alliance banner: opens docked under the top-left chrome, aligned with the exit button. It can no longer be dragged; it scrolls vertically instead. Member names use a condensed face and fit in two lines with no "…".
+- Battle analytics renamed and rebuilt (first version): no ✕ (tap outside to close), no previous-battle tab. Offense / Defense / Support filters, with damage-type, status and alliance splits. Live, and it follows the player you are viewing. It keeps the last round's stats during prep and resets when battle starts.
+- The player portrait shows a strategy icon where the AI tag was. AI players get a robot icon beside the name.
+- The enemies-leaked indicator uses the same style as pending LP loss.
+- The tile banner has no ✕ (tapping outside closes it). Tap priority: operator, token, enemies by rank, then tile.
+- Removed on-screen hotkey hints and the equipment section at the bottom of the card.
+- Settings: a camera-movement toggle for taps on operators, items and tokens; an accidental-touch guard (a palm across the screen no longer triggers many actions); animated avatars are part of the HUD-animations toggle; render resolutions shown as real numbers; graphics presets now set the resolution and fps cap too.
+- "Take a break" is split over two lines. The refresh button's FREE and ×N are lowered and centred.
+
+### Performance
+
+- Enemies animate at half rate during prep (full rate when you open the enemy preview). The board updates less often but still looks smooth.
+- Fixed GPU use climbing while Settings is open over the map.
+- Fixed 240 Hz screens being detected as 238.
+
+### Effects
+
+- Battlefield #05's wind tile effect restored. Fixed the dark fog over Siracusa operators. Checked stealth units for their official effects.
+- Fixed the alliance-stack effect timing when you buy an operator.
+
+## 0.5.3 — 2026-11-25
+
+- Pending LP loss beside each player on the left updates live, bots included. The black gradient no longer covers the player list.
+- Status icons over operators no longer push the HP bar up.
+- Fixed the frame drop the first time an operator is tapped. Art loads with no delay or lag spike.
+- Operator card art uses the game's placement and zoom settings, sharper, and is narrower to match the game.
+- Buying or selling operators that grant alliance stacks now plays the official sound and effect every time.
+- Audits: Gavial the Invincible S2 enemy movement, Leonhardt S2 smash-wave timing, Lucian (Blood Diamond) stands still while using it.
+
+## 0.5.2 — 2026-11-24
+
+- The small ready pill next to Start Simulation uses the ready style from the next page.
+- Skills that start on deployment play their sound.
+- Pramanix: facing up, her attack and turn-back animations no longer cut each other off.
+
+## 0.5.1 — 2026-11-23
+
+### Lobby, menus and end screen
+
+- Leave button at the top left of the lobby. The window uses more of the screen. Page transitions fade in and pan left on every page.
+- End screen restyled like the lobby: banners, animated portraits, the same sizes.
+- Banned operators are split into one section per alliance, with the alliance icon on the same row.
+- Add-on alliances fit in one row. Buttons and banners are wider so no words are cut off. AI settings are blue. The default assistant is Random.
+- "Enemy this match" renamed to "Match details". Enemy types use a vertical layout to the right of the boss.
+- Names use two rows and a condensed font, never "…". Counts are capped at 999.
+- Alliance counts at 6/6 or above keep the /6 (for example 7/6).
+- Chrome no longer offers Google Translate on the page.
+- 72 fps added back to the fps options.
+
+### Performance
+
+- Fixed red frame-time spikes when tapping an operator and when its banner opens. Fixed the stutter on the first camera move. Smoother protocol-start animation and prep phase.
+- Gummy's S1 throw animation no longer gets cut short.
+
+## 0.5.0 — 2026-11-22
+
+The official-style HUD wave.
+
+- Top bar: larger and bolder round and LP numbers, the thin rectangle at the very top removed. Ping bubble with an online-player counter beside it, both at a fixed size.
+- Lobby: the three buttons moved to the bottom left. Removed the small captions above Solo and Team Simulation. The gear became the bot icon from "add AI teammate".
+- Alliance strip: rings show the next tier's requirement. Removed the collapse arrow. A short animation of a ball flying to the alliance bar when something adds stacks.
+- Bounty pick: removed the "picking" label.
+- Status terms in blue (for example Paralysis) are tappable and open their explanation.
+- Operator and assistant banners: sharper art, correct layering, larger name text. Per-art zoom on top of the game's own settings.
+- Garum Gourmet missing effects restored. SP bars of duration skills count down as a timer.
+
+## 0.4.18 — 2026-11-21
+
+- A tap on the field closes an open banner without opening the tile banner. What was open is read when the press begins.
+
+## 0.4.17 — 2026-11-20
+
+- Prep cameras use the game's own framing. A deploy folds the shop into the game's collapsed camera; boss prep uses the shop-collapsed camera too.
+- Operators landing at battle start use the deploy landing, and no skill fires while an operator is still landing.
+- Official sound banks for a puppeteer's switches. Enemy skills with their own clip but no attack turn now play their casts.
+- Prep cards show the record's plain numbers.
+
+## 0.4.16 — 2026-11-19
+
+- Overload skills draw a two-part gauge (the bar turns red for the second part), for example Lolo S2 and Horn S2 / S3.
+- Stunned or asleep units with no stun clip no longer stand idle.
+- The game's camera zoom is kept, so objects are no longer drawn smaller than in the game.
+- The fps setting is per screen: 30 → 45, 72 and 144 removed (72 later restored). Smoother prep phase.
+
+## 0.4.15 — 2026-11-18
+
+- Pinecone S1 looks and sounds right (its own spike shot and sound).
+- Yu's fire wall no longer splits at the top.
+- The bus enemy changes form as it picks up passengers.
+- Flying enemies are no longer too tall: their lift follows the camera's perspective.
+
+## 0.4.14 — 2026-11-17
+
+- Bounty pick: centred. The FREE label on the refresh button is centred. The countdown plays its sound when it turns orange.
+- Banned operators grouped by alliance.
+- Army Heavy Artillery uses its real landing effect instead of a stand-in ring. Enemy shells leave their official ground zones.
+
+## 0.4.13 — 2026-11-16
+
+- The bounty-pick phase uses the game's own panel, animations and sound effects.
+
+## 0.4.12 — 2026-11-15
+
+- Armor's missile flies to the space above its target operator and explodes there. The flying shell's launch point and target tile follow the game.
+- The LP indicator shows a per-second drain.
+
+## 0.4.11 — 2026-11-14
+
+- Icicle damage lands when the icicle hits. Each tile's icicle uses the game's strike.
+- Sarkaz Greatswordsman (and leader) unsheathe only on the first attack.
+- Orbs disappear when they hit an operator instead of passing through.
+- Lappland the Decadenza's wolves are drawn only from her official projectiles. Dissolve shaders get their second texture.
+
+## 0.4.10 — 2026-11-13
+
+- Gladiia S3's whirlpool has its textures. Texas no longer attacks during her S2 animation. Thorns S2 hit effects.
+- Defender-4's defence aura and the mark on buffed enemies.
+- A frame meter for devices with no developer tools (Settings → Feedback). Fixed lag from the field tilt.
+
+## 0.4.9 — 2026-11-12
+
+- Shop: new cards play the game's refresh animation. Upgrade button and card animations. The double-check prompt.
+- Smoother field tilt on phones.
+
+## 0.4.8 — 2026-11-11
+
+- Vigil S3 no longer replays the deep boom on every shot. Siracusa's fear effect and sound restored. Retargets away from invulnerable enemies.
+- Armor's missile no longer jitters and aims at its operator. The withered war chariot's polluted shell and its ground pool.
+- Fear uses the game's own mark. The free-refresh plate is the game's FREE badge. Range bands animate like the game's.
+
+## 0.4.7 — 2026-11-10
+
+- Freeze and refresh sit directly above the shop, with smaller text and icons. A frozen card shows the game's frost.
+- Operator banners: the attack range and alliance icons are translucent. The Rhodes Island symbol is used where the game shows it.
+- Texas the Omertosa's S1 uses the game's effects. Skills that start on deployment play their Start clip.
+
+## 0.4.6 — 2026-11-09
+
+- The shop uses the game's sprites: every layer, the folded shop, the level chip, upgrade states.
+- Operator cards are shown as the game's side banner over the field.
+
+## 0.4.5 — 2026-11-08
+
+- Range grids use the game's own range tiles and band texture, the same on placement and selection.
+- Operator cards are the game's side banner, with the game's side camera on every interaction.
+- Civilight Eterna's orbs fixed (no smudge left orbiting after death). Texas S2 timing and projectiles. Tin Man's throw targets the enemy's position at skill start.
+
+## 0.4.4 — 2026-11-07
+
+- Sound matches the game's mixer: each bank plays through its mixer group.
+- Pepe S3 effects (no longer rotated when she faces down) and her strategy's special refresh. Philae S2 effects and sounds. Leonhardt S2 counts as his attack. Papyrus's heal arcs between allies. Thorns the Lodestar's S2 throw.
+- Opfor: Armor's missile at the highest-ATK operator. Arm effects, and the icicle falls on both sides of the board.
+- Grids fixed around ranged and wall tiles.
+
+## 0.4.3 — 2026-11-06
+
+- One shared official effect for stealth and camouflage.
+- Shields show in the HP bar like the game's.
+- Battle start drops the pieces one at a time ("eight thuds in a row"). Alliances centred.
+- Fixed phone layouts that were off centre.
+
+## 0.4.2 — 2026-11-05
+
+- The game's unite (联防) plate and how unite fields open.
+- The official basic deploy strategy, read from the game code.
+- Lower power: no re-render while the page is hidden; lighter vertex uploads. Sharper models drawn through the impostor atlas.
+- The refracting enemy's shimmer, flying shadows and status marks fixed for perspective drift.
+
+## 0.4.1 — 2026-11-04
+
+- Hunters reload with their Reload clips.
+- Hidden Core: invulnerable but selectable resting modes. The chase along ground paths. The echo forms and their colours.
+- Boss cooldown skills play their cast animations.
+
+## 0.4.0 — 2026-11-03
+
+The "no fallbacks" wave: every kit, enemy and status uses the game's own effects instead of a generic one.
+
+- About 300 kit notes across the operator roster: official skill, talent and summon effects, guard, shield and armour visuals.
+- Statuses (sleep, fear …) use the game's own marks.
+- The unite phase plate animates and its characters are no longer pixelated.
+- Status marks, flying shadows and the storm effect fixed.
+- Custom-squad (自选) operators whose models are missing from our game client are taken out of the pool.
+
+## 0.3.4 — 2026-11-02
+
+Work between the fork and the first wave (Oct 26 – Nov 2).
+
+- Operators deploy one at a time at battle start, as in the game.
+- Unite (联防) LP loss counts the enemies that have actually gone through the objective, including their offspring.
+- The bond strip scrolls by dragging sideways (no arrows). A watched teammate's empty strip takes no space.
+- Official skill-range button and toggle. Leak alarm uses the original exit sound.
+- Many effect fixes: melee swings of ranged units, projectile directions, AttachToTarget shells, Lappland S2, Hoshiguma, Gnosis S2, the Kjerag alliance's cold wind, Wild Mane S2, Eyjafjalla the Hvít Aska S3, Saria S2 and others.
+- In a boss round, the team LP shown no longer lags behind the real value.
+
 ## 0.3.3 — 2026-10-25
 
 ### 界面与交互修复

@@ -168,7 +168,11 @@ export default {
       if (home && (unit.tileR !== hr || unit.tileC !== hc)) retreatBond(battle, st);
       const fromX = unit.x, fromY = unit.y;
       if (!battle.moveRedeploy(unit, r, c)) return false;
-      battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
+      // [CUSTOM] (owner's request 2026-11-03: no fallbacks) his 【移动】's official effects instead of the generic
+      // blink: S3's re-start pair (skchr_demetr_3 anims Skill_3_ReStart_Begin, made demetr_skill3_restart_begin_01) where
+      // he leaves, and the S3_Resapwn mode's begin effect demetr_skill3_restart_end_01 on him where he lands
+      battle.fx('ofx', { x: fromX, y: fromY, id: unit.id, at: 'spot', name: 'demetr_skill3_restart_begin_01' });
+      battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'demetr_skill3_restart_end_01' });
       if (!home && !(st.bond && st.bond.alive)) st.bond = battle.spawnToken(unit, BOND, hr, hc, { untargetable: true, kit: bondKit() });
       return true;
     };
@@ -228,7 +232,9 @@ export default {
             const fromX = unit.x, fromY = unit.y;
             // 【返回】: a 【移动】 onto the located tile (in place when he stands on it) that empties the SP (demetr_s3[restore])
             if ((atHome || bondUp) && battle.moveRedeploy(unit, hr, hc, { clearSp: true })) {
-              if (!atHome) battle.fx('teleport', { x: unit.x, y: unit.y, id: unit.id, fromX, fromY });
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) 【返回】: the S3_Restore mode's begin effect
+              // demetr_skill3_back_01 on him, instead of the generic blink
+              if (!atHome) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'demetr_skill3_back_01' });
               unit.mem.demetrGraceUntil = battle.time + RETURN_UNDYING;
               return;
             }
@@ -307,7 +313,10 @@ export default {
             if (st.undead) return;
             st.undead = true;
             battle.addBuff(unit, { key: UNDEAD_KEY, flags: { untargetable: true, noBlock: true, healFree: true }, tags: ['skill'], visible: true });
-            battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id });
+            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) `nofx`: demetr_s3[undeadable] has no effect of
+            // its own — the skill ends at once and his 【返回】 plays demetr_skill3_back_01; the fx stays for the client's
+            // fatal-blow talent triggers (render/vfx talents.js 'undying')
+            battle.fx('undying', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
             const act = st.act;
             battle.after(0, () => { if (unit.mem.demetrS3 === st && s3On(unit) && unit.skill.activations === act) unit.skill.end('fatal'); }, { owner: unit });
             return;

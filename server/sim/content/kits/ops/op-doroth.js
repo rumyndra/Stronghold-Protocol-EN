@@ -145,7 +145,9 @@ export default {
         if (left <= 0) break;
         const t = battle.spawnToken(unit, RESONATOR, r, c, { kit: trapKit(unit) });
         if (!t) continue;
-        battle.fx('summon', { x: t.x, y: t.y, id: t.id, token: RESONATOR });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the device's arrival: doroth_bomb_start (her document) on
+        // it, instead of the generic summon burst
+        battle.fx('ofx', { x: t.x, y: t.y, id: t.id, src: unit.id, name: 'doroth_bomb_start', token: RESONATOR });
         left--; made++;
       }
       return made;
@@ -188,7 +190,10 @@ export default {
           battle.dealDamage(t, x, { amount: atk * num(tb2.atk_scale), type: 'phys', isSkill: true, tags });
           if (x.alive && dur > 0) battle.applyStatus(x, 'bind', { duration: dur, source: t });
         }
-        battle.fx('explode', { x: t.x, y: t.y, r: S2_RADIUS, id: t.id, consumed: true, kind: 'doroth:quicksand' });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the trap skill 2 going off: doroth_bomb_02_activited
+        // (her document, a ground effect) at the device; the 'explode' stays for `consumed` (impact sound) with no drawing
+        battle.fx('ofx', { x: t.x, y: t.y, id: t.id, src: unit.id, at: 'spot', name: 'doroth_bomb_02_activited' });
+        battle.fx('explode', { x: t.x, y: t.y, r: S2_RADIUS, id: t.id, consumed: true, kind: 'doroth:quicksand', nofx: true });
       } else if (s3) {
         const keys = absoluteRangeKeys(sk?.rangeGrid ?? X6, t.tileR, t.tileC, t.dir, 0);
         for (const x of battle.enemiesOnTiles(keys, t, GROUND)) {
@@ -204,14 +209,20 @@ export default {
           const seq = o.deploySeq;
           battle.after(delay, () => { if (o.alive && o.deploySeq === seq) fire(battle, unit, o, null); }, { owner: o });
         }
-        battle.fx('explode', { x: t.x, y: t.y, r: 2, id: t.id, consumed: true, dmgType: 'arts', kind: 'doroth:resonance' });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) trap skill 3: doroth_bomb_03_activited at the device
+        // (the 'explode' kept for `consumed`, nothing procedural)
+        battle.fx('ofx', { x: t.x, y: t.y, id: t.id, src: unit.id, at: 'spot', name: 'doroth_bomb_03_activited' });
+        battle.fx('explode', { x: t.x, y: t.y, r: 2, id: t.id, consumed: true, dmgType: 'arts', kind: 'doroth:resonance', nofx: true });
         dreamStack(battle, unit);   // 备注: with S3 after the damage
       } else {
         if (e && e.alive) {
           battle.dealDamage(t, e, { amount: atk * num(tb2.atk_scale), type: 'phys', isSkill: true, tags });
           if (e.alive && num(tb2.duration) > 0 && num(tb2.def) < 0) battle.applyStatus(e, 'defDown', { duration: num(tb2.duration), value: -num(tb2.def), source: t });
         }
-        battle.fx('explode', { x: t.x, y: t.y, r: 0.6, id: t.id, consumed: true, kind: 'doroth:clear' });
+        // [CUSTOM] (owner's request 2026-11-03: no fallbacks) trap skill 1: doroth_bomb_01_activited at the device
+        // (the 'explode' kept for `consumed`, nothing procedural)
+        battle.fx('ofx', { x: t.x, y: t.y, id: t.id, src: unit.id, at: 'spot', name: 'doroth_bomb_01_activited' });
+        battle.fx('explode', { x: t.x, y: t.y, r: 0.6, id: t.id, consumed: true, kind: 'doroth:clear', nofx: true });
       }
       battle.retreat(t, { reason: 'expired', permanent: true });
     }

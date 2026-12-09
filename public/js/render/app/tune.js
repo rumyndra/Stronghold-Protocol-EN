@@ -26,7 +26,8 @@ const RANGE_GROUPS = new Set(['facing', 'range', 'rangeStand', 'select', 'sel', 
  * header; community report #12 "boss受击范围可以像官方原版那样用红色"). [ASSUMED] the red and its strength: the players' request,
  * no source shows the official colour; the range preview stays orange.
  */
-export const LEADER_HIT_STYLE = Object.freeze({ group: 'leaderHit', color: 0xff3b30, fill: 0.3, line: 0.95 });
+// [CUSTOM] (owner's request 2026-11-15) striped like an operator's range (the game's band texture, moving on the 3D board), red
+export const LEADER_HIT_STYLE = Object.freeze({ group: 'leaderHit', color: 0xff3b30, fill: 0.3, line: 0.95, stripeColor: 0xff3b30 });
 
 /** atk projectile kinds whose first id is the previous bounce target (sim ai.js), not the attacker. */
 const CHAIN_KINDS = new Set(['chain', 'chainHeal']);

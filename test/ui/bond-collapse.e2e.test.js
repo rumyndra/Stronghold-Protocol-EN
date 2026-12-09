@@ -85,8 +85,8 @@ describe('collapsible bond strip (issue #142)', { skip: !ENABLED && 'set SP_E2E=
         await page.waitForFunction(() => globalThis.__MOCK__.store.get().match.field?.prep === true);
         assert.equal(await expanded(), 'false', 'watching a teammate preserves the collapse choice');
         await activate('.bonds-toggle');
-        await page.waitForSelector('.bstrip__owner', { visible: true });
-        assert.ok(await page.$eval('.bstrip', (el) => el.getAttribute('data-owner')), 'expanded bonds belong to the watched teammate');
+        // (user request 2026-10-30) the watched teammate has no bonds in the mock: their strip takes no space, names nobody
+        await page.waitForFunction(() => !document.querySelector('.gm__bonds .bstrip'));
         await activate('.bonds-toggle');
         await page.evaluate(() => globalThis.__MOCK__.setPhase('COMBAT'));
         await page.waitForSelector('.gm--combat');

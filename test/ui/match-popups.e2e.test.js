@@ -100,11 +100,12 @@ describe('round / phase plates (headless Chrome)', { skip: !ENABLED && 'set SP_E
     await page.close();
   });
 
-  test('联防阶段: the orange plate with the banner\'s words', async () => {
+  test('联防阶段: the official help_battle_dialog plate with the banner\'s words', async () => {
     const { page, problems } = await open();
     await page.evaluate(() => globalThis.__MOCK__.setPhase('UNITE'));
-    await page.waitForSelector('[data-testid="phase-popup"].mpop--orange', { timeout: 5000 });
-    assert.match(await page.$eval('[data-testid="phase-popup"] .mpop__title', (e) => e.textContent), /联防阶段/);
+    await page.waitForSelector('[data-testid="phase-popup"].mpop--help .tplate', { timeout: 5000 });
+    assert.match(await page.$eval('[data-testid="phase-popup"] .tplate__text', (e) => e.textContent), /联防阶段/);
+    assert.equal(await page.$('[data-testid="phase-popup"] .mpop__line'), null, 'no line under it, as in the game');
     assert.equal(await page.$('.pbanner'), null, 'the plate, not the banner');
     assert.deepEqual(problems, []);
     await page.close();
