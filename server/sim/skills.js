@@ -314,7 +314,11 @@ export class SkillRuntime {
       const u = this.unit;
       b._ev(['skill', u.id, 1]);
       u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
-      b.after(SKILL_ANIM_WINDOW, () => { if (u.alive) b._ev(['skill', u.id, 0]); }, { owner: u });
+      // ([CUSTOM 2026-12-09] (owner: "Hoshiguma outfit s2, swire the elegant wit outfit s2 … play on deploy and disappear.
+      // Is that normal?") e[3] 1: only the clip's window ends — the passive stays on, and so do its buffs' effects: the
+      // game's passive skill buffs are INFINITY ([uc]skills.ab skchr_hsguma_2 hsguma_skill_2 → hsguma_skill_02_buff,
+      // skchr_swire2_2 swire2_skill_on → swire2_skill_02_range: lifeTimeType 2), render/app.js skillFx)
+      b.after(SKILL_ANIM_WINDOW, () => { if (u.alive) b._ev(['skill', u.id, 0, 1]); }, { owner: u });
     }
   }
 

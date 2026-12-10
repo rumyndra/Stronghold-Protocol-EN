@@ -16,6 +16,9 @@ Output, per character id:
       flags: 1 oneshot, 2 onlyOnce, 4 useFourDirectionalFace
   skills: { skchr_*: { cast:[C], buffs:[[buffKey, effect]] } }
 
+  inf (skills): the effects of its own buffs that last as long as the unit stays (lifeTimeType INFINITY: a deploy-time
+           passive's — 星熊 S2 荆棘 hsguma_skill_02_buff, 琳琅诗怀雅 S2 swire2_skill_02_range); render/ofx keeps them on past
+           the skill's clip window (bindings.py --inf <[uc]skills.ab> refreshes them)
   others (skills): effects its buffs put on OTHER units (buff_template_holder.ab: a buff template's CreateBuff… actions that
            pick units through an ability selector / in range — 刺玫 S2's thorn buff on the ally she protects)
 
@@ -665,6 +668,24 @@ def skill_buff_templates(r):
     return out
 
 
+def inf_fx(r):
+    """[CUSTOM 2026-12-09] (owner: "Hoshiguma outfit s2, swire the elegant wit outfit s2 … play on deploy and disappear")
+    the effects (overrideEffectKey) of the skill prefab's own buffs whose lifeTimeType is INFINITY (LifeType 2): on for as
+    long as the unit stays — a passive's — not for a skill window (LIMITED, 1: 砾 / 斯卡蒂 / 宴's deployment passives)."""
+    out = []
+    for n in walk(r):
+        for tt in mbs(n.m_GameObject.read()):
+            bl = tt.get('_buffs')
+            if not isinstance(bl, list):
+                continue
+            for b in bl:
+                if isinstance(b, dict) and b.get('lifeTimeType') == 2 and b.get('overrideEffectKey'):
+                    e = lo(b['overrideEffectKey'])
+                    if e not in out:
+                        out.append(e)
+    return out
+
+
 def ucskills(path):
     env = load.load(path)
     tf, rs = roots(env)
@@ -695,6 +716,9 @@ def ucskills(path):
         bl = [b for b in bl if b[1]]
         if bl:
             d['buffs'] = bl
+        inf = inf_fx(r)
+        if inf:
+            d['inf'] = inf
         pas = [c for a in abil for c in a.get('attach', [])]
         if pas:
             d['attach'] = pas
@@ -1098,6 +1122,19 @@ if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--points':
         m.update(pt)
     json.dump(doc, open(OUT, 'w'), separators=(',', ':'), sort_keys=True)
     print('enemies with points', len(found), 'of', len(doc.get('enemies', {})))
+    sys.exit(0)
+
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--inf':
+    # bindings.py --inf <[uc]skills.ab>: (re)set each installed skill's `inf` (inf_fx)
+    doc = json.load(open(OUT))
+    fresh = ucskills(sys.argv[2])
+    for k, v in doc['skills'].items():
+        s = (fresh.get(k) or {}).get('inf')
+        if s:
+            v['inf'] = s; print(k, json.dumps(s))
+        else:
+            v.pop('inf', None)
+    json.dump(doc, open(OUT, 'w'), separators=(',', ':'), sort_keys=True)
     sys.exit(0)
 
 if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--stock':

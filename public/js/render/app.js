@@ -2251,7 +2251,8 @@ export async function createFieldView(host, options = {}) {
         const v = views.get(e[1]) || battleView(e[1]);
         // [CUSTOM] official skill start / buff / range effects (the generic burst / aura only where those are missing); a
         // plugin's own skill effect stands for the generic ones
-        if (v) skillFx(v, !!e[2]);
+        // (e[3] 1 with an off: a deploy-time passive's clip window ends, the passive stays on — skillFx `held`)
+        if (v) skillFx(v, !!e[2], false, !e[2] && e[3] === 1);
         break;
         }
       // the skill slot an enemy ability casts (PR #275): the view swaps to that slot's clip (a multi-skill boss's Skill_01..04)
@@ -2606,7 +2607,29 @@ export async function createFieldView(host, options = {}) {
   }
   // the skill effects of a view (b.ev ['skill', id, on]); `resume`: a skill already running when this view came into
   // sight — its running effects (aura, buffs, range) without the start burst
-  function skillFx(v, on, resume = false) {
+  function skillFx(v, on, resume = false, held = false) {
+    // [CUSTOM 2026-12-09] (owner: "Hoshiguma outfit s2, swire the elegant wit outfit s2, they have an effect that plays …
+    // Right now they play on deploy and disappear. Is that normal?") a deploy-time passive's off event only ends its
+    // clip's window (sim skills.js _startPassive, e[3] 1): the model goes back to its idle, but the passive stays on and
+    // so do the official effects of its buffs the game keeps as long as the unit stays (render/ofx battle.js skill
+    // `held`: bindings `inf`, lifeTimeType INFINITY — 星熊 S2's thorns hsguma_skill_02_buff, 琳琅诗怀雅 S2's range
+    // swire2_skill_02_range); they went with the clip after 0.5 s
+    // (the generic stand-ins — a plugin's, rings.js's aura where the game draws nothing — end with the window as before)
+    if (held) {
+      v._skillWait = null;
+      pluginFx.skill(v, false);
+      v.setSkill?.(false);
+      ofx.skill(v, false, { held: true });
+      fx.skill(v, false, { noBurst: true, noAura: true });
+      return;
+    }
+    // (a passive's view built mid-battle, resumeSkillFx: its effects without replaying the skill's clip)
+    if (on && resume && v.info?.passiveSkill) {
+      v._skillFxOn = true;
+      v._skillWait = null;
+      ofx.skill(v, true, { resume: true, thenHold: true });
+      return;
+    }
     v._skillFxOn = on;
     if (!on) v._skillFlagSeen = false;
     v._skillWait = null;
@@ -2624,9 +2647,13 @@ export async function createFieldView(host, options = {}) {
   // long) stop. (A passive never sets the flag and an instant cast may end before a snapshot shows it: neither is
   // stopped here — only a skill whose flag this view saw.)
   function resumeSkillFx(v, renderT) {
+    // ([CUSTOM 2026-12-09] a deploy-time passive's held effects end with its unit: knocked out — its view may stay, down
+    // under the redeploy ring — no off event comes for a passive)
+    if (v.alive === false && v.info?.passiveSkill && v._skillFxOn) skillFx(v, false);
     if (v.isEnemy || v.alive === false) { v._skillWait = null; return; }
-    const on = !!v.statuses?.has?.('skill');
-    if (on) v._skillFlagSeen = true;
+    // ([CUSTOM 2026-12-09] a deploy-time passive is on all battle: never flagged, its effects held — skillFx)
+    const on = !!v.statuses?.has?.('skill') || v.info?.passiveSkill === true;
+    if (on && !v.info?.passiveSkill) v._skillFlagSeen = true;
     // [CUSTOM 2026-11-24] (owner: "when pramanix faces up, her attack animation and turning back keeps cutting each other
     // off") a boolean: with no skill seen yet `_skillFxOn` is undefined, `want` came out undefined, never === false, so
     // every view re-ran skillFx(v, undefined) each SKILL_RESUME_WAIT — a "skill off" that turned an UP-facing operator
@@ -2678,6 +2705,8 @@ export async function createFieldView(host, options = {}) {
         if (!v || typeof v.setDown !== 'function') continue;
         v._seen = true;
         v.setDown(d, renderT, fresh);
+        // ([CUSTOM 2026-12-09] a knocked-out passive holder's held skill effects end: resumeSkillFx)
+        if (v.info?.passiveSkill && v._skillFxOn) skillFx(v, false);
         v._downSeq = downSeq;
       }
     }

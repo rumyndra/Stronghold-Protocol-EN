@@ -60,6 +60,10 @@ export class MatchPlatform {
       // A report that crossed the match end (the last b.progress of a field, a delegated rehearsal's answer) is stale:
       // ignored, never an error (DESIGN §14 — an error frame without a rid would surface as a toast in the browser).
       if (msg && msg.t === 'b.rehearsalResult') return OK;
+      // [CUSTOM 2026-12-09] (owner: "\"Cannot do that in this phase\" pops up in the simulation ending screen. Remove") the
+      // battle analytics panel closing as the match screen gives way to the result (ui/combatMetrics.js unmount →
+      // runner.subscribeMetrics(false) → a rid-less g.metricsSub) is just as stale: ignored
+      if (msg && msg.t === 'g.metricsSub') return OK;
       return this.clientCombat && msg && (msg.t === 'b.progress' || msg.t === 'b.result' || msg.t === 'b.metrics') ? OK : fail(ERR.WRONG_PHASE);
     }
     if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string' || !GAME_TYPES.has(msg.t)) return fail(ERR.BAD_MSG);

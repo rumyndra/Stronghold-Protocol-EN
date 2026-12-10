@@ -47,6 +47,9 @@ export function renderInfo(u) {
     // an ally whose skill is an ammo magazine (UnitInfo.ammoSkill): its rounds are the cells under the HP bar, so no sustained
     // skill aura is drawn for it (render/fx/rings.js _aura)
     ammoSkill: u.ammoSkill === true ? true : undefined,
+    // [CUSTOM 2026-12-09] a deploy-time passive (UnitInfo.passiveSkill): its official buff effects stay on all battle
+    // (render/app.js skillFx)
+    passiveSkill: u.passiveSkill === true ? true : undefined,
     // a skill carried by the next attack (UnitInfo.skillOnAttack): its clip plays with that attack, not as it starts
     skillOnAttack: u.skillOnAttack === true ? true : undefined,
     // a 过载 skill (UnitInfo.overdrive): its running gauge is two halves, the second red (render/units.js)

@@ -78,6 +78,9 @@ test('stale b.progress / b.result after the match ended are ignored (ok), other 
   assert.deepEqual(m.handle('p_0', { t: 'b.progress', battleId: '1.1.n:p_0', gt: 3, killed: 1, total: 4 }), { ok: true });
   assert.deepEqual(m.handle('p_0', { t: 'b.result', battleId: '1.1.n:p_0', result: { reason: 'cleared', time: 1, perPlayer: {} } }), { ok: true });
   assert.equal(m.handle('p_0', { t: 'g.ready', ready: true }).error, 'WRONG_PHASE');
+  // [CUSTOM 2026-12-09] (owner: "\"Cannot do that in this phase\" pops up in the simulation ending screen. Remove") the
+  // analytics panel closing as the result screen takes over
+  assert.deepEqual(m.handle('p_0', { t: 'g.metricsSub', on: false }), { ok: true });
   m.dispose();
   assert.deepEqual(m.handle('p_1', { t: 'b.progress', battleId: 'x', gt: 0, killed: 0, total: 0 }), { ok: true });
 });
@@ -91,6 +94,9 @@ test('platform: a rid-less b.progress that reaches no match gets no error frame 
   try {
     await c.hello('Stale');
     c.send({ t: 'b.progress', battleId: 'gone', gt: 1, killed: 0, total: 1, rid: null }); // fire-and-forget, like the runner
+    // [CUSTOM 2026-12-09] the runner's other fire-and-forget reports (the analytics panel closing as the match ends)
+    c.send({ t: 'g.metricsSub', on: false, rid: null });
+    c.send({ t: 'b.metrics', battleId: 'gone', record: { rows: [] }, rid: null });
     const pong = await c.request({ t: 'ping', c: 1 });
     assert.equal(pong.t, 'pong');
     assert.ok(!c.log.some((x) => x.t === 'error'), `no error frame for a stale fire-and-forget report (${JSON.stringify(c.log.filter((x) => x.t === 'error'))})`);

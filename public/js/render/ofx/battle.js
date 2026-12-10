@@ -5289,6 +5289,20 @@ export class OfxBattle {
     if (!this.enabled || !view) return res;
     const doc = this._doc(view);
     const cur = this.skills.get(view.id);
+    if (!on && opts?.held) {
+      // [CUSTOM 2026-12-09] (owner: "Hoshiguma outfit s2, swire the elegant wit outfit s2, they have an effect that plays …
+      // Right now they play on deploy and disappear. Is that normal?") a deploy-time passive's clip window ended
+      // (render/app.js skillFx `held`): its buffs' effects the game keeps as long as the unit stays (bindings `inf`:
+      // lifeTimeType INFINITY — 星熊 S2's thorns, 琳琅诗怀雅 S2's bomb range) stay on, the rest end with the window
+      if (!cur) return res;
+      const inf = new Set(this._skillRec(view, cur.num)?.inf || []);
+      const keep = cur.loops.filter((it) => it && inf.has(it._fxName));
+      for (const it of cur.loops) if (!keep.includes(it)) it.stop();
+      cur.loops = keep;
+      cur.held = inf;   // (a held effect still loading starts later: the retry below plays only these)
+      if (!keep.length && ![...inf].some((n) => cur.names?.has(n))) this.skills.delete(view.id);
+      return res;
+    }
     if (!on) {
       if (cur) { for (const it of cur.loops) it.stop(); this.skills.delete(view.id); }
       // (its lock marks end with it: the game finishes its managed projectiles as the skill ends — 蕾缪安 lemuen_s3_end)
@@ -5319,7 +5333,8 @@ export class OfxBattle {
       // ([CUSTOM 2026-11-28] _docReady: once the outfit's sk_<key> is in too — waiting on the operator's document alone
       // froze the page, see _docReady)
       this._docReady(view).then((d) => {
-        if (d && !view.destroyed && view.alive !== false && view.statuses?.has?.('skill') && !this.skills.has(view.id)) this.skill(view, true, opts);
+        // ([CUSTOM 2026-12-09] a deploy-time passive never shows the flag: it is on all battle — render/app.js skillFx)
+        if (d && !view.destroyed && view.alive !== false && (view.statuses?.has?.('skill') || view.info?.passiveSkill === true) && !this.skills.has(view.id)) this.skill(view, true, opts);
       }, () => {});
       return known ? { burst: true, aura: true } : res;
     }
@@ -5412,15 +5427,16 @@ export class OfxBattle {
           continue;
         }
         const g = this.playFx(view, doc, n, { def: 'foot', loop: true, track: true });
-        if (g) { state.loops.push(g); state.buff = true; res.aura = true; continue; }
+        if (g) { g._fxName = n; state.loops.push(g); state.buff = true; res.aura = true; continue; }
         // [CUSTOM] (user report 2026-10-17) not ready yet (its document or textures still loading: the first 雷蛇 S1):
         // tried again while this skill still runs
         let tries = 0;
         const retry = () => {
           if (this.skills.get(view.id) !== state || view.destroyed || view.alive === false) return;
+          if (state.held && !state.held.has(n)) return;
           const g2 = this.playFx(view, doc, n, { def: 'foot', loop: true, track: true });
           // (until its textures are in: a whole board's effects load at the first deployment — 12 tries were not always enough)
-          if (g2) { state.loops.push(g2); state.buff = true; } else if (++tries < 240) this.pending.push({ t: 0.25, fn: retry });
+          if (g2) { g2._fxName = n; state.loops.push(g2); state.buff = true; } else if (++tries < 240) this.pending.push({ t: 0.25, fn: retry });
         };
         this.pending.push({ t: 0.25, fn: retry });
       }
@@ -5431,6 +5447,8 @@ export class OfxBattle {
       // generic gold activation burst (light pillar, shockwave, hex ring: rings.js skill, drawn by us; the game has no
       // common skill-start effect) where the game plays no cast of its own
       if (sr) { res.burst = true; res.aura = true; }
+      // ([CUSTOM 2026-12-09] a deploy-time passive's view built mid-battle — render/app.js skillFx: only its held effects)
+      if (opts?.thenHold) this.skill(view, false, { held: true });
       return res;
     }
     const back = view.dir === 'UP' || view.info?.dir === 'UP';

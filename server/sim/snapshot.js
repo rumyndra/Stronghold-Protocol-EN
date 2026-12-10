@@ -73,6 +73,10 @@ export function unitInfo(u) {
     // an ally whose skill is an ammo magazine: the renderer shows it as the segmented bar under the HP bar (b.snap `ammo`) and
     // draws no sustained skill aura for it — known from the unit's first appearance, before any snapshot or skill event
     ammoSkill: u.side === 'ally' && u.skill?.kind === 'ammo' ? true : undefined,
+    // [CUSTOM 2026-12-09] a deploy-time passive (kind 'passive' with no duration, skills.js _startPassive): its buffs'
+    // official effects stay on the whole battle (render/app.js skillFx / resumeSkillFx) — a view built mid-battle (a
+    // watched teammate's field) starts them without a 'skill' event
+    passiveSkill: u.side === 'ally' && u.skill?.kind === 'passive' && !u.skill.noSkill && !(u.skill.duration > 0) ? true : undefined,
     // [CUSTOM] (owner's report 2026-11-19: 古米 S1 threw twice) an instant / charge skill carried by the next attack (spec.attack:
     // 古米 备用军粮's heal throw): its clip is that attack's — the renderer plays no one-shot as the skill starts
     // a 过载 skill (simdata normalizeSkill `overdrive`): its running gauge is two halves (render/units.js)

@@ -82,6 +82,13 @@ export const NET_DEFAULTS = Object.freeze({
  */
 export const HEAVY_TYPES = new Set(['g.watch', 'room.loadout', 'room.ownership', 'room.diy', 'room.spectate', 'room.setPlugins', 'room.skins', 'room.card', 'room.avatar', 'room.nameCard', 'room.rerollSetup', 'room.proposeVersion', 'state.resync']);
 
+/**
+ * [CUSTOM 2026-12-09] The client's fire-and-forget reports (sent without a rid: battle/runner.js, battle/rehearsal.js).
+ * One that reaches no running match — the match just ended, the room went back to the lobby — is stale: an error is
+ * never answered to it (it would surface as an error toast in the browser).
+ */
+export const STALE_FIRE_AND_FORGET = new Set(['b.progress', 'b.metrics', 'g.metricsSub', 'b.rehearsalResult']);
+
 /** Close codes (see header). */
 export const CLOSE = Object.freeze({ REPLACED: 4001, HELLO_TIMEOUT: 4002, POLICY: 1008, SHUTDOWN: 1001 });
 
@@ -697,7 +704,10 @@ export class Network {
       // fire-and-forget battle progress (no rid) that reached no running match — the match just ended, the room went
       // back to the lobby — is stale, not a client mistake: never answered (DESIGN §14; a rid-less error frame would
       // surface as an error toast in the browser)
-      if (msg.t === 'b.progress' && !validRid(rid)) return;
+      // [CUSTOM 2026-12-09] (owner: "\"Cannot do that in this phase\" pops up in the simulation ending screen. Remove") as
+      // are the runner's other fire-and-forget reports: b.metrics, g.metricsSub (the analytics panel closing as the
+      // match ends) and a delegated rehearsal's answer
+      if (STALE_FIRE_AND_FORGET.has(msg.t) && !validRid(rid)) return;
       this.reply(conn, errorMsg(isErrCode(res.error) ? res.error : ERR.INTERNAL, rid, res.detail));
     } else if (validRid(rid)) this.reply(conn, { t: 'ok', rid });
   }

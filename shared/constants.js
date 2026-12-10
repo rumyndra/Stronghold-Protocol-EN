@@ -9,8 +9,10 @@ export const APP_VERSION = '0.3.3';
 /** [CUSTOM 2026-11-27] (owner: "with all these changes since the fork's v0.3.3, if we had our own version numbers we would
  * have updated along the way … what would you say the current v number would be") this fork's own release number
  * (CHANGELOG.md "Fork releases"), shown on the title screen beside the upstream base. APP_VERSION stays the upstream
- * base: the bundled plugins declare `app: ">=0.3.0 <0.4.0"` and the update tool compares against it. */
-export const FORK_VERSION = '0.5.6';
+ * base: the bundled plugins declare `app: ">=0.3.0 <0.4.0"` and the update tool compares against it.
+ * [CUSTOM 2026-12-09] (owner: "v0.5.6 was a guess I think. Let's start the push at v0.4.0") renumbered: the first GitHub
+ * push is 0.4.0, each push after it the next release. */
+export const FORK_VERSION = '0.4.1';
 /** A development build (the public `dev` branch): the title screen, the boot banner and the README say so, and
  * tools/package.mjs refuses to build a release zip from it without --allow-dev. */
 export const DEV_BUILD = /-dev$/.test(APP_VERSION);
