@@ -1,4 +1,4 @@
-# Fork releases (game-accuracy)
+# Fork releases
 
 This fork branched from upstream **0.3.3** (2026-10-25) and was first published on GitHub as **0.4.0** (2026-12-09). Each push afterwards gets its own release below. `APP_VERSION` stays at the upstream base (0.3.3), because the bundled plugins declare `app: ">=0.3.0 <0.4.0"` and the upstream update tool compares against it. The fork's number is `FORK_VERSION` in `shared/constants.js`, shown on the title screen. Upstream's own entries follow after 0.4.0.
 
