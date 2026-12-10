@@ -91,12 +91,14 @@ export default withDefaults({
           const pool = battle.alliesInGrid(unit).filter((a) => !(a.s.flags.noHeal || a.profile?.noHeal) || a === unit);
           let hp = 0, max = 0;
           for (const a of pool) { hp += a.hp; max += a.s.maxHp; }
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own burst: cetsyr_s_3[collect_hp_ratio]
+          // (buff_template_holder.ab) CreateEffect cetsyr_skill_03_burst_01 on her at each redistribution
+          // [CUSTOM 2026-12-10] (owner: "theres a pulse effect in her entire range … that ours doesn't play") every
+          // interval, alone too: the template's CreateEffect follows its CreateBuffInRange with no ally count between
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'cetsyr_skill_03_burst_01' });
           if (!(max > 0) || pool.length < 2) return;
           const ratio = Math.min(1, hp / max);
           for (const a of pool) a.hp = Math.max(1, Math.min(a.s.maxHp, a.s.maxHp * ratio));
-          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's own burst: cetsyr_s_3[collect_hp_ratio]
-          // (buff_template_holder.ab) CreateEffect cetsyr_skill_03_burst_01 on her at each redistribution
-          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'cetsyr_skill_03_burst_01' });
           battle.fx('redistribute', { x: unit.x, y: unit.y, id: unit.id, ratio: Math.round(ratio * 1000) / 1000, nofx: true });
         },
         onEnd({ unit }) { if (unit.mem.bardBase != null) unit.profile.auraRatio = unit.mem.bardBase; },

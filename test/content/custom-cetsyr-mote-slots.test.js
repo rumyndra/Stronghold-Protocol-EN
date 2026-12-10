@@ -45,3 +45,26 @@ test('interp keeps total / mask / ang', () => {
   const old = normalizeSnapshot({ t: 0, units: [[1, 5, 10, 1000, 1000, 0, 0, 0, 0]], motes: [[1, 3, 0]] });
   assert.deepEqual(old.motes.get(1), { n: 3, wide: 0 });
 });
+
+// [CUSTOM 2026-12-10] (owner: "theres three little somthings flying around her … ours still uses default outfit's orbs
+// during s3") the hidden 5★ 魔王 (its own kit) carries her ring too, and the slot the client draws at the snapshot's
+// angle is the one her kit collides (her orbit turns with her facing)
+for (const dir of ['RIGHT', 'UP', 'LEFT', 'DOWN']) {
+  test(`the 5★ 魔王's motes are in the snapshot, at the slots her kit collides (${dir})`, () => {
+    const h = makeBattle({ defs: DUMMY, timeLimit: 300, seed: 5, autoFinish: false, hooks: [],
+      units: [{ chessId: 'chess_char_5_09_a', row: 10, col: 3, dir }, { chessId: OTHER, row: 11, col: 4, uid: 2 }] });
+    const her = h.unit(1), other = h.unit(2);
+    h.step();
+    const row = () => (h.b.snapshot().motes || []).find((e) => e[0] === her.id);
+    const r0 = row();
+    assert.equal(r0.length, 6);
+    assert.deepEqual(r0.slice(0, 5), [her.id, 3, 0, 3, 0b111]);
+    assert.ok(h.runUntil(() => !!other.findBuff('cetsyr:mote'), 14), 'met on its orbit');
+    const r = row();
+    assert.equal(r[1], 2);
+    const k = [0, 1, 2].find((i) => !(r[4] & (1 << i)));
+    const ang = r[5] + (2 * Math.PI * k) / 3;
+    const d = Math.hypot(her.x + 1.15 * Math.cos(ang) - other.x, her.y + 1.15 * Math.sin(ang) - other.y);
+    assert.ok(d <= 0.4 + 0.2, `the vanished slot's orb is at the operator (${d.toFixed(2)})`);
+  });
+}

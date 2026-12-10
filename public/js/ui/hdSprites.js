@@ -31,6 +31,30 @@ export const HD_SPRITES = Object.freeze({
   // person and fuel animations, they look way worse now")
 });
 
+/**
+ * [CUSTOM 2026-12-10] (owner: "Can you redraw everything in the top bar that is from the game? Those look blurry while
+ * ours are crisp" — the shapes redrawn, the pixel-art characters kept; matched closely) the top bar's sprites redrawn as
+ * vectors (tools/ui/hud-vectors.py → public/img/hud/<name>.svg, each at its sprite's pixel size): hd() hands these out
+ * in place of the bitmap — sharp at any size, no 4 × copy needed. The phase scenes' little characters (trans_*) and the
+ * 联防 runner tag (bg_miss_enemy, owner: "keep the current running man and color") stay the game's pixels.
+ */
+export const HUD_VECTORS = Object.freeze(new Set([
+  // the top plate
+  'bg_board', 'bg_circle_left', 'bg_right', 'frame_deco_box', 'frame_left', 'frame_mid_normal', 'frame_mid_boss',
+  'frame_deco_txt1', 'frame_deco_txt2', 'frame_deco_txt3', 'bg_round',
+  // ([CUSTOM 2026-12-10] bg_lose_hp keeps the game's soft bitmap: owner: "revert the bg_lose_hp redraw, that one is probably
+  // better blurry because its a background aura")
+  // the phase capsule's plates ([CUSTOM 2026-12-10] its icons: owner: "icon_battle, icon_coop, icon_boss, icon_rest are
+  // the ones that look noticeably worse" — icon_rest redrawn from the owner's tracing, icon_boss a new simple emblem,
+  // icon_coop redrawn to the owner's notes and icon_battle drawn the same way)
+  'bg_rest', 'bg_battle', 'bg_coop', 'boss_bg', 'icon_rest', 'icon_boss', 'icon_coop', 'icon_battle',
+  // the 🔍 buttons and their bracket
+  'bg_check_btn', 'btn_check_player_normal', 'btn_check_player_unfold', 'btn_check_player_back', 'btn_check_enemy', 'btn_check_enemy_unfold',
+  // the ready button
+  'ready_bg', 'cancel_bg', 'ready_icon', 'cancel_icon', 'ready_frame',
+]));
+const VECTOR_DIR = '/img/hud/';
+
 const done = new Map();      // original URL → sharp blob URL
 const pending = new Set();   // original URLs being redrawn (or given up on)
 const listeners = new Set();
@@ -48,9 +72,11 @@ function nameOf(url) {
  */
 export function hd(url) {
   if (!url || typeof url !== 'string') return url;
+  const name = nameOf(url);
+  if (HUD_VECTORS.has(name)) return `${VECTOR_DIR}${name}.svg`;
   const h = done.get(url);
   if (h) return h;
-  const mode = HD_SPRITES[nameOf(url)];
+  const mode = HD_SPRITES[name];
   if (mode && !pending.has(url)) start(url, mode);
   return url;
 }

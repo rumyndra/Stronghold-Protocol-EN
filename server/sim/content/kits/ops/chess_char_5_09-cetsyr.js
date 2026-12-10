@@ -4,7 +4,7 @@
 import { COLS } from '../../../constants.js';
 import { rotateOffset } from '../../../dir.js';
 import { AURA_IV, AURA_DUR, num, talent, traitBb, skillGrid, isOp, leaderOf, whileOn } from '../shared/tier5.js';
-import { hypot, sin, cos } from '../../../detmath.js';
+import { hypot, sin, cos, atan2 } from '../../../detmath.js';
 
 /** 魔王 T1 微尘: collision radius of one mote (PRTS 备注 0.4); orbit radius / speed come from the talent bb. */
 const MOTE_HIT_RADIUS = 0.4;
@@ -52,12 +52,16 @@ export default {
           const group = battle.alliesInGrid(unit).filter((a) => a.alive && a.kind !== 'device');
           let hp = 0, max = 0;
           for (const a of group) { hp += a.hp; max += a.s.maxHp; }
+          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's equalising pulse (buff_template_holder
+          // cetsyr_s_3[collect_hp_ratio]: CreateEffect cetsyr_skill_03_burst_01 on her); 'hpShare' stays `nofx` (tests)
+          // [CUSTOM 2026-12-10] (owner: "theres a pulse effect in her entire range going from her to the border
+          // periodically that ours doesn't play") every interval, as the template's trigger event runs it — its
+          // CreateBuffInRange then CreateEffect, no ally count in between: played only with two or more units sharing
+          // before, she never pulsed alone
+          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'cetsyr_skill_03_burst_01' });
           if (!(max > 0) || group.length < 2) return;
           const ratio = hp / max;
           for (const a of group) a.hp = Math.max(1, Math.min(a.s.maxHp, a.s.maxHp * ratio));
-          // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's equalising pulse (buff_template_holder
-          // cetsyr_s_3[collect_hp_ratio]: CreateEffect cetsyr_skill_03_burst_01 on her); 'hpShare' stays `nofx` (tests)
-          battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'cetsyr_skill_03_burst_01' });
           battle.fx('hpShare', { x: unit.x, y: unit.y, id: unit.id, ratio: Math.round(ratio * 1000) / 1000, nofx: true });
         },
         onEnd({ battle, unit }) {
@@ -76,6 +80,19 @@ export default {
           const motes = new Array(cnt).fill(0); // per orbit slot: the time its mote is back (vanished → respawn after cd)
           const reach = orbit + MOTE_HIT_RADIUS + 0.01;
           battle.on('deploy', (c) => { if (c.unit === unit) motes.fill(0); }, { owner: unit });
+          // [CUSTOM 2026-12-10] (owner: "theres three little somthings flying around her … ours still uses default
+          // outfit's orbs during s3") the orbiting 「微尘」 for the client (snapshot.js moteView → render/ofx/battle.js
+          // moteFx), as the 4★ kit gives them: how many are out, which slots (`mask` of `total`), slot 0's angle in the
+          // board's col / row plane — her orbit below turns with her facing (a rotation: angle 0 straight ahead), so
+          // that is spd·t + the facing's own angle. This kit gave none: the hidden 5★ drew no motes at all
+          unit.moteRing = () => {
+            let n = 0, mask = 0;
+            for (let k = 0; k < cnt; k++) if (motes[k] <= battle.time + 1e-9) { n++; mask |= 1 << k; }
+            const [fr, fc] = unit.fwd;
+            const a = spd * (battle.time - num(unit.deployedAt)) + atan2(fr, fc);
+            const tau = 2 * Math.PI;
+            return [n, 0, cnt, mask, ((a % tau) + tau) % tau];
+          };
           whileOn(battle, unit, AURA_IV, () => {
             if (!cnt) return;
             const keep = !!unit.skill?.active; // S3: "微尘"不再消失

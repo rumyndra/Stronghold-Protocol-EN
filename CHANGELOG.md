@@ -2,11 +2,20 @@
 
 This fork branched from upstream **0.3.3** (2026-10-25) and was first published on GitHub as **0.4.0** (2026-12-09). Each push afterwards gets its own release below. `APP_VERSION` stays at the upstream base (0.3.3), because the bundled plugins declare `app: ">=0.3.0 <0.4.0"` and the upstream update tool compares against it. The fork's number is `FORK_VERSION` in `shared/constants.js`, shown on the title screen. Upstream's own entries follow after 0.4.0.
 
-## 0.4.1 — unreleased
+## 0.4.1 — 2026-12-10
 
 - The "Cannot do that in this phase" message no longer pops up on the result screen when a match ends (it came from the battle analytics panel closing as the match finished).
 - Hoshiguma's S2 (Thorns) and Swire the Elegant Wit's S2 keep their effects for the whole battle, as in the game: Hoshiguma's spiky thorns and Swire's cross-shaped bomb range on the tiles used to vanish half a second after deployment. Timed deployment passives (Gravel, Skadi, Utage) are unchanged.
 - The front page (README) is now English only, with a note on what this fork is.
+- The top bar's battle-start caption reads BATTLE ("Start battle" was cut off).
+- Top bar: the rest phase shows BREAK with a steaming coffee mug, in the same lettering as the BATTLE and UNITE words (was a small two-line "Take a Break"). The unite animation shows a handshake instead of swords, and the battle animation's crossed swords are redrawn sharp (they were a blown-up pixel sprite).
+- Top bar redrawn sharp: its frames, the phase plates, the search buttons, the ready button and the small "RHODES ISLAND TERMINAL SERVICE" lettering are now drawn as clean shapes instead of the game's small blurry images (same look and colours). The rest-phase figure is redrawn from a hand tracing, the boss icon is a new simple crown-and-diamond emblem and the battle and unite icons are redrawn as clean shapes; the little animated characters keep the game's pixel art.
+- Top bar battle and unite animations follow the game's timing: the little characters stay on screen until the word arrives instead of fading out early.
+- The main-alliance mark on a bond is now the player's own portrait instead of a coloured star bookmark, so you can tell whose pick it is without knowing your colour.
+- Top bar in a boss battle laid out as in the game: one wide orange bar with the enemy count on the left and a long boss health bar on the right; the round number shows again in the break. The top bar's thin grey lines now run through without a step or gap where their pieces meet.
+- Civilight Eterna's S3 looks closer to the game, most visibly in her Condolence outfit: the stray blue circle at the edge of her range is gone (a group of effect textures that should stop at their edge were repeating instead — this also fixes the same kind of stray line on other effects), the swirling smoke ring around her shows at full strength (effects whose fade setting is zero are no longer half-faded), the pulse that sweeps out to the edge of her range now plays every 2 seconds even when no one else is in range, and the orbs circling her use the running skill's own look and the outfit's version. The 5-cost Civilight Eterna now shows her orbs too.
+- Civilight Eterna, closer to the game when she is not using a skill: her standing aura now shows around her (in the Condolence outfit the soft haze, falling petals, flowers and sparkles); the Condolence outfit lands with its own deploy effect (the glowing orb, smoke and petal swirl) instead of the generic blue pillar (so do the 88 other outfits that have their own deploy effect in the game), and its rose orbs turn as they circle her, keeping one side towards her (the default crystals stay upright). The same always-on looks now show for Exusiai the New Covenant (wings and halo), Thorns the Lodestar (weapon glow) and the other operators whose game data has them.
+- Shop: the "Confirm Purchase — tap again" message on a selected card is redesigned: a tick mark, the words on two even lines and a small "Tap again" label, on the card's lower part with the name and alliance rows hidden behind it (they used to show through, and the words spilled across the card). A card you cannot buy shows a cross with the reason.
 
 ## 0.4.0 — 2026-12-09
 

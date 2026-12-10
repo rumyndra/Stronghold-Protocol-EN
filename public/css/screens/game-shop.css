@@ -261,16 +261,28 @@
   box-shadow: 0 0 0 2px var(--gold), 0 .14rem .32rem rgba(0, 0, 0, .65), 0 0 .3rem rgba(255, 198, 0, .35) !important;
 }
 .scard.is-armed.is-disabled { border-color: var(--red-premium); box-shadow: 0 0 0 2px var(--red-premium), 0 .14rem .32rem rgba(0, 0, 0, .65) !important; }
+/* [CUSTOM 2026-12-10] (owner: "The confirm purchase tap again overlay message on shop items looks bad. Redesign") the strip
+   covers the card's lower part and its name / alliance rows go under it (they read through the strip before, under a label
+   whose wide tracking broke "Confirm Purchase" across the card): a mark (tick in a ring, a cross for 无法购买), the label in
+   at most two even lines, and 再次点击 as a small key cap */
 .scard__confirm {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 0;
-  padding: .05rem 0 .04rem; background: linear-gradient(0deg, var(--gold), #e0a800); color: #1d1400; pointer-events: none;
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  gap: .04rem; min-height: 58%; padding: .1rem .08rem .1rem; box-sizing: border-box; text-align: center; pointer-events: none;
+  background: linear-gradient(0deg, #f2b600 0%, #e0a800 55%, rgba(224, 168, 0, .82) 78%, rgba(224, 168, 0, 0)); color: #1d1400;
   animation: confirm-in var(--t-fast) var(--ease-out);
 }
-@keyframes confirm-in { from { transform: translateY(100%); } }
-.scard__confirm b { font-size: .18rem; font-weight: 900; letter-spacing: .22em; padding-left: .22em; }
-.scard__confirm small { font-size: .11rem; letter-spacing: .1em; opacity: .75; }
-.scard__confirm.is-no { background: linear-gradient(0deg, #54150f, #34100c); color: var(--red-premium); }
-.scard__confirm.is-no small { opacity: 1; color: #ffb0a6; max-width: 100%; padding: 0 .06rem; text-align: center; white-space: normal; }
+@keyframes confirm-in { from { opacity: 0; transform: translateY(.12rem); } }
+.scard__cmark { width: .3rem; height: .3rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  animation: confirm-mark 1.2s var(--ease-in-out) infinite; }
+.scard__cmark circle { stroke-width: 1.6; opacity: .8; }
+@keyframes confirm-mark { 50% { transform: scale(1.1); } }
+.scard__confirm b { display: block; max-width: 100%; font-size: .17rem; font-weight: 900; line-height: 1.12; letter-spacing: .03em; text-wrap: balance; }
+.scard__confirm small { display: block; font-size: .11rem; font-weight: 700; line-height: 1; letter-spacing: .08em; padding: .03rem .08rem;
+  border: 1px solid currentColor; opacity: .8; white-space: nowrap; }
+.scard__confirm.is-no { background: linear-gradient(0deg, #54150f 0%, #3c120d 60%, rgba(52, 16, 12, .85) 80%, rgba(52, 16, 12, 0)); color: var(--red-premium); }
+.scard__confirm.is-no .scard__cmark { animation: none; }
+.scard__confirm.is-no small { opacity: 1; color: #ffb0a6; border: 0; padding: 0; max-width: 100%; text-align: center; white-space: normal; letter-spacing: .02em; line-height: 1.25; }
+.scard.is-armed .scard__body, .scard.is-armed .scard__mergetag { opacity: 0; transition: opacity var(--t-fast); }
 .shopbar.has-armed .scard:not(.is-armed):not(.scard--sold) { filter: brightness(.72); }
 .lvcard.is-armed { background: linear-gradient(180deg, #ffd65a, #e0a800); color: #1d1400; box-shadow: 0 0 0 2px #fff4c2, 0 0 .3rem rgba(255, 198, 0, .5); animation: pulse-gold 1.1s var(--ease-in-out) infinite; }
 .lvcard.is-armed .lvcard__label { letter-spacing: .12em; padding-left: .12em; }
@@ -368,8 +380,13 @@
 /* [CUSTOM 2026-11-30] (owner: "for equipment, theres an elite effect like operators, use that … remove it now that shimmer is
    here") an elite item's card shows only the operators' elite shimmer (shopBar.js TripleFx): no gold glow, corner tab or 进阶 tag */
 /* 确认购买 (btn_double_check: bg_doublecheck1 / 2 over the lower card) */
-.shopbar.is-game .scard__confirm { background: var(--sp-double-check) center / 100% 100% no-repeat; color: #dbfff7; z-index: 6; }
-.shopbar.is-game .scard__confirm.is-no { background: var(--sp-double-check-no) center / 100% 100% no-repeat; color: #e3e3e3; }
+/* [CUSTOM 2026-12-10] at the sprite's own size (158 × 125, the card's lower 71 %: autochess_shop_card_item btn_double_check),
+   the label and its hint in its solid lower half — it was squeezed to the label's height */
+.shopbar.is-game .scard__confirm { height: 1.25rem; min-height: 0; padding-bottom: .12rem; background: var(--sp-double-check) center / 100% 100% no-repeat; color: #fff; z-index: 6; }
+.shopbar.is-game .scard__confirm b { text-shadow: 0 .01rem .03rem rgba(0, 40, 30, .45); }
+.shopbar.is-game .scard__confirm small { opacity: .9; background: rgba(0, 60, 48, .25); }
+.shopbar.is-game .scard__confirm.is-no { background: var(--sp-double-check-no) center / 100% 100% no-repeat; color: #f2f2f2; }
+.shopbar.is-game .scard__confirm.is-no small { color: #ffd0c8; background: none; }
 
 /* the LEVEL card (group_upgrade, 111 × 175): teal with repeat_line, the inner frame with LEVEL and the level, the upgrade
    tip, deco_up / deco_down, stripe_line; upgrade_disable / upgrade_max sprites when it cannot level */

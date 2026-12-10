@@ -32,8 +32,8 @@
 
 import { cloneElement } from '../../vendor/preact.module.js';
 import { useEffect, useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
-import { html, BondDisc, BondMarks, Icon, MicroLabel, Tooltip } from './components.js';
-import { RichText, UnitThumb, BondGlyph, GIcon } from './gameComponents.js';
+import { html, BondDisc, Icon, MicroLabel, Tooltip } from './components.js';
+import { RichText, UnitThumb, BondGlyph, GIcon, BondMarks } from './gameComponents.js';
 import { sortBonds, bondMembers, nextThreshold, bondTier, harmonyMembers, HARMONY_BOND, briefingBondTip, diyGetter, diyRecordFor, memberStandIn, standInForText } from './gameLogic.js';
 import { formatBondEffect } from './richText.js';
 import { bondIconUrl } from './assetUrls.js';

@@ -32,10 +32,13 @@ test('top plate frame pieces: one origin, translate + scale from 8 × size, bord
   assert.ok(!/\.ghud\.is-boss \.ghud__f(?:l|r|mid) \{[^}]*(?:\bleft: calc|\btop: calc)/.test(css));
 });
 
-test('top plate frame pieces: the thin grey lines level across both joints, the pieces edge to edge (normal and boss)', () => {
+test('top plate frame pieces: the thin grey lines level across both joints, the pieces overlapping a hair (normal and boss)', () => {
   const base = vars('.ghud__fl');
   const fl = { ...base, ...vars('.ghud__fl') }, fr = { ...base, ...vars('.ghud__fr') }, fm = vars('.ghud__fmid');
-  assert.deepEqual([fl.fx, fl.fy, fl.fw, fl.fh, fr.fx, fr.fs], [105, 18.5, 149.5, 30, 437.5, -1]);
+  // ([CUSTOM 2026-12-10] owner: "i can see the segments of the grey line because there is a gap and an offset. make it
+  // uniform" — the vector ends reach OVERLAP into the mid frame, so their anti-aliased edges don't leave a half-pixel gap)
+  const OVERLAP = .3;
+  assert.deepEqual([fl.fx, fl.fy, fl.fw, fl.fh, fr.fx, fr.fs], [105, 18.5, 149.8, 30, 437.2, -1]);
   assert.deepEqual([fm.fx, fm.fy, fm.fw, fm.fh, fm.fs], [254.5, 4.5, 183, 51, -1]);
   // frame_left's lines: rows 1 (top slice 10) and 17 (bottom slice 8: 6 into it); frame_mid_normal's: rows 15 and 25 (bottom slice
   // 12 from row 22: 3 into it) — 1 unit a sprite pixel in every slice
@@ -43,8 +46,8 @@ test('top plate frame pieces: the thin grey lines level across both joints, the 
     assert.equal(end.fy + 1, fm.fy + 15);
     assert.equal(end.fy + end.fh - 8 + 6, fm.fy + fm.fh - 12 + 3);
   }
-  assert.equal(fl.fx + fl.fw, fm.fx);
-  assert.equal(fm.fx + fm.fw, fr.fx);
+  assert.ok(Math.abs(fl.fx + fl.fw - (fm.fx + OVERLAP)) < 1e-9);
+  assert.ok(Math.abs(fm.fx + fm.fw - OVERLAP - fr.fx) < 1e-9);
 
   const bl = { ...fl, ...vars('.ghud.is-boss .ghud__fl') }, br = { ...fr, ...vars('.ghud.is-boss .ghud__fr') };
   const bm = { ...fm, ...vars('.ghud.is-boss .ghud__fmid') };
@@ -53,7 +56,18 @@ test('top plate frame pieces: the thin grey lines level across both joints, the 
     assert.ok(Math.abs(end.fy + 1 - (bm.fy + 8)) < 1e-9, `boss top line ${end.fy + 1} vs ${bm.fy + 8}`);
     assert.ok(Math.abs(end.fy + end.fh - 8 + 6 - (bm.fy + bm.fh - 11 + 2)) < 1e-9, 'boss bottom line');
   }
-  // edge to edge (up to float rounding), the outer edges where the prefab has them (105, 587)
-  assert.ok(Math.abs(bl.fx + bl.fw - bm.fx) < 1e-9 && Math.abs(bm.fx + bm.fw - br.fx) < 1e-9);
+  // overlapping by OVERLAP (up to float rounding), the outer edges where the prefab has them (105, 587)
+  assert.ok(Math.abs(bl.fx + bl.fw - OVERLAP - bm.fx) < 1e-9 && Math.abs(bm.fx + bm.fw - OVERLAP - br.fx) < 1e-9);
   assert.deepEqual([bl.fx, Math.round((br.fx + br.fw) * 100) / 100], [105, 587]);
+});
+
+test('top plate frame vectors: every grey line in the middle of its game pixel row, 1.5 thick, so the joints line up', () => {
+  const svg = (n) => readFileSync(new URL(`../../public/img/hud/${n}.svg`, import.meta.url), 'utf8');
+  assert.match(svg('frame_left'), /points="7,1\.5 1\.5,1\.5 1\.5,7"/);
+  assert.match(svg('frame_left'), /points="1\.5,11 1\.5,17\.5 7,17\.5"/);
+  assert.match(svg('frame_mid_normal'), /points="0,15\.5 /);
+  assert.match(svg('frame_mid_normal'), /points="0,25\.5 /);
+  assert.match(svg('frame_mid_boss'), /points="0,8\.5 /);
+  assert.match(svg('frame_mid_boss'), /points="0,15\.5 /);
+  for (const n of ['frame_left', 'frame_mid_normal', 'frame_mid_boss']) assert.ok(!/stroke-width="(?!1\.5")/.test(svg(n)), n);
 });

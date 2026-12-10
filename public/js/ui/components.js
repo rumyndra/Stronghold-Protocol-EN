@@ -47,6 +47,13 @@ export const ICONS = {
   close: { d: 'M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z' },
   exit: { d: 'M20 3H10v2h8v14h-8v2h10zM8.4 7.4 7 6l-6 6 6 6 1.4-1.4L4.8 13H15v-2H4.8z' },
   crown: { d: 'M3 7l4.6 4.2L12 4l4.4 7.2L21 7l-1.8 10H4.8zM5 19h14v2H5z' },
+  // [CUSTOM 2026-12-10] (owner: "I want just BREAK with a coffee mug beside it" / "change the swords to handshake, swords
+  // is already battle") the 休整期 capsule's mug and the 联防 scene's handshake
+  // (the mug's steam: three vertical tildes — owner: "Coffee mug make it three vertical tildas for steam")
+  mug: { d: 'M3 8h13v7.5A4.5 4.5 0 0 1 11.5 20h-4A4.5 4.5 0 0 1 3 15.5zM16 9.5h1.5a3.25 3.25 0 0 1 0 6.5H16v-2h1.5a1.25 1.25 0 0 0 0-2.5H16zM2 21h15v1.8H2zM5.10 1.20 5.69 1.59 5.83 1.97 5.43 2.36 4.77 2.74 4.37 3.13 4.51 3.51 5.10 3.90 5.69 4.29 5.83 4.67 5.43 5.06 4.77 5.44 4.37 5.83 4.51 6.21 5.10 6.60 6.10 6.60 5.51 6.21 5.37 5.83 5.77 5.44 6.43 5.06 6.83 4.67 6.69 4.29 6.10 3.90 5.51 3.51 5.37 3.13 5.77 2.74 6.43 2.36 6.83 1.97 6.69 1.59 6.10 1.20zM9.00 1.20 9.59 1.59 9.73 1.97 9.33 2.36 8.67 2.74 8.27 3.13 8.41 3.51 9.00 3.90 9.59 4.29 9.73 4.67 9.33 5.06 8.67 5.44 8.27 5.83 8.41 6.21 9.00 6.60 10.00 6.60 9.41 6.21 9.27 5.83 9.67 5.44 10.33 5.06 10.73 4.67 10.59 4.29 10.00 3.90 9.41 3.51 9.27 3.13 9.67 2.74 10.33 2.36 10.73 1.97 10.59 1.59 10.00 1.20zM12.90 1.20 13.49 1.59 13.63 1.97 13.23 2.36 12.57 2.74 12.17 3.13 12.31 3.51 12.90 3.90 13.49 4.29 13.63 4.67 13.23 5.06 12.57 5.44 12.17 5.83 12.31 6.21 12.90 6.60 13.90 6.60 13.31 6.21 13.17 5.83 13.57 5.44 14.23 5.06 14.63 4.67 14.49 4.29 13.90 3.90 13.31 3.51 13.17 3.13 13.57 2.74 14.23 2.36 14.63 1.97 14.49 1.59 13.90 1.20z' },
+  // (owner: "The battle twin sword is very low quality, can you make one") the 作战 scene's crossed swords, drawn sharp
+  swords: { d: 'M19.92 4.28 19.46 6.65 11.26 14.85 9.35 12.94 17.55 4.74zM7.62 11.21 12.99 16.58 11.65 17.93 6.27 12.55zM8.36 14.64 9.56 15.84 7.30 18.10 6.10 16.90zM6.80 19.45 5.78 19.87 4.75 19.45 4.33 18.42 4.75 17.40 5.78 16.97 6.80 17.40 7.23 18.42zM4.08 4.28 6.45 4.74 14.65 12.94 12.74 14.85 4.54 6.65zM11.01 16.58 16.38 11.21 17.73 12.55 12.35 17.93zM14.44 15.84 15.64 14.64 17.90 16.90 16.70 18.10zM19.25 17.40 19.67 18.42 19.25 19.45 18.22 19.87 17.20 19.45 16.77 18.42 17.20 17.40 18.22 16.97z' },
+  handshake: { d: 'M0.5 8.6 3.6 7.4 7.8 16.6 4.7 17.8zM23.5 8.6 20.4 7.4 16.2 16.6 19.3 17.8zM5.4 9.2 9.6 7.6 12 8.6 14.4 7.6 18.6 9.2 15.3 16.4 12.6 18.6a1.3 1.3 0 0 1-1.9-.2 1.3 1.3 0 0 1-1.8-.4 1.3 1.3 0 0 1-1.7-.6 1.3 1.3 0 0 1-1.2-1.3zM12 8.6 9.2 11.2a1.1 1.1 0 0 0 1.5 1.6L13 10.9l3.6 3.4.9-1.1zM8.3 14.6l1.5 1.6.6-.5-1.5-1.6zM10 13.6l1.6 1.7.6-.5-1.6-1.7zM11.8 12.8l1.6 1.7.6-.5-1.6-1.7z', eo: true },
   robot: { d: 'M11 2h2v3h4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4zM8.5 9.5a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5zm7 0a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5zM9 15v1.6h6V15zM1 10h2v5H1zm20 0h2v5h-2z', eo: true },
   copy: { d: 'M8 3h11v13h-2V5H8zM5 7h10v14H5zm2 2v10h6V9z', eo: true },
   link: { d: 'M9 7H6.5a5 5 0 0 0 0 10H9v-2H6.5a3 3 0 0 1 0-6H9zm6 0h2.5a5 5 0 0 1 0 10H15v-2h2.5a3 3 0 0 0 0-6H15zM8 11h8v2H8z' },
@@ -295,20 +302,7 @@ export function BondDisc({
   <//>`;
 }
 
-/**
- * [CUSTOM 2026-12-04] (owner: "the star will be a little bookmark on the top right of the circle") the 主盟约 bookmarks
- * on a bond disc (BondDisc `mark`): one ribbon per player who starred the bond, in the player's seat colour, the viewer's
- * own first (and outlined), at most 4.
- * @param {{ players?: Array<{ playerId: string, seat?: number, name?: string, isBot?: boolean }>, myId?: string|null }} props
- */
-export function BondMarks({ players = [], myId = null }) {
-  if (!players.length) return null;
-  const list = players.slice().sort((a, b) => (b.playerId === myId) - (a.playerId === myId) || (a.seat | 0) - (b.seat | 0)).slice(0, 4);
-  return html`<span class="bond-marks" aria-label=${t('{names} 的主盟约', { names: list.map((p) => p.name || '').join('、') })}>
-    ${list.map((p, i) => html`<i key=${p.playerId} class=${cx('bond-mark', p.playerId === myId && 'is-me', p.isBot && 'is-bot')}
-      style=${`--seat-hue:${SEAT_HUES[((p.seat | 0) % 4 + 4) % 4]};--i:${i}`}><${Icon} name="star" /></i>`)}
-  </span>`;
-}
+// (the 主盟约 bookmarks — BondMarks — live in gameComponents.js since [CUSTOM 2026-12-10]: they carry the player's avatar)
 
 // ---- seven-segment display & countdown ---------------------------------------------------------
 

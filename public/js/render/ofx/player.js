@@ -180,6 +180,7 @@ uniform float uClip;     // [CUSTOM] a ground mesh's part under the board is not
 uniform sampler2D uGround; uniform vec2 uGroundN;   // [CUSTOM] the board's tile heights (OfxPlayer.groundTexture), cols × rows
 vec4 tex(sampler2D s, vec2 uv) { return texture2D(s, vec2(uv.x, 1.0 - uv.y)); }
 vec2 wr(vec2 uv) { return uHG.w > 0.5 ? fract(uv) : uv; }
+float rne(float x) { float r = floor(x + 0.5); if (r - x == 0.5 && mod(r, 2.0) > 0.5) r -= 1.0; return r; }   // (D3D round_ne)
 vec2 rt(vec4 r, vec2 p) { vec2 q = p - 0.5; return vec2(q.x * r.x + q.y * r.z, q.x * r.y + q.y * r.w) + 0.5; }
 void main() {
   vec2 off = vec2(0.0);
@@ -262,7 +263,11 @@ void main() {
       // the game's edge: linear over the border width, (d − amount) / border
       float d = tex(uDissTex, rt(uRotD, vUV * uDissST.xy + uDissST.zw) + uDissSpeed * uTime + dissOff).r;
       float bw = max(uDiss.y, 0.0001);
-      c.a *= clamp((d - amt + bw * (1.0 - floor(amt + 1.0))) / bw, 0.0, 1.0);
+      // [CUSTOM 2026-12-10] (owner: "there is a fog looking thing that surrounds her and swirls that ours doesn't have")
+      // the programs round amount + 0.5 with round_ne (to the nearest even: 0.5 → 0), so a material at amount 0 adds a
+      // whole border width and is not dissolved at all; floor(amount + 1) here added none, and every amount-0 material
+      // came out × its dissolve texture — Civilight's Condolence S3 smoke ring (border 1) at about half its strength
+      c.a *= clamp((d - amt + bw * (1.0 - rne(amt + 0.5))) / bw, 0.0, 1.0);
     } else {
     float d = tex(uDissTex, wr(rt(uRotD, vUV * uDissST.xy + uDissST.zw) + uDissSpeed * uTime + off)).r;
     c.a *= smoothstep(amt, amt + max(uDiss.y, 0.001), d + 0.0001) * step(0.0001, d - amt + 0.001);
@@ -448,6 +453,13 @@ export class OfxLibrary {
     if (typeof fetch === 'function') {
       fetch(this.base + '_wrap.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((j) => {
         this.wrap = j && typeof j === 'object' ? j : {};
+        // [CUSTOM 2026-12-10] (owner: "there is no blue circle ring") _wrap.json keeps the game's texture names
+        // (cello_sale#12_mask_01) while the exported files and the documents' materials spell '#' as '_'
+        // (cello_sale_12_mask_01), so those textures never found their mode and drew with Repeat — Civilight's
+        // Condolence S3 range ring wrapped its mask's opaque edge round into a thin bright circle at the rim
+        for (const k of Object.keys(this.wrap)) {
+          if (k.includes('#')) { const s = k.replace(/#/g, '_'); if (!(s in this.wrap)) this.wrap[s] = this.wrap[k]; }
+        }
         for (const [name, e] of this.tex) this._wrapOf(name, e);
       });
     }

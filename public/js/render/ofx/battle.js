@@ -467,7 +467,8 @@ export const MAIN_DIR = Object.freeze({ gvial2_skill_2_start_03: 'DOWN' });
 const MAIN_DIR_TURN = Object.freeze({ UP: -Math.PI / 2, DOWN: Math.PI / 2, LEFT: Math.PI });
 
 /** [CUSTOM] (owner's report 2026-11-08) 魔王's 「微尘」 (moteFx): her talent mote's flying body, how many, a turn's time, radii. */
-export const MOTE_FX = Object.freeze({ doc: 'cetsyr', name: 'cetsyr_trail_01' });
+export const MOTE_FX = Object.freeze({ doc: 'cetsyr', name: 'cetsyr_trail_01',
+  bySkill: Object.freeze({ 2: 'cetsyr_skill_02_trail_01', 3: 'cetsyr_skill_03_trail_01' }) });
 const MOTE_MAX_FX = 9;
 /** A turn: talents.bb.dynamic_spd 30°/s (render/motes.js). */
 const MOTE_PERIOD_FX = 12;
@@ -1659,6 +1660,7 @@ export class OfxBattle {
         // a 秘术师's charge action and the energies it holds (bindings `charge`)
         for (const g of [...(rec.charge?.orbs || []), ...Object.values(rec.charge?.acts || {}).flatMap((a) => a.cast || [])]) for (const e of g) for (const n of e[1]) add(n);
         for (const n of [rec.birth, ...(rec.aura || [])]) add(n);
+        for (const t of rec.passiveFx || []) add(t[1]);   // [CUSTOM 2026-12-10] its passives' standing looks (_updateLooks)
         const keep = new Set(['Default', 'Disarmed', rec.baseMode, this._modeKey(view, rec, skill)]);
         for (const [mname, m] of Object.entries(rec.modes || {})) {
           if (!keep.has(mname)) continue;
@@ -1688,6 +1690,7 @@ export class OfxBattle {
         const pj = this.projectile(key, skill);
         if (pj) { add(pj.main); add(pj.hit); add(pj.reached); }
         add(rec.birth);
+        if (!rec.birth && doc.prefabs?.[GENERIC_BIRTH]) add(GENERIC_BIRTH);   // [CUSTOM 2026-12-10] an outfit's own landing (deploy)
         for (const e of [...(sr?.play || [])]) { add(e[1]); add(e[4]); }
         for (const n of [...(sr?.begin || []), ...(sr?.aura || [])]) add(n);
         for (const a of sr?.abilities || []) for (const e of [...(a.cast || []), ...(a.hit || [])]) for (const n of e[1]) add(n);
@@ -2797,11 +2800,21 @@ export class OfxBattle {
       if (!st || !(st.n > 0)) continue;
       const live = this.enabled && !v.destroyed && v.alive !== false && !v.remove;
       if (!live) continue;
-      const doc = this.lib.doc(MOTE_FX.doc);
-      if (!doc || !this.lib.ready(MOTE_FX.doc, MOTE_FX.name)) { if (!doc) this.lib.load(MOTE_FX.doc); else this.lib.prepare(MOTE_FX.doc, MOTE_FX.name); continue; }
+      // [CUSTOM 2026-12-10] (owner: "theres three little somthings flying around her, i think that is the orb for this
+      // outfit, ours still uses default outfit's orbs during s3") the mote of the skill she is running — her talent's
+      // projectile_chr_cetsyr_talent_s2 / _s3 fly cetsyr_skill_02_trail_01 / cetsyr_skill_03_trail_01 (_proj.json), the
+      // others cetsyr_trail_01 — through her own document (_doc: an outfit's swapped copy, 「悼词」's _epoque#50 balls)
+      const sn = this.skills?.get(v.id)?.num;
+      const name = MOTE_FX.bySkill[sn] || MOTE_FX.name;
+      const own = this._doc ? this._doc(v) : null;
+      const doc = own && own.prefabs?.[name] ? own : this.lib.doc(MOTE_FX.doc);
+      const dk = doc ? doc.key || MOTE_FX.doc : MOTE_FX.doc;
+      if (!doc || !this.lib.ready(dk, name)) { if (!doc) this.lib.load(MOTE_FX.doc); else this.lib.prepare(dk, name); continue; }
       seen.add(v.id);
       let m = on.get(v.id);
+      if (m && m.v === v && m.name && m.name !== `${dk}/${name}`) { for (const g of m.gs) g?.stop(); m.gs = []; }
       if (!m || m.v !== v) { if (m) for (const g of m.gs) g?.stop(); m = { v, gs: [], phase: 0, t: this.time }; on.set(v.id, m); }
+      m.name = `${dk}/${name}`;
       // [CUSTOM] (owner's report 2026-11-14: one orb that went through operators) one orb per slot of her orbit that the sim
       // has out (b.snap `motes` total / mask / ang), at the sim's angle: an orb vanishes where it touched an operator
       const total = st.total > 0 ? Math.min(MOTE_MAX_FX, st.total) : Math.min(MOTE_MAX_FX, Math.floor(st.n));
@@ -2810,7 +2823,7 @@ export class OfxBattle {
       for (let k = 0; k < total; k++) {
         const want = !!(mask & (1 << k));
         if (!want && m.gs[k]) { m.gs[k].stop(); m.gs[k] = null; }
-        if (want && !m.gs[k]) m.gs[k] = this.playFx(v, doc, MOTE_FX.name, { def: 'hit', loop: true, track: true }) || null;
+        if (want && !m.gs[k]) m.gs[k] = this.playFx(v, doc, name, { def: 'hit', loop: true, track: true }) || null;
       }
       const gnow = this.gtime || 0;
       if (st.total > 0 && m.src !== st) { m.src = st; m.phase = st.ang; }   // (a new snapshot: the sim's angle)
@@ -2836,6 +2849,13 @@ export class OfxBattle {
           if (it.moteLift == null) it.moteLift = -(it.anchor?.[2] ?? 0) - (v.z || 0);
           it.follow = null;
           it.opts.dx = Math.cos(a) * r; it.opts.dy = Math.sin(a) * r;
+          // [CUSTOM 2026-12-10] (owner: "default the crystal is always upright, but outfit orbits spin, the same side always
+          // faces her, like the moon orbits the earth. they also have different angles when they spawn in") an orb is her
+          // talent's projectile flying her ring, turned to its travel as a projectile is (frame 'dir': the ring's tangent,
+          // the way the angle grows) — 「悼词」's rose and its trail keep one side to her and come in at the angle of their
+          // spot on the ring; the default crystal is drawn facing the camera whichever way it flies, so it stays upright
+          if (it.opts.frame !== 'dir') it.opts.frame = 'dir';
+          if (it.moteA !== a) { it.moteA = a; it.setDir?.([-Math.sin(a), Math.cos(a), 0]); }
           if (drift === null) {
             // (her hit point's height as _placeFx takes it — the model's HitPoint, else a share of its height — then drawn)
             let bp = null;
@@ -4177,6 +4197,25 @@ export class OfxBattle {
       // with the mode (a 替身's ghost2_standin[switch] / ghost2_t_1[stand], 乌尔比安's ulpia_s3_respawn_buff)
       const fm = cur ? this._formMode(v, rec) : null;
       const mode = fm ? rec.modes[fm] : cur && (cur === this._base(rec) || keep) ? this._base(rec) : null;
+      // [CUSTOM 2026-12-10] (owner: "i think we are missing her aura when she isn't using skills, is it tied to her talent
+      // or something?") the looks of the buffs its passives keep on it whatever its mode (bindings passiveFx: a prefab's
+      // CommonAbilities — 魔王's cetsyr_buff_effect_2 → cetsyr_buff_range_01, her standing range look, 「悼词」's lace
+      // haze and petals; 荒芜拉普兰德's weapon glows, 新约能天使's wings and halo, 寒檀's …), on while it stands
+      const live = !gone && this.enabled && v.alive !== false && !v.down && rec?.passiveFx?.length;
+      if (!st.pass) st.pass = new Map();
+      if (!live && st.pass.size) { for (const it of st.pass.values()) it?.stop?.(); st.pass.clear(); }
+      if (live) {
+        const doc = this._doc(v);
+        for (const [, n] of doc ? rec.passiveFx : []) {
+          const it = st.pass.get(n);
+          if (it && !fxDone(it)) continue;
+          const sw = this._swapFx(v, n, doc), d = this._docFor(sw, doc);
+          if (!d) continue;
+          if (!this.lib.ready(d.key, sw)) { this.lib.prepare(d.key, sw); continue; }
+          const g = this.playFx(v, doc, n, { def: 'foot', loop: true });
+          if (g) st.pass.set(n, g);
+        }
+      }
       if (gone || mode !== st.mode) {
         for (const it of st.on.values()) it?.stop?.();
         st.on.clear();
@@ -4238,11 +4277,27 @@ export class OfxBattle {
     this._always(view);
     this._trackFunnels(view);
     if (ENEMY_MODE_FX.has(view?.info?.defId)) this.enemyMode(view, this._rec(view)?.baseMode || 'Default');   // [CUSTOM] (enemyMode; 咸鳞汁推荐者: M1)
-    if (this.looks && this._rec(view)?.modes) this.looks.set(view.id, { view, mode: undefined, on: new Map() });
+    if (this.looks && (this._rec(view)?.modes || this._rec(view)?.passiveFx)) this.looks.set(view.id, { view, mode: undefined, on: new Map(), pass: new Map() });
     // [CUSTOM] (owner's report 2026-11-15: 砾's drop from the sky had no streaks) an operator with no _startEffect of its
     // own lands in the game's generic one, common_char_birth_01 (its falling light: shuxian / xialuo), from the common
     // document — the generic pillar (fx deploy) is left out once it plays
     if (!rec?.birth && view.info?.kind === 'op' && !enemyModelView(view) && rec0?.birth !== 'common_empty') {
+      // [CUSTOM 2026-12-10] (owner: "i've recorded a small clip of her on deploy … ours is clearly missing many effects")
+      // an outfit that swaps that generic landing for its own (fx.effects common_char_birth_01 → 「悼词」's
+      // cetsyr_brith_01_epoque#50: the glowing orb over her, the smoke and the petal swirl at her feet) lands in that one:
+      // its document (_skinDoc) carries it under the generic name — the common document's pillar played for every outfit
+      if (this._skin(view)?.fx?.effects?.[GENERIC_BIRTH]) {
+        const own = this._doc(view);
+        if (own?.prefabs?.[GENERIC_BIRTH]) return !!this.playFx(view, own, GENERIC_BIRTH, { def: 'foot' });
+        if (!own && this._key(view)) {
+          const t0 = this.time;
+          this._docReady(view).then(() => {
+            const d = this._doc(view);
+            if (d?.prefabs?.[GENERIC_BIRTH] && !view.destroyed && this.time - t0 < 1) this.playFx(view, d, GENERIC_BIRTH, { def: 'foot' });
+          });
+          return false;
+        }
+      }
       const cd = this._docFor(GENERIC_BIRTH, null);
       if (cd) return !!this.playFx(view, cd, GENERIC_BIRTH, { def: 'foot' });
       this.lib.load('common');
@@ -5648,7 +5703,7 @@ export class OfxBattle {
     this.turned.clear();
     this.flyers.clear();
     this.funnels.clear();
-    for (const st of this.looks.values()) for (const it of st.on.values()) it?.stop?.();
+    for (const st of this.looks.values()) for (const it of [...st.on.values(), ...(st.pass?.values() || [])]) it?.stop?.();
     this.looks.clear();
     for (const st of this.modeFx?.values() || []) for (const g of st.gs) g.stop();
     this.modeFx?.clear();

@@ -96,13 +96,20 @@ export function PhaseCapsule({ pub, hud }) {
     // server's b.pool, or the server's 20 Hz stream); m.public.bossHp refreshes at ~1 Hz and lags the leader's death
     const boss = hud?.boss || pub.bossHp || null;
     const frac = bossFrac(boss);
+    // [CUSTOM 2026-12-10] (owner: "in battle, show enemies remaining, then boss hp bar, in the same layout as the
+    // screenshots i give just now") the plate's boss capsule as the game lays it out: [ the enemy mark + kills ][ the
+    // boss mark + its long bar ] — the brackets and the red enemy mark only on the plate (css .ghud__mid.is-boss)
     return html`<div class="capsule capsule--boss" role="status">
-      <${Sprite} k="hudPanel/icon_boss" class="capsule__icon" fallback=${html`<${GIcon} name="skull" class="capsule__icon" />`} />
+      <i class="capsule__brk capsule__brk--l" aria-hidden="true"></i>
+      <i class="capsule__foe" aria-hidden="true"></i>
       ${hud?.total != null ? html`<span class="capsule__kills num"><b>${hud.resolved ?? hud.killed ?? 0}</b>/${hud.total}</span>` : null}
+      <i class="capsule__brk capsule__brk--mid" aria-hidden="true"></i>
+      <${Sprite} k="hudPanel/icon_boss" class="capsule__icon" fallback=${html`<${GIcon} name="skull" class="capsule__icon" />`} />
       <div class="bossbar" title=${boss ? `${fmtNum(boss.hp)} / ${fmtNum(boss.max)}` : t('敌方领袖')}>
         <div class="bossbar__fill" style=${`width:${frac == null ? 100 : frac * 100}%`}></div>
         <span class="bossbar__txt num">${frac == null ? t('敌方领袖') : bossPctText(frac)}</span>
       </div>
+      <i class="capsule__brk capsule__brk--r" aria-hidden="true"></i>
     </div>`;
   }
   if (isCombatPhase(phase) || (phase === PHASE.SETTLE && hud?.total != null)) {
@@ -115,9 +122,14 @@ export function PhaseCapsule({ pub, hud }) {
       <span class="capsule__kills num"><b>${hud?.resolved ?? hud?.killed ?? 0}</b>/${hud?.total ?? '--'}</span>
     </div>`;
   }
-  return html`<div class="capsule capsule--prep" role="status">
-    <${Sprite} k="hudPanel/icon_rest" class="capsule__icon" fallback=${html`<${Icon} name="rook" class="capsule__icon" />`} />
-    <span class="capsule__label">${prepCapsuleLabel(phase)}</span>
+  // [CUSTOM 2026-12-10] (owner: "for take a break, that's the games. Words look too small. I want just BREAK with a coffee
+  // mug beside it") the 休整期 label (休息一下, en BREAK) beside a mug; the other prep labels keep the game's icon_rest
+  const label = prepCapsuleLabel(phase);
+  const rest = label === t('休息一下');
+  return html`<div class=${cx('capsule', 'capsule--prep', rest && 'capsule--rest')} role="status">
+    ${rest ? html`<${Icon} name="mug" class="capsule__icon capsule__mug" />`
+      : html`<${Sprite} k="hudPanel/icon_rest" class="capsule__icon" fallback=${html`<${Icon} name="rook" class="capsule__icon" />`} />`}
+    <span class="capsule__label">${label}</span>
   </div>`;
 }
 
@@ -204,13 +216,19 @@ function CapsuleScene({ kind }) {
   return html`<span class=${`capfx capfx--${kind}`} aria-hidden="true">
     <span class="capfx__meet">
       <span class="capfx__us">
-        <span class="capfx__bot">${trans(`${c}2`, 'capfx__sword')}${trans(`${c}1`, 'capfx__body')}</span>
-        ${unite ? html`<span class="capfx__faces">${trans('coop4', 'capfx__face')}${trans('coop3', 'capfx__face')}</span>` : null}
+        ${/* [CUSTOM 2026-12-10] (owner: "The unite message with swords blocks the little people animation") the official
+           trans_coop clip ([uc]autochessbattle.ab): the robot's face turns worried (char → char_fraid, coop3) and its sword
+           flies off, then the 联防 buddy (char_coop, coop4) pops up at its left; was both faces at once, swapped for the
+           robot just before the swords */ ''}
+        <span class="capfx__bot">${trans(`${c}2`, 'capfx__sword')}${trans(`${c}1`, 'capfx__body')}${unite ? trans('coop3', 'capfx__fraid') : null}</span>
+        ${unite ? html`<span class="capfx__buddy">${trans('coop4', 'capfx__face')}</span>` : null}
       </span>
       <span class="capfx__foe">${trans(unite ? 'worm2' : 'worm1')}</span>
     </span>
     <span class="capfx__clash">
-      <span class="capfx__swords">${trans(`${c}2`, 'capfx__x')}${trans(`${c}2`, 'capfx__x capfx__x--flip')}</span>
+      ${/* [CUSTOM 2026-12-10] (owner: "For the unite symbol change the swords to handshake, swords is already battle") */ ''}
+      ${unite ? html`<span class="capfx__swords capfx__hands"><${Icon} name="handshake" class="capfx__shake" /></span>`
+        : html`<span class="capfx__swords capfx__blades"><${Icon} name="swords" class="capfx__crossed" /></span>`}
       ${/* [CUSTOM 2026-11-26] (owner: "The animation word for unite start is too long and doesn't fit, instead just say unite")
          the 联防 scene's word is the phase's name alone (联防 / Unite), as the capsule's tag was; was 联防开始 */ ''}
       <b class="capfx__word">${unite ? t('联防') : t('开始作战')}</b>

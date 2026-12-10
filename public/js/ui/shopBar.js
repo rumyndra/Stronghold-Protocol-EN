@@ -263,10 +263,17 @@ export function mergeHint(priv, chessId) {
  */
 export const slotFrozen = (slot, toggle = false) => !!slot?.frozen || !!toggle;
 
-/** The armed (first-tapped) card's confirm strip: 确认购买 / 确认选择, or 无法购买 + why. */
+/**
+ * The armed (first-tapped) card's confirm strip: 确认购买 / 确认选择, or 无法购买 + why.
+ * [CUSTOM 2026-12-10] (owner: "The confirm purchase tap again overlay message on shop items looks bad. Redesign") a mark
+ * (a tick in a ring; a cross when it cannot be bought) over the label, and the 再次点击 hint as a small key cap under it
+ * (game-shop.css .scard__confirm)
+ */
 function ArmedTag({ reason, free }) {
-  if (reason) return html`<span class="scard__confirm is-no" role="status"><b>${t('无法购买')}</b><small>${reason}</small></span>`;
-  return html`<span class="scard__confirm" role="status"><b>${free ? t('确认选择') : t('确认购买')}</b><small>${t('再次点击')}</small></span>`;
+  const mark = (no) => html`<svg class="scard__cmark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" />${no
+    ? html`<path d="M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6" />` : html`<path d="M7 12.4l3.3 3.3L17.2 8.6" />`}</svg>`;
+  if (reason) return html`<span class="scard__confirm is-no" role="status">${mark(true)}<b>${t('无法购买')}</b><small>${reason}</small></span>`;
+  return html`<span class="scard__confirm" role="status">${mark(false)}<b>${free ? t('确认选择') : t('确认购买')}</b><small>${t('再次点击')}</small></span>`;
 }
 
 /**

@@ -22,8 +22,8 @@
 // activate is then a button that stars it (or clears the viewer's own star) — g.star; the draft's dialog stays read-only.
 // Styles: css/screens/briefing.css (.brief-*), css/screens/draft.css (.minfo-dlg).
 
-import { html, Button, Icon, MicroLabel, BondDisc, BondMarks, Tooltip, Modal } from './components.js';
-import { UnitThumb } from './gameComponents.js';
+import { html, Button, Icon, MicroLabel, BondDisc, Tooltip, Modal } from './components.js';
+import { UnitThumb, BondMarks } from './gameComponents.js';
 import { bannedPerBond, disabledBondSets, briefingBondTip, diyBannedPieces } from './gameLogic.js';
 import { bondIconUrl } from './assetUrls.js';
 import { data } from '../data.js';

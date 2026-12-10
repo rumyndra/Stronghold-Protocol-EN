@@ -11,6 +11,8 @@ Output, per character id:
   { modes: { <mode>: { abilities: [ {name, anim, proj, cast:[C], hit:[C], attach:[C], target:[C]} ],
                        buffs: [[buffKey, effect]] } },
     talents: [[buffKey, effect]],
+    passiveFx: [[buffKey, effect]]   [CUSTOM 2026-12-10] the standing looks a prefab's CommonAbilities keep on the unit
+                                     whatever its mode (passive_fx; --passive <charpack/char_*.ab>… refreshes them)
     mounts: { front|back: { muzzle: bone, sp: [bone for MP_SPECIAL_0…], hit: [x,y], head: [x,y] } } }
   C = [dirType, [slot effects…], startEvent, endEvent, flags]   slots follow Direction UP, RIGHT, DOWN, LEFT
       flags: 1 oneshot, 2 onlyOnce, 4 useFourDirectionalFace
@@ -241,6 +243,31 @@ def projectile_refs(x):
     return out
 
 
+def passive_fx(rs):
+    """[CUSTOM 2026-12-10] (owner: "i think we are missing her aura when she isn't using skills") the effects of the buffs
+    a prefab's CommonAbilities (anywhere under its root: 魔王's Others/Direction/CommonAbilities/ImmuneToEncourage) keep on
+    the unit — passive abilities outside the modes and the talents, attached on deployment for as long as it stays, whatever
+    its mode (魔王's cetsyr_buff_effect_2 → cetsyr_buff_range_01, her standing range look): [[buffKey, effect]]. The
+    modes' and the Talents folder's buffs were read, this folder was not."""
+    out = []
+    for r in rs:
+        for top in walk(r):
+            if top.m_GameObject.read().m_Name != 'CommonAbilities':
+                continue
+            for n in walk(top):
+                for tt in mbs(n.m_GameObject.read()):
+                    # (a plain attacher: one choosing targets — 深靛's AddAmmo, _targetValidator — puts its buffs on them, not
+                    # on her for good; a buff whose template does something holds while that says — 'empty' is a look alone)
+                    if '_targetValidator' in tt:
+                        continue
+                    for bb in tt.get('_buffs') or [] if isinstance(tt.get('_buffs'), list) else []:
+                        if isinstance(bb, dict) and bb.get('buffKey') and bb.get('overrideEffectKey') and bb.get('templateKey') == 'empty':
+                            e = [bb['buffKey'], lo(bb['overrideEffectKey'])]
+                            if e not in out:
+                                out.append(e)
+    return out
+
+
 def charpack(path, only=None, env=None):
     """`only`: the root prefab to read (a summon's in a shared token pack: pkgrps/btl_pfb_tokens_*.ab)."""
     env = env or load.load(path)
@@ -318,6 +345,9 @@ def charpack(path, only=None, env=None):
                 if tt.get('_skinKey') and '_activeBuffsWhenProjectileComeback' in tt:
                     res['heldSkinKey'] = tt['_skinKey']
     res['talents'] = [b for b in res['talents'] if b[1]] or res['talents'][:0]
+    pf = passive_fx(rs)
+    if pf:
+        res['passiveFx'] = pf
     # [CUSTOM] (user report 2026-10-23) every projectile the prefab names anywhere (_projectileKey, _burstProjectiles,
     # _extraProjectileKeys, a buff blackboard's `projectile` …): the client fires a projectile found by the skill's name
     # (projectile_chr_<key>_s<n>) only when it is one of these — 深巡's projectile_chr_udflow_s2 is named nowhere, so her
@@ -1149,6 +1179,28 @@ if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--stock':
             v['stock'] = s; print(k, json.dumps(s))
         else:
             v.pop('stock', None)
+    json.dump(doc, open(OUT, 'w'), separators=(',', ':'), sort_keys=True)
+    sys.exit(0)
+
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--passive':
+    # [CUSTOM 2026-12-10] bindings.py --passive <charpack/char_*.ab>…: refresh only the passiveFx entry (passive_fx) of those
+    # characters
+    doc = json.load(open(OUT))
+    for p in sys.argv[2:]:
+        cid = os.path.basename(p)[:-3]
+        if cid not in doc['chars']:
+            continue
+        try:
+            env = load.load(p)
+            tf, rs = roots(env)
+            pf = passive_fx(rs)
+        except Exception as e:
+            print('charpack fail', cid, repr(e)[:120]); continue
+        if pf:
+            doc['chars'][cid]['passiveFx'] = pf
+            print(cid, json.dumps(pf))
+        else:
+            doc['chars'][cid].pop('passiveFx', None)
     json.dump(doc, open(OUT, 'w'), separators=(',', ':'), sort_keys=True)
     sys.exit(0)
 

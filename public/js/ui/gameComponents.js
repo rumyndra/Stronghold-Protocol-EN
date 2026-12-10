@@ -701,6 +701,23 @@ export function RichTip({ text, children, placement = 'top' }) {
 }
 
 /**
+ * [CUSTOM 2026-12-04] (owner: "the star will be a little bookmark on the top right of the circle") the 主盟约 bookmarks
+ * on a bond disc (BondDisc `mark`): one ribbon per player who starred the bond, in the player's seat colour, the viewer's
+ * own first (and larger), at most 4. [CUSTOM 2026-12-10] (owner: "the starring thing for bookmarking is too unintuitive
+ * because you don't know which color you are … the bookmark shape can stay actually, just replace star with player
+ * icon") each ribbon carries the player's avatar (PlayerAvatar) where the star was. (Moved here from components.js.)
+ * @param {{ players?: Array<{ playerId: string, seat?: number, name?: string, isBot?: boolean }>, myId?: string|null }} props
+ */
+export function BondMarks({ players = [], myId = null }) {
+  if (!players.length) return null;
+  const list = players.slice().sort((a, b) => (b.playerId === myId) - (a.playerId === myId) || (a.seat | 0) - (b.seat | 0)).slice(0, 4);
+  return html`<span class="bond-marks" aria-label=${tr('{names} 的主盟约', { names: list.map((p) => p.name || '').join('、') })}>
+    ${list.map((p, i) => html`<i key=${p.playerId} class=${cx('bond-mark', p.playerId === myId && 'is-me', p.isBot && 'is-bot')}
+      style=${`--seat-hue:${[162, 196, 38, 280][((p.seat | 0) % 4 + 4) % 4]};--i:${i}`}><${PlayerAvatar} player=${p} size="sm" class="bond-mark__pa" /></i>`)}
+  </span>`;
+}
+
+/**
  * Seat-coloured player avatar: [CUSTOM 2026-11-20] the player's portrait (ui/playerAvatar.js usePlayerPortrait: the chosen
  * avatar, else the seat card operator's icon), else the band icon when a band is picked, else glyph/robot. `animated`: a
  * dynamic avatar plays (the strategy draft; [CUSTOM 2026-11-22] the in-match team panel, owner's request); elsewhere in a

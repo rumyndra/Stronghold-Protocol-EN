@@ -398,8 +398,8 @@
    player's overlaps the first towards the left; the viewer's own comes first, a little larger */
 .bond-marks {
   position: absolute;
-  top: calc(var(--disc) * -.1);
-  right: calc(var(--disc) * -.04);
+  top: calc(var(--disc) * -.14);
+  right: calc(var(--disc) * -.14);
   z-index: 2;
   display: flex;
   flex-direction: row-reverse;
@@ -421,6 +421,15 @@
 .bond-mark:last-child { margin-left: 0; }
 .bond-mark .icon { width: calc(var(--disc) * .2); height: calc(var(--disc) * .2); }
 .bond-mark.is-me { width: calc(var(--disc) * .31); height: calc(var(--disc) * .44); }
+/* [CUSTOM 2026-12-10] (owner: "replace star with player icon"; "the bubble wastes too much space, just have the players
+   portrait"; "you cannot tell what portrait that even is. get rid of the bookmark, just have the portrait") no ribbon any
+   more: the player's square portrait on the disc's top right, large enough to make out (the viewer's own a little
+   larger and in front), a thin dark edge to lift it off the disc */
+.bond-mark { width: calc(var(--disc) * .46); height: calc(var(--disc) * .46); margin-left: calc(var(--disc) * -.16); padding: 0;
+  background: none; clip-path: none; }
+.bond-mark.is-me { width: calc(var(--disc) * .52); height: calc(var(--disc) * .52); z-index: 1; }
+.bond-mark .pavatar.bond-mark__pa { --pa: 100%; width: 100%; height: 100%; border: 1px solid rgba(0, 0, 0, .6); }
+.bond-mark .bond-mark__pa .pavatar__glyph { font-size: calc(var(--disc) * .22); }
 /* a disc with bookmarks keeps the ✕ of a greyed bond on its top left */
 .bond.has-mark .bond__ban { right: auto; left: calc(var(--disc) * -.12); }
 .bond--lg { --disc: .76rem; }

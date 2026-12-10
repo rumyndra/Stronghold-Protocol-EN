@@ -1,7 +1,7 @@
 // [CUSTOM 2026-12-04] (owner: "each player can star the main alliance they plan to go for … the star will be a little
 // bookmark on the top right of the circle, persists through the strategy choosing and in game as well, when you view
 // their board") the client side of the 主盟约 star: matchInfo.js starsByBond / starTip / MatchBondRow (bookmarks, the
-// briefing's onStar), components.js BondMarks, bondStrip.js BondStrip `star`, and the briefing / draft / game wiring.
+// briefing's onStar), gameComponents.js BondMarks, bondStrip.js BondStrip `star`, and the briefing / draft / game wiring.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,7 +22,9 @@ globalThis.fetch = async (url) => {
 };
 
 const { matchInfoModel, MatchBondRow, starsByBond, starTip } = await import('../../public/js/ui/matchInfo.js');
-const { BondDisc, BondMarks } = await import('../../public/js/ui/components.js');
+const { BondDisc } = await import('../../public/js/ui/components.js');
+// ([CUSTOM 2026-12-10] BondMarks moved to gameComponents.js: owner: "just replace star with player icon")
+const { BondMarks, PlayerAvatar } = await import('../../public/js/ui/gameComponents.js');
 const { BondStrip } = await import('../../public/js/ui/bondStrip.js');
 const { data } = await import('../../public/js/data.js');
 await data.loadAll('chess', 'bonds', 'assets', 'config');
@@ -85,10 +87,14 @@ test('MatchBondRow: bookmarks on the starred discs; with onStar a core disc star
 
 test('BondMarks: one ribbon per player in the seat colour, the viewer\'s own first', () => {
   const v = BondMarks({ players: [PLAYERS[2], PLAYERS[0]], myId: 'p_1' });
-  const marks = [...walk(v)].filter((x) => typeof x.props?.class === 'string' && x.props.class.includes('bond-mark') && !x.props.class.includes('bond-marks'));
+  const marks = [...walk(v)].filter((x) => typeof x.props?.class === 'string' && x.props.class.split(' ').includes('bond-mark'));
   assert.equal(marks.length, 2);
   assert.match(marks[0].props.class, /is-me/);
   assert.match(marks[0].props.style, /--seat-hue:38/);
+  // (owner: "the bookmark shape can stay actually, just replace star with player icon") each ribbon holds the player's avatar
+  const avatars = [...walk(v)].filter((x) => x.type === PlayerAvatar);
+  assert.deepEqual(avatars.map((a) => a.props.player.playerId), ['p_1', 'p_0']);
+  assert.ok(![...walk(v)].some((x) => x.props?.name === 'star'), 'no star any more');
   assert.equal(BondMarks({ players: [] }), null);
 });
 

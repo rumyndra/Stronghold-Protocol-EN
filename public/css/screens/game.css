@@ -372,7 +372,7 @@
 .gtop__cap.is-fx-enter .capsule > * { animation: capfx-rise 240ms var(--ease-out) both; }
 .gtop__cap.is-fx-rest .capsule__icon { animation: capfx-rest-icon 560ms 150ms var(--ease-out) both; }
 .gtop__cap.is-fx-rest .capsule > :not(.capsule__icon) { animation: capfx-slide 260ms 450ms var(--ease-out) both; }
-.gtop__cap.is-fx-clash .capsule > * { animation: capfx-rise 160ms 1870ms var(--ease-out) both; }
+.gtop__cap.is-fx-clash .capsule > * { animation: capfx-rise 330ms 2330ms var(--ease-out) both; }
 .gtop__cap.is-fx-unite .capsule > * { animation: capfx-rise 160ms 2800ms var(--ease-out) both; }
 /* 回合开始: three kettles (trans_cup 31×29) drop in one after another and bob out of step; at 休整期 they fly up */
 .capfx__k { width: .4rem; animation: capfx-drop 220ms calc(var(--i) * 70ms) var(--ease-out) both; }
@@ -388,35 +388,46 @@
 .capfx__bot { position: relative; width: .4rem; height: .43rem; animation: capfx-drop 200ms var(--ease-out) both; }
 .capfx__body { position: relative; width: .4rem; height: .43rem; }
 .capfx__sword { position: absolute; left: -.14rem; top: -.08rem; width: .26rem; height: .44rem; }
-.capfx__foe { animation: capfx-hop 930ms linear both; }
+.capfx__foe { animation: capfx-hop 1200ms linear both; }
 .capfx__foe .sprite { width: .6rem; height: .4rem; }
-.capfx--unite .capfx__bot { animation: capfx-drop 200ms 150ms var(--ease-out) both, capfx-hide 1ms 1500ms forwards; }
-.capfx--unite .capfx__foe { animation-duration: 800ms; }
+.capfx--unite .capfx__bot { animation: capfx-drop 200ms 150ms var(--ease-out) both; }
 .capfx--unite .capfx__foe .sprite { width: .74rem; height: .33rem; }
-/* 联防: the robot turns into the two 联防 faces (trans_coop4 smiling, trans_coop3 worried; 31×33 / 30×33) */
-.capfx__faces { display: flex; gap: 0; opacity: 0; animation: capfx-show 1ms 1500ms forwards; }
-.capfx__face { width: .39rem; height: .43rem; }
-/* where they meet: the scene dims, the two crossed swords flash up and move left, 开始作战 / 联防开始 slides out of them */
-.capfx--clash .capfx__meet { animation: capfx-dim 200ms 930ms forwards; }
-.capfx--unite .capfx__meet { animation: capfx-dim 200ms 1600ms forwards; }
+/* [CUSTOM 2026-12-10] (owner: "The unite message with swords blocks the little people animation … check battle as well")
+   timed by the official clips' keys (tools/ui/trans-clip.py, 30 fps; trans_battle 2.67 s, trans_coop 3.27 s): 联防 —
+   at 1.03 s the robot's face turns worried (char_fraid, trans_coop3, mirrored) and its sword flies off (1.07–1.27 s), at
+   1.53–1.67 s the buddy (char_coop, trans_coop4 31×33) pops up at its left, at 1.7 s the robot turns to face it; the
+   little people stay until 2.07 s (作战: 1.47 s) — was: both faces at 1.5 s and the scene dimmed from 1.6 s (0.93 s) */
+.capfx--unite .capfx__body { animation: capfx-hide 1ms 1030ms forwards; }
+.capfx__fraid { position: absolute; inset: 0; width: .4rem; height: .43rem; opacity: 0; transform: scaleX(-1);
+  animation: capfx-show 1ms 1030ms forwards, capfx-turn 1ms 1700ms forwards; }
+.capfx--unite .capfx__sword { animation: capfx-sword-off 200ms 1070ms ease-in forwards; }
+.capfx__buddy { margin-right: .35rem; overflow: hidden; }
+.capfx__face { display: block; width: .39rem; height: .43rem; transform: translateY(110%); animation: capfx-pop 140ms 1530ms var(--ease-out) forwards; }
+/* where they meet: the scene goes, the two crossed swords grow and move left, 开始作战 / 联防 slides out of them */
+.capfx--clash .capfx__meet { animation: capfx-hide 70ms 1430ms forwards; }
+.capfx--unite .capfx__meet { animation: capfx-hide 70ms 2030ms forwards; }
 .capfx__clash { gap: .08rem; }
 .capfx__swords { --sx: .6rem; position: relative; width: .45rem; height: .49rem; margin-top: -.03rem; opacity: 0; filter: drop-shadow(0 0 .05rem rgba(255, 190, 60, .7)); }
-/* trans_batte2 / coop2 (×1.45 here, as large as the footage's) lean ≈ 28°: turned to 45° and mirrored they cross
-   like the footage's ✕ */
-.capfx__x { position: absolute; left: .08rem; top: 0; width: .29rem; height: .49rem; transform: rotate(-17deg); }
-.capfx__x--flip { transform: scaleX(-1) rotate(-17deg); }
+/* [CUSTOM 2026-12-10] (owner: "For the unite symbol change the swords to handshake, swords is already battle") 联防's
+   handshake (ui/components.js ICONS.handshake) in the scene's orange, where 作战 crosses its swords */
+.capfx__hands { filter: drop-shadow(0 0 .05rem rgba(255, 110, 40, .8)); }
+.capfx__shake { position: absolute; inset: 0; width: 100%; height: 100%; color: #ffbf6a; }
+/* [CUSTOM 2026-12-10] (owner: "The battle twin sword is very low quality, can you make one") 作战's crossed swords drawn
+   sharp (ui/components.js ICONS.swords; were two trans_batte2 sprites, 20×34, blown up pixelated) */
+.capfx__crossed { position: absolute; inset: -14%; width: 128%; height: 128%; color: #ffd54a; }
 .capfx__word {
   font-family: var(--font-display); font-size: .27rem; font-weight: 900; letter-spacing: .06em; white-space: nowrap;
   color: #ffd54a; text-shadow: 0 0 .1rem rgba(255, 170, 40, .75); opacity: 0;
 }
 .capfx--unite .capfx__word { color: #ffbf6a; text-shadow: 0 0 .1rem rgba(255, 110, 40, .8); }
-.capfx--clash .capfx__swords { animation: capfx-swords 450ms 930ms var(--ease-out) forwards; }
-.capfx--clash .capfx__word { animation: capfx-word 300ms 1050ms var(--ease-out) forwards; }
-.capfx--unite .capfx__swords { animation: capfx-swords 700ms 1600ms var(--ease-out) forwards; }
-.capfx--unite .capfx__word { animation: capfx-word 300ms 2050ms var(--ease-out) forwards; }
-/* then the words slide up out of the capsule and its own content rises in */
-.capfx--clash .capfx__clash { animation: capfx-out 120ms 1800ms ease-in forwards; }
-.capfx--unite .capfx__clash { animation: capfx-out 120ms 2700ms ease-in forwards; }
+/* (the clips' sword icon grows from 1.07 s / 1.63 s and slides left with the word, which comes at 1.47 s / 2.07 s) */
+.capfx--clash .capfx__swords { animation: capfx-swords 1060ms 1070ms var(--ease-out) forwards; }
+.capfx--clash .capfx__word { animation: capfx-word 300ms 1470ms var(--ease-out) forwards; }
+.capfx--unite .capfx__swords { animation: capfx-swords 1100ms 1630ms var(--ease-out) forwards; }
+.capfx--unite .capfx__word { animation: capfx-word 300ms 2070ms var(--ease-out) forwards; }
+/* then the words slide up out of the capsule (2.1 s / 2.7 s, 0.3 s) and its own content rises in */
+.capfx--clash .capfx__clash { animation: capfx-out 300ms 2100ms ease-in forwards; }
+.capfx--unite .capfx__clash { animation: capfx-out 300ms 2700ms ease-in forwards; }
 @keyframes capfx-rise { from { transform: translateY(110%); opacity: 0; } }
 @keyframes capfx-slide { from { transform: translateX(-.4rem); opacity: 0; } }
 @keyframes capfx-rest-icon {
@@ -434,13 +445,16 @@
 }
 @keyframes capfx-hide { to { opacity: 0; } }
 @keyframes capfx-show { to { opacity: 1; } }
-@keyframes capfx-dim { 40% { opacity: .4; } 100% { opacity: 0; } }
 @keyframes capfx-swords {
-  0% { opacity: 0; transform: translateX(var(--sx)) scale(1.5); }
-  15% { opacity: 1; transform: translateX(var(--sx)); }
-  60% { opacity: 1; transform: translateX(var(--sx)); }
+  0% { opacity: 0; transform: translateX(var(--sx)) scale(.2); }
+  8% { opacity: 1; }
+  38% { opacity: 1; transform: translateX(var(--sx)) scale(.85); }
+  57% { opacity: 1; transform: translateX(calc(var(--sx) * .6)) scale(1); }
   100% { opacity: 1; transform: none; }
 }
+@keyframes capfx-turn { to { transform: none; } }
+@keyframes capfx-pop { to { transform: none; } }
+@keyframes capfx-sword-off { to { transform: translate(-.24rem, .15rem) rotate(149deg); } }
 @keyframes capfx-word { from { opacity: 0; transform: translateX(-.5rem); filter: blur(2px) brightness(1.8); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes capfx-out { to { transform: translateY(-100%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
@@ -1511,8 +1525,12 @@
 .ghud__fl, .ghud__fr { --fy: 18.5; --fw: 149.5; --fh: 30;
   border-width: calc(var(--uk) * 10) calc(var(--uk) * 1) calc(var(--uk) * 8) calc(var(--uk) * 5);
   border-image: var(--s-frame-left) 52.632% 14.286% 42.105% 71.429% fill / calc(var(--uk) * 10) calc(var(--uk) * 1) calc(var(--uk) * 8) calc(var(--uk) * 5) stretch; }
-.ghud__fl { --fx: 105; }
-.ghud__fr { --fx: 437.5; --fs: -1; }
+/* [CUSTOM 2026-12-10] (owner: "for the top bar, i can see the segments of the grey line because there is a gap and an
+   offset. make it uniform") with the lines drawn as vectors the joint showed a half-pixel gap (each piece's edge is
+   anti-aliased on its own): the bracket ends reach .3 units into the mid frame (wider by .3, the right one starting .3
+   further in), which closes it at 100–200 % zoom without a visible bright spot */
+.ghud__fl { --fx: 105; --fw: 149.8; }
+.ghud__fr { --fx: 437.2; --fw: 149.8; --fs: -1; }
 .ghud__fmid { --fx: 254.5; --fy: 4.5; --fw: 183; --fh: 51; --fs: -1; border-width: calc(var(--uk) * 18) 0 calc(var(--uk) * 12);
   border-image: var(--s-frame-mid-normal) 52.941% 0 35.294% fill / calc(var(--uk) * 18) 0 calc(var(--uk) * 12) stretch; }
 .ghud__deco { background-size: 100% 100%; }
@@ -1523,8 +1541,8 @@
 /* [CUSTOM 2026-11-27] (owner: "it should look seamless for both left and right sides") the ends 16.7 down, 34 tall (were 17,
    33) so their lines (frame_left rows 1 and 17) sit on frame_mid_boss's (rows 8 and 15: y 17.7 and 48.7), and their inner
    edges on the mid frame's (111.65 / 492.75; were 111.7 / 492.8 — a 0.05 overlap and a 0.05 gap), the outer edges kept */
-.ghud.is-boss .ghud__fl { --fw: 6.65; --fy: 16.7; --fh: 34; }
-.ghud.is-boss .ghud__fr { --fx: 492.75; --fw: 94.25; --fy: 16.7; --fh: 34; }
+.ghud.is-boss .ghud__fl { --fw: 6.95; --fy: 16.7; --fh: 34; }
+.ghud.is-boss .ghud__fr { --fx: 492.45; --fw: 94.55; --fy: 16.7; --fh: 34; }
 .ghud.is-boss .ghud__fmid { --fx: 111.65; --fy: 9.7; --fw: 381.1; --fh: 48;
   border-width: calc(var(--uk) * 12) calc(var(--uk) * 26) calc(var(--uk) * 11);
   border-image: var(--s-frame-mid-boss) 50% 48.148% 45.833% fill / calc(var(--uk) * 12) calc(var(--uk) * 26) calc(var(--uk) * 11) stretch; }
@@ -1626,6 +1644,12 @@
    the game has this one 35 × 56 picture only (hudPanel / ui/battle icon_rest): drawn a little smaller (26 units wide, was
    31) down to just under the paper (its top 44 rows) */
 .ghud__mid .capsule--prep .capsule__icon { width: calc(var(--u) * 26); height: calc(var(--u) * 26 * 44 / 35); object-fit: cover; object-position: 50% 0; }
+/* [CUSTOM 2026-12-10] (owner: "for take a break … Words look too small. I want just BREAK with a coffee mug beside it")
+   休整期: a mug (ui/components.js ICONS.mug) in the label's green, the one-word label larger (22 units, was 17 on two lines) */
+.ghud__mid .capsule--rest .capsule__mug { width: calc(var(--u) * 28); height: calc(var(--u) * 28); color: #40b196; }
+/* (owner: "Break looks too small, make it same as unite or battle") BREAK set like the scenes' BATTLE / UNITE word
+   (.capfx__word: the display face at .27rem, 900, .06em) */
+.ghud__mid .capsule--rest .capsule__label { font-family: var(--font-display); font-size: .27rem; font-weight: 900; letter-spacing: .06em; }
 .ghud__mid .capsule__kills { font-family: var(--font-num); font-size: calc(var(--u) * 20); color: #cecece; }
 .ghud__mid .capsule__kills b { font-size: inherit; color: inherit; font-weight: inherit; }
 /* [CUSTOM 2026-11-26] (owner: "enemy number in both unite and normal need to be same thickness as all the other numbers on
@@ -1639,19 +1663,58 @@
   border-image: var(--s-boss-bg) 50% 48.214% 47.222% fill / calc(var(--u) * 18) calc(var(--u) * 27) calc(var(--u) * 17) stretch; }
 .ghud__mid.is-boss > .capsule { position: absolute; inset: calc(var(--u) * -18) calc(var(--u) * -27) calc(var(--u) * -17); width: auto; height: auto; padding: 0 calc(var(--u) * 14); justify-content: flex-start; }
 .ghud__mid.is-boss .bossbar { flex: 1 1 auto; }
-/* [CUSTOM 2026-11-27] (owner: "Boss top HP bar: make sure it fits and doesn't overflow the top bar. Round number is currently
-   blocked") the boss capsule inside the plate's two lines (frame_mid_boss rows 8 / 15: y 17.7 – 48.7) and between the
-   round (回合 N, centred at 186.4: its right edge ≈ 228 with a two-digit round) and the LP group (its ×N tag from ≈ 455, the tower ≈ 486): from
-   x 231 to 446, 30 units tall from y 18.2, boss_bg's slices at .8 so they fit that height (was 359 × 45 from x 103.9,
-   over the round — hidden in a boss round — and 6 units past each line) */
-.ghud__mid.is-boss { left: calc(var(--u) * 231); top: calc(var(--u) * 18.2); width: calc(var(--u) * 215); height: calc(var(--u) * 30);
-  border-width: calc(var(--u) * 14.4) calc(var(--u) * 21.6) calc(var(--u) * 13.6);
-  border-image: var(--s-boss-bg) 50% 48.214% 47.222% fill / calc(var(--u) * 14.4) calc(var(--u) * 21.6) calc(var(--u) * 13.6) stretch; }
-.ghud__mid.is-boss > .capsule { inset: calc(var(--u) * -14.4) calc(var(--u) * -21.6) calc(var(--u) * -13.6); padding: 0 calc(var(--u) * 10); gap: calc(var(--u) * 5); }
-.ghud__mid.is-boss .capsule__kills { font-size: calc(var(--u) * 17); }
-.ghud__mid.is-boss .capsule__icon { width: calc(var(--u) * 18); height: calc(var(--u) * 18); }
-.ghud__mid.is-boss .bossbar { min-width: 0; height: calc(var(--u) * 14); }
-.ghud__mid.is-boss .bossbar__txt { font-size: calc(var(--u) * 11); }
+/* [CUSTOM 2026-12-10] (owner: "yes, the round number can stay visible during break, but in battle, show enemies remaining,
+   then boss hp bar, in the same layout as the screenshots i give just now") a boss battle as the game lays it out: no
+   回合 N (it shows again in the break), boss_bg at its prefab rect above (359 × 45 from x 103.9) holding
+   [ the red enemy mark + the kills ][ the boss mark + a long thin bar ] — thin orange brackets. Was (2026-11-27): a shorter capsule between the round and the LP. */
+.ghud.is-boss .ghud__round, .ghud.is-boss .ghud__deco--1 { display: none; }
+/* (owner: "the orange box should sit snuggly inside the grey box, its offset to the left right now") boss_bg fitted inside
+   frame_mid_boss's bevelled box (its lines: top / bottom y 10.9 / 56.3, 45° bevels x + y = 145 / x − y = 77.8 and their
+   mirror about x 302.2), centred on the frame; (owner: "increase the width of the orange box so that the gap of top and
+   bottom is the same as the diagonal gap on the sides") boss_bg's edge (3.4 in from its box) 4.9 units from the grey line
+   along the top, the bottom and all four bevels — was the prefab's 359 × 45 from x 103.9, 19 units left of centre */
+.ghud__mid.is-boss { left: calc(var(--u) * 122.3); top: calc(var(--u) * 12.4); width: calc(var(--u) * 359.8); height: calc(var(--u) * 42.4); }
+/* (owner: "move the outer brackets towards the border"; "make the line of the outer bracket the same position as the top
+   and bottom border changes direction") the outer brackets' lines (1.4 wide) centred on x 13.9 from each end: where boss_bg's
+   top and bottom edges turn into its bevels (was 22 in) */
+.ghud__mid.is-boss > .capsule { padding: 0 calc(var(--u) * 13.2); gap: calc(var(--u) * 7); }
+.capsule__brk, .capsule__foe { display: none; }
+.ghud__mid.is-boss .capsule__brk { display: block; flex: none; align-self: center; width: calc(var(--u) * 3); height: calc(var(--u) * 22);
+  border: calc(var(--u) * 1.4) solid rgba(255, 110, 60, .75); }
+/* (owner: "change the rounded brackets into square brackets, like the inner ones") [ … ] square, as the ][ between */
+.ghud__mid.is-boss .capsule__brk--l { border-right: 0; }
+.ghud__mid.is-boss .capsule__brk--r { border-left: 0; }
+.ghud__mid.is-boss .capsule__brk--mid { width: calc(var(--u) * 10); border: 0; margin: 0 calc(var(--u) * 6); position: relative; }
+.ghud__mid.is-boss .capsule__brk--mid::before, .ghud__mid.is-boss .capsule__brk--mid::after { content: ""; position: absolute; top: 0; bottom: 0;
+  width: calc(var(--u) * 3); border: calc(var(--u) * 1.4) solid rgba(255, 110, 60, .75); }
+.ghud__mid.is-boss .capsule__brk--mid::before { left: 0; border-left: 0; }     /* ] */
+.ghud__mid.is-boss .capsule__brk--mid::after { right: 0; border-right: 0; }    /* [ */
+/* (owner: "increase the other icon's size to same size as boss") the enemy mark as tall as the boss mark (34; was 24);
+   (owner: "move the icon to the left bracket's right side, little bit gap between them. move the entire bracket with
+   numbers to the left by the same amount") pulled 8.6 left so its art (from x 5 of its 31) sits 3 units right of the [,
+   the count, ][ and the rest following it (the bar grows by as much) */
+.ghud__mid.is-boss .capsule__foe { display: block; flex: none; width: calc(var(--u) * 34 * 31 / 37); height: calc(var(--u) * 34); margin-left: calc(var(--u) * -8.6);
+  background: url("/img/hud/boss_foe.svg") center / contain no-repeat; }
+.ghud__mid.is-boss .capsule__kills { font-size: calc(var(--u) * 21); color: #e8e8e8; }
+.ghud__mid.is-boss .capsule__kills b { color: #ff6a3d; }
+/* (owner: "make the boss icon bigger / make the hp bar's left side end at the center diamond of the boss icon") the boss
+   mark 31.5 × 34 (was 24 × 26) over the bar, the bar starting under its centre (17.75 of its 38 units: the diamond) */
+/* (owner: "the center point needs to be centered vertically") lifted so its centre diamond (y 23.2 of the mark's 41) sits on
+   the capsule's middle line with the bar */
+.ghud__mid.is-boss .capsule__icon { position: relative; z-index: 1; top: calc(var(--u) * -34 * (23.2 - 20.5) / 41); width: calc(var(--u) * 31.5); height: calc(var(--u) * 34);
+  filter: drop-shadow(0 0 calc(var(--u) * 1.2) rgba(0, 0, 0, .9));
+  margin-left: calc(var(--u) * -11.3); }   /* (owner: "move the boss icon to the left, same as the gap of the other icon"; then "move the boss icon a little to the right, too close to left": its art 9 right of the [ line) */   /* (owner: "have a faint dropshadow for the boss icon … to distinguish between hp bar and the icon": a thin dark halo) */
+.ghud__mid.is-boss .capsule__icon + .bossbar { margin-left: calc(var(--u) * (-31.5 * (1 - 17.75 / 38) - 7)); }
+/* the plate's dark ground inside the mark's diamond frame (its outer corners 13.2 of 38 units from the centre), over the
+   bar's end, so the bar shows only up to the frame and the centre diamond sits on it */
+.ghud__mid.is-boss .capsule__icon + .bossbar::after { content: ""; position: absolute; left: 0; top: 50%; width: calc(var(--u) * 31.5 * 13.2 / 38 * 1.414);
+  height: calc(var(--u) * 31.5 * 13.2 / 38 * 1.414); background: #181311; transform: translate(-50%, -50%) rotate(45deg); }
+/* (owner: "make the hp bar taller") 11 units (was 7) */
+.ghud__mid.is-boss .bossbar { flex: 1 1 auto; min-width: 0; height: calc(var(--u) * 11); background: rgba(40, 8, 4, .7); border: calc(var(--u) * .8) solid rgba(255, 110, 60, .25); }
+.ghud__mid.is-boss .bossbar__fill { background: #ff4a26; box-shadow: none; }
+/* (owner: "have a percentage number in the middle") the percentage back, centred on the bar's visible part (the first 10.9
+   units sit under the boss mark's frame) */
+.ghud__mid.is-boss .bossbar__txt { left: calc(var(--u) * 10.9); z-index: 1; font-size: calc(var(--u) * 10.5); }
 /* the 🔍 buttons: bg_check_btn 81 × 44 under the button's sprite (35 / 61 × 29), its hotspot 128 × 55 six units above them */
 .ghud__chk { top: 0; width: calc(var(--u) * 128); height: calc(var(--u) * 55); pointer-events: auto;
   background: var(--s-bg-check-btn) center calc(50% + var(--u) * 6) / calc(var(--u) * 81) calc(var(--u) * 44) no-repeat; }

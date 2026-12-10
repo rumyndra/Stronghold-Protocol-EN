@@ -311,7 +311,7 @@ export function chargeView(u) {
 
 /**
  * `moteView(u)` = a unit's orbiting 「微尘」: `[count, wide, total, mask, ang]` (wide = the S2 半径扩大; the slots: see below), null without a ring: 魔王's T1
- * 过往尘埃 (kits/ops/chess_char_4_25-cetsyr.js sets `unit.moteRing`, read when the snapshot is taken; at most three, six
+ * 过往尘埃 (kits/ops/chess_char_4_25-cetsyr.js and, [CUSTOM 2026-12-10] the hidden 5★'s chess_char_5_09-cetsyr.js set `unit.moteRing`, read when the snapshot is taken; at most three, six
  * while S2 runs) — display only: render/motes.js draws that many motes circling her, the sim's own mote logic (a mote
  * touching an operator, respawn after 6 s, S2 hitting enemies instead) is untouched.
  */

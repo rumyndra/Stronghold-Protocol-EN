@@ -38,8 +38,8 @@
 // and on the bond discs of the 本局信息 dialog.
 
 import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, Button, Icon, useTicker, secondsLeft, BondDisc, BondMarks } from '../ui/components.js';
-import { useGameData, BandIcon, RichText, PlayerAvatar, Sprite, Img } from '../ui/gameComponents.js';
+import { html, Button, Icon, useTicker, secondsLeft, BondDisc } from '../ui/components.js';
+import { useGameData, BandIcon, RichText, PlayerAvatar, Sprite, Img, BondMarks } from '../ui/gameComponents.js';
 import { StepHeader, ExitModal } from '../ui/matchChrome.js';
 import { MatchInfoDialog, matchInfoModel } from '../ui/matchInfo.js';
 import { MatchEnemies } from '../ui/matchEnemies.js';

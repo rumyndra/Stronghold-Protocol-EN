@@ -19,7 +19,10 @@ test('top bar: digits trimmed to cap height for centring, a stroke for weight, t
   assert.match(css, /\.ghud \.ghud__rnum \{[^}]*font-weight: 700;/);
   assert.match(css, /\.ghud__mid \.capsule__label \{ white-space: pre-line;/);
   assert.match(css, /\.ghud__mid \.capsule--prep \.capsule__icon \{[^}]*object-fit: cover; object-position: 50% 0; \}/);
-  assert.equal(JSON.parse(read('public/i18n/en.json'))['休息一下'], 'Take a\nBreak');
+  // ([CUSTOM 2026-12-10] (owner: "I want just BREAK with a coffee mug beside it") one word now, larger, beside a mug)
+  assert.equal(JSON.parse(read('public/i18n/en.json'))['休息一下'], 'BREAK');
+  assert.match(css, /\.ghud__mid \.capsule--rest \.capsule__mug \{ width: calc\(var\(--u\) \* 28\); height: calc\(var\(--u\) \* 28\); color: #40b196; \}/);
+  assert.match(read('public/js/ui/hud.js'), /\$\{rest \? html`<\$\{Icon\} name="mug" class="capsule__icon capsule__mug" \/>`/);
 });
 
 test('alliances: no highlight on the open disc, hover growth only with a real pointer, no ✕ on the card', () => {
