@@ -19,6 +19,7 @@ import json
 import re
 import sys
 from pathlib import Path
+import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots read as one
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract import ROOT, locate_client  # noqa: E402
@@ -81,14 +82,14 @@ def main():
     ap.add_argument('--json', action='store_true', help='print {prefab: product} instead of the table')
     args = ap.parse_args()
     ab_root = locate_client(args.game)
-    if not ab_root or not (ab_root / 'battle').exists():
+    if not ab_root or not abroots.find(ab_root, 'battle'):
         sys.exit('enemy_scales: no local client found (pass --game <install directory or AB root>)')
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     enemies = json.loads((ROOT / 'data' / 'enemies.json').read_text('utf8'))
     wanted = {e.get('spine') or k for k, e in enemies.items()}
     scales = {}
-    for f in sorted((ab_root / 'battle').glob('enm_pfb*.ab')):
+    for f in abroots.glob(ab_root, 'battle/enm_pfb*.ab'):
         env = UnityPy.load(str(f))
         by_id = {o.path_id: o for o in env.objects}
         for name, obj in env.container.items():

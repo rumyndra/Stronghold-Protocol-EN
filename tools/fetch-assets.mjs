@@ -130,6 +130,12 @@ const HELP = `Usage: node tools/fetch-assets.mjs [options]
   --local-spines    rewrite ${LOCAL_ENEMY_SPINES_FILE} and ${LOCAL_TOKEN_SPINES_FILE} from the
                     enemy and token models extracted by tools/local-extract/extract.py
                     (public/assets/local/spine/enemy/, public/assets/local/spine/token/)
+  --client          [CUSTOM] no downloads: extract every file from the Arknights install on this computer
+                    (the frozen plan tools/assets/client-plan.json, tools/local-extract/base.py), then build
+                    data/assets.json; --game=<install or AB root> when it is not found, --python=<interpreter>
+                    (default: the extractor's .venv-extract)
+  --mirror-art      [CUSTOM] developers only: download the art from the community mirrors (the setup never does:
+                    a run without --client, --offline or --dry-run stops unless this is given)
   --help            this text
 Environment: SP_ASSET_SOURCE sets the default source; SP_GITHUB_PROXY sets the
 HTTPS mirror prefix (default https://gh-proxy.com/; empty disables the proxy);
@@ -171,9 +177,16 @@ export function parseArgs(argv) {
     else if (k === '--voice-lang') { if (!VOICE_DIRS[v]) throw new Error(`unknown --voice-lang ${v} (cn | jp | en | kr)`); o.voiceLang = v; }
     else if (k === '--voice-all') o.voiceAll = true;
     else if (k === '--no-optional-voice') o.optionalVoice = false;
+    // [CUSTOM 2026-12-11] everything from the player's own Arknights install (tools/assets/client-plan.mjs, base.py)
+    else if (k === '--client') o.client = true;
+    else if (k === '--mirror-art') o.mirrorArt = true;
+    else if (k === '--game') o.game = a.slice(k.length + 1);
+    else if (k === '--python') o.python = a.slice(k.length + 1);
     else if (k === '--help' || k === '-h') o.help = true;
     else throw new Error(`unknown option ${a}\n${HELP}`);
   }
+  // no downloads: the files come from the install, and the manifest lists exactly what this install holds
+  if (o.client) { o.offline = true; o.allowShrink = true; }
   if (o.addOnly && (o.prune || o.force)) throw new Error(`--add-only never deletes or rewrites files: not with --prune / --force\n${HELP}`);
   if (o.sourceSnapshot && (o.offline || o.addOnly || o.localSpines)) throw new Error('--source-snapshot is incompatible with --offline / --add-only / --local-spines');
   if (!o.help) validateSource(o.source);
@@ -403,24 +416,17 @@ async function syncLocalSpines(opts, kind) {
   return committed;
 }
 
-async function main() {
-  const opts = parseArgs(process.argv.slice(2));
-  if (opts.help) { log(HELP); return 0; }
-  const t0 = Date.now();
-  log(`[assets] root ${ROOT}`);
-  if (!skelParserAvailable()) throw new Error('@pixi-spine/runtime-3.8 not found — run `npm install` first');
-
+/**
+ * [CUSTOM 2026-12-11] The asset plan (what files the game needs and where each comes from), shared by the download
+ * run and by --freeze-plan (tools/assets/client-plan.json: the frozen plan the install-only setup extracts against).
+ */
+export async function makePlan(opts, network) {
   const [assets07, ops03, enemies05, maps05] = await Promise.all([
     readJson('docs/research/07-assets.json'),
     readJson('docs/research/03-operators.json'),
     readJson('docs/research/05-enemies.json'),
     readJson('docs/research/05-maps.json'),
   ]);
-  const proxyPrefix = resolveProxyPrefix(opts.source, opts.offline);
-  const verifier = opts.sourceSnapshot ? new SourceVerifier(JSON.parse(await readFile(opts.sourceSnapshot, 'utf8'))) : undefined;
-  const source = await selectDownloadSource({ mode: opts.source, offline: opts.offline, proxyPrefix, log, verified: !!verifier });
-  const mirrorPolicy = new MirrorPolicy({ source, proxyPrefix, log });
-  const network = { source, proxyPrefix, mirrorPolicy, verifier };
   const { audioData, modelsData, charword } = await loadIndexes(ROOT, { refresh: opts.refreshIndex && !opts.offline, offline: opts.offline, log, ...network });
   const audio = indexAudio(audioData);
   // Skill attack slots follow each operator's mode list when the local fx index is on disk (#679). It is a client
@@ -464,6 +470,67 @@ async function main() {
     statsTemplate,
     charModes,
   });
+  return plan;
+}
+
+/**
+ * [CUSTOM 2026-12-11] --client: the frozen plan (tools/assets/client-plan.json), every file of it extracted from the
+ * Arknights install on this computer by tools/local-extract/extract.py --base-jobs (base.py), each Spine model's pages
+ * read back from the atlas it wrote. The rest of the run (fonts, Spine post-processing, the manifest) is the usual
+ * offline one.
+ */
+async function clientPlan(opts) {
+  const { loadClientPlan } = await import('./assets/client-plan.mjs');
+  const { frozen, plan } = loadClientPlan();
+  await mkdir(CACHE, { recursive: true });
+  const jobsFile = join(CACHE, 'client-jobs.json');
+  await writeJsonAtomic(jobsFile, {
+    assetsRoot: ASSETS, fontsRoot: FONTS, indexCache: join(CACHE, 'client-containers.json'),
+    files: frozen.files, models: frozen.models, fonts: frozen.fonts,
+  });
+  const python = opts.python || (process.platform === 'win32'
+    ? join(ROOT, '.venv-extract', 'Scripts', 'python.exe') : join(ROOT, '.venv-extract', 'bin', 'python'));
+  if (!existsSync(python)) throw new Error(`--client needs the extractor's Python (${python}): run node tools/setup.mjs first`);
+  const args = ['-I', '-B', join(ROOT, 'tools', 'local-extract', 'extract.py'), '--base-jobs', jobsFile, ...(opts.game ? ['--game', opts.game] : [])];
+  log(`[client] extracting ${frozen.files.length} files, ${frozen.models.length} Spine models and ${frozen.fonts.length} fonts from the Arknights install`);
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(python, args, { stdio: 'inherit', env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' } });
+  if (r.status !== 0) throw new Error(`the extractor stopped (exit ${r.status ?? r.signal}): no Arknights install found, or it could not be read`);
+  // each model's pages: the page lines of the atlas the extractor wrote
+  for (const m of plan.models.values()) {
+    const atlas = join(ASSETS, m.atlas.rel);
+    if (!existsSync(atlas)) continue;
+    const text = await readFile(atlas, 'utf8');
+    const pages = text.split(/\r?\n/).filter((line, i, all) => /\.png$/i.test(line.trim()) && (i === 0 || !all[i - 1].trim()));
+    m.pngs = pages.map((p) => ({ rel: m.dir + p.trim(), urls: [], kind: 'png' }));
+  }
+  try {
+    const res = JSON.parse(await readFile(`${jobsFile}.result.json`, 'utf8'));
+    log(`[client] ${res.written} files written (${res.skipped} already there), ${Object.keys(res.models).length} models, ` +
+      `${res.fonts.length} fonts; ${res.problems.length} not in this install (see ${relative(ROOT, jobsFile)}.result.json)`);
+  } catch { /* the summary below still lists what the manifest lacks */ }
+  return plan;
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) { log(HELP); return 0; }
+  const t0 = Date.now();
+  log(`[assets] root ${ROOT}`);
+  if (!skelParserAvailable()) throw new Error('@pixi-spine/runtime-3.8 not found — run `npm install` first');
+
+  const proxyPrefix = resolveProxyPrefix(opts.source, opts.offline);
+  const verifier = opts.sourceSnapshot ? new SourceVerifier(JSON.parse(await readFile(opts.sourceSnapshot, 'utf8'))) : undefined;
+  const source = await selectDownloadSource({ mode: opts.source, offline: opts.offline, proxyPrefix, log, verified: !!verifier });
+  const mirrorPolicy = new MirrorPolicy({ source, proxyPrefix, log });
+  const network = { source, proxyPrefix, mirrorPolicy, verifier };
+  // [CUSTOM 2026-12-11] (owner: "Remove the voices and the art that doesn't come from the install") the mirrors' art is
+  // never downloaded by default: the setup extracts from the player's Arknights install (--client)
+  if (!opts.client && !opts.offline && !opts.dryRun && !opts.mirrorArt) {
+    throw new Error('The art, models and sounds come from the Arknights install on this computer: run node tools/setup.mjs '
+      + '(or node tools/fetch-assets.mjs --client). Developers: --mirror-art downloads the community mirrors\' copies.');
+  }
+  const plan = opts.client ? await clientPlan(opts) : await makePlan(opts, network);
   const leaves = collectLeaves(plan.template);
   log(`[plan] ${leaves.length} files + ${plan.models.size} Spine models ` +
     `(${Object.keys(plan.template.chars).length} chars, ${Object.keys(plan.template.enemies).length} enemies, ` +
@@ -607,13 +674,15 @@ async function main() {
     if (!guard.write) log('  re-run to retry the downloads (--refresh-index for the audio/model indexes), or pass --allow-shrink (or --prune) to write the smaller manifest');
   }
   log(`manifest: ${MANIFEST}${guard.write ? '' : ' (kept)'} · report: ${REPORT} · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  if (required.length) log(`ERROR: ${required.length} required assets missing: ${required.slice(0, 10).join(', ')}`);
+  if (required.length) log(`${opts.client ? 'not in this Arknights install' : 'ERROR'}: ${required.length} required assets missing: ${required.slice(0, 10).join(', ')}`);
   if (opts.strict && droppedLeaves.length) {
     log(strictLeafDropError(droppedLeaves));
     log('  a plain run downloads them again (--refresh-index if the upstream index lost them); without --strict / SP_ASSETS_STRICT this is only a warning');
   }
   if (verifier && (dl.totals.error || fontErrors.length || downloadErrors.length)) return 1;
-  return runExitCode({ requiredMisses: required.length, droppedLeaves: droppedLeaves.length, strict: opts.strict, manifestWritten: guard.write });
+  // [CUSTOM 2026-12-11] --client: what this install lacks (an operator Arknights Global has not released yet) is drawn
+  // with the client's own stand-in, never a reason to stop
+  return runExitCode({ requiredMisses: opts.client ? 0 : required.length, droppedLeaves: droppedLeaves.length, strict: opts.strict, manifestWritten: guard.write });
 }
 
 // run only as a script (tests import parseArgs / shrinkGuard)

@@ -197,7 +197,7 @@ test('dry-run on a temporary checkout: the full and the lite file lists, the sum
   const { dir } = fakeCheckout();
   try {
     const before = fs.readdirSync(dir).sort();
-    const full = runTool(['--root', dir, '--dry-run', '--list', '--allow-dirty']);
+    const full = runTool(['--root', dir, '--dry-run', '--list', '--allow-dirty', '--with-art']);
     assert.equal(full.status, 0, full.stdout + full.stderr);
     assert.deepEqual(listed(full.stdout).sort(), [...SHIPPED_TRACKED, ...ART].sort());
     assert.match(full.stdout, /^package: full · version 9\.9\.9$/m);
@@ -257,7 +257,7 @@ test('a --no-install build of the temporary checkout zips exactly the plan in on
   const { dir } = fakeCheckout();
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-package-out-'));
   try {
-    const r = runTool(['--root', dir, '--out', out, '--no-install', '--allow-dirty']);
+    const r = runTool(['--root', dir, '--out', out, '--no-install', '--allow-dirty', '--with-art']);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const zip = path.join(out, `${FOLDER}-v9.9.9.zip`);
     assert.ok(fs.statSync(zip).size > 0);
@@ -267,7 +267,7 @@ test('a --no-install build of the temporary checkout zips exactly the plan in on
       // and MANIFEST.json, written after npm ci (server/update.js; test/update-package.test.js checks its content)
       assert.deepEqual(entries.sort(), [...SHIPPED_TRACKED, ...ART, 'MANIFEST.json'].map((f) => `${FOLDER}/${f}`).sort());
     }
-    const again = runTool(['--root', dir, '--out', out, '--no-install', '--allow-dirty']);
+    const again = runTool(['--root', dir, '--out', out, '--no-install', '--allow-dirty', '--with-art']);
     assert.equal(again.status, 1, 'an existing zip is not replaced without --force');
     assert.match(again.stderr, /already exists \(--force replaces it\)/);
     const inRepo = runTool(['--root', dir, '--out', path.join(dir, 'dist'), '--no-install', '--allow-dirty', '--lite']);

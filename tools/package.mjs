@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // tools/package.mjs — the player release zips (docs/DEPLOY.md §7; README「方式一」says which one to pick).
 //
-//   npm run package        → Stronghold-Protocol-v<version>.zip         full: what runs the game + the game art
+//   npm run package        → [CUSTOM 2026-12-11] the lite zip below: a release carries no Arknights art (the setup
+//                            extracts it from the player's own install); --with-art builds the old full zip, never a release
 //   npm run package:lite   → Stronghold-Protocol-v<version>-lite.zip    the same without the art (`npm run setup`
 //                            downloads it on the first start)
 //   node tools/package.mjs --update --from <base>[,<base>…]
@@ -1140,6 +1141,7 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--lite') o.lite = true;
+    else if (a === '--with-art') o.withArt = true;
     else if (a === '--update') o.update = true;
     else if (a === '--assets') o.assets = true;
     else if (a === '--dry-run') o.dryRun = true;
@@ -1160,6 +1162,9 @@ export function parseArgs(argv) {
       o[a.slice(2)] = path.resolve(v);
     } else throw new Error(`unknown argument ${a}\n${USAGE}`);
   }
+  // [CUSTOM 2026-12-11] (owner: "Keep our release clean of arknights assets") a release carries no art: the player's
+  // setup extracts it from their own Arknights install. A zip with the art only on --with-art (a private copy).
+  if (!o.lite && !o.update && !o.assets && !o.withArt) o.lite = true;
   if (!o.help) {
     if (o.from.length && !o.update) throw new Error(`--from goes with --update\n${USAGE}`);
     if (o.update && !o.from.length) throw new Error(`--update needs --from <earlier full zip or folder>[,<…>]\n${USAGE}`);

@@ -1,5 +1,8 @@
 # Assets: sources, layout, manifest, credits
 
+> [!IMPORTANT]
+> [CUSTOM 2026-12-11] **This fork (EN):** no file below is downloaded. `node tools/fetch-assets.mjs --client` (what the setup runs) reads the frozen plan `tools/assets/client-plan.json` — every file's name and the address of its asset inside the Arknights client (its bundle container path), built once by `node tools/assets/client-plan.mjs` from the plan described here — and `tools/local-extract/base.py` extracts each one from the player's Arknights Global install (sprites and textures as PNG, audio clips as MP3, the Spine models of operators, enemies and summons, the fonts), then the manifest is built as below. Only a file's own art is used: the plan's other alternatives (a base enemy's icon, another enemy's model via `spineAliasOf`, a summon's outfit variant) are dropped, and a file the install lacks is left out for the client's own stand-in. The official statistics page's art (a website's files) is left out. The mirror download remains only for developers (`--mirror-art`).
+
 Owner: `tools/fetch-assets.mjs` and `tools/assets/*`. Research background: `docs/research/07-assets.md`.
 
 All official game art, Spine models and audio are **downloaded at install time**. They are never committed; `public/assets/` is git-ignored.

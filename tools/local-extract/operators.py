@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
+import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots read as one
 
 SUB = 'plugin-art'
 CHAR = re.compile(r'^char_[0-9]+_[a-z0-9]+$')
@@ -55,7 +56,7 @@ def export(ab_root, out_root, groups, log, ids):
         return chars, count
     for kind, (glob, _suffix) in PICTURES.items():
         wanted = {name: (job['id'], slot) for job in jobs for slot, name in job['pictures'][kind]['names'].items()}
-        for bundle in sorted(Path(ab_root).glob(glob)):
+        for bundle in abroots.glob(ab_root, glob):
             if not wanted:
                 break
             try:
@@ -88,7 +89,7 @@ def export(ab_root, out_root, groups, log, ids):
         for name in sorted(wanted):
             log(f'skip (not found) {kind} {name}')
     for job in jobs:
-        cid, bundle = job['id'], Path(ab_root) / job['bundle']
+        cid, bundle = job['id'], abroots.path(ab_root, job['bundle'])
         if not bundle.is_file():
             log(f'skip (not found) {job["bundle"]}')
             continue

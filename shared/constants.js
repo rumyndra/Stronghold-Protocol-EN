@@ -11,8 +11,10 @@ export const APP_VERSION = '0.3.3';
  * (CHANGELOG.md "Fork releases"), shown on the title screen beside the upstream base. APP_VERSION stays the upstream
  * base: the bundled plugins declare `app: ">=0.3.0 <0.4.0"` and the update tool compares against it.
  * [CUSTOM 2026-12-09] (owner: "v0.5.6 was a guess I think. Let's start the push at v0.4.0") renumbered: the first GitHub
- * push is 0.4.0, each push after it the next release. */
-export const FORK_VERSION = '0.4.1';
+ * push is 0.4.0, each push after it the next release.
+ * [CUSTOM 2026-12-10] (owner: "Let's do EN 1.0 1.1 etc.") a numbering of its own, so it never reads like upstream's
+ * releases: the title screen shows "EN <this>"; 0.4.0 became EN 1.0, 0.4.1 EN 1.1. */
+export const FORK_VERSION = '1.2';
 /** A development build (the public `dev` branch): the title screen, the boot banner and the README say so, and
  * tools/package.mjs refuses to build a release zip from it without --allow-dev. */
 export const DEV_BUILD = /-dev$/.test(APP_VERSION);

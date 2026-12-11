@@ -103,6 +103,7 @@ import { morphSlotPolicy, ruleOption } from '../../shared/plugins/rules.js';
 import { layerIncome, incomePoints, gainLayers as gainLayerPairs, gainMult } from './botLayers.js';
 import { UNIT_VALUES, TIER_VALUES, BOND_FX, BOSS_VALUES, BOSS_TIER_VALUES } from './botRatings.js';
 import { frontOf } from '../sim/dir.js';
+import { Grid } from '../sim/grid.js';
 
 /**
  * Drive a step generator (planLayoutSteps, createRehearsalSteps, arrangeSteps, botPrepBeginSteps …) to its end in one
@@ -969,6 +970,43 @@ function traceLine(points) {
   return out;
 }
 
+/**
+ * [CUSTOM 2026-12-10] (owner: "placing a melee defender in a fenced tile, they just spend the round not blocking or
+ * attacking") the tiles a ground route really walks, leg by leg through its checkpoints, on the stage's own grid with its
+ * standing devices (the sim's Grid.findPath — the battle's flow-field chain; crates / platforms / mounds placed as the
+ * build-time groundPathsWithDevices place them, sim/groundPaths.js), or null when a leg cannot be walked. A route without
+ * a precomputed path (a boss route through a checkpoint, e.g. 3,10 → 2,3 → 1,3) was drawn as a straight line through
+ * 围栏 tiles no enemy enters: blockers were planned there, and neither blocked nor reached the real road.
+ */
+const walkGrids = new WeakMap();
+function walkGrid(st) {
+  if (!st || !Array.isArray(st.rows)) return null;
+  let g = walkGrids.get(st);
+  if (!g) {
+    g = new Grid({ ...st, legend: st.tiles ?? st.legend }, { r0: 0, r1: 18, c0: 0, c1: 20 });
+    for (const d of st.devices || []) {
+      if (d && d.active && Array.isArray(d.pos) && ['crate', 'platform', 'mound'].includes(d.role)) g.setObstacle(d.pos[0], d.pos[1], true, d.role === 'crate' ? 'crate' : undefined);
+    }
+    walkGrids.set(st, g);
+  }
+  return g;
+}
+function walkPath(st, points) {
+  const g = walkGrid(st);
+  if (!g) return null;
+  const out = [];
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [a, b] = [points[i], points[i + 1]];
+    const leg = g.findPath(a[0], a[1], b[0], b[1]);
+    if (!leg) return null;
+    for (const t of leg) {
+      const last = out[out.length - 1];
+      if (!last || last[0] !== t[0] || last[1] !== t[1]) out.push(t);
+    }
+  }
+  return out.length ? out : null;
+}
+
 /** Boss field → own board: board.js boardTileOf (board rows 9–12 are boss rows 2–5; the right side mirrored). */
 const BOSS_MID_COL = 10;
 /** Dwell (s) the planner assumes on a leader's first own tiles (several leaders fight from their spawn point). */
@@ -1059,7 +1097,12 @@ export function fieldModel(m, ps = null) {
         pushRoute(traceLine([rt.start, ...(Array.isArray(rt.checkpoints) ? rt.checkpoints : []), rt.end]), a.n, true, a.hp / cnt, a.spd / cnt, dwell);
       } else {
         const key = `${rt.start[0]},${rt.start[1]}->${rt.end[0]},${rt.end[1]}`;
-        const path = Array.isArray(gpaths[key]) ? gpaths[key] : traceLine([rt.start, ...(boss && Array.isArray(rt.checkpoints) ? rt.checkpoints : []), rt.end]);
+        // (a route through checkpoints walks its legs, else the build-time path; never through tiles enemies cannot enter)
+        const cps = Array.isArray(rt.checkpoints) ? rt.checkpoints.filter((p) => Array.isArray(p)) : [];
+        const pts = [rt.start, ...cps, rt.end];
+        const g = walkGrid(st);
+        const path = (!cps.length && Array.isArray(gpaths[key]) ? gpaths[key] : walkPath(st, pts))
+          || (Array.isArray(gpaths[key]) ? gpaths[key] : traceLine(pts).filter(([r, c]) => !g || g.groundPassable(r, c, true)));
         pushRoute(path, a.n, a.air, a.hp / cnt, a.spd / cnt, dwell); // a hovering enemy: ground tiles, air unit
       }
     }

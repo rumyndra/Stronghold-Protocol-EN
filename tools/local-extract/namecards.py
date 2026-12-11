@@ -20,6 +20,7 @@ Everything is (c) Hypergryph; for private, non-commercial fan use only.
 import json
 import re
 from pathlib import Path
+import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots read as one
 
 SUB = 'ui/namecard'
 BUNDLE_DIR = 'arts/ui/namecardskin'
@@ -71,15 +72,7 @@ def official_list():
 
 def bundle_roots(ab_root):
     """The hot-update root and the install's StreamingAssets root beside it (the default skin ships in the latter)."""
-    roots = [Path(ab_root)]
-    p = Path(ab_root)
-    for anc in [p, *p.parents]:
-        sa = anc / 'StreamingAssets' / 'AB' / 'Windows'
-        if anc.name == 'Arknights_Data' and sa.exists():
-            if sa.resolve() != p.resolve():
-                roots.append(sa)
-            break
-    return roots
+    return abroots.roots(ab_root)  # [CUSTOM 2026-12-11] the shared lookup (abroots.py)
 
 
 def find_bundles(ab_root):

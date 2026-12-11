@@ -30,6 +30,7 @@ import json
 import re
 import struct
 from pathlib import Path
+import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots read as one
 
 SAND = ['arts/maps/map_autochesssand/res.ab', 'arts/maps/map_survivaloasis_city/res.ab', 'arts/maps/map_yumen/res.ab']
 SHORE = ['arts/maps/map_doss_shore/res.ab']
@@ -396,7 +397,7 @@ def export_scene(stage_id, deps, scene_path, ab_root, out_root, manifest, log, m
     scene_objs = list(objects.values())
     light_bundle = scene_path.with_suffix('') / 'lightingdata.ab'
     extra = [light_bundle] if light_bundle.is_file() else []
-    for dep in [*(Path(ab_root) / d for d in [*deps, *COMMON_DEPS]), *shader_deps]:
+    for dep in [*(abroots.path(ab_root, d) for d in [*deps, *COMMON_DEPS]), *shader_deps]:
         if Path(dep).is_file():
             extra.append(Path(dep))
         else:

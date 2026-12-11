@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots read as one
 
 
 def publish(source, target):
@@ -54,7 +55,7 @@ def export(ab_root, out_root, groups, log, root):
         for job in jobs['sprites']:
             for pattern in job['bundles']:
                 # Literal Unity bundle names contain brackets (not glob character classes).
-                paths = ab_root.glob(pattern) if '*' in pattern else [ab_root / pattern]
+                paths = abroots.glob(ab_root, pattern) if '*' in pattern else [abroots.path(ab_root, pattern)]
                 for bundle in paths:
                     if bundle.is_file():
                         by_bundle.setdefault(bundle, {})[job['name']] = job
@@ -72,7 +73,7 @@ def export(ab_root, out_root, groups, log, root):
                 sprite.image.save(src)
                 count += publish(src, out_root.parent / job['path'])
                 found.add(job['path'])
-                log(f'{bundle.relative_to(ab_root)}: {sprite.m_Name} -> {job["path"]}')
+                log(f'{abroots.rel(ab_root, bundle)}: {sprite.m_Name} -> {job["path"]}')
         for job in jobs['sprites']:
             if job['path'] not in found:
                 log(f'skip (not found) sprite {job["name"]}')

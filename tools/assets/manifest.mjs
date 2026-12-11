@@ -22,7 +22,9 @@ export const MANIFEST_VERSION = 1;
 const isLeaf = (n) => !!n && typeof n === 'object' && Array.isArray(n.alts);
 const isModelRef = (n) => !!n && typeof n === 'object' && typeof n.model === 'string' && Object.keys(n).length === 1;
 const LITERAL = Symbol('literal');
-const isLiteral = (n) => !!n && typeof n === 'object' && Object.hasOwn(n, LITERAL);
+export const isLiteral = (n) => !!n && typeof n === 'object' && Object.hasOwn(n, LITERAL);
+/** A literal node's value ([CUSTOM 2026-12-11] tools/assets/client-plan.mjs freezes templates as JSON). */
+export const literalValue = (n) => JSON.parse(JSON.stringify(n[LITERAL]));
 
 /**
  * A template node emitted as it is (a JSON copy; null fields kept): data that is no file to download or resolve, e.g.

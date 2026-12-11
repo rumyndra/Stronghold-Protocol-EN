@@ -25,6 +25,9 @@
 
 ### 1.1 安装与首次启动
 
+> [!IMPORTANT]
+> [CUSTOM 2026-12-11] **This fork (EN):** the game ships no Arknights art and downloads none. The first start extracts every picture, model, effect, sound, voice and font from an up-to-date **Arknights Global (English)** install on the same computer (`node tools/fetch-assets.mjs --client`, `tools/local-extract/base.py`; the file list is `tools/assets/client-plan.json`), then the board, interface, outfit / L2D, effect and scene art (§6) — no questions asked. It needs Python 3.8+ (`winget install Python.Python.3.12`). Without an install, Python or a finished extraction the setup stops and the start scripts do not start the server; a re-run continues. An install in an unusual folder: `--game "<install folder>"`. Arknights Global keeps its downloaded files in `Arknights_Data/PersistentData/Bundles`; the extractor reads them together with `StreamingAssets/AB/Windows`.
+
 1. 安装 Node.js 22 LTS 和 Git（在 PowerShell 或「终端」里；用下面的整合包时不需要 Git）：
    ```powershell
    winget install OpenJS.NodeJS.LTS
@@ -342,7 +345,9 @@ volumes:
 
 ## 6. 本地客户端素材（可选）
 
-`public/assets/local/` 和 `data/local-assets.json` 是从本机安装的《明日方舟》客户端里提取的官方素材（`tools/local-extract`，DESIGN §13）：`node tools/setup.mjs` 检测到客户端时会询问是否提取，之后可以用 `node tools/setup.mjs --local` 重新提取，或用 `--game "<安装目录或 …/StreamingAssets/AB/Windows>"` 指定客户端目录（安装目录和「Arknights Game」都可以，成功后记住解析出的资源目录）。setup 从公开镜像下载的素材不包含这部分，所以在没有客户端的电脑上（例如 Linux 服务器）用源码或精简包部署时不会有它；Releases 的完整包里已经带上了。
+> [CUSTOM 2026-12-11] In this fork (EN) this extraction is required and runs unasked, outfits and scenes included (§1.1); the notes below about it being optional describe the upstream project.
+
+`public/assets/local/` 和 `data/local-assets.json` 是从本机安装的《明日方舟》客户端里提取的官方素材（`tools/local-extract`，DESIGN §13）：`node tools/setup.mjs` 检测到客户端时会询问是否提取，之后可以用 `node tools/setup.mjs --local` 重新提取，或用 `--game "<安装目录或 …/StreamingAssets/AB/Windows>"` 指定客户端目录（安装目录和「Arknights Game」都可以，成功后记住解析出的资源目录）。[CUSTOM 2026-12-10] `node tools/setup.mjs --everything` 一次做完全部、不再询问：下载素材、本地提取（含干员的全部官方皮肤和动态立绘，`extract.py --skins`，多约 2 GB）、用到的官方特效和战场场景（等于 `--local --scenes --yes` 再加皮肤）。setup 从公开镜像下载的素材不包含这部分，所以在没有客户端的电脑上（例如 Linux 服务器）用源码或精简包部署时不会有它；Releases 的完整包里已经带上了。
 
 没有本地素材时游戏照常运行，只是下面几样换成替代样式：
 

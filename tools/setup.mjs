@@ -8,10 +8,11 @@
 //   2. Dependencies: `npm ci` (falls back to `npm install`) when node_modules is missing or incomplete.
 //   3. Client libraries in public/vendor (tools/vendor.mjs) when any is missing.
 //   4. Game data (data/*.json, committed) present and parseable.
-//   5. Art/audio (tools/fetch-assets.mjs, ~720 MB into public/assets, resumable, mirror fallback) when public/assets
-//      is missing or data/assets.json lists files that are not on disk. A failure is a warning: the game still runs
-//      with fallback visuals and the next run resumes.
-//   6. Optional: official board/UI art from a locally installed Arknights client (Windows native install, CrossOver
+//   5. [CUSTOM 2026-12-11] Art/audio extracted from the Arknights install on this computer (an up-to-date Arknights
+//      Global install, or --game <dir>) with tools/fetch-assets.mjs --client into public/assets (nothing downloaded),
+//      when public/assets is missing or data/assets.json lists files that are not on disk. No install, no Python or an
+//      unfinished extraction is fatal: the start scripts do not start the server. A re-run continues where it stopped.
+//   6. [CUSTOM 2026-12-11] required, unasked, outfits included: official board/UI art from a locally installed Arknights client (Windows native install, CrossOver
 //      bottle or PlayCover on macOS, or --game <dir>) with tools/local-extract/extract.py in a project-local Python
 //      venv (.venv-extract), then the board tile crops (tools/crop-board-atlas.mjs → tiles.json). Asked once on a
 //      terminal (the answer is remembered in .cache/setup-state.json; without a terminal it is skipped); never fatal.
@@ -40,6 +41,8 @@
 //                    An empty SP_GITHUB_PROXY disables the proxy, including in mirror mode.
 //   --no-local       skip the local-client detection and extraction (the scene step still runs unless --no-scenes)
 //   --local          extract local art and used official effects, including installed plugin references
+//   --everything     [CUSTOM] all of it without questions: --local --scenes --yes plus the operators' outfits and animated
+//                    illustrations (~2 GB more; extract.py --skins)
 //   --scenes         download and extract the official battlefield scenes without asking
 //   --no-scenes      do not download or extract battlefield scenes (the metal board stays)
 //   --game <dir>     local client: the install directory (Arknights.exe / Arknights_Data, including "Arknights Game") or the AssetBundle root (…/StreamingAssets/AB/Windows, PlayCover …/Documents/Bundles). A path that still exists is remembered in .cache/setup-state.json.
@@ -705,7 +708,11 @@ export function clientCandidates() {
   if (IS_WIN) {
     for (const d of spec.windowsDrives) {
       for (const base of spec.windowsBases) {
-        for (const game of spec.gameFolders) add(path.win32.join(`${d}:\\`, ...base, game, ...ab), 'Windows');
+        for (const game of spec.gameFolders) {
+          // [CUSTOM 2026-12-11] the downloaded bundles first (Arknights Global keeps the mode's there), then the shipped
+          if (spec.hotTail) add(path.win32.join(`${d}:\\`, ...base, game, ...spec.hotTail), 'Windows');
+          add(path.win32.join(`${d}:\\`, ...base, game, ...ab), 'Windows');
+        }
       }
     }
   }
@@ -801,12 +808,27 @@ export function resolveGameDir(dir) {
   const abs = path.resolve(String(dir));
   if (!exists(abs)) return null;
   const spec = clientSpec();
-  if (inspectClientRoot(abs).autochess || endsWithAbTail(abs, spec)) return abs;
+  if (inspectClientRoot(abs).autochess) return abs;
+  if (endsWithAbTail(abs, spec)) return preferHot(abs, spec);
   const bundles = playcoverBundles(abs, spec);
   if (bundles) return bundles;
   const install = findInstallRoot(abs, spec);
   if (!install) return null;
-  return path.join(install, ...spec.abTail);
+  return preferHot(path.join(install, ...spec.abTail), spec);
+}
+
+/**
+ * [CUSTOM 2026-12-11] The downloaded-bundle root (Arknights_Data/PersistentData/Bundles) beside an install's shipped
+ * StreamingAssets/AB/Windows when it exists: Arknights Global keeps the mode's bundles only there (the extractor reads
+ * the shipped root too, tools/local-extract/abroots.py). extract.py _prefer_hot is the same rule.
+ */
+function preferHot(abDir, spec) {
+  const norm = String(abDir).replace(/\\/g, '/').replace(/\/+$/, '');
+  const tail = spec.abTail.join('/');
+  if (!spec.hotTail || !norm.endsWith(tail)) return abDir;
+  const data = path.join(String(abDir).slice(0, String(abDir).length - (String(abDir).length - norm.length) - tail.length), spec.abTail[0]);
+  const hot = path.join(data, ...spec.hotTail.slice(1));
+  return exists(hot) ? hot : abDir;
 }
 
 function describeClient(dir, kind) {
@@ -886,10 +908,10 @@ function ensureVenv(py, log) {
     const r = run(py.cmd, [...py.args, '-m', 'venv', VENV_DIR], { env: PY_ENV });
     if (!r.ok || !exists(vpy)) return { ok: false, why: 'python -m venv 失败（Debian/Ubuntu 需要 `sudo apt install python3-venv`）' };
   }
-  if (capture(vpy, ['-c', 'import UnityPy, lz4, PIL'], { env: PY_ENV }).ok) return { ok: true, python: vpy };
-  log('  安装 UnityPy / lz4 / Pillow（首次约 1–3 分钟）…');
+  if (capture(vpy, ['-c', 'import UnityPy, lz4, PIL, lameenc'], { env: PY_ENV }).ok) return { ok: true, python: vpy };
+  log('  安装 UnityPy / lz4 / Pillow / lameenc（首次约 1–3 分钟）…'); // [CUSTOM 2026-12-11] lameenc: the sounds as MP3 (base.py)
   const r = run(vpy, ['-m', 'pip', 'install', '-r', EXTRACT_REQ], { env: PY_ENV });
-  if (!r.ok || !capture(vpy, ['-c', 'import UnityPy, lz4, PIL'], { env: PY_ENV }).ok) {
+  if (!r.ok || !capture(vpy, ['-c', 'import UnityPy, lz4, PIL, lameenc'], { env: PY_ENV }).ok) {
     return { ok: false, why: 'pip 安装依赖失败（若 Python 版本过新导致没有预编译包，请安装 Python 3.12 后删除 .venv-extract 重试）' };
   }
   return { ok: true, python: vpy };
@@ -900,7 +922,9 @@ function ensureVenv(py, log) {
 // ---------------------------------------------------------------------------------------------------
 
 function parseArgs(argv) {
-  const o = { check: false, offline: false, refresh: false, assets: true, local: 'ask', scenes: 'ask', game: null, yes: false, quiet: false, help: false, source: process.env.SP_ASSET_SOURCE || 'direct' };
+  // [CUSTOM 2026-12-11] (owner: "download our release, extract it, open the folder, start server, everything extracts from
+  // their arknights install") the outfits (skins) and the battlefield scenes are part of every install, unasked
+  const o = { check: false, offline: false, refresh: false, assets: true, local: 'ask', scenes: 'force', skins: true, game: null, yes: false, quiet: false, help: false, source: process.env.SP_ASSET_SOURCE || 'direct' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--check') o.check = true;
@@ -912,6 +936,10 @@ function parseArgs(argv) {
     else if (a.startsWith('--asset-source=')) o.source = a.slice('--asset-source='.length);
     else if (a === '--no-local') o.local = 'no';
     else if (a === '--local') o.local = 'force';
+    // [CUSTOM 2026-12-10] (owner: "I want the extractor to extract everything") one switch for a full install: the art
+    // download, the local client's art with the operators' outfits and animated illustrations (extract.py --skins,
+    // ~2 GB) and the referenced official operator art, the used official effects and the battlefield scenes, no questions
+    else if (a === '--everything') { o.local = 'force'; o.scenes = 'force'; o.yes = true; o.skins = true; }
     else if (a === '--no-scenes') o.scenes = 'no';
     else if (a === '--scenes') o.scenes = 'force';
     else if (a === '--game') { o.game = argv[++i] || null; if (o.local !== 'no') o.local = 'force'; }
@@ -987,25 +1015,45 @@ async function main() {
     if (data.missing.some((n) => n !== 'assets' && n !== 'emotes') || data.broken.length > 0) fatal = true;
   }
 
-  // 5. assets
+  // 5. assets — [CUSTOM 2026-12-11] (owner: "everything extracts from their arknights install. Keep our release clean of
+  // arknights assets and only extract from official" · "The project doesn't run until all extractions are complete")
+  // Nothing is downloaded: every picture, model, sound and font is extracted from the Arknights install on this computer
+  // (tools/fetch-assets.mjs --client: the frozen plan tools/assets/client-plan.json, tools/local-extract/base.py). No
+  // install, no Python or a failed extraction stops the setup, so the start scripts do not start the server.
   let assets = checkAssets();
   if (!opts.assets) add(assets.ok ? 'ok' : 'skip', '美术/音频 public/assets', assets.ok ? `${assets.total} 个文件` : '已跳过（--no-assets）');
-  else if (!assets.ok && deps.ok && !opts.check && !opts.retryAssets && knownUnavailable(assets)) {
-    // [CUSTOM] the same files the last download found nowhere: no retry on every start (row below says how many)
-    log(c.dim(`  ${assets.missing} 个素材文件上次下载时在所有来源都不存在，本次跳过下载（node tools/setup.mjs --retry-assets 可强制重试）`));
-  } else if (!assets.ok && deps.ok && !opts.check) {
-    const what = !assets.present ? `首次下载约 ${assets.bytes ? mb(assets.bytes) : ART_DOWNLOAD_FALLBACK}，可随时中断，重新运行会续传`
-      : `补全缺失的 ${assets.missing} 个文件`;
-    log(`\n${c.cyan('▶')} 下载美术与音频素材（${what}）…`);
-    const r = run(process.execPath, [path.join(ROOT, 'tools', 'fetch-assets.mjs'), `--asset-source=${opts.source}`]);
-    assets = checkAssets();
-    if (!assets.ok && assets.present) recordUnavailable(assets);   // [CUSTOM] what no source had: not retried next start
-    if (!r.ok && !assets.ok) log(c.warn('  素材下载未完成（网络问题？）。游戏仍可运行（使用占位图），稍后重新运行 setup 即可续传。'));
+  else if (!assets.ok && deps.ok && !opts.check) {
+    const client = findClient(opts.game);
+    const py = client?.autochess ? findPython() : null;
+    if (!client || !client.autochess) {
+      log(`\n${mark.err} ${client ? `The Arknights install at ${client.path} lacks the Stronghold Protocol files` : 'No Arknights install found on this computer'}.`);
+      log('  This game takes all of its art, models and sounds from an up-to-date Arknights Global (English) install on the');
+      log('  same computer: install Arknights, start it once and let it download all resources, then start this again.');
+      log('  Installed somewhere unusual? Start with --game "<the Arknights install folder>".');
+      add('err', 'Art and sound from Arknights', client ? 'the install lacks the Stronghold Protocol files' : 'no Arknights install found');
+      fatal = true;
+    } else if (!py) {
+      log(`\n${mark.err} Extracting from Arknights needs Python 3.8 or newer: ${IS_WIN ? 'winget install Python.Python.3.12' : 'https://www.python.org/downloads/'}`);
+      add('err', 'Art and sound from Arknights', 'Python 3.8+ is missing');
+      fatal = true;
+    } else {
+      const venv = ensureVenv(py, log);
+      if (!venv.ok) { add('err', 'Art and sound from Arknights', venv.why); fatal = true; }
+      else {
+        log(`\n${c.cyan('▶')} Extracting the game's art, models, sounds and fonts from Arknights (${client.kind}):\n  ${c.dim(client.path)}`);
+        log('  The first run takes several minutes; an interrupted run continues where it stopped.');
+        const r = run(process.execPath, [path.join(ROOT, 'tools', 'fetch-assets.mjs'), '--client', `--game=${client.path}`, `--python=${venv.python}`]);
+        assets = checkAssets();
+        if (!r.ok || !assets.ok) {
+          add('err', 'Art and sound from Arknights', `the extraction did not finish (exit ${r.code}); start again to continue`);
+          fatal = true;
+        }
+      }
+    }
   }
-  if (opts.assets) {
+  if (opts.assets && !fatal) {
     if (assets.ok) add('ok', '美术/音频 public/assets', `${assets.total} 个文件`);
-    else if (!assets.present) add('warn', '美术/音频 public/assets', '未下载（游戏会用占位图）→ node tools/fetch-assets.mjs');
-    else add('warn', '美术/音频 public/assets', `缺 ${assets.missing}/${assets.total} 个文件 → 重新运行 setup 续传`);
+    else if (opts.check) add('warn', '美术/音频 public/assets', assets.present ? `缺 ${assets.missing}/${assets.total} 个文件` : '未提取 → node tools/setup.mjs');
   }
 
   // Startup/update launchers run this same setup before starting the game. No runtime downloader.
@@ -1055,7 +1103,8 @@ async function main() {
       if (!py) {
         add('skip', '本地客户端美术（可选）', `检测到 ${client.kind} 客户端，但没有 Python 3.8+（${IS_WIN ? 'winget install Python.Python.3.12' : 'https://www.python.org/downloads/'}）`);
       } else {
-        let go = opts.local === 'force' || opts.yes;
+        // [CUSTOM 2026-12-11] part of every install: extracted without asking (the project does not start without it)
+        let go = true;
         if (go || !state.localDeclined) {
           log(`\n${c.cyan('▶')} 检测到本机明日方舟客户端（${client.kind}）：\n  ${c.dim(client.path)}`);
           log('  可以从中提取官方 3D 棋盘贴图、界面图标等（仅本机使用；通常 1–5 分钟，Python 依赖约 40 MB，装在项目内的 .venv-extract）。');
@@ -1073,11 +1122,11 @@ async function main() {
           if (!venv.ok) add('warn', '本地客户端美术（可选）', venv.why);
           else {
             log(`  ${c.cyan('▶')} 提取中（python tools/local-extract/extract.py --game …）`);
-            const r = run(venv.python, [EXTRACT_PY, '--game', client.path, ...(artAllowed ? ['--plugin-art'] : [])], { env: PY_ENV });
+            const r = run(venv.python, [EXTRACT_PY, '--game', client.path, ...(artAllowed ? ['--plugin-art'] : []), ...(opts.skins ? ['--skins'] : [])], { env: PY_ENV });
             if (r.ok) cropBoardTiles(log);
             const after = checkLocal();
             if (r.ok && after.manifest) { pushArt(after, after.board3d ? '，3D 棋盘可用' : '', '提取', true); saveState({ localDeclined: false, localExtractedFrom: client.path }); }
-            else add('warn', '本地客户端美术（可选）', `提取未成功（退出码 ${r.code}）：游戏照常运行，${LOCAL_ART_FALLBACK}；可稍后重试 node tools/setup.mjs --local`);
+            else { add('err', 'Arknights board, interface and outfit art', `the extraction did not finish (exit ${r.code}); start again to continue`); fatal = true; } // [CUSTOM 2026-12-11] required
           }
         }
       }

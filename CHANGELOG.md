@@ -1,8 +1,16 @@
 # Fork releases
 
-This fork branched from upstream **0.3.3** (2026-10-25) and was first published on GitHub as **0.4.0** (2026-12-09). Each push afterwards gets its own release below. `APP_VERSION` stays at the upstream base (0.3.3), because the bundled plugins declare `app: ">=0.3.0 <0.4.0"` and the upstream update tool compares against it. The fork's number is `FORK_VERSION` in `shared/constants.js`, shown on the title screen. Upstream's own entries follow after 0.4.0.
+This fork branched from upstream **0.3.3** (2026-10-25) and was first published on GitHub (2026-12-09). Its releases are numbered **EN 1.0, EN 1.1 …** — their own numbering, so they are never mistaken for upstream's (the first two were published as 0.4.0 and 0.4.1). Each push afterwards gets its own release below. `APP_VERSION` stays at the upstream base (0.3.3), because the bundled plugins declare `app: ">=0.3.0 <0.4.0"` and the upstream update tool compares against it. The fork's number is `FORK_VERSION` in `shared/constants.js`, shown on the title screen. Upstream's own entries follow after EN 1.0.
 
-## 0.4.1 — 2026-12-10
+## EN 1.2 — 2026-12-11
+
+- **Everything now comes from your own Arknights install.** The fork ships no Arknights art, models, effects, sounds, voices or fonts, and downloads none from community mirrors: on the first start the setup finds an Arknights Global (English) install on the same computer and extracts all of it from there (`node tools/fetch-assets.mjs --client`, `tools/local-extract/base.py`, the file list `tools/assets/client-plan.json`), together with the 3D board, interface art, outfits and animated illustrations (L2D), battle effects and battlefield scenes. The game does not start until that is done. Needs Python 3.8+; `--game "<install folder>"` points it at an unusual install. Arknights Global's downloaded files (`Arknights_Data/PersistentData/Bundles`) are read together with the ones it shipped with.
+- Enemies and summons are drawn with their own models from the install; the stand-ins that borrowed another unit's art (the plain Originium Slug for the burning slugs, a variant's icon for an enemy without one) are gone. Shapes the game draws itself stay.
+- `npm run package` builds the release zip without any art (`--with-art` makes a private copy with it).
+- AI teammates in boss rounds now plan their layout around the road enemies really walk (around fences, crates and platforms) instead of a straight line drawn between the road's points, so their blockers stand on the road instead of on fence tiles where they never block or attack.
+- New developer tool, the placement lab (`tools/placelab.mjs`): fights a round many times with one operator moved to every free tile and facing, and reports which kinds of spot suit it (on the road, beside it, on the entrance or objective side of the first blocker …), separately for each enemy wave type (flying, invisible, damage-over-time …). It is groundwork for teaching the AI where each kind of operator belongs.
+
+## EN 1.1 — 2026-12-10
 
 - The "Cannot do that in this phase" message no longer pops up on the result screen when a match ends (it came from the battle analytics panel closing as the match finished).
 - Hoshiguma's S2 (Thorns) and Swire the Elegant Wit's S2 keep their effects for the whole battle, as in the game: Hoshiguma's spiky thorns and Swire's cross-shaped bomb range on the tiles used to vanish half a second after deployment. Timed deployment passives (Gravel, Skadi, Utage) are unchanged.
@@ -17,7 +25,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Civilight Eterna, closer to the game when she is not using a skill: her standing aura now shows around her (in the Condolence outfit the soft haze, falling petals, flowers and sparkles); the Condolence outfit lands with its own deploy effect (the glowing orb, smoke and petal swirl) instead of the generic blue pillar (so do the 88 other outfits that have their own deploy effect in the game), and its rose orbs turn as they circle her, keeping one side towards her (the default crystals stay upright). The same always-on looks now show for Exusiai the New Covenant (wings and halo), Thorns the Lodestar (weapon glow) and the other operators whose game data has them.
 - Shop: the "Confirm Purchase — tap again" message on a selected card is redesigned: a tick mark, the words on two even lines and a small "Tap again" label, on the card's lower part with the name and alliance rows hidden behind it (they used to show through, and the words spilled across the card). A card you cannot buy shows a cross with the reason.
 
-## 0.4.0 — 2026-12-09
+## EN 1.0 — 2026-12-09
 
 The first release of this fork: upstream 0.3.3, reworked to match the original game more closely.
 

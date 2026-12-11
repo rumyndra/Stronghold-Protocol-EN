@@ -29,6 +29,7 @@ import json
 import re
 import sys
 from pathlib import Path
+import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots read as one
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract import ROOT, locate_client  # noqa: E402
@@ -67,7 +68,7 @@ def main():
     ap.add_argument('--json', action='store_true', help='print the raw {prefab: {pos, scale}} JSON instead of a table')
     args = ap.parse_args()
     ab_root = locate_client(args.game)
-    if not ab_root or not (ab_root / 'battle').exists():
+    if not ab_root or not abroots.find(ab_root, 'battle'):
         sys.exit('enemy_model_offsets: no local client found (pass --game <install directory or AB root>)')
 
     enemies = json.loads((ROOT / 'data' / 'enemies.json').read_text('utf8'))
@@ -78,7 +79,7 @@ def main():
     wanted = {enemies[k].get('spine') or k: k for k in keys if k in enemies}
 
     rows = {}
-    for f in sorted((ab_root / 'battle').glob('enm_pfb*.ab')):
+    for f in abroots.glob(ab_root, 'battle/enm_pfb*.ab'):
         env = UnityPy.load(str(f))
         by_id = {o.path_id: o for o in env.objects}
         for name, obj in env.container.items():

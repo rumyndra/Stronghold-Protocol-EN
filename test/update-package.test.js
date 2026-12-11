@@ -183,7 +183,7 @@ test('a whole update: base zip v9.9.8 → --update v9.9.9 ships only what change
   const out = tmp('out');
   const inst = tmp('player');
   try {
-    let r = runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty']);
+    let r = runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty', '--with-art']);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const baseZip = path.join(out, `${FOLDER}-v9.9.8.zip`);
     // the next version: a code change, a new module, a dropped one, other art, the version
@@ -212,7 +212,7 @@ test('a whole update: base zip v9.9.8 → --update v9.9.9 ships only what change
     assert.deepEqual(u.removed, [{ path: 'server/old.js', sha256: [sha('export const old = 1;\n')] }]);
 
     // the full and lite zips of the same version carry the same MANIFEST.json, listing the non-art files
-    r = runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty']);
+    r = runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty', '--with-art']);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     r = runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty', '--lite']);
     assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -260,7 +260,7 @@ test('bases are refused when they cannot be one: lite, an update zip, not older,
   const co = fakeCheckout('9.9.8');
   const out = tmp('out');
   try {
-    assert.equal(runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty']).status, 0);
+    assert.equal(runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty', '--with-art']).status, 0);
     assert.equal(runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty', '--lite']).status, 0);
     const full = path.join(out, `${FOLDER}-v9.9.8.zip`);
     const lite = path.join(out, `${FOLDER}-v9.9.8-lite.zip`);
@@ -299,7 +299,7 @@ test('a base folder: npm\'s files are compared like the stage\'s, per-machine an
   const out = tmp('out');
   const base = tmp('base');
   try {
-    assert.equal(runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty']).status, 0);
+    assert.equal(runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty', '--with-art']).status, 0);
     extract(path.join(out, `${FOLDER}-v9.9.8.zip`), base);
     const root = path.join(base, FOLDER);
     put(root, 'logs/server.log', 'a log');                  // per-machine: never part of a base
@@ -473,7 +473,7 @@ test('0.2.6 → 0.3.0 update adds author resources, records retired files and pr
   try {
     put(co.dir, retired, '<!doctype html>old fixture');
     assert.equal(co.git('add', '-A').status, 0);
-    for (const flag of [[], ['--lite']]) {
+    for (const flag of [['--with-art'], ['--lite']]) {
       const r = runTool(['--root', co.dir, '--out', out, '--no-install', '--allow-dirty', ...flag]);
       assert.equal(r.status, 0, r.stdout + r.stderr);
     }

@@ -28,6 +28,7 @@ Everything is (c) Hypergryph; for private, non-commercial fan use only.
 import json
 import re
 from pathlib import Path
+import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots read as one
 
 SUB = 'char/art'
 BUNDLE_DIR = 'chararts'
@@ -58,17 +59,7 @@ def bundle_roots(ab_root):
     [CUSTOM 2026-11-25] (owner's run of --only char/art --game <install dir>: "no bundle for 229 operators") whichever
     of the two the AB root is, the other is added: most chararts ship in PersistentData/Bundles (the hot update), which
     comes first."""
-    p = Path(ab_root)
-    roots = [p]
-    for anc in [p, *p.parents]:
-        if anc.name != 'Arknights_Data':
-            continue
-        hot, sa = anc / 'PersistentData' / 'Bundles', anc / 'StreamingAssets' / 'AB' / 'Windows'
-        roots = [r for r in (hot, sa) if r.exists()]
-        if all(p.resolve() != r.resolve() for r in roots):
-            roots.insert(0, p)
-        break
-    return roots
+    return abroots.roots(ab_root)  # [CUSTOM 2026-12-11] the shared lookup (abroots.py)
 
 
 def find_bundle(roots, cid):

@@ -83,9 +83,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots (downloaded, shipped) read as one
 import scenes  # noqa: E402  (the battlefield scene table and exporter; imports UnityPy only when it runs)
 import fx  # noqa: E402  (the official battle effects, DESIGN §33; imports UnityPy only when it runs)
 import operators  # noqa: E402 (installed plugin operators' optional official art, §34.28)
+import base  # noqa: E402  [CUSTOM 2026-12-11] the base art and sound from the install
 import versions  # noqa: E402 (the official-version roster's missing presentation art)
 import avatars  # noqa: E402 (the player avatars of the room's seat name plates, [CUSTOM] 2026-11-20)
 import chararts  # noqa: E402 (the operators' full-size illustrations, [CUSTOM] 2026-11-22)
@@ -109,6 +111,20 @@ def _is_ab_root(p):
 def _ends_with_ab_tail(p):
     norm = str(p).replace('\\', '/').rstrip('/')
     return norm.endswith('/'.join(SPEC['abTail']))
+
+
+def _prefer_hot(p):
+    """[CUSTOM 2026-12-11] The downloaded-bundle root (Arknights_Data/PersistentData/Bundles) beside an install's shipped
+    StreamingAssets/AB/Windows, when it exists: Arknights Global keeps the mode's bundles only there; abroots.py reads the
+    shipped root too."""
+    norm = str(p).replace('\\', '/').rstrip('/')
+    tail = '/'.join(SPEC['abTail'])
+    if norm.endswith(tail):
+        data = Path(norm[:-len(tail)]) / SPEC['abTail'][0]
+        hot = data.joinpath(*SPEC['hotTail'][1:])
+        if hot.is_dir():
+            return hot
+    return p
 
 
 def _has_install_marker(p):
@@ -170,15 +186,17 @@ def resolve_game_dir(raw):
     abs_path = _abs(raw)
     if not abs_path.exists():
         return None
-    if _is_ab_root(abs_path) or _ends_with_ab_tail(abs_path):
+    if _is_ab_root(abs_path):
         return abs_path
+    if _ends_with_ab_tail(abs_path):
+        return _prefer_hot(abs_path)
     bundles = _playcover_bundles(abs_path)
     if bundles is not None:
         return bundles
     install = _find_install_root(abs_path)
     if install is None:
         return None
-    return install.joinpath(*SPEC['abTail'])
+    return _prefer_hot(install.joinpath(*SPEC['abTail']))
 
 
 def windows_candidate_suffixes():
@@ -225,7 +243,9 @@ def build_candidates(home=None, win=None):
     for drive in SPEC['windowsDrives']:
         for base in SPEC['windowsBases']:
             for game in SPEC['gameFolders']:
-                add(Path(drive + ':/').joinpath(*(list(base) + [game] + list(ab))))
+                install = Path(drive + ':/').joinpath(*(list(base) + [game]))
+                add(install.joinpath(*SPEC['hotTail']))  # [CUSTOM 2026-12-11] downloaded bundles first (abroots.py)
+                add(install.joinpath(*ab))
     return out
 
 
@@ -630,9 +650,9 @@ def dep_bundles(ab_root, kinds):
     """Bundles to load next to a job so its references resolve: the shader bundles when it exports Materials."""
     if 'Material' not in kinds:
         return []
-    root = Path(ab_root)
-    extra = [root / SHADER_DEPS_ROOT] if (root / SHADER_DEPS_ROOT).is_file() else []
-    return sorted(p for p in root.glob(SHADER_DEPS) if p.is_file()) + extra
+    root = abroots.find(ab_root, SHADER_DEPS_ROOT)
+    extra = [root] if root is not None and root.is_file() else []
+    return [p for p in abroots.glob(ab_root, SHADER_DEPS) if p.is_file()] + extra
 
 
 _NORMAL_Z = None
@@ -770,7 +790,7 @@ def export_bundle(ab_root, job, out_root, manifest, log):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     rel, sub, kinds, keep = job_parts(job)
-    src = ab_root / rel
+    src = abroots.path(ab_root, rel)
     if not src.exists():
         log(f'skip (missing) {rel}')
         return 0
@@ -1090,7 +1110,7 @@ def scene_roots(ab_root, extra):
     .cache/official-scenes (newest name first)."""
     kept = ROOT / '.cache' / 'official-scenes'
     cached = sorted((p for p in kept.iterdir() if p.is_dir()), reverse=True) if kept.is_dir() else []
-    return [Path(ab_root), *[Path(p) for p in extra], *cached]
+    return [*abroots.roots(ab_root), *[Path(p) for p in extra], *cached]
 
 
 def export_scenes(ab_root, out_root, manifest, log, ids, roots):
@@ -1119,7 +1139,7 @@ def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     wanted, n = set(ENEMY_SPINES if ids is None else ids), 0
-    for f in sorted(Path(ab_root).glob(ENEMY_ART)):
+    for f in abroots.glob(ab_root, ENEMY_ART):
         if not wanted:
             break
         try:
@@ -1140,7 +1160,7 @@ def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
             if k:
                 wanted.discard(eid)
                 n += k
-                log(f'{f.relative_to(ab_root).as_posix()}: {eid} -> {ENEMY_SPINE_SUB}/{eid} ({k} files)')
+                log(f'{abroots.rel(ab_root, f)}: {eid} -> {ENEMY_SPINE_SUB}/{eid} ({k} files)')
     for eid in sorted(wanted):
         log(f'skip (not found) enemy Spine {eid}')
     return n
@@ -1153,7 +1173,7 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     wanted, n = set(TOKEN_SPINES if ids is None else ids), 0
-    for f in sorted(Path(ab_root).glob(TOKEN_PACKS)):
+    for f in abroots.glob(ab_root, TOKEN_PACKS):
         if not wanted:
             break
         try:
@@ -1180,7 +1200,7 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None):
             if k:
                 wanted.discard(tid)
                 n += k
-                log(f'{f.relative_to(ab_root).as_posix()}: {tid} ({node[0]}) -> {sub} ({k} files)')
+                log(f'{abroots.rel(ab_root, f)}: {tid} ({node[0]}) -> {sub} ({k} files)')
     for tid in sorted(wanted):
         log(f'skip (not found) token Spine {tid}')
     return n
@@ -1204,6 +1224,9 @@ def main():
                     help='an AB root holding the battlefield scene bundles of an in-season version (repeatable; '
                          'searched after --game and before .cache/official-scenes/*)')
     ap.add_argument('--print-jobs', action='store_true', help='print the job table as JSON and exit')
+    # [CUSTOM 2026-12-11] the game's base art and sound from the install (base.py), run by fetch-assets.mjs --client
+    ap.add_argument('--base-jobs', metavar='FILE', help='only write the base art / sound / fonts of this job file (base.py)')
+    ap.add_argument('--base-force', action='store_true', help='with --base-jobs: rewrite files that already exist')
     ap.add_argument('--fx-set', choices=('sample', 'used'), default='sample',
                     help='with --only fx: the Phase 1a sample (default) or every effect the mode\'s units reference')
     ap.add_argument('--fx-keys', default='', metavar='K1,K2',
@@ -1249,6 +1272,11 @@ def main():
     if not ab_root or not ab_root.exists():
         print('No Arknights install found. Pass --game <install directory or AssetBundle root>.', file=sys.stderr)
         return 2
+    if args.base_jobs:
+        print(f'AB root: {ab_root}')
+        n = base.export(ab_root, Path(args.out), {}, print, args.base_jobs, force=args.base_force)
+        print(f'base: {n} written')
+        return 0
     jobs = select_jobs(args.only)
     enemy_ids = spine_ids(args.only, ENEMY_SPINE_SUB, ENEMY_SPINES)
     token_ids = spine_ids(args.only, TOKEN_SPINE_SUB, TOKEN_SPINES)

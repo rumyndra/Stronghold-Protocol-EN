@@ -22,6 +22,7 @@ Everything is (c) Hypergryph; for private, non-commercial fan use only.
 import json
 import math
 from pathlib import Path
+import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots read as one
 
 SUB = 'ui/avatar'
 DYN_SUB = 'ui/dynavatar'
@@ -61,7 +62,7 @@ def export(ab_root, out_root, manifest, log, want_static=True, want_dyn=True):
     listed = doc['avatars']
     total = 0
     if want_static:
-        src = ab_root / LIST_BUNDLE
+        src = abroots.path(ab_root, LIST_BUNDLE)
         if not src.exists():
             log(f'skip (missing) {LIST_BUNDLE}')
         else:
@@ -93,7 +94,7 @@ def export(ab_root, out_root, manifest, log, want_static=True, want_dyn=True):
 
 
 def _export_dyn(ab_root, out_root, manifest, log, dyn_ids, UnityPy, fx):
-    src = ab_root / DYN_BUNDLE
+    src = abroots.path(ab_root, DYN_BUNDLE)
     if not src.exists():
         log(f'skip (missing) {DYN_BUNDLE}')
         return 0

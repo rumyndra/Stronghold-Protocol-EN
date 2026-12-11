@@ -49,6 +49,7 @@ import time
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots read as one
 
 FX_SUB = 'fx'
 FORMAT_VERSION = 1      # the descriptors and textures.json (§33.4–§33.8)
@@ -629,10 +630,8 @@ def scan_cabs(ab_root, dirs=CAB_DIRS, files=CAB_FILES):
     out = {}
     paths = []
     for d in dirs:
-        base = Path(ab_root) / d
-        if base.is_dir():
-            paths += [p for p in base.rglob('*') if p.is_file() and p.suffix in ('.ab', '.bin')]
-    paths += [Path(ab_root) / f for f in files if (Path(ab_root) / f).is_file()]
+        paths += abroots.rglob_files(ab_root, d, ('.ab', '.bin'))
+    paths += [f for f in (abroots.find(ab_root, x) for x in files) if f is not None and f.is_file()]
     for p in paths:
         try:
             for name in bundle_nodes(p, lz4.block, decompress_lz4ak):
@@ -708,7 +707,7 @@ class AssetEnv:
         return self.loaded[path]
 
     def load_rel(self, rel):
-        return self.load(self.ab_root / rel)
+        return self.load(abroots.path(self.ab_root, rel))
 
     def _index(self):
         def walk(f):
@@ -1436,7 +1435,7 @@ def _containers(args):
     ab_root, rel = args
     import aklz4  # noqa: F401
     import UnityPy
-    p = Path(ab_root) / rel
+    p = abroots.path(ab_root, rel)
     st = p.stat()
     try:
         env = UnityPy.load(str(p))
@@ -1452,10 +1451,10 @@ def container_index(ab_root, globs, cache_file, jobs, log):
         cache = json.loads(Path(cache_file).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         cache = {}
-    rels = sorted({p.relative_to(ab_root).as_posix() for g in globs for p in Path(ab_root).glob(g) if p.is_file()})
+    rels = sorted({abroots.rel(ab_root, p) for g in globs for p in abroots.glob(ab_root, g) if p.is_file()})
     todo = []
     for rel in rels:
-        st = (Path(ab_root) / rel).stat()
+        st = abroots.path(ab_root, rel).stat()
         c = cache.get(rel)
         if not c or c.get('size') != st.st_size or c.get('mtime') != int(st.st_mtime):
             todo.append((str(ab_root), rel))
@@ -2893,7 +2892,7 @@ def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
         try:
             if uid.startswith('char_'):
                 rel = f'charpack/{uid}.ab'
-                u = parse_unit(env, rel, uid, 'char') if (Path(ab_root) / rel).exists() else None
+                u = parse_unit(env, rel, uid, 'char') if abroots.find(ab_root, rel) else None
             elif uid.startswith('enemy_'):
                 rel = enemy_idx.get(uid)
                 u = parse_unit(env, rel, uid, 'enemy') if rel else None
@@ -2978,7 +2977,7 @@ def crawl_units(ab_root, cabs, unit_ids, gd, eff, enemy_idx, token_idx, log):
             if uid.startswith('char_'):
                 arts = f'chararts/{uid}.ab'
                 pts = skin_points(env, arts, 'defaultskin', u.get('graphic'), container=f'/{uid}/defaultskin.prefab') \
-                    if (Path(ab_root) / arts).exists() else None
+                    if abroots.find(ab_root, arts) else None
                 src = f'{arts} defaultskin'
             else:
                 pts, src = skin_points(env, rel, uid, None), f'{rel} {uid}'
@@ -3193,7 +3192,7 @@ def enemy_talent_prefixes(rec):
 
 def client_version(ab_root):
     try:
-        return json.loads((Path(ab_root) / 'hot_update_list.json').read_text(encoding='utf-8')).get('versionId')
+        return json.loads(abroots.path(ab_root, 'hot_update_list.json').read_text(encoding='utf-8')).get('versionId')
     except (OSError, ValueError):
         return None
 
