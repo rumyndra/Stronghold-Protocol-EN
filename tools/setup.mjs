@@ -976,7 +976,10 @@ function ensureVenv(py, log) {
 function parseArgs(argv) {
   // [CUSTOM 2026-12-11] (owner: "download our release, extract it, open the folder, start server, everything extracts from
   // their arknights install") the outfits (skins) and the battlefield scenes are part of every install, unasked
-  const o = { check: false, offline: false, refresh: false, assets: true, local: 'ask', scenes: 'force', skins: true, game: null, yes: false, quiet: false, help: false, source: process.env.SP_ASSET_SOURCE || 'direct' };
+  // [CUSTOM 2026-12-12] (owner: "this is after i already finished extraction, then i try server start, and its redoing
+  // it") scenes 'auto' = extracted unasked when missing or out of date, left alone when already there ('force' redid them
+  // on every start)
+  const o = { check: false, offline: false, refresh: false, assets: true, local: 'ask', scenes: 'auto', skins: true, game: null, yes: false, quiet: false, help: false, source: process.env.SP_ASSET_SOURCE || 'direct' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--check') o.check = true;
@@ -1132,6 +1135,14 @@ async function main() {
   // Manifest assessments are replaced after step 7 (a scene extract in this run must not leave the art row on warn).
   let artRefresh = null;
   const pushArt = (snap, tail, verb, hasClient) => {
+    // [CUSTOM 2026-12-12] (owner: "it keeps trying to extract the ones already warned before") groups a finished extract
+    // of this install did not give are named as absent from the install, not as a reason to run --local again
+    const gone = Array.isArray(snap.missingGroups) ? snap.missingGroups.filter((g) => !g.startsWith('scene/')) : [];
+    if (hasClient && gone.length && gone.length === snap.missingGroups.length && !snap.countMismatch && !snap.sceneVersionStale && loadState().localRetriedFor === gone.join(',')) {
+      add('ok', '本地客户端美术（可选）', `${verb} ${snap.count} 项${tail}; not in this Arknights install, so left out: ${formatMissing(gone)}`);
+      artRefresh = null;
+      return;
+    }
     add(localArtState(snap), '本地客户端美术（可选）', localArtDetail(snap, tail, verb, { client: hasClient }));
     artRefresh = { index: summary.length - 1, tail, verb, client: hasClient };
   };
@@ -1195,6 +1206,36 @@ async function main() {
       }
     }
   }
+  // [CUSTOM 2026-12-12] (owner, of an animated illustration without its moon, ground and effects on a fresh install:
+  // "the live2ds are missing alot" — "the server that my pc hosts DOES have the full pictures") the illustrations' effect
+  // layers (tools/ofx/dynfx.py → public/assets/local/dyn/fx) were a step run by hand; now part of the setup. Run when
+  // animated illustrations are extracted and none is marked with its layers (a new art extract drops the marks); once
+  // per count when the tool finds no layers at all.
+  if (!opts.check && opts.local !== 'no') {
+    const dynCount = () => {
+      let total = 0, marked = 0;
+      try {
+        const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'local-assets.json'), 'utf8'));
+        for (const ch of Object.values(man.chars || {})) {
+          const recs = [ch && ch.dynE2, ...Object.values((ch && ch.skins) || {}).map((k) => k && k.dyn)];
+          for (const r of recs) if (r && typeof r === 'object') { total++; if (r.fx) marked++; }
+        }
+      } catch { /* no manifest: nothing to do */ }
+      return { total, marked };
+    };
+    const dyn = dynCount();
+    const dynClient = findClient(opts.game);
+    if (dyn.total > 0 && dyn.marked === 0 && dynClient && loadState().dynFxTriedFor !== String(dyn.total)) {
+      const py = findPython(), venv = py && ensureVenv(py, log);
+      if (venv?.ok) {
+        log(`  ${c.cyan('▶')} Animated illustrations: backdrops and effects (python tools/ofx/dynfx.py, ${dyn.total} illustrations)`);
+        const r = run(venv.python, [path.join(ROOT, 'tools', 'ofx', 'dynfx.py')], { env: { ...PY_ENV, OFX_GAME: dynClient.path } });
+        const after = dynCount();
+        if (r.ok) saveState({ dynFxTriedFor: after.marked ? '' : String(after.total) });
+        add(r.ok && after.marked ? 'ok' : 'warn', 'Animated illustration backdrops', r.ok ? `${after.marked} of ${after.total} illustrations have their backdrop and effects` : `did not finish (exit ${r.code}); the illustrations show without their backdrop. The next start tries again`);
+      }
+    }
+  }
   // [ASSUMED] --local includes used effects. A new plugin reference is a separate opt-in gap on update/startup.
   const missingFx = checkPluginFx();
   const fxClient = opts.local === 'no' ? null : findClient(opts.game);
@@ -1230,6 +1271,7 @@ async function main() {
 
   // 7. official battlefield scenes (optional; the full zip ships them, a lite / source install may fetch them)
   if (opts.scenes !== 'no') {
+    const sceneYes = opts.yes || opts.scenes === 'auto';
     const sceneLocal = checkLocal();
     const sceneClient = findClient(opts.game);
     const scenePy = findPython();
@@ -1244,8 +1286,13 @@ async function main() {
       sceneVersionHave: sceneLocal.sceneVersionHave,
       sceneVersionExpected: sceneLocal.sceneVersionExpected,
       client: clientFlag, python: !!scenePy, check: opts.check,
-      declined: !!loadState().sceneDeclined, force: opts.scenes === 'force', yes: opts.yes,
+      declined: !!loadState().sceneDeclined, force: opts.scenes === 'force', yes: sceneYes,
     });
+    // (a scene this install cannot give is tried once per set of gaps, not on every start; --scenes tries again)
+    const sceneKey = (l) => `${(l.missingSceneGroups || []).join(',')}|${l.sceneVersionStale ? l.sceneVersionHave : ''}`;
+    if (decision.run && opts.scenes === 'auto' && !opts.yes && (sceneLocal.sceneGroupHave || 0) > 0 && loadState().sceneRetriedFor === sceneKey(sceneLocal)) {
+      decision = { run: false, state: 'warn', detail: `some battlefield scenes could not be extracted from this install (${formatMissing(sceneLocal.missingSceneGroups || [])}); those battlefields use the plain board. Try again with node tools/setup.mjs --scenes` };
+    }
     const filesPartial = sceneFilesPartial(sceneLocal);
     const versionOnly = sceneVersionOnlyGap(sceneLocal);
     if (decision.state === 'ask') {
@@ -1255,7 +1302,7 @@ async function main() {
         log('  下载并提取后，3D 棋盘按战场显示官方场景。没有提取依赖、下载失败或跳过时，仍用现在的金属地块。');
       }
       const answer = await ask('现在下载并提取吗？', sceneAskDefault(filesPartial || versionOnly));
-      const allow = sceneClientExtractAllowed({ partial: filesPartial, force: opts.scenes === 'force', yes: opts.yes, answer });
+      const allow = sceneClientExtractAllowed({ partial: filesPartial, force: opts.scenes === 'force', yes: sceneYes, answer });
       if (answer === null) decision = { run: false, state: 'skip', detail: '无终端，未询问、未提取战场场景。3D 棋盘用金属地块（需要时 node tools/setup.mjs --scenes）' };
       else if (!allow) {
         // A partial set (some scenes missing) never starts extract.py from this prompt.
@@ -1270,7 +1317,7 @@ async function main() {
     // Second gate: extract.py --only scene runs only when the plan's run is allowed for this manifest.
     // filesPartial, not a version-only gap: a typed yes on the version prompt already set run.
     const mayExtract = decision.run && sceneClientExtractAllowed({
-      partial: filesPartial, force: opts.scenes === 'force', yes: opts.yes, answer: true,
+      partial: filesPartial, force: opts.scenes === 'force', yes: sceneYes, answer: true,
     });
     if (!mayExtract) add(decision.state === 'ok' ? 'ok' : decision.state, '各战场官方场景（可选）', decision.detail);
     else {
@@ -1284,6 +1331,7 @@ async function main() {
           log(`  ${c.cyan('▶')} 提取战场场景（extract.py --only scene）`);
           const er = run(venv.python, [EXTRACT_PY, '--game', sceneClient.path, '--only', 'scene'], { env: PY_ENV });
           const afterScenes = checkLocal();
+          if (er.ok) saveState({ sceneRetriedFor: afterScenes.scenes ? '' : sceneKey(afterScenes) });
           if (er.ok && afterScenes.scenes) {
             add('ok', '各战场官方场景（可选）', '已提取；进入对局时按战场显示，没有的战场仍用金属地块');
             saveState({ sceneDeclined: false });

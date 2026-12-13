@@ -40,3 +40,12 @@ test('a local manifest with only the battlefield scenes in it still needs the ar
   assert.deepEqual(localArtMissing({ missingGroups: ['scene/a', 'scene/b'] }), []);
   assert.deepEqual(localArtMissing(null), []);
 });
+
+test('battlefield scenes that are already extracted are not extracted again on a plain start', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { sceneInstallPlan } = await import('../tools/setup.mjs');
+  const src = readFileSync(new URL('../tools/setup.mjs', import.meta.url), 'utf8');
+  assert.match(src, /local: 'ask', scenes: 'auto'/, 'the default is not force');
+  assert.equal(sceneInstallPlan({ hasScenes: true, force: false, yes: true, client: true, python: true }).run, false);
+  assert.equal(sceneInstallPlan({ hasScenes: false, force: false, yes: true, client: true, python: true }).run, true);
+});

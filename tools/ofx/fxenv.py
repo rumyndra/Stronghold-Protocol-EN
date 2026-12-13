@@ -17,6 +17,11 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'local-extract'))
 
 AB_ROOTS = [p for p in os.environ.get('OFX_AB', '').split(os.pathsep) if p]
+# [CUSTOM 2026-12-12] (owner: "the live2ds are missing alot") OFX_GAME = one AB root of an install (what setup found):
+# both of that install's roots, the downloaded one first (tools/local-extract/abroots.py)
+if not AB_ROOTS and os.environ.get('OFX_GAME'):
+    import abroots
+    AB_ROOTS = [str(r) for r in abroots.roots(os.environ['OFX_GAME'])]
 
 
 def find(rel):

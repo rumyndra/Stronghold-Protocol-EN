@@ -52,7 +52,7 @@ test('the extractor runs the outfits with --only skins and keeps their files out
   assert.match(extract, /import skins\b/);
   assert.match(extract, /--only skins/);
   assert.match(extract, /'skins' in args\.only/);
-  assert.match(extract, /skins\.export\(ab_root, out_root, manifest, print, ids=only_chars\)/);
+  assert.match(extract, /skins\.export\(ab_root, out_root, manifest, print, ids=only_chars[,)]/);
   assert.match(extract, /operators\.merge_chars\(chars, skins\.finish\(/);
   const skins = read('tools/local-extract/skins.py');
   assert.match(skins, /SUBS = \(ART_SUB, AVATAR_SUB, PORTRAIT_SUB, SPINE_SUB, TOKEN_SUB, DYN_SUB\)/);
@@ -81,7 +81,7 @@ test('the effect tools: outfit swaps become sk_<key> documents; an illustration\
   assert.match(ex, /TREES = \(PLAN or \{\}\)\.get\('trees'\) or \{\}/);
   assert.match(ex, /for cpath, ref in env\.container\.items\(\):\n        base = cpath\.lower\(\)\.rsplit\('\/', 1\)\[-1\]/, 'the prefab the container names, not any root filed under its path');
   assert.match(ex, /if TREE_MODE and '\/3D\/' in info\['name'\]:/, 'only the lit 3D shaders are left out');
-  assert.match(read('tools/ofx/dynfx.py'), /BRANCHES = \['General Effects'\]/);
+  assert.match(read('tools/ofx/dynfx.py'), /BRANCHES = \['General Effects', 'Idle Only Effects'\]/);
   assert.match(read('public/js/render/dynIllust.js'), /const FX_BASE = '\/assets\/local\/dyn\/fx\/'/);
   assert.match(read('public/js/render/ofx/player.js'), /mat\.sh === 'Torappu\/Particles-L2D\/Mask\/Erase'/);
 });
