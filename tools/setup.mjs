@@ -873,9 +873,31 @@ export function findClient(explicit, opts = {}) {
 // Python (optional)
 // ---------------------------------------------------------------------------------------------------
 
+/**
+ * [CUSTOM 2026-12-12] (owner: "make it so that it checks the usual location, and if it doesn't exist, run a command to
+ * install it, or prompt the user to do something that installs it for them") Where a Windows Python lives when its
+ * folder is not on PATH and the `py` launcher is absent: C:\Python3xx (a custom or scripted install), the per-user
+ * Programs folder (the python.org installer and winget's default) and Program Files. Newest version first.
+ * `env` / `list` are for tests.
+ */
+export function windowsPythonPaths(env = process.env, list = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } }) {
+  const drive = env.SystemDrive || 'C:';
+  const roots = [`${drive}\\`, env.LOCALAPPDATA && path.win32.join(env.LOCALAPPDATA, 'Programs', 'Python'), env.ProgramFiles, env['ProgramFiles(x86)']].filter(Boolean);
+  const found = [];
+  for (const root of roots) {
+    for (const name of list(root)) {
+      const m = /^Python3(\d{1,2})(?:-32)?$/i.exec(name);
+      if (m) found.push({ minor: Number(m[1]), exe: path.win32.join(root, name, 'python.exe') });
+    }
+  }
+  return found.sort((x, y) => y.minor - x.minor).map((x) => x.exe);
+}
+
 /** A usable Python ≥ 3.8 launcher: { cmd, args, version } or null. Windows Store stubs are skipped (no version). */
 export function findPython() {
   const cands = IS_WIN ? [['py', ['-3']], ['python', []], ['python3', []]] : [['python3', []], ['python', []]];
+  // (the commands first; then, on Windows, the usual install folders — a Python that is installed but not on PATH)
+  if (IS_WIN) for (const exe of windowsPythonPaths()) if (exists(exe)) cands.push([exe, []]);
   for (const [cmd, pre] of cands) {
     const r = capture(cmd, [...pre, '--version'], { timeout: 10000 });
     const m = /Python (\d+)\.(\d+)(?:\.(\d+))?/.exec(r.out);
@@ -885,6 +907,26 @@ export function findPython() {
     if (major === 3 && minor >= 8) return { cmd, args: pre, version: `${m[1]}.${m[2]}${m[3] ? '.' + m[3] : ''}`, minor };
   }
   return null;
+}
+
+/** The winget command that installs Python for the current user (no administrator prompt). */
+export const WINGET_PYTHON = Object.freeze(['install', '-e', '--id', 'Python.Python.3.12', '--scope', 'user', '--accept-package-agreements', '--accept-source-agreements']);
+
+/**
+ * No Python on a Windows computer: install it with winget after a yes (`--yes` counts; nobody to ask → no install),
+ * then look again — the new folder is not on this process's PATH, findPython's folder check finds it.
+ * → the Python found, or null (declined, no winget, or the install failed).
+ */
+async function installPython(opts, log) {
+  if (!IS_WIN) return null;
+  if (!capture('winget', ['--version'], { timeout: 10000 }).ok) { log(c.dim('  (winget is not available on this computer, so Python cannot be installed from here)')); return null; }
+  const answer = opts.yes ? true : await ask('Python is not installed. Install Python 3.12 now (winget, this user only, about 30 MB)?', true);
+  if (!answer) return null;
+  log(`\n${c.cyan('▶')} Installing Python 3.12 (winget ${WINGET_PYTHON.join(' ')}) …`);
+  const r = run('winget', [...WINGET_PYTHON]);
+  const py = findPython();
+  if (!py) log(`  ${mark.err} The install ${r.ok ? 'finished but Python was not found' : `did not finish (exit ${r.code})`}.`);
+  return py;
 }
 
 export function venvPython() {
@@ -1024,7 +1066,8 @@ async function main() {
   if (!opts.assets) add(assets.ok ? 'ok' : 'skip', '美术/音频 public/assets', assets.ok ? `${assets.total} 个文件` : '已跳过（--no-assets）');
   else if (!assets.ok && deps.ok && !opts.check) {
     const client = findClient(opts.game);
-    const py = client?.autochess ? findPython() : null;
+    let py = client?.autochess ? findPython() : null;
+    if (client?.autochess && !py) py = await installPython(opts, log);
     if (!client || !client.autochess) {
       log(`\n${mark.err} ${client ? `The Arknights install at ${client.path} lacks the Stronghold Protocol files` : 'No Arknights install found on this computer'}.`);
       log('  This game takes all of its art, models and sounds from an up-to-date Arknights Global (English) install on the');
@@ -1033,7 +1076,10 @@ async function main() {
       add('err', 'Art and sound from Arknights', client ? 'the install lacks the Stronghold Protocol files' : 'no Arknights install found');
       fatal = true;
     } else if (!py) {
-      log(`\n${mark.err} Extracting from Arknights needs Python 3.8 or newer: ${IS_WIN ? 'winget install Python.Python.3.12' : 'https://www.python.org/downloads/'}`);
+      log(`\n${mark.err} Extracting from Arknights needs Python 3.8 or newer, and none was found on this computer.`);
+      log(IS_WIN
+        ? '  Install it one of two ways, then start this again:\n    - in a command prompt:  winget install Python.Python.3.12\n    - or download it from https://www.python.org/downloads/ (tick "Add python.exe to PATH" in the installer)'
+        : '  Install it from https://www.python.org/downloads/ (or your package manager), then start this again.');
       add('err', 'Art and sound from Arknights', 'Python 3.8+ is missing');
       fatal = true;
     } else {

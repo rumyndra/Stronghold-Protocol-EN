@@ -4,6 +4,8 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 
 ## EN 1.2 — 2026-12-11
 
+- Setup on Windows finds a Python that is installed but not on PATH (`C:\Python3xx`, the per-user Programs folder, Program Files), and when there is none it offers to install Python 3.12 with winget instead of stopping with "needs Python 3.8 or newer" (2026-12-12).
+
 - **Everything now comes from your own Arknights install.** The fork ships no Arknights art, models, effects, sounds, voices or fonts, and downloads none from community mirrors: on the first start the setup finds an Arknights Global (English) install on the same computer and extracts all of it from there (`node tools/fetch-assets.mjs --client`, `tools/local-extract/base.py`, the file list `tools/assets/client-plan.json`), together with the 3D board, interface art, outfits and animated illustrations (L2D), battle effects and battlefield scenes. The game does not start until that is done. Needs Python 3.8+; `--game "<install folder>"` points it at an unusual install. Arknights Global's downloaded files (`Arknights_Data/PersistentData/Bundles`) are read together with the ones it shipped with.
 - Enemies and summons are drawn with their own models from the install; the stand-ins that borrowed another unit's art (the plain Originium Slug for the burning slugs, a variant's icon for an enemy without one) are gone. Shapes the game draws itself stay.
 - `npm run package` builds the release zip without any art (`--with-art` makes a private copy with it).
