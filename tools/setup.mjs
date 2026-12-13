@@ -1363,6 +1363,17 @@ async function main() {
       }
     }
   }
+  // [CUSTOM 2026-12-13] the five pictures render/drones.js draws (Ch'en's dragon, Lappland's wolf drone and its
+  // slash: public/assets/fx) were made by hand once; tools/local-extract/fxsprites.py makes them from the install
+  if (!opts.check && opts.local !== 'no' && !fs.existsSync(path.join(ROOT, 'public', 'assets', 'fx', 'whitw2_wolf.png')) && !loadState().fxSpritesFailed) {
+    const spriteClient = findClient(opts.game);
+    const py = spriteClient ? findPython() : null, venv = py && ensureVenv(py, log);
+    if (venv?.ok) {
+      const r = run(venv.python, [path.join(ROOT, 'tools', 'local-extract', 'fxsprites.py'), '--game', spriteClient.path], { env: PY_ENV });
+      saveState({ fxSpritesFailed: !r.ok });
+      if (!r.ok) add('warn', 'Drone pictures', `not made (exit ${r.code}); the drones are drawn as glowing orbs`);
+    }
+  }
   // [CUSTOM 2026-12-13] the round result and run-end plates' sprites (public/assets/local/ui/oplate, written by
   // tools/ui/official-plates.py from the install's battle interface bundle) were another step run by hand
   if (!opts.check && opts.local !== 'no' && !fs.existsSync(path.join(ROOT, 'public', 'assets', 'local', 'ui', 'oplate')) && !loadState().platesFailed) {
