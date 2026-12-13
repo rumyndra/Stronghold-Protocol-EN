@@ -215,6 +215,10 @@ def texture(pptr):
     # exports it first, so the documents can be exported in parallel (tools/ofx/build.py)
     if TEX_REF is not None and (base + '_' + dig) in TEX_REF:
         fn = base + '_' + dig
+    # OFX_TEXFULL: every texture carries its digest — no two exports can give one name to two pictures, whatever
+    # their order (tools/ofx/dynfx.py runs its batches side by side)
+    if os.environ.get('OFX_TEXFULL'):
+        fn = base + '_' + dig
     if fn in TEX_NAMES and TEX_NAMES[fn] != dig:
         fn = base + '_' + dig
     if fn not in TEX_NAMES:
