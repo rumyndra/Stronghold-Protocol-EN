@@ -411,6 +411,16 @@ export function fxCatalogReport(doc) {
  * manifest's group keys are the set this version's extractor writes (enemy and token models included). Also reads
  * data/local-fx.json. Disk flags (board3d, tiles, dirPresent) are added here; assessLocal is the pure comparison.
  */
+/**
+ * [CUSTOM 2026-12-12] (owner, on a fresh EN 1.2 install: "the updated release still doesn't have any operator art")
+ * The groups of the local extract that are missing and are not battlefield scenes — the operators' illustrations,
+ * avatars, emoticons, the board, the interface. The scene step writes the same manifest, so a manifest with only the
+ * scenes in it is not "already extracted": setup extracts again while this list is not empty.
+ */
+export function localArtMissing(local) {
+  return local && Array.isArray(local.missingGroups) ? local.missingGroups.filter((g) => !g.startsWith('scene/')) : [];
+}
+
 export function checkLocal() {
   const assessed = assessLocal(readJson(LOCAL_MANIFEST), readJson(LOCAL_FX));
   return {
@@ -950,10 +960,10 @@ function ensureVenv(py, log) {
     const r = run(py.cmd, [...py.args, '-m', 'venv', VENV_DIR], { env: PY_ENV });
     if (!r.ok || !exists(vpy)) return { ok: false, why: 'python -m venv 失败（Debian/Ubuntu 需要 `sudo apt install python3-venv`）' };
   }
-  if (capture(vpy, ['-c', 'import UnityPy, lz4, PIL, lameenc'], { env: PY_ENV }).ok) return { ok: true, python: vpy };
+  if (capture(vpy, ['-c', 'import UnityPy, lz4, PIL, lameenc, numpy'], { env: PY_ENV }).ok) return { ok: true, python: vpy };
   log('  安装 UnityPy / lz4 / Pillow / lameenc（首次约 1–3 分钟）…'); // [CUSTOM 2026-12-11] lameenc: the sounds as MP3 (base.py)
   const r = run(vpy, ['-m', 'pip', 'install', '-r', EXTRACT_REQ], { env: PY_ENV });
-  if (!r.ok || !capture(vpy, ['-c', 'import UnityPy, lz4, PIL, lameenc'], { env: PY_ENV }).ok) {
+  if (!r.ok || !capture(vpy, ['-c', 'import UnityPy, lz4, PIL, lameenc, numpy'], { env: PY_ENV }).ok) {
     return { ok: false, why: 'pip 安装依赖失败（若 Python 版本过新导致没有预编译包，请安装 Python 3.12 后删除 .venv-extract 重试）' };
   }
   return { ok: true, python: vpy };
@@ -1132,7 +1142,12 @@ async function main() {
     else add('skip', '本地客户端美术（可选）', '已跳过（--no-local）');
   } else {
     const client = findClient(opts.game);
-    const already = local.manifest && local.dirPresent;
+    // (an extract that stopped part-way, or a manifest only the scene step wrote, is extracted again — once per set of
+    // missing groups, so a group this install cannot give does not repeat the minutes-long run on every start)
+    const notScene = (l) => (l && Array.isArray(l.missingGroups) ? l.missingGroups.filter((g) => !g.startsWith('scene/')) : []); // = localArtMissing
+    const artMissing = notScene(local);
+    const retry = artMissing.length > 0 && state.localRetriedFor !== artMissing.join(',');
+    const already = local.manifest && local.dirPresent && !retry;
     if (!client) {
       if (already && local.board3d && !local.tiles && !opts.check) cropBoardTiles(log);
       if (already) pushArt(local, local.board3d ? '，3D 棋盘可用' : '', '已提取', false);
@@ -1171,6 +1186,8 @@ async function main() {
             const r = run(venv.python, [EXTRACT_PY, '--game', client.path, ...(artAllowed ? ['--plugin-art'] : []), ...(opts.skins ? ['--skins'] : [])], { env: PY_ENV });
             if (r.ok) cropBoardTiles(log);
             const after = checkLocal();
+            // (remembered only after a run that finished: one that stopped is tried again on the next start)
+            if (r.ok) saveState({ localRetriedFor: notScene(after).join(',') });
             if (r.ok && after.manifest) { pushArt(after, after.board3d ? '，3D 棋盘可用' : '', '提取', true); saveState({ localDeclined: false, localExtractedFrom: client.path }); }
             else { add('err', 'Arknights board, interface and outfit art', `the extraction did not finish (exit ${r.code}); start again to continue`); fatal = true; } // [CUSTOM 2026-12-11] required
           }

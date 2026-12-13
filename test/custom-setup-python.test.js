@@ -3,7 +3,7 @@
 // is installed but not on PATH, and the winget command it offers when there is none.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { windowsPythonPaths, WINGET_PYTHON } from '../tools/setup.mjs';
+import { windowsPythonPaths, WINGET_PYTHON, localArtMissing, assessLocal } from '../tools/setup.mjs';
 
 test('windowsPythonPaths: the usual install folders, newest version first', () => {
   const env = { SystemDrive: 'C:', LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local', ProgramFiles: 'C:\\Program Files' };
@@ -30,4 +30,13 @@ test('the install offered is a per-user winget install of Python 3', () => {
   assert.equal(WINGET_PYTHON[0], 'install');
   assert.ok(WINGET_PYTHON.includes('Python.Python.3.12'));
   assert.ok(WINGET_PYTHON.join(' ').includes('--scope user'));
+});
+
+test('a local manifest with only the battlefield scenes in it still needs the art extract', () => {
+  const scenesOnly = assessLocal({ groups: { 'scene/act1autochess_m01': [] }, count: 0 }, null);
+  const missing = localArtMissing(scenesOnly);
+  assert.ok(missing.length > 0, 'the non-scene groups are reported missing');
+  assert.ok(missing.every((g) => !g.startsWith('scene/')));
+  assert.deepEqual(localArtMissing({ missingGroups: ['scene/a', 'scene/b'] }), []);
+  assert.deepEqual(localArtMissing(null), []);
 });

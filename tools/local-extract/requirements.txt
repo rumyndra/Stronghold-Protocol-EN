@@ -2,3 +2,4 @@ UnityPy>=1.25
 lz4>=4
 Pillow>=10
 lameenc>=1.7
+numpy>=1.24
