@@ -1270,6 +1270,7 @@ async function main() {
   if (artGap.length) add('warn', 'Plugin official operator art', `Missing ${artGap.join(', ')}; run node tools/setup.mjs --local with a local game install. Plugin artwork still takes priority.`);
 
   // 7. official battlefield scenes (optional; the full zip ships them, a lite / source install may fetch them)
+  let scenesRan = false;
   if (opts.scenes !== 'no') {
     const sceneYes = opts.yes || opts.scenes === 'auto';
     const sceneLocal = checkLocal();
@@ -1332,12 +1333,24 @@ async function main() {
           const er = run(venv.python, [EXTRACT_PY, '--game', sceneClient.path, '--only', 'scene'], { env: PY_ENV });
           const afterScenes = checkLocal();
           if (er.ok) saveState({ sceneRetriedFor: afterScenes.scenes ? '' : sceneKey(afterScenes) });
+          if (er.ok) scenesRan = true;
           if (er.ok && afterScenes.scenes) {
             add('ok', '各战场官方场景（可选）', '已提取；进入对局时按战场显示，没有的战场仍用金属地块');
             saveState({ sceneDeclined: false });
           } else add('warn', '各战场官方场景（可选）', `提取未成功（退出码 ${er.code}）。3D 棋盘继续用金属地块`);
         }
       }
+    }
+  }
+  // [CUSTOM 2026-12-13] the tile tops of the extracted battlefields (public/assets/scene-tops.json: where the range
+  // and deploy highlights sit on a raised tile — tools/local-extract/scene_tops.py) were another step run by hand
+  if (!opts.check && opts.scenes !== 'no' && fs.existsSync(path.join(ROOT, 'public', 'assets', 'local', 'scene'))
+      && (scenesRan || (!fs.existsSync(path.join(ROOT, 'public', 'assets', 'scene-tops.json')) && !loadState().sceneTopsFailed))) {
+    const py = findPython(), venv = py && ensureVenv(py, log);
+    if (venv?.ok) {
+      const r = run(venv.python, [path.join(ROOT, 'tools', 'local-extract', 'scene_tops.py')], { env: PY_ENV });
+      saveState({ sceneTopsFailed: !r.ok });   // (a failure is not repeated on every start; a new scene extract tries again)
+      if (!r.ok) add('warn', 'Battlefield tile heights', `not computed (exit ${r.code}); range highlights sit at ground level on raised tiles`);
     }
   }
   // [CUSTOM 2026-12-12] (owner, of an animated illustration without its moon, ground and effects on a fresh install:
