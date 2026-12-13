@@ -499,6 +499,28 @@ def enemy_spine_id(container, wanted):
     return m.group(1) if m and m.group(1) in wanted else None
 
 
+# [CUSTOM 2026-12-13] (owner: "add the still to add stuff" — six enemies had no model on a fresh install) Enemies whose
+# model the client keeps under another name: the art's name → the enemy ids drawn with it (the mode's own copies of an
+# enemy — 卫戍协议's acdeer, aclionk — and two ids spelt differently from their art). Read from the install's enemy art
+# bundles 2026-12-13; before, these models were on one computer only, placed by hand.
+ENEMY_SPINE_ALIAS = {
+    'enemy_1043_zomsabr': ['enemy_1043_zomsbr'],
+    'enemy_1169_duphx': ['enemy_1169_duphlx'],
+    'enemy_1169_duphx_2': ['enemy_1169_duphlx_2'],
+    'enemy_9021_acduml': ['enemy_9021_acduml_2'],
+    'enemy_1559_vtlionk': ['enemy_9032_aclionk'],
+    'enemy_2054_smdeer': ['enemy_9033_acdeer'],
+}
+
+
+def enemy_spine_ids(container, wanted):
+    """Every wanted enemy id an enemy SkeletonData container draws: its own name, and the ids ENEMY_SPINE_ALIAS gives it."""
+    m = re.search(r'/Enemies/Spines/(?:[^/]+/)+([^/]+)_SkeletonData\.asset$', container or '', re.I)
+    if not m:
+        return []
+    return [e for e in [m.group(1), *ENEMY_SPINE_ALIAS.get(m.group(1), [])] if e in wanted]
+
+
 def token_prefab_id(container, wanted):
     """The token id of a battle token prefab container path (dyn/battle/prefabs/[uc]tokens/<id>.prefab) when it is one
     of `wanted`, else None (a skin's prefab lives under battle/prefabs/skins/character/…)."""
@@ -1150,18 +1172,16 @@ def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
             continue
         objects = {o.path_id: o for o in env.objects}
         for name, ref in env.container.items():
-            eid = enemy_spine_id(name, wanted)
-            if not eid:
-                continue
-            try:
-                k = write_spine(objects, ref.read_typetree(), f'{ENEMY_SPINE_SUB}/{eid}', eid, out_root, manifest, log)
-            except Exception as e:
-                log(f'  warn {eid}: {e}')
-                continue
-            if k:
-                wanted.discard(eid)
-                n += k
-                log(f'{abroots.rel(ab_root, f)}: {eid} -> {ENEMY_SPINE_SUB}/{eid} ({k} files)')
+            for eid in enemy_spine_ids(name, wanted):
+                try:
+                    k = write_spine(objects, ref.read_typetree(), f'{ENEMY_SPINE_SUB}/{eid}', eid, out_root, manifest, log)
+                except Exception as e:
+                    log(f'  warn {eid}: {e}')
+                    continue
+                if k:
+                    wanted.discard(eid)
+                    n += k
+                    log(f'{abroots.rel(ab_root, f)}: {eid} -> {ENEMY_SPINE_SUB}/{eid} ({k} files)')
     for eid in sorted(wanted):
         log(f'skip (not found) enemy Spine {eid}')
     return n
