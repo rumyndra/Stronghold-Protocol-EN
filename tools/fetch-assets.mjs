@@ -496,6 +496,17 @@ async function clientPlan(opts) {
   const { spawnSync } = await import('node:child_process');
   const r = spawnSync(python, args, { stdio: 'inherit', env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' } });
   if (r.status !== 0) throw new Error(`the extractor stopped (exit ${r.status ?? r.signal}): no Arknights install found, or it could not be read`);
+  // [CUSTOM 2026-12-13] (owner: "All effects sounds everything matches all the work we previously did") the two sound
+  // tables — which sounds each operator's and enemy's attack, skill and projectile play (tools/assets/unitsfx.py) and
+  // every sound's own settings (tools/assets/sfxbanks.py) — were made by hand on one computer and went with the art.
+  // They are names and numbers: tools/assets/tables has them, and the sounds they name are on the plan's file list.
+  for (const t of ['_banks.json', '_unitsfx.json']) {
+    const src = join(ROOT, 'tools', 'assets', 'tables', t);
+    if (existsSync(src)) {
+      await mkdir(join(ASSETS, 'audio'), { recursive: true });
+      await writeFile(join(ASSETS, 'audio', t), await readFile(src));
+    }
+  }
   // each model's pages: the page lines of the atlas the extractor wrote
   for (const m of plan.models.values()) {
     const atlas = join(ASSETS, m.atlas.rel);

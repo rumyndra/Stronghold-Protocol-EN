@@ -306,6 +306,15 @@ function groupEntryCount(groups) {
   return n;
 }
 
+/** [CUSTOM 2026-12-13] What the base extraction follows: the file list and the sound tables that go with it. */
+export function clientPlanDigest(dir = path.join(ROOT, 'tools', 'assets')) {
+  const h = crypto.createHash('sha1');
+  for (const p of [path.join(dir, 'client-plan.json'), path.join(dir, 'tables', '_banks.json'), path.join(dir, 'tables', '_unitsfx.json')]) {
+    try { h.update(fs.readFileSync(p)); } catch { /* absent */ }
+  }
+  return h.digest('hex').slice(0, 16);
+}
+
 /**
  * [CUSTOM 2026-12-13] (owner: "double click start-windows, and the first time setup does everything ... Once i close the
  * server window, and open it again, it should start the server right away, no re-extraction work") What a battle-effects
@@ -1112,8 +1121,13 @@ async function main() {
   // (tools/fetch-assets.mjs --client: the frozen plan tools/assets/client-plan.json, tools/local-extract/base.py). No
   // install, no Python or a failed extraction stops the setup, so the start scripts do not start the server.
   let assets = checkAssets();
+  // [CUSTOM 2026-12-13] an install that was extracted from Arknights (it has the extractor's result file) and whose
+  // file list has grown since — sounds and pictures added to tools/assets/client-plan.json — extracts again: the files
+  // already there are skipped, the new ones are added. Once per list.
+  const planDigest = clientPlanDigest();
+  const planStale = fs.existsSync(path.join(ROOT, '.cache', 'client-jobs.json.result.json')) && loadState().clientPlanDone !== planDigest;
   if (!opts.assets) add(assets.ok ? 'ok' : 'skip', '美术/音频 public/assets', assets.ok ? `${assets.total} 个文件` : '已跳过（--no-assets）');
-  else if (!assets.ok && deps.ok && !opts.check) {
+  else if ((!assets.ok || planStale) && deps.ok && !opts.check) {
     const client = findClient(opts.game);
     let py = client?.autochess ? findPython() : null;
     if (client?.autochess && !py) py = await installPython(opts, log);
@@ -1139,6 +1153,7 @@ async function main() {
         log('  The first run takes several minutes; an interrupted run continues where it stopped.');
         const r = run(process.execPath, [path.join(ROOT, 'tools', 'fetch-assets.mjs'), '--client', `--game=${client.path}`, `--python=${venv.python}`]);
         assets = checkAssets();
+        if (r.ok) saveState({ clientPlanDone: planDigest });
         if (!r.ok || !assets.ok) {
           add('err', 'Art and sound from Arknights', `the extraction did not finish (exit ${r.code}); start again to continue`);
           fatal = true;
