@@ -1363,6 +1363,29 @@ async function main() {
       }
     }
   }
+  // [CUSTOM 2026-12-13] an install whose outfits were extracted before their sounds and voices could be (the step
+  // needed ffmpeg): added once from skin-audio-tables.json, without extracting the outfits again
+  if (!opts.check && opts.local !== 'no') {
+    const tables = path.join(ROOT, 'tools', 'local-extract', 'skin-audio-tables.json');
+    let outfits = 0, withAudio = 0;
+    try {
+      const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'local-assets.json'), 'utf8'));
+      for (const ch of Object.values(man.chars || {})) {
+        if (ch && ch.voiceFx) withAudio++;
+        for (const k of Object.values((ch && ch.skins) || {})) { outfits++; if (k && (k.sfx || k.voice)) withAudio++; }
+      }
+    } catch { /* no manifest */ }
+    const audioClient = findClient(opts.game);
+    if (outfits > 0 && withAudio === 0 && audioClient && fs.existsSync(tables) && !loadState().skinAudioTried) {
+      const py = findPython(), venv = py && ensureVenv(py, log);
+      if (venv?.ok) {
+        log(`  ${c.cyan('▶')} Outfit sounds and voices (python tools/local-extract/skin_audio.py)`);
+        const r = run(venv.python, [path.join(ROOT, 'tools', 'local-extract', 'skin_audio.py'), '--game', audioClient.path], { env: PY_ENV });
+        saveState({ skinAudioTried: true });
+        if (!r.ok) add('warn', 'Outfit sounds and voices', `not extracted (exit ${r.code}); outfits keep their operators' sounds`);
+      }
+    }
+  }
   // [CUSTOM 2026-12-13] the tile tops of the extracted battlefields (public/assets/scene-tops.json: where the range
   // and deploy highlights sit on a raised tile — tools/local-extract/scene_tops.py) were another step run by hand
   if (!opts.check && opts.scenes !== 'no' && fs.existsSync(path.join(ROOT, 'public', 'assets', 'local', 'scene'))
