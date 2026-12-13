@@ -1386,6 +1386,21 @@ async function main() {
       if (!r.ok) add('warn', 'Result and run-end plates', `their art was not extracted (exit ${r.code}); the plain plates are shown`);
     }
   }
+  // [CUSTOM 2026-12-13] the 远程位 platform block (public/assets/local/scene/platform-block, cut from its donor
+  // battlefield by tools/cut-platform.mjs): cut once after the scenes are there, and again after a new scene extract
+  {
+    const sceneDir = path.join(ROOT, 'public', 'assets', 'local', 'scene');
+    const donor = fs.existsSync(path.join(sceneDir, 'act2autochess_m02', 'scene.json'));
+    const block = fs.existsSync(path.join(sceneDir, 'platform-block', 'scene.json'));
+    if (!opts.check && opts.scenes !== 'no' && donor && (scenesRan || (!block && !loadState().platformFailed))) {
+      const py = findPython(), venv = py && ensureVenv(py, log);
+      if (venv?.ok) {
+        const r = run(process.execPath, [path.join(ROOT, 'tools', 'cut-platform.mjs'), '--png', venv.python]);
+        saveState({ platformFailed: !r.ok });
+        if (!r.ok) add('warn', 'Platform block', `not cut (exit ${r.code}); shooting platforms are drawn as plain slabs`);
+      }
+    }
+  }
   // [CUSTOM 2026-12-13] an install whose outfits were extracted before their sounds and voices could be (the step
   // needed ffmpeg): added once from skin-audio-tables.json, without extracting the outfits again
   if (!opts.check && opts.local !== 'no') {
