@@ -175,6 +175,7 @@ TEX_NAMES = {}    # name → digest
 # [CUSTOM] OFX_TEXSEED: {name: digest} of the textures already installed (an earlier export): a texture of this run with
 # a taken name but other pixels gets its own name (name_digest) instead of replacing that one; one with the same pixels
 # is shared and not written again (the enemies' export after the operators' — 32 names clashed)
+TEX_REF = set(json.load(open(os.environ['OFX_TEXREF']))) if os.environ.get('OFX_TEXREF') else None
 if os.environ.get('OFX_TEXSEED'):
     TEX_NAMES.update(json.load(open(os.environ['OFX_TEXSEED'])))
 
@@ -208,6 +209,12 @@ def texture(pptr):
     dig = hashlib.md5(img.tobytes()).hexdigest()[:8]
     base = ''.join(ch if ch.isalnum() or ch in '_-' else '_' for ch in name)
     fn = base
+    # [CUSTOM 2026-12-13] (owner: "the first time setup does everything ... matching the server on my pc exactly ...
+    # running multicore all the way") OFX_TEXREF: the texture names that carry their digest (tools/ofx/spec.json `tex`).
+    # A texture whose name_digest is listed takes it, any other its plain name — the same names whichever process
+    # exports it first, so the documents can be exported in parallel (tools/ofx/build.py)
+    if TEX_REF is not None and (base + '_' + dig) in TEX_REF:
+        fn = base + '_' + dig
     if fn in TEX_NAMES and TEX_NAMES[fn] != dig:
         fn = base + '_' + dig
     if fn not in TEX_NAMES:

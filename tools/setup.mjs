@@ -53,6 +53,7 @@
 // Exit code: 0 = ready to `npm start` (optional parts may have been skipped), 1 = something essential is missing.
 // Helpers are exported for tools/doctor.mjs and scripts/launch.mjs; main() only runs when executed directly.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -297,6 +298,35 @@ function groupEntryCount(groups) {
   let n = 0;
   for (const g of Object.values(groups)) if (g && typeof g === 'object') n += Object.keys(g).length;
   return n;
+}
+
+/**
+ * [CUSTOM 2026-12-13] (owner: "double click start-windows, and the first time setup does everything ... Once i close the
+ * server window, and open it again, it should start the server right away, no re-extraction work") What a battle-effects
+ * build depends on besides the install — tools/ofx/build.py spec_digest, the same bytes in the same order. A build
+ * writes it into public/assets/ofx/_build.json; an equal value means the effects are up to date.
+ */
+export function effectsInputsDigest(dir = path.join(ROOT, 'tools', 'ofx')) {
+  const h = crypto.createHash('sha1');
+  const tables = path.join(dir, 'tables');
+  let names = [];
+  try { names = fs.readdirSync(tables).sort(); } catch { /* no tables */ }
+  for (const p of [path.join(dir, 'spec.json'), path.join(dir, 'overrides.json'), path.join(dir, 'shared.json'), ...names.map((n) => path.join(tables, n))]) {
+    try { h.update(fs.readFileSync(p)); } catch { /* absent: left out, as in build.py */ }
+  }
+  return h.digest('hex').slice(0, 16);
+}
+
+/**
+ * Whether setup builds the battle effects now. `have`: effect documents are there; `stamp`: their _build.json (null for
+ * a folder made by hand, tool by tool, which is left as it is); `failedFor`: the inputs a build last failed with.
+ */
+export function effectsPlan({ have, stamp, digest, failedFor, force }) {
+  if (force) return 'build';
+  if (stamp && stamp.spec === digest && !stamp.partial) return 'ok';
+  if (have && !stamp) return 'hand';
+  if (failedFor === digest) return 'failed';
+  return 'build';
 }
 
 /** Up to three group keys, then 「等 N 个」 when more are missing. */
@@ -1206,36 +1236,6 @@ async function main() {
       }
     }
   }
-  // [CUSTOM 2026-12-12] (owner, of an animated illustration without its moon, ground and effects on a fresh install:
-  // "the live2ds are missing alot" — "the server that my pc hosts DOES have the full pictures") the illustrations' effect
-  // layers (tools/ofx/dynfx.py → public/assets/local/dyn/fx) were a step run by hand; now part of the setup. Run when
-  // animated illustrations are extracted and none is marked with its layers (a new art extract drops the marks); once
-  // per count when the tool finds no layers at all.
-  if (!opts.check && opts.local !== 'no') {
-    const dynCount = () => {
-      let total = 0, marked = 0;
-      try {
-        const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'local-assets.json'), 'utf8'));
-        for (const ch of Object.values(man.chars || {})) {
-          const recs = [ch && ch.dynE2, ...Object.values((ch && ch.skins) || {}).map((k) => k && k.dyn)];
-          for (const r of recs) if (r && typeof r === 'object') { total++; if (r.fx) marked++; }
-        }
-      } catch { /* no manifest: nothing to do */ }
-      return { total, marked };
-    };
-    const dyn = dynCount();
-    const dynClient = findClient(opts.game);
-    if (dyn.total > 0 && dyn.marked === 0 && dynClient && loadState().dynFxTriedFor !== String(dyn.total)) {
-      const py = findPython(), venv = py && ensureVenv(py, log);
-      if (venv?.ok) {
-        log(`  ${c.cyan('▶')} Animated illustrations: backdrops and effects (python tools/ofx/dynfx.py, ${dyn.total} illustrations)`);
-        const r = run(venv.python, [path.join(ROOT, 'tools', 'ofx', 'dynfx.py')], { env: { ...PY_ENV, OFX_GAME: dynClient.path } });
-        const after = dynCount();
-        if (r.ok) saveState({ dynFxTriedFor: after.marked ? '' : String(after.total) });
-        add(r.ok && after.marked ? 'ok' : 'warn', 'Animated illustration backdrops', r.ok ? `${after.marked} of ${after.total} illustrations have their backdrop and effects` : `did not finish (exit ${r.code}); the illustrations show without their backdrop. The next start tries again`);
-      }
-    }
-  }
   // [ASSUMED] --local includes used effects. A new plugin reference is a separate opt-in gap on update/startup.
   const missingFx = checkPluginFx();
   const fxClient = opts.local === 'no' ? null : findClient(opts.game);
@@ -1337,6 +1337,66 @@ async function main() {
             saveState({ sceneDeclined: false });
           } else add('warn', '各战场官方场景（可选）', `提取未成功（退出码 ${er.code}）。3D 棋盘继续用金属地块`);
         }
+      }
+    }
+  }
+  // [CUSTOM 2026-12-12] (owner, of an animated illustration without its moon, ground and effects on a fresh install:
+  // "the live2ds are missing alot" — "the server that my pc hosts DOES have the full pictures") the illustrations' effect
+  // layers (tools/ofx/dynfx.py → public/assets/local/dyn/fx) were a step run by hand; now part of the setup. Run when
+  // animated illustrations are extracted and none is marked with its layers (a new art extract drops the marks); once
+  // per count when the tool finds no layers at all.
+  if (!opts.check && opts.local !== 'no') {
+    const dynCount = () => {
+      let total = 0, marked = 0;
+      try {
+        const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'local-assets.json'), 'utf8'));
+        for (const ch of Object.values(man.chars || {})) {
+          const recs = [ch && ch.dynE2, ...Object.values((ch && ch.skins) || {}).map((k) => k && k.dyn)];
+          for (const r of recs) if (r && typeof r === 'object') { total++; if (r.fx) marked++; }
+        }
+      } catch { /* no manifest: nothing to do */ }
+      return { total, marked };
+    };
+    const dyn = dynCount();
+    const dynClient = findClient(opts.game);
+    if (dyn.total > 0 && dyn.marked === 0 && dynClient && loadState().dynFxTriedFor !== String(dyn.total)) {
+      const py = findPython(), venv = py && ensureVenv(py, log);
+      if (venv?.ok) {
+        log(`  ${c.cyan('▶')} Animated illustrations: backdrops and effects (python tools/ofx/dynfx.py, ${dyn.total} illustrations)`);
+        const r = run(venv.python, [path.join(ROOT, 'tools', 'ofx', 'dynfx.py')], { env: { ...PY_ENV, OFX_GAME: dynClient.path } });
+        const after = dynCount();
+        if (r.ok) saveState({ dynFxTriedFor: after.marked ? '' : String(after.total) });
+        add(r.ok && after.marked ? 'ok' : 'warn', 'Animated illustration backdrops', r.ok ? `${after.marked} of ${after.total} illustrations have their backdrop and effects` : `did not finish (exit ${r.code}); the illustrations show without their backdrop. The next start tries again`);
+      }
+    }
+  }
+  // [CUSTOM 2026-12-13] the battle effects (public/assets/ofx: every operator's, outfit's, summon's and enemy's effects,
+  // the map's, and their tables) were built up by hand on one computer; a fresh install had none ("she has the fallback
+  // invisible icon instead of fog over her character, and her projectiles are plain white lines"). tools/ofx/build.py
+  // builds all of them from the install on every core, once: _build.json marks them done.
+  if (!opts.check && opts.local !== 'no' && fs.existsSync(path.join(ROOT, 'tools', 'ofx', 'spec.json'))) {
+    const ofxDir = path.join(ROOT, 'public', 'assets', 'ofx');
+    let stamp = null;
+    try { stamp = JSON.parse(fs.readFileSync(path.join(ofxDir, '_build.json'), 'utf8')); } catch { /* none */ }
+    const digest = effectsInputsDigest();
+    const plan = effectsPlan({ have: fs.existsSync(path.join(ofxDir, 'common.json')), stamp, digest, failedFor: loadState().effectsFailedFor, force: opts.local === 'force' });
+    const fxGame = findClient(opts.game);
+    if (plan === 'ok') add('ok', 'Battle effects', `${stamp.documents} effect files`);
+    else if (plan === 'hand') add('ok', 'Battle effects', 'built on this computer earlier (node tools/setup.mjs --local rebuilds them the way a new install gets them)');
+    else if (plan === 'failed') add('warn', 'Battle effects', 'the last build did not finish; battles show plain effects. Try again with node tools/setup.mjs --local');
+    else if (!fxGame) add('warn', 'Battle effects', 'no Arknights install found; battles show plain effects');
+    else {
+      const py = findPython(), venv = py && ensureVenv(py, log);
+      if (!venv?.ok) add('warn', 'Battle effects', 'the extraction tools are not ready; battles show plain effects');
+      else {
+        log(`  ${c.cyan('▶')} Battle effects (python tools/ofx/build.py, all cores; a few minutes once)`);
+        const r = run(venv.python, [path.join(ROOT, 'tools', 'ofx', 'build.py')], { env: { ...PY_ENV, OFX_GAME: fxGame.path } });
+        let after = null;
+        try { after = JSON.parse(fs.readFileSync(path.join(ofxDir, '_build.json'), 'utf8')); } catch { /* none */ }
+        const good = r.ok && after && after.spec === digest;
+        saveState({ effectsFailedFor: good ? '' : digest });
+        const gone = after ? Object.keys(after.missing || {}).length : 0;
+        add(good ? 'ok' : 'warn', 'Battle effects', good ? `${after.documents} effect files built${gone ? `; ${gone} have effects this install does not carry` : ''}` : `the build did not finish (exit ${r.code}); battles show plain effects`);
       }
     }
   }

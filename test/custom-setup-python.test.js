@@ -49,3 +49,23 @@ test('battlefield scenes that are already extracted are not extracted again on a
   assert.equal(sceneInstallPlan({ hasScenes: true, force: false, yes: true, client: true, python: true }).run, false);
   assert.equal(sceneInstallPlan({ hasScenes: false, force: false, yes: true, client: true, python: true }).run, true);
 });
+
+test('the battle effects are built once: a finished build with the same inputs is left alone', async () => {
+  const { effectsPlan, effectsInputsDigest } = await import('../tools/setup.mjs');
+  assert.equal(effectsPlan({ have: false, stamp: null, digest: 'a' }), 'build', 'a fresh install builds them');
+  assert.equal(effectsPlan({ have: true, stamp: { spec: 'a', documents: 572 }, digest: 'a' }), 'ok', 'a later start does not');
+  assert.equal(effectsPlan({ have: true, stamp: { spec: 'old' }, digest: 'a' }), 'build', 'a new list builds again');
+  assert.equal(effectsPlan({ have: true, stamp: { spec: 'a', partial: true }, digest: 'a' }), 'build', 'a partial test build is not a finished one');
+  assert.equal(effectsPlan({ have: true, stamp: null, digest: 'a' }), 'hand', 'effects made by hand are not replaced');
+  assert.equal(effectsPlan({ have: false, stamp: null, digest: 'a', failedFor: 'a' }), 'failed', 'a failed build is not repeated on every start');
+  assert.equal(effectsPlan({ have: true, stamp: { spec: 'a' }, digest: 'a', force: true }), 'build');
+  assert.match(effectsInputsDigest(), /^[0-9a-f]{16}$/);
+});
+
+test('the effects list names documents and prefabs only, and every table it ships is there', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const spec = JSON.parse(readFileSync(new URL('../tools/ofx/spec.json', import.meta.url), 'utf8'));
+  assert.ok(Object.keys(spec.docs).length > 500);
+  assert.ok(Object.values(spec.docs).every((v) => Array.isArray(v) && v.every((n) => typeof n === 'string')));
+  for (const t of ['_bindings.json', '_proj.json', '_lod.json', '_wrap.json']) assert.ok(existsSync(new URL(`../tools/ofx/tables/${t}`, import.meta.url)), t);
+});

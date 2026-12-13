@@ -52,6 +52,48 @@ def _shared():
         if os.path.isfile(p) and '[uc]shaders.ab' not in seen:
             seen.add('[uc]shaders.ab')
             out.append(p)
+    # [CUSTOM 2026-12-13] tools/ofx/shared.json: more bundles every effect needs — the one holding Unity's default
+    # particle material sits in the install's `anon` folder under a name that is a hash (…/anon/fc8e….bin), so it is
+    # named here by the archive inside it (`cabs`) and looked up in the install (cabindex.py; the answer is kept in
+    # .cache/ofx-shared.json for the next process). `paths`: bundles by their path under an AB root.
+    try:
+        extra = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shared.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        extra = {}
+    if isinstance(extra, list):
+        extra = {'paths': extra}
+    for rel in extra.get('paths') or []:
+        p = find(rel)
+        if p and rel not in seen:
+            seen.add(rel)
+            out.append(p)
+    cabs = [c for c in extra.get('cabs') or [] if c]
+    if cabs and AB_ROOTS:
+        cache_path = os.path.join(ROOT, '.cache', 'ofx-shared.json')
+        try:
+            cache = json.load(open(cache_path, encoding='utf-8'))
+        except (OSError, ValueError):
+            cache = {}
+        key = os.pathsep.join(AB_ROOTS)
+        known = cache.get(key) or {}
+        if any(c not in known or (known[c] and not os.path.isfile(known[c])) for c in cabs):
+            import cabindex
+            known = {c: '' for c in cabs}
+            for root in AB_ROOTS:
+                base = os.path.join(root, 'anon')
+                for f in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+                    for n in cabindex.nodes(os.path.join(base, f)):
+                        if n in known and not known[n]:
+                            known[n] = os.path.join(base, f)
+            cache[key] = known
+            try:
+                os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+                json.dump(cache, open(cache_path, 'w', encoding='utf-8'))
+            except OSError:
+                pass
+        for c in cabs:
+            if known.get(c) and known[c] not in out:
+                out.append(known[c])
     return out
 
 

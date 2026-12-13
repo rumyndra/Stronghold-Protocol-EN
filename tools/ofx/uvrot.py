@@ -46,7 +46,7 @@ def read(env):
     """{(prefab root name lower, node path of names lower): [deg × 4]} for every FxUVRotation in the bundle."""
     tf_of = {}
     for o in env.objects:
-        if o.type.name == 'Transform':
+        if o.type.name in ('Transform', 'RectTransform'):
             try:
                 tf_of[o.read().m_GameObject.path_id] = o
             except Exception:
@@ -72,6 +72,8 @@ def read(env):
             fa = tf.m_Father
             cur = fa.deref() if fa and fa.path_id else None
         names.reverse()
+        if not names:   # [CUSTOM 2026-12-13] a script on an object with no Transform in this bundle (halo2.ab): no node to turn
+            continue
         out[(names[0], tuple(names))] = tr
     return out
 
