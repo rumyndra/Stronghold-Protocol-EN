@@ -309,7 +309,7 @@ def export_models(ab_root, assets_root, models, log, force=False):
     """The plan's Spine models → {model key: {pngs: [rel], pma: False}} (and the problems)."""
     import aklz4  # noqa: F401
     import UnityPy
-    from extract import prefab_spine_nodes, write_spine, export_enemy_spines, export_token_spines, ENEMY_SPINE_SUB, TOKEN_SPINE_SUB
+    from extract import prefab_spine_nodes, pick_spine_node, write_spine, export_enemy_spines, export_token_spines, ENEMY_SPINE_SUB, TOKEN_SPINE_SUB
 
     out, problems = {}, []
     assets_root = Path(assets_root)
@@ -355,6 +355,10 @@ def export_models(ab_root, assets_root, models, log, force=False):
                 nodes = prefab_spine_nodes(ref.read_typetree(), objects) if ref else []
                 for m in faces:
                     node = next((n for n in nodes if n[0].lower() == m['face']), None)
+                    # [CUSTOM 2026-12-13] an operator drawn from one side only (浊心斯卡蒂: one renderer named Spine,
+                    # no Front / Back) — its one model is the front one
+                    if node is None and m['face'] == 'front' and not any(n[0].lower() in ('front', 'back') for n in nodes):
+                        node = pick_spine_node(nodes)
                     sda = objects.get(node[2]['m_PathID']) if node and not node[2].get('m_FileID') else None
                     if sda is None:
                         problems.append(f"{m['key']}: no {m['face']} model in {cid}'s prefab")
