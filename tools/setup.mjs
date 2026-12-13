@@ -127,8 +127,14 @@ export const displayWidth = (s) => [...String(s)].reduce((n, ch) => n + (ch.code
 export const padDisplay = (s, w) => s + ' '.repeat(Math.max(0, w - displayWidth(s)));
 
 /** Run a command with inherited stdio. `.cmd` shims (npm) need a shell on Windows (Node ≥ 18.20 refuses them otherwise). */
+// [CUSTOM 2026-12-13] (owner: "wow this process takes a long time, its almost 20 minutes not done yet") how long each
+// program setup starts took: printed under the summary and kept in .cache/setup-timings.json, to see which step to speed up
+const TIMINGS = [];
 function run(cmd, args, { cwd = ROOT, env, shell = false } = {}) {
+  const t0 = Date.now();
   const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', env: { ...process.env, ...env }, shell });
+  const what = args.filter((a) => typeof a === 'string').map((a) => (path.isAbsolute(a) ? path.basename(a) : a)).slice(0, 4).join(' ');
+  TIMINGS.push({ step: what, seconds: Math.round((Date.now() - t0) / 100) / 10, ok: !r.error && r.status === 0 });
   if (r.error) return { ok: false, code: -1, error: r.error };
   return { ok: r.status === 0, code: r.status };
 }
@@ -1415,6 +1421,16 @@ async function main() {
   }
   if (artRefresh) summary[artRefresh.index] = artRowAfterScenes(summary[artRefresh.index], checkLocal(), artRefresh);
 
+  const slow = TIMINGS.filter((t) => t.seconds >= 5);
+  if (slow.length) {
+    log(c.bold('\n── Time per step ─────────────────────────'));
+    for (const t of slow) log(`  ${String(Math.round(t.seconds)).padStart(5)} s  ${t.step}${t.ok ? '' : '  (failed)'}`);
+    log(`  ${String(Math.round(TIMINGS.reduce((n, t) => n + t.seconds, 0))).padStart(5)} s  in all`);
+    try {
+      fs.mkdirSync(path.join(ROOT, '.cache'), { recursive: true });
+      fs.writeFileSync(path.join(ROOT, '.cache', 'setup-timings.json'), JSON.stringify({ cores: os.cpus().length, steps: TIMINGS }, null, 1));
+    } catch { /* a report only */ }
+  }
   // summary
   log(c.bold('\n── 准备情况 ──────────────────────────────'));
   const width = Math.max(...summary.map((s) => displayWidth(s.label))) + 2;
