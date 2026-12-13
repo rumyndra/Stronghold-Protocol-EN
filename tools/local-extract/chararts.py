@@ -26,7 +26,10 @@ Every picture keeps the texture's own size (1024² to 2796²): the game's placem
 Everything is (c) Hypergryph; for private, non-commercial fan use only.
 """
 import json
+import os
 import re
+import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import abroots  # noqa: E402  [CUSTOM 2026-12-11] the client's two bundle roots read as one
 
@@ -149,59 +152,90 @@ def layouts(env, cid):
     return out
 
 
-def export(ab_root, out_root, manifest, log, ids=None):
+def _one(job):
+    """One operator's bundle → its pictures on disk. Returns (cid, [(key, manifest entry)], reduced names, kept count).
+    A top-level function so a worker process can run it (export's pool); it touches only this operator's files."""
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
+    cid, path, out_dir = job
+    path, out_dir = Path(path), Path(out_dir)
+    env = UnityPy.load(str(path))
+    textures = {}
+    for o in env.objects:
+        if o.type.name != 'Texture2D':
+            continue
+        d = o.read()
+        if d.m_Name.startswith(cid + '_'):
+            textures[d.m_Name] = (lambda d=d: d.image)
+    placed = layouts(env, cid)
+    entries, reduced, kept = [], [], 0
+    for elite, suffix in ((False, '_1'), (True, '_2')):
+        key = cid + suffix
+        used = key if key in textures else key + 'b' if key + 'b' in textures else None
+        if used is None:
+            continue
+        target = out_dir / f'{key}.webp'
+        # an up-to-date picture (newer than its bundle) is kept: a re-run only refreshes the manifest
+        if target.is_file() and target.stat().st_mtime >= path.stat().st_mtime:
+            from PIL import Image
+            with Image.open(target) as im:
+                w, h = im.size
+            kept += 1
+        else:
+            img, used = compose(textures, key)
+            # (written under another name first: a run stopped half-way leaves no cut-off picture a re-run would keep)
+            tmp = target.with_name(target.name + '.part')
+            img.save(tmp, 'WEBP', quality=ART_QUALITY, alpha_quality=95, method=4)
+            os.replace(tmp, target)
+            w, h = img.size
+        if used.endswith('b'):
+            reduced.append(used)
+        entry = {'path': f'/assets/local/{SUB}/{key}.webp', 'w': w, 'h': h, 'kind': 'Texture2D',
+                 'char': cid, 'elite': elite}
+        lay = placed.get(key)
+        if lay:
+            entry['ui'] = lay['ui']
+            if lay['offset']:
+                entry['offset'] = lay['offset']
+            if lay.get('battle'):
+                entry['battle'] = lay['battle']
+        entries.append((key, entry))
+    return cid, entries, reduced, kept
+
+
+def export(ab_root, out_root, manifest, log, ids=None, workers=None):
+    """[CUSTOM 2026-12-12] (owner: "why does the operator stuff take so long to extract" / "make it multi-core") the
+    operators are read side by side — each bundle is its own file and each picture its own output — by up to 8 worker
+    processes (one fewer than the computer's cores), like base.py and fx.py. The manifest is filled here, in roster
+    order, so it comes out the same as the one-at-a-time run's. `workers=1` is that one-at-a-time run."""
     out_dir = Path(out_root) / SUB
     out_dir.mkdir(parents=True, exist_ok=True)
     roots = bundle_roots(ab_root)
     total, missing, reduced, kept = 0, [], [], 0
+    jobs = []
     for cid in (ids if ids is not None else roster()):
         path = find_bundle(roots, cid)
         if path is None:
             missing.append(cid)
-            continue
-        env = UnityPy.load(str(path))
-        textures = {}
-        for o in env.objects:
-            if o.type.name != 'Texture2D':
-                continue
-            d = o.read()
-            if d.m_Name.startswith(cid + '_'):
-                textures[d.m_Name] = (lambda d=d: d.image)
-        placed = layouts(env, cid)
-        for elite, suffix in ((False, '_1'), (True, '_2')):
-            key = cid + suffix
-            used = key if key in textures else key + 'b' if key + 'b' in textures else None
-            if used is None:
-                continue
-            target = out_dir / f'{key}.webp'
-            # an up-to-date picture (newer than its bundle) is kept: a re-run only refreshes the manifest
-            if target.is_file() and target.stat().st_mtime >= path.stat().st_mtime:
-                from PIL import Image
-                with Image.open(target) as im:
-                    w, h = im.size
-                kept += 1
-            else:
-                img, used = compose(textures, key)
-                img.save(target, 'WEBP', quality=ART_QUALITY, alpha_quality=95, method=4)
-                w, h = img.size
-            if used.endswith('b'):
-                reduced.append(used)
-            entry = {'path': f'/assets/local/{SUB}/{key}.webp', 'w': w, 'h': h, 'kind': 'Texture2D',
-                     'char': cid, 'elite': elite}
-            lay = placed.get(key)
-            if lay:
-                entry['ui'] = lay['ui']
-                if lay['offset']:
-                    entry['offset'] = lay['offset']
-                if lay.get('battle'):
-                    entry['battle'] = lay['battle']
+        else:
+            jobs.append((cid, str(path), str(out_dir)))
+    workers = workers or max(1, min(8, (os.cpu_count() or 2) - 1))
+    t0 = time.time()
+    if workers > 1 and len(jobs) > 4:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(_one, jobs, chunksize=2))
+    else:
+        workers = 1
+        results = [_one(j) for j in jobs]
+    for _cid, entries, red, k in results:
+        reduced += red
+        kept += k
+        for key, entry in entries:
             manifest.setdefault(SUB, {})[key] = entry
             total += 1
     if missing:
         log(f'  {BUNDLE_DIR}: no bundle for {len(missing)} operators: {" ".join(missing[:12])}{" …" if len(missing) > 12 else ""}')
     if reduced:
         log(f'  {BUNDLE_DIR}: only the reduced copy of {" ".join(reduced)}')
-    log(f'{BUNDLE_DIR}: {total} operator illustrations ({kept} pictures up to date)')
+    log(f'{BUNDLE_DIR}: {total} operator illustrations ({kept} pictures up to date) in {time.time() - t0:.1f}s on {workers} process{"" if workers == 1 else "es"}')
     return total

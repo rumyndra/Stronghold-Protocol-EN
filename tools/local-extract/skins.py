@@ -45,7 +45,9 @@ data/local-assets.json chars[<charId>].skins[<skinId>] (the manifest the client 
 Everything is (c) Hypergryph; for private, non-commercial fan use only.
 """
 import json
+import os
 import re
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import chararts
@@ -424,12 +426,145 @@ def _dyn(env, dyn_id, stem, out_root, manifest, log, write_spine):
     return rec
 
 
-def export(ab_root, out_root, manifest, log, ids=None, base=True):
+def _one_char(job):
+    """One operator's outfits (its skin pack, its outfits' models and animated illustrations, its own battle prefab)
+    → (raw skins, raw base, files written, bundles not found, log lines). Top-level so a worker process can run it:
+    it reads this operator's bundles and writes this operator's files only."""
+    import aklz4  # noqa: F401  (registers the LZ4AK decoder)
+    import UnityPy
+    from extract import write_spine
+    cid, skins, roots, out_root, base = job
+    roots, out_root = [Path(r) for r in roots], Path(out_root)
+    raw = {'skins': {}, 'base': {}}
+    total, missing, lines, manifest = 0, [], [], {}
+    log = lines.append
+    outfits = [s for s in skins if not s.get('own')]
+    env = None
+    if outfits:
+        path = find_bundle(roots, f'skinpack/{cid}.ab')
+        if path is None:
+            missing.append(f'skinpack/{cid}.ab')
+        else:
+            try:
+                env = UnityPy.load(str(path))
+            except Exception as err:  # noqa: BLE001
+                log(f'  warn skinpack/{cid}.ab: {err}')
+    objects = {o.path_id: o for o in env.objects} if env is not None else {}
+    for s in outfits:
+        rec = {k: s[k] for k in ('id', 'char', 'stem', 'sort', 'name', 'group', 'i18n') if k in s}
+        if s.get('drawer'):
+            rec['drawer'] = s['drawer']
+        raw['skins'][s['id']] = rec
+        if env is None:
+            continue
+        stem = s['stem']
+        # the 立绘
+        name = s['illust'].removeprefix('illust_')
+        try:
+            img, used = _sprite_art(env, name)
+        except Exception as err:  # noqa: BLE001
+            img, used = None, None
+            log(f'  warn {s["id"]}: illustration unreadable ({err})')
+        if img is not None:
+            target = out_root / ART_SUB / f'{stem}.webp'
+            img.save(target, 'WEBP', quality=ART_QUALITY, alpha_quality=95, method=4)
+            entry = {'path': f'/assets/local/{ART_SUB}/{stem}.webp', 'w': img.width, 'h': img.height, 'kind': 'Texture2D',
+                     'char': cid, 'skin': s['id']}
+            if used.endswith('b') and not name.endswith('b'):
+                entry['reduced'] = True
+            lay = _layout(env, s['illust'])
+            if lay:
+                for k in ('ui', 'offset', 'battle'):
+                    if lay.get(k):
+                        entry[k] = lay[k]
+            manifest.setdefault(ART_SUB, {})[stem] = entry
+            rec['art'] = entry
+            total += 1
+        else:
+            log(f'  {s["id"]}: no illustration sprite {name}')
+        # the battle model and what its prefab changes
+        # ([CUSTOM 2026-11-28] (owner: "for the mostima outfit i'm using … the in game model looks the same as base
+        # outfit mostima") the container paths are lower case — char_213_mostma_ambiencesynesthesia#6.prefab — while
+        # the skin table spells the id ambienceSynesthesia#6: compared case-sensitively, the 16 音律联觉 outfits got no
+        # battle model and kept the operator's)
+        want = f'/{s["battle"].lower()}.prefab'
+        ref = next((v for k, v in env.container.items() if k.lower().endswith(want) and '/battle/prefabs/skins/' in k.lower()), None)
+        if ref is None:
+            log(f'  {s["id"]}: no battle prefab {s["battle"]}')
+        else:
+            try:
+                info = read_prefab(ref, objects)
+                spine = _write_model(objects, info, f'{SPINE_SUB}/{stem}', s['id'], out_root, manifest, log, write_spine)
+                rec['prefab'] = prefab_public(info)
+                if spine:
+                    rec['spine'] = spine
+                    total += sum(x['files'] for x in spine.values())
+            except Exception as err:  # noqa: BLE001
+                log(f'  warn {s["id"]}: battle prefab unreadable ({err})')
+    # the outfits' summons
+    for s in outfits:
+        for tid, tskin in (s.get('tokens') or {}).items():
+            tpath = find_bundle(roots, f'skinpack/{tid}.ab')
+            if tpath is None:
+                missing.append(f'skinpack/{tid}.ab')
+                continue
+            try:
+                tenv = UnityPy.load(str(tpath))
+                tobjs = {o.path_id: o for o in tenv.objects}
+                ref = next((v for k, v in tenv.container.items() if k.lower().endswith(f'/{tskin.lower()}.prefab') and '/battle/prefabs/' in k.lower()), None)
+                if ref is None:
+                    log(f'  {s["id"]}: no prefab {tskin} in skinpack/{tid}.ab')
+                    continue
+                info = read_prefab(ref, tobjs)
+                tstem = stem_of(tskin)
+                spine = _write_model(tobjs, info, f'{TOKEN_SUB}/{tstem}', tskin, out_root, manifest, log, write_spine)
+                if spine:
+                    raw['skins'][s['id']].setdefault('tokens', {})[tid] = {'skin': tskin, 'stem': tstem, 'spine': spine,
+                                                                           'prefab': prefab_public(info)}
+                    total += sum(x['files'] for x in spine.values())
+            except Exception as err:  # noqa: BLE001
+                log(f'  warn {s["id"]}: summon {tskin} unreadable ({err})')
+    # the animated illustrations (an outfit's, the operator's own 精英二)
+    for s in skins:
+        if not s.get('dyn'):
+            continue
+        rel = f'arts/dynchars/{s["dyn"].removeprefix("dyn_illust_").lower()}.ab'
+        dpath = find_bundle(roots, rel)
+        if dpath is None:
+            missing.append(rel)
+            continue
+        try:
+            denv = UnityPy.load(str(dpath))
+            d = _dyn(denv, s['dyn'], s['stem'], out_root, manifest, log, write_spine)
+        except Exception as err:  # noqa: BLE001
+            d = None
+            log(f'  warn {s["id"]}: animated illustration unreadable ({err})')
+        if d:
+            total += d['files']
+            if s.get('own'):
+                raw['skins'][s['id']] = {'id': s['id'], 'char': cid, 'stem': s['stem'], 'own': True, 'dyn': d}
+            else:
+                raw['skins'][s['id']]['dyn'] = d
+    # the operator's own battle prefab (what its outfits are compared with)
+    if base and outfits:
+        bpath = find_bundle(roots, f'chararts/{cid}.ab')
+        if bpath is not None:
+            try:
+                benv = UnityPy.load(str(bpath))
+                ref = next((v for k, v in benv.container.items() if k.endswith(f'/{cid}/defaultskin.prefab')), None)
+                if ref is not None:
+                    raw['base'][cid] = prefab_public(read_prefab(ref, {o.path_id: o for o in benv.objects}))
+            except Exception as err:  # noqa: BLE001
+                log(f'  warn chararts/{cid}.ab: {err}')
+    log(f'skins {cid}: {len(outfits)} outfits')
+    return raw, total, missing, lines
+
+
+def export(ab_root, out_root, manifest, log, ids=None, base=True, workers=None):
     """Extract every listed outfit (of the operators `ids`, else all). → ({'skins': {skinId: raw}, 'base': {charId:
     prefab}}, file count). `base`: also read the operators' own battle prefabs (chararts), for the audit."""
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
-    from extract import write_spine
 
     out_root = Path(out_root)
     # (the files of the outfits are not listed in the manifest's `groups` — ~2,800 entries the client would download and
@@ -445,126 +580,22 @@ def export(ab_root, out_root, manifest, log, ids=None, base=True):
     for sub in (ART_SUB, AVATAR_SUB, PORTRAIT_SUB):
         (out_root / sub).mkdir(parents=True, exist_ok=True)
 
-    for cid, skins in sorted(by_char.items()):
-        outfits = [s for s in skins if not s.get('own')]
-        env = None
-        if outfits:
-            path = find_bundle(roots, f'skinpack/{cid}.ab')
-            if path is None:
-                missing.append(f'skinpack/{cid}.ab')
-            else:
-                try:
-                    env = UnityPy.load(str(path))
-                except Exception as err:  # noqa: BLE001
-                    log(f'  warn skinpack/{cid}.ab: {err}')
-        objects = {o.path_id: o for o in env.objects} if env is not None else {}
-        for s in outfits:
-            rec = {k: s[k] for k in ('id', 'char', 'stem', 'sort', 'name', 'group', 'i18n') if k in s}
-            if s.get('drawer'):
-                rec['drawer'] = s['drawer']
-            raw['skins'][s['id']] = rec
-            if env is None:
-                continue
-            stem = s['stem']
-            # the 立绘
-            name = s['illust'].removeprefix('illust_')
-            try:
-                img, used = _sprite_art(env, name)
-            except Exception as err:  # noqa: BLE001
-                img, used = None, None
-                log(f'  warn {s["id"]}: illustration unreadable ({err})')
-            if img is not None:
-                target = out_root / ART_SUB / f'{stem}.webp'
-                img.save(target, 'WEBP', quality=ART_QUALITY, alpha_quality=95, method=4)
-                entry = {'path': f'/assets/local/{ART_SUB}/{stem}.webp', 'w': img.width, 'h': img.height, 'kind': 'Texture2D',
-                         'char': cid, 'skin': s['id']}
-                if used.endswith('b') and not name.endswith('b'):
-                    entry['reduced'] = True
-                lay = _layout(env, s['illust'])
-                if lay:
-                    for k in ('ui', 'offset', 'battle'):
-                        if lay.get(k):
-                            entry[k] = lay[k]
-                manifest.setdefault(ART_SUB, {})[stem] = entry
-                rec['art'] = entry
-                total += 1
-            else:
-                log(f'  {s["id"]}: no illustration sprite {name}')
-            # the battle model and what its prefab changes
-            # ([CUSTOM 2026-11-28] (owner: "for the mostima outfit i'm using … the in game model looks the same as base
-            # outfit mostima") the container paths are lower case — char_213_mostma_ambiencesynesthesia#6.prefab — while
-            # the skin table spells the id ambienceSynesthesia#6: compared case-sensitively, the 16 音律联觉 outfits got no
-            # battle model and kept the operator's)
-            want = f'/{s["battle"].lower()}.prefab'
-            ref = next((v for k, v in env.container.items() if k.lower().endswith(want) and '/battle/prefabs/skins/' in k.lower()), None)
-            if ref is None:
-                log(f'  {s["id"]}: no battle prefab {s["battle"]}')
-            else:
-                try:
-                    info = read_prefab(ref, objects)
-                    spine = _write_model(objects, info, f'{SPINE_SUB}/{stem}', s['id'], out_root, manifest, log, write_spine)
-                    rec['prefab'] = prefab_public(info)
-                    if spine:
-                        rec['spine'] = spine
-                        total += sum(x['files'] for x in spine.values())
-                except Exception as err:  # noqa: BLE001
-                    log(f'  warn {s["id"]}: battle prefab unreadable ({err})')
-        # the outfits' summons
-        for s in outfits:
-            for tid, tskin in (s.get('tokens') or {}).items():
-                tpath = find_bundle(roots, f'skinpack/{tid}.ab')
-                if tpath is None:
-                    missing.append(f'skinpack/{tid}.ab')
-                    continue
-                try:
-                    tenv = UnityPy.load(str(tpath))
-                    tobjs = {o.path_id: o for o in tenv.objects}
-                    ref = next((v for k, v in tenv.container.items() if k.lower().endswith(f'/{tskin.lower()}.prefab') and '/battle/prefabs/' in k.lower()), None)
-                    if ref is None:
-                        log(f'  {s["id"]}: no prefab {tskin} in skinpack/{tid}.ab')
-                        continue
-                    info = read_prefab(ref, tobjs)
-                    tstem = stem_of(tskin)
-                    spine = _write_model(tobjs, info, f'{TOKEN_SUB}/{tstem}', tskin, out_root, manifest, log, write_spine)
-                    if spine:
-                        raw['skins'][s['id']].setdefault('tokens', {})[tid] = {'skin': tskin, 'stem': tstem, 'spine': spine,
-                                                                               'prefab': prefab_public(info)}
-                        total += sum(x['files'] for x in spine.values())
-                except Exception as err:  # noqa: BLE001
-                    log(f'  warn {s["id"]}: summon {tskin} unreadable ({err})')
-        # the animated illustrations (an outfit's, the operator's own 精英二)
-        for s in skins:
-            if not s.get('dyn'):
-                continue
-            rel = f'arts/dynchars/{s["dyn"].removeprefix("dyn_illust_").lower()}.ab'
-            dpath = find_bundle(roots, rel)
-            if dpath is None:
-                missing.append(rel)
-                continue
-            try:
-                denv = UnityPy.load(str(dpath))
-                d = _dyn(denv, s['dyn'], s['stem'], out_root, manifest, log, write_spine)
-            except Exception as err:  # noqa: BLE001
-                d = None
-                log(f'  warn {s["id"]}: animated illustration unreadable ({err})')
-            if d:
-                total += d['files']
-                if s.get('own'):
-                    raw['skins'][s['id']] = {'id': s['id'], 'char': cid, 'stem': s['stem'], 'own': True, 'dyn': d}
-                else:
-                    raw['skins'][s['id']]['dyn'] = d
-        # the operator's own battle prefab (what its outfits are compared with)
-        if base and outfits:
-            bpath = find_bundle(roots, f'chararts/{cid}.ab')
-            if bpath is not None:
-                try:
-                    benv = UnityPy.load(str(bpath))
-                    ref = next((v for k, v in benv.container.items() if k.endswith(f'/{cid}/defaultskin.prefab')), None)
-                    if ref is not None:
-                        raw['base'][cid] = prefab_public(read_prefab(ref, {o.path_id: o for o in benv.objects}))
-                except Exception as err:  # noqa: BLE001
-                    log(f'  warn chararts/{cid}.ab: {err}')
-        log(f'skins {cid}: {len(outfits)} outfits')
+    # [CUSTOM 2026-12-12] (owner: "make everything multi core") the operators side by side: each one's outfits come from
+    # its own bundles and go to its own files (_one_char); the results are joined in the operators' order
+    jobs = [(cid, skins, [str(r) for r in roots], str(out_root), base) for cid, skins in sorted(by_char.items())]
+    workers = workers or max(1, min(8, (os.cpu_count() or 2) - 1))
+    if workers > 1 and len(jobs) > 4:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(_one_char, jobs, chunksize=2))
+    else:
+        results = [_one_char(j) for j in jobs]
+    for part, n, miss, lines in results:
+        raw['skins'].update(part['skins'])
+        raw['base'].update(part['base'])
+        total += n
+        missing += miss
+        for line in lines:
+            log(line)
 
     # avatars and half-body portraits (sprite packs shared by every operator)
     wanted = {}

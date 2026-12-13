@@ -80,6 +80,7 @@ import json
 import os
 import re
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1206,6 +1207,29 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None):
     return n
 
 
+def _run_step(kind, ab_root, out_root, payload, manifest, log):
+    """One art step, written into `manifest`: the same calls main() made one after another."""
+    if kind == 'avatars':
+        return avatars.export(ab_root, out_root, manifest, log, want_static=payload[0], want_dyn=payload[1])
+    if kind == 'namecards':
+        return namecards.export(ab_root, out_root, manifest, log)
+    if kind == 'jobs':
+        return sum(export_bundle(ab_root, JOBS[i], out_root, manifest, log) for i in payload)
+    if kind == 'enemy':
+        return export_enemy_spines(ab_root, out_root, manifest, log, payload)
+    if kind == 'token':
+        return export_token_spines(ab_root, out_root, manifest, log, payload)
+    raise ValueError(kind)
+
+
+def _step(task):
+    """A worker process's art step → (its part of the manifest, files written, its log lines). Top-level: picklable."""
+    kind, ab_root, out_root, payload = task
+    frag, lines = {}, []
+    n = _run_step(kind, Path(ab_root), Path(out_root), payload, frag, lambda *a: lines.append(' '.join(str(x) for x in a)))
+    return frag, n, lines
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--game', help='install directory or AssetBundle root (…/AB/Windows or PlayCover …/Documents/Bundles)')
@@ -1232,6 +1256,9 @@ def main():
     ap.add_argument('--fx-keys', default='', metavar='K1,K2',
                     help='with --only fx: export only these effect prefabs (comma-separated keys)')
     ap.add_argument('--fx-jobs', type=int, default=0, metavar='N', help='with --only fx: worker processes (default up to 8)')
+    ap.add_argument('--art-jobs', type=int, default=0, metavar='N',
+                    help='worker processes of the art steps (avatars, name cards, illustrations, board / interface / '
+                         'emoticon bundles, enemy and summon models); default one fewer than the cores, up to 6; 1 = one after another')
     ap.add_argument('--fx-add-only', action='store_true',
                     help='extract only units/prefabs missing from the current fx index; preserve the existing set')
     ap.add_argument('--fx-texture-format', choices=('webp', 'png'), default='webp',
@@ -1304,15 +1331,58 @@ def main():
         chars, n = operators.export(ab_root, out_root, manifest, print, art_ids)
         total += n
     print(f'AB root: {ab_root}')
+    # [CUSTOM 2026-12-12] (owner: "why does the operator stuff take so long to extract" / "make everything multi core")
+    # the art steps that do not read each other's output — the avatars, the name cards, each output folder's bundles,
+    # the enemy models, the summon models — run side by side in worker processes (_step); the illustrations then use
+    # their own (chararts.export). Each step's record is merged below in the order the one-after-another run wrote it,
+    # so the manifest comes out the same. --art-jobs 1 is the one-after-another run.
+    art_workers = max(1, args.art_jobs) if args.art_jobs else max(1, min(6, (os.cpu_count() or 2) - 1))
+    tasks = []
     if avatar_on or dynavatar_on:
-        total += avatars.export(ab_root, out_root, manifest, print, want_static=avatar_on, want_dyn=dynavatar_on)
+        tasks.append(('avatars', (avatar_on, dynavatar_on)))
     if namecard_on:
-        total += namecards.export(ab_root, out_root, manifest, print)
+        tasks.append(('namecards', None))
+    by_sub = {}
+    for job in jobs:  # (jobs of one output folder stay together, in their order: a later one reads the earlier one's entries)
+        by_sub.setdefault(job[1], []).append(JOBS.index(job))
+    for idxs in by_sub.values():
+        tasks.append(('jobs', idxs))
+    if enemy_ids:
+        tasks.append(('enemy', list(enemy_ids)))
+    if token_ids:
+        tasks.append(('token', list(token_ids)))
+    side_by_side = art_workers > 1 and len(tasks) > 1
+    done = {}
+    if side_by_side:
+        print(f'  art steps: {len(tasks)} on {min(art_workers, len(tasks))} processes')
+        with ProcessPoolExecutor(max_workers=min(art_workers, len(tasks))) as pool:
+            futures = [pool.submit(_step, (kind, str(ab_root), str(out_root), payload)) for kind, payload in tasks]
+            for i, fut in enumerate(futures):
+                done[i] = fut.result()
+
+    def take(kinds):
+        """The steps of these kinds, in order: run now (one after another) or merged from their worker's result."""
+        n = 0
+        for i, (kind, payload) in enumerate(tasks):
+            if kind not in kinds:
+                continue
+            if side_by_side:
+                frag, k, lines = done[i]
+                for line in lines:
+                    print(line)
+                for group, entries in frag.items():
+                    manifest.setdefault(group, {}).update(entries)
+            else:
+                k = _run_step(kind, ab_root, out_root, payload, manifest, print)
+            n += k
+        return n
+
+    total += take(('avatars', 'namecards'))
     if charart_on:
-        total += chararts.export(ab_root, out_root, manifest, print)
+        total += chararts.export(ab_root, out_root, manifest, print, workers=args.art_jobs or None)
     if skin_on:
         only_chars = {c.strip() for c in args.skin_ids.split(',') if c.strip()} or None
-        raw, n = skins.export(ab_root, out_root, manifest, print, ids=only_chars)
+        raw, n = skins.export(ab_root, out_root, manifest, print, ids=only_chars, workers=args.art_jobs or None)
         total += n
         chars = operators.merge_chars(chars, skins.finish(raw, out_root, ROOT, print))
         # [CUSTOM 2026-11-28] (owner: "Continue with voice and sound effects that accompany the outfits") the sounds and the
@@ -1322,12 +1392,7 @@ def main():
             total += skin_audio.build(ab_root, out_root, chars, print)
         except Exception as e:  # noqa: BLE001  (the outfits themselves are extracted: their audio is an extra)
             print(f'warn: outfit sounds / voices not extracted ({e})', file=sys.stderr)
-    for job in jobs:
-        total += export_bundle(ab_root, job, out_root, manifest, print)
-    if enemy_ids:
-        total += export_enemy_spines(ab_root, out_root, manifest, print, enemy_ids)
-    if token_ids:
-        total += export_token_spines(ab_root, out_root, manifest, print, token_ids)
+    total += take(('jobs', 'enemy', 'token'))
     if fx_on:
         keys = [k.strip().lower() for k in args.fx_keys.split(',') if k.strip()]
         total += fx.export_fx(ab_root, out_root, manifest, print, selection=args.fx_set, keys=keys or None,
