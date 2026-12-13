@@ -1363,6 +1363,18 @@ async function main() {
       }
     }
   }
+  // [CUSTOM 2026-12-13] the round result and run-end plates' sprites (public/assets/local/ui/oplate, written by
+  // tools/ui/official-plates.py from the install's battle interface bundle) were another step run by hand
+  if (!opts.check && opts.local !== 'no' && !fs.existsSync(path.join(ROOT, 'public', 'assets', 'local', 'ui', 'oplate')) && !loadState().platesFailed) {
+    const plateClient = findClient(opts.game);
+    const py = plateClient ? findPython() : null, venv = py && ensureVenv(py, log);
+    if (venv?.ok) {
+      log(`  ${c.cyan('▶')} Result and run-end plates (python tools/ui/official-plates.py)`);
+      const r = run(venv.python, [path.join(ROOT, 'tools', 'ui', 'official-plates.py'), '--game', plateClient.path, '--sprites-only'], { env: PY_ENV });
+      saveState({ platesFailed: !r.ok });
+      if (!r.ok) add('warn', 'Result and run-end plates', `their art was not extracted (exit ${r.code}); the plain plates are shown`);
+    }
+  }
   // [CUSTOM 2026-12-13] an install whose outfits were extracted before their sounds and voices could be (the step
   // needed ffmpeg): added once from skin-audio-tables.json, without extracting the outfits again
   if (!opts.check && opts.local !== 'no') {

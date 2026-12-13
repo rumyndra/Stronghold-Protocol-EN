@@ -132,7 +132,7 @@ export const PLAYER_SCRIPTS = ['scripts/install-service-windows.ps1', 'scripts/l
 /** The tools a player runs (npm run setup / doctor / assets, the postinstall) and the ones setup starts. */
 export const PLAYER_TOOLS = ['tools/crop-board-atlas.mjs', 'tools/doctor.mjs', 'tools/fetch-assets.mjs', 'tools/fetch-stats-assets.mjs', 'tools/setup.mjs', 'tools/vendor.mjs', 'tools/plugin.mjs'];
 /** Whole tool directories: fetch-assets' modules, the local-client extraction setup runs. */
-export const PLAYER_TOOL_DIRS = ['tools/assets/', 'tools/local-extract/', 'tools/ofx/']; // [CUSTOM 2026-12-13] tools/ofx: the battle effects and the illustrations' backdrops, built by setup
+export const PLAYER_TOOL_DIRS = ['tools/assets/', 'tools/local-extract/', 'tools/ofx/', 'tools/ui/']; // [CUSTOM 2026-12-13] tools/ofx: the battle effects and the illustrations' backdrops, built by setup
 /** Whole runtime directories (their tracked files). */
 export const RUNTIME_DIRS = ['server/', 'shared/', 'data/', 'public/', 'packs/', 'schemas/'];
 /** Written into the stage, never taken from the checkout: the pack index of the shipped packs, and the release marker. */
