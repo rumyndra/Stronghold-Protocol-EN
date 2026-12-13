@@ -272,9 +272,77 @@ class Builder:
         return url
 
 
+TABLES = HERE / 'skin-audio-tables.json'
+
+
+def _urls(x, out):
+    if isinstance(x, str):
+        if x.startswith('/assets/local/audio/') and x.endswith('.mp3'):
+            out.add(x)
+    elif isinstance(x, dict):
+        for k, v in x.items():
+            _urls(k, out)
+            _urls(v, out)
+    elif isinstance(x, list):
+        for v in x:
+            _urls(v, out)
+    return out
+
+
+def build_from_tables(ab_root, out_root, chars, log):
+    """[CUSTOM 2026-12-13] (owner: "do whatever it takes for the repo to have the tools needed for a fresh install to
+    match the game, one to one") The outfits' sounds and voices without ffmpeg and without the downloaded game tables:
+    skin-audio-tables.json holds the records this tool made on a computer that had both (which sound an outfit swaps,
+    its voice lines per dub, the operators' voiced sounds — names and numbers) and the list of the audio files they
+    name with where each is in the install. The files are extracted with the base extractor (MP3 by lameenc); a record,
+    or a dub of it, is added only when every file it names came out (a voice pack that is not installed is left out).
+    → the number of files written."""
+    import base
+    doc = json.loads(TABLES.read_text(encoding='utf8'))
+    assets_root = Path(out_root).resolve().parent
+    with tempfile.TemporaryDirectory(prefix='skin-audio-') as tmp:
+        jobs = Path(tmp) / 'jobs.json'
+        jobs.write_text(json.dumps({'assetsRoot': str(assets_root), 'fontsRoot': str(Path(tmp) / 'fonts'),
+                                    'indexCache': str(Path(tmp) / 'index.json'), 'files': doc['files'], 'models': [], 'fonts': []}),
+                        encoding='utf8')
+        n = base.export(ab_root, assets_root, {}, lambda *_: None, str(jobs))
+    have = lambda rec: all((assets_root / u[len('/assets/'):]).is_file() for u in _urls(rec, set()))  # noqa: E731
+    kept = {'sfx': 0, 'voice': 0, 'voiceFx': 0}
+    for cid, src in doc['chars'].items():
+        c = chars.get(cid)
+        if not isinstance(c, dict):
+            continue
+        vfx = {dub: rec for dub, rec in (src.get('voiceFx') or {}).items() if have(rec)}
+        if vfx:
+            c['voiceFx'] = vfx
+            kept['voiceFx'] += 1
+        for sid, rec in (src.get('skins') or {}).items():
+            skin = (c.get('skins') or {}).get(sid)
+            if not isinstance(skin, dict):
+                continue
+            if rec.get('sfx') and have(rec['sfx']):
+                skin['sfx'] = rec['sfx']
+                kept['sfx'] += 1
+            v = rec.get('voice')
+            if v:
+                out = {k: val for k, val in v.items() if k in ('id',) or (k != 'fx' and have(val))}
+                fx = {dub: r for dub, r in (v.get('fx') or {}).items() if have(r)}
+                if fx:
+                    out['fx'] = fx
+                if len(out) > 1:
+                    skin['voice'] = out
+                    kept['voice'] += 1
+    log(f"outfit sounds / voices: {n} files written; {kept['sfx']} outfits with their own sounds, {kept['voice']} with their own voice, "
+        f"{kept['voiceFx']} operators with voiced sounds (from skin-audio-tables.json)")
+    return n
+
+
 def build(ab_root, out_root, chars, log, node='node'):
     """Adds `sfx` / `voice` to the outfit records of `chars` (the local manifest's, skins.finish) and `voiceFx` to the
     operators with voiced sounds; extracts the audio they name under `out_root`. → the number of files written."""
+    # (the generator below needs ffmpeg and the game tables a maintainer downloads; an install has neither)
+    if TABLES.is_file() and (not shutil.which('ffmpeg') or not (ROOT / '.cache' / 'gamedata' / 'excel' / 'audio_data.json').is_file()):
+        return build_from_tables(ab_root, out_root, chars, log)
     if not shutil.which('ffmpeg'):
         log('outfit sounds / voices: skipped — ffmpeg is not on the PATH (the outfits keep their operators\' sounds)')
         return 0
