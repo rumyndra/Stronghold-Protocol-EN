@@ -520,7 +520,50 @@ async function clientPlan(opts) {
     log(`[client] ${res.written} files written (${res.skipped} already there), ${Object.keys(res.models).length} models, ` +
       `${res.fonts.length} fonts; ${res.problems.length} not in this install (see ${relative(ROOT, jobsFile)}.result.json)`);
   } catch { /* the summary below still lists what the manifest lacks */ }
+  await statisticsArt(plan);
   return plan;
+}
+
+/**
+ * [CUSTOM 2026-12-13] (owner, asked whether setup may download the statistics screen's art from the official Arknights
+ * website: "Yeah It may") The one set of files that is not in the game install: the official statistics page's frames,
+ * badges and two fonts (tools/assets/stats-template.mjs — the page's own stylesheet and its CDN, web.hycdn.cn). They
+ * are fetched once into public/assets/ui/statistics and listed in the manifest; with no network the screen keeps its
+ * plain look and the next extraction tries again.
+ */
+async function statisticsArt(plan, { fetchImpl = globalThis.fetch } = {}) {
+  let got = 0, jobs = [];
+  try {
+    jobs = await statsTemplateJobs(ROOT, { log, fetchImpl });
+  } catch (e) {
+    log(`[stats-assets] ${e.message}`);
+  }
+  await Promise.all(jobs.map(async ({ name, ...job }) => {
+    const dst = join(ASSETS, job.rel);
+    try {
+      if (!existsSync(dst)) {
+        const url = job.urls[0];
+        if (!url) return;
+        let bytes;
+        if (url.startsWith('data:')) {
+          const comma = url.indexOf(',');
+          bytes = /;base64$/i.test(url.slice(0, comma)) ? Buffer.from(url.slice(comma + 1), 'base64') : Buffer.from(decodeURIComponent(url.slice(comma + 1)), 'utf8');
+        } else {
+          const r = await fetchImpl(url, { signal: AbortSignal.timeout(30000) });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          bytes = Buffer.from(await r.arrayBuffer());
+        }
+        await mkdir(dirname(dst), { recursive: true });
+        await writeFile(`${dst}.part`, bytes);
+        await rename(`${dst}.part`, dst);
+      }
+      plan.template.ui[`statistics/${name}`] = { alts: [{ ...job, urls: [] }] };
+      got++;
+    } catch (e) {
+      log(`[stats-assets] ${job.rel}: ${e.message}`);
+    }
+  }));
+  if (jobs.length) log(`[stats-assets] ${got} of ${jobs.length} statistics screen files (official website)`);
 }
 
 async function main() {
