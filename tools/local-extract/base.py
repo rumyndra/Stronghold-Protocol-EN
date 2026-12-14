@@ -50,6 +50,7 @@ PREFIX_GLOBS = [
     ('dyn/audio/sound_beta_2/ambience/', ['audio/sound_beta_2/ambience*.ab']),
     ('dyn/audio/sound_beta_2/', ['audio/sound_beta_2/*.ab']),
 ]
+ANON_GLOB = 'anon/*.bin'
 # Sprites a hub lists without container paths of their own: looked up by name in these bundles
 NAME_GLOBS = [
     ('dyn/arts/ui/uniequiptype/', ['spritepack/ui_equip_type*.ab']),
@@ -109,6 +110,10 @@ def index_globs(files):
                 break
         if not key.startswith('dyn/audio/'):
             out.add(key.split('/', 1)[1].rsplit('/', 1)[0] + '/*.ab')  # the asset's own folder (a hub of its own)
+        # [CUSTOM 2026-12-14] (owner: "the refresh button has no sound") the client keeps some assets in anonymous
+        # bundles (anon/<md5>.bin, ~100 small files) instead of their folder's bundles — the message box's sound
+        # general/g_ui/g_ui_popup is one: those are indexed too
+        out.add(ANON_GLOB)
     return sorted(out)
 
 

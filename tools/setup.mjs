@@ -311,7 +311,11 @@ function groupEntryCount(groups) {
  * under public/assets: deleted before the next base extraction so it writes them again. The settle screen's white
  * flag is an Alpha8 texture that came out black before base.py wrote Alpha8 as white × alpha.
  */
-export const BASE_REDO = ['ui/settle/img_white_ftg.png'];
+export const BASE_REDO = [
+  'ui/settle/img_white_ftg.png',
+  // [CUSTOM 2026-12-14] the message box's sound, in an anonymous bundle the extractor did not look in before (base.py ANON_GLOB)
+  'audio/sfx/general/g_ui/g_ui_popup.mp3',
+];
 
 /** [CUSTOM 2026-12-13] What the base extraction follows: the file list and the sound tables that go with it. */
 export function clientPlanDigest(dir = path.join(ROOT, 'tools', 'assets')) {
