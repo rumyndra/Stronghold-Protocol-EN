@@ -13,6 +13,9 @@ if errorlevel 1 goto :nonode
 node -e "process.exit(Math.max(0, Math.sign(22 - parseInt(process.versions.node))))"
 if errorlevel 1 goto :oldnode
 
+rem [CUSTOM 2026-12-14] the start time, for launch.mjs's "Server up in ..." line
+for /f %%t in ('node -e "process.stdout.write(String(Date.now()))"') do set "SP_T0=%%t"
+
 if not exist "node_modules\ws\package.json" (
   echo [首次运行] 正在安装依赖 npm ci ...
   call npm ci --no-audit --no-fund || call npm install --no-audit --no-fund

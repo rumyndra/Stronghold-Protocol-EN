@@ -97,3 +97,57 @@ def rel(ab_root, f):
 def version_file(ab_root):
     """hot_update_list.json of the newest root that has one (the client's resource version), or None."""
     return find(ab_root, 'hot_update_list.json')
+
+
+# [CUSTOM 2026-12-14] (owner: "running multicore all the way for fastest setup possible"; "ok make the changes") How
+# many worker processes an extraction step starts by default: every logical CPU but one (the computer stays usable),
+# and no more than the free memory holds at about WORKER_MB each. The steps used to stop at 8 / 6 workers, which left
+# half of a 16-thread laptop idle.
+WORKER_MB = 900
+
+
+def free_memory_mb():
+    """The memory available to new processes, in MB, or None where it cannot be read."""
+    import os
+    import sys
+    try:
+        if sys.platform == 'win32':
+            import ctypes
+
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [('dwLength', ctypes.c_ulong), ('dwMemoryLoad', ctypes.c_ulong),
+                            ('ullTotalPhys', ctypes.c_ulonglong), ('ullAvailPhys', ctypes.c_ulonglong),
+                            ('ullTotalPageFile', ctypes.c_ulonglong), ('ullAvailPageFile', ctypes.c_ulonglong),
+                            ('ullTotalVirtual', ctypes.c_ulonglong), ('ullAvailVirtual', ctypes.c_ulonglong),
+                            ('ullAvailExtendedVirtual', ctypes.c_ulonglong)]
+            st = MEMORYSTATUSEX()
+            st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                return st.ullAvailPhys // (1024 * 1024)
+            return None
+        if os.path.exists('/proc/meminfo'):
+            with open('/proc/meminfo', encoding='ascii') as f:
+                for line in f:
+                    if line.startswith('MemAvailable:'):
+                        return int(line.split()[1]) // 1024
+            return None
+        if sys.platform == 'darwin':
+            import subprocess
+            out = subprocess.run(['sysctl', '-n', 'hw.memsize'], capture_output=True, text=True, timeout=5).stdout
+            return int(out.strip()) // (1024 * 1024) // 2  # (no "available" figure without psutil: half of it)
+    except Exception:  # unreadable: the CPU count alone decides
+        return None
+    return None
+
+
+def default_workers(cap=None):
+    """Worker processes for a step: logical CPUs − 1, at most what the free memory holds (WORKER_MB each), at least 1;
+    `cap` (a step's own task count) bounds it further."""
+    import os
+    n = max(1, (os.cpu_count() or 2) - 1)
+    mb = free_memory_mb()
+    if mb:
+        n = min(n, max(1, mb // WORKER_MB))
+    if cap:
+        n = min(n, max(1, cap))
+    return n

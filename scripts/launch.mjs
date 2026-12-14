@@ -198,9 +198,24 @@ async function main() {
   const exited = new Promise((resolve) => child.on('exit', (code, signal) => resolve(code ?? (signal ? 0 : 1))));
   if (await waitHealthy(o.port, child)) {
     printShare(o.port);
+    // [CUSTOM 2026-12-14] (owner: "make the start server thing print a time taken once the server is up") from the
+    // double-click (SP_T0, stamped by the start scripts before installing dependencies) or from this script's start
+    console.log(`Server up in ${formatTaken(Date.now() - startedAt())}.`);
     if (o.open && !openBrowser(localUrl)) console.log(c.dim(`（未能自动打开浏览器，请手动访问 ${localUrl}）`));
   }
   return exited;
+}
+
+const LAUNCH_T0 = Date.now();
+/** When the start began: the start script's stamp (SP_T0, ms) when it is a plausible earlier time, else this script's start. */
+export function startedAt(env = process.env, now = LAUNCH_T0) {
+  const t = Number(env.SP_T0);
+  return Number.isFinite(t) && t > 0 && t <= now && now - t < 24 * 3600e3 ? t : now;
+}
+/** 75 s → "1 min 15 s"; under a minute → "42 s". */
+export function formatTaken(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
 // Same convention as tools/setup.mjs: the helpers above are importable, but only running this file starts anything.

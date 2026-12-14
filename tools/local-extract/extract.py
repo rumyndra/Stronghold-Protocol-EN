@@ -1174,12 +1174,12 @@ def scene_roots(ab_root, extra):
     return [*abroots.roots(ab_root), *[Path(p) for p in extra], *cached]
 
 
-def export_scenes(ab_root, out_root, manifest, log, ids, roots):
+def export_scenes(ab_root, out_root, manifest, log, ids, roots, workers=None):
     """scenes.SCENES (the ids in `ids`) → scene/<stageId>/ (scenes.export_scene); a stage without a scene bundle in
     any root is skipped."""
     root = Path(ab_root)
     shader_deps = dep_bundles(root, {'Material'})
-    n = 0
+    todo = []
     for sid, deps in scenes.SCENES:
         if sid not in ids:
             continue
@@ -1187,11 +1187,51 @@ def export_scenes(ab_root, out_root, manifest, log, ids, roots):
         if src is None:
             log(f'skip (no scene bundle: off-season client, see --scenes) {scenes.scene_bundle(sid)}')
             continue
+        todo.append((sid, deps, src))
+    # [CUSTOM 2026-12-14] (owner: "running multicore all the way for fastest setup possible") the battlefields are
+    # exported side by side, one process each; their parts of the manifest are merged in SCENES order, so it comes
+    # out as the one-after-another run wrote it (workers=1 is that run)
+    workers = max(1, min(len(todo), workers or abroots.default_workers()))
+    if workers > 1:
+        tex = {scenes.TEX_SUB: dict(manifest.get(scenes.TEX_SUB, {}))}
+        tex_dir = Path(out_root) / scenes.TEX_SUB
+        scenes.clear_claims(tex_dir)
+        try:
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                results = list(pool.map(_scene_step, [(sid, deps, str(src), str(root), str(out_root), shader_deps, tex)
+                                                      for sid, deps, src in todo]))
+        finally:
+            scenes.clear_claims(tex_dir)
+        n = 0
+        for frag, k, lines in results:
+            for line in lines:
+                log(line)
+            for group, entries in frag.items():
+                manifest.setdefault(group, {}).update(entries)
+            n += k
+        return n
+    n = 0
+    for sid, deps, src in todo:
         try:
             n += scenes.export_scene(sid, deps, src, root, out_root, manifest, log, material_info, shader_deps)
         except Exception as e:  # one broken scene must not stop the others
             log(f'FAIL scene {sid}: {e}')
     return n
+
+
+def _scene_step(task):
+    """A worker process's battlefield → (its part of the manifest, files written, its log lines). Top-level: picklable."""
+    sid, deps, src, root, out_root, shader_deps, tex = task
+    scenes.SHARED_CLAIMS = True
+    frag = {g: dict(e) for g, e in tex.items()}
+    lines = []
+    log = lambda *a: lines.append(' '.join(str(x) for x in a))  # noqa: E731
+    try:
+        n = scenes.export_scene(sid, deps, Path(src), Path(root), Path(out_root), frag, log, material_info, shader_deps)
+    except Exception as e:  # one broken scene must not stop the others
+        log(f'FAIL scene {sid}: {e}')
+        n = 0
+    return frag, n, lines
 
 
 def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
@@ -1394,7 +1434,7 @@ def main():
     # the enemy models, the summon models — run side by side in worker processes (_step); the illustrations then use
     # their own (chararts.export). Each step's record is merged below in the order the one-after-another run wrote it,
     # so the manifest comes out the same. --art-jobs 1 is the one-after-another run.
-    art_workers = max(1, args.art_jobs) if args.art_jobs else max(1, min(6, (os.cpu_count() or 2) - 1))
+    art_workers = max(1, args.art_jobs) if args.art_jobs else abroots.default_workers()
     tasks = []
     if avatar_on or dynavatar_on:
         tasks.append(('avatars', (avatar_on, dynavatar_on)))
@@ -1458,7 +1498,7 @@ def main():
                               fx_manifest=Path(args.manifest).with_name(fx.FX_MANIFEST), texture_format=args.fx_texture_format,
                               add_only=args.fx_add_only)
     if stage_ids:
-        total += export_scenes(ab_root, out_root, manifest, print, stage_ids, scene_roots(ab_root, args.scenes))
+        total += export_scenes(ab_root, out_root, manifest, print, stage_ids, scene_roots(ab_root, args.scenes), workers=args.art_jobs or None)
     old, old_chars = {}, {}
     if Path(args.manifest).exists():
         try:

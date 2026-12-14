@@ -19,6 +19,9 @@ if ! node -e "process.exit(Number(process.versions.node.split('.')[0])>=22?0:1)"
   exit 1
 fi
 
+# [CUSTOM 2026-12-14] the start time, for launch.mjs's "Server up in ..." line
+SP_T0="$(node -e "process.stdout.write(String(Date.now()))")"; export SP_T0
+
 if [ ! -f node_modules/ws/package.json ]; then
   echo "[首次运行] 正在安装依赖 npm ci …"
   npm ci --no-audit --no-fund || npm install --no-audit --no-fund

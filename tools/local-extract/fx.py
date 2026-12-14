@@ -3215,7 +3215,7 @@ def export_fx(ab_root, out_root, manifest, log, selection='sample', keys=None, j
     ab_root = Path(ab_root)
     root = Path(root) if root else Path(__file__).resolve().parents[2]
     fx_manifest = Path(fx_manifest) if fx_manifest else root / 'data' / FX_MANIFEST
-    jobs = max(1, jobs or min(8, os.cpu_count() or 2))
+    jobs = max(1, jobs or abroots.default_workers())
     out = Path(out_root) / FX_SUB
     out.mkdir(parents=True, exist_ok=True)
     previous = _read_json(out / 'index.json') if add_only else None

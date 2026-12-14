@@ -50,6 +50,7 @@ import re
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import abroots  # noqa: E402  (default_workers)
 import chararts
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -583,7 +584,7 @@ def export(ab_root, out_root, manifest, log, ids=None, base=True, workers=None):
     # [CUSTOM 2026-12-12] (owner: "make everything multi core") the operators side by side: each one's outfits come from
     # its own bundles and go to its own files (_one_char); the results are joined in the operators' order
     jobs = [(cid, skins, [str(r) for r in roots], str(out_root), base) for cid, skins in sorted(by_char.items())]
-    workers = workers or max(1, min(8, (os.cpu_count() or 2) - 1))
+    workers = workers or abroots.default_workers()
     if workers > 1 and len(jobs) > 4:
         with ProcessPoolExecutor(max_workers=workers) as pool:
             results = list(pool.map(_one_char, jobs, chunksize=2))

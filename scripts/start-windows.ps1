@@ -54,6 +54,9 @@ if ($node.Major -lt 22) {
   Pause-Exit 1
 }
 
+# [CUSTOM 2026-12-14] the start time, for launch.mjs's "Server up in ..." line
+$env:SP_T0 = [string][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+
 if (-not (Test-Path (Join-Path $Root 'node_modules\ws\package.json'))) {
   Write-Host '[首次运行] 正在安装依赖 npm ci ...' -ForegroundColor Cyan
   & npm.cmd ci --no-audit --no-fund

@@ -436,7 +436,7 @@ def export(ab_root, out_root, groups, log, jobs_file, workers=None, force=False)
     """extract.py --only base: run the job file, write `<jobs_file>.result.json`. Returns the number of files written."""
     jobs = json.loads(Path(jobs_file).read_text(encoding='utf-8'))
     assets_root, fonts_root = Path(jobs['assetsRoot']), Path(jobs['fontsRoot'])
-    workers = workers or max(1, min(8, (os.cpu_count() or 2) - 1))
+    workers = workers or abroots.default_workers()
     t0 = time.time()
     index = container_index(ab_root, jobs['indexCache'], workers, log, index_globs(jobs['files']))
     log(f'  {len(index)} client assets indexed')

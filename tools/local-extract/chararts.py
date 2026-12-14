@@ -219,7 +219,7 @@ def export(ab_root, out_root, manifest, log, ids=None, workers=None):
             missing.append(cid)
         else:
             jobs.append((cid, str(path), str(out_dir)))
-    workers = workers or max(1, min(8, (os.cpu_count() or 2) - 1))
+    workers = workers or abroots.default_workers()
     t0 = time.time()
     if workers > 1 and len(jobs) > 4:
         with ProcessPoolExecutor(max_workers=workers) as pool:

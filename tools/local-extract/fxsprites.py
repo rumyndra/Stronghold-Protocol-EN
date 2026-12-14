@@ -138,7 +138,8 @@ def export(ab_root, out_dir, log=print, jobs=None):
     TEX = np.asarray(tex.image.convert('RGBA')).astype(float)
     atlas = np.zeros((ROWS * CELL, COLS * CELL, 4), dtype='uint8')
     work = [(k, V, UV, TRI, TEX) for k in range(COLS * ROWS)]
-    workers = jobs or max(1, min(8, (os.cpu_count() or 2) - 1))
+    import abroots
+    workers = jobs or abroots.default_workers()
     with ProcessPoolExecutor(workers) as pool:
         for k, cell in pool.map(_cell, work, chunksize=2):
             r, c = divmod(k, COLS)

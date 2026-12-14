@@ -24,6 +24,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fxenv  # noqa: E402
+import abroots  # noqa: E402  (tools/local-extract, on the path fxenv set: default_workers)
 
 # [CUSTOM 2026-12-02] (owner: "I saw the 2d art had extra thing in the back the l2d doesn't") + "Idle Only Effects": the
 # game shows that branch while the idle plays, which is all this project plays
@@ -91,7 +92,7 @@ def main():
     # its digest, so no batch can give a name to another picture); the clips' loop flags and the wrap modes are read in
     # a pool, the textures written in a pool
     tmp = args.tmp or tempfile.mkdtemp(prefix='ofx-dyn-')
-    workers = args.jobs or max(1, min(8, (os.cpu_count() or 2) - 1))
+    workers = args.jobs or abroots.default_workers()
     size = max(1, min(args.batch, -(-len(jobs) // workers))) if jobs else 1
     parts = [jobs[i:i + size] for i in range(0, len(jobs), size)]
 

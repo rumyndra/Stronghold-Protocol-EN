@@ -28,6 +28,7 @@ from concurrent.futures import ProcessPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fxenv  # noqa: E402
+import abroots  # noqa: E402  (tools/local-extract, on the path fxenv set: default_workers)
 
 SPEC = os.path.join(HERE, 'spec.json')
 TABLES = os.path.join(HERE, 'tables')
@@ -162,7 +163,7 @@ def main():
     spec = json.load(open(SPEC, encoding='utf-8'))
     only = {x for x in args.only.split(',') if x}
     want = {k: v for k, v in spec['docs'].items() if not only or k in only}
-    jobs = args.jobs or max(1, min(8, (os.cpu_count() or 2) - 1))
+    jobs = args.jobs or abroots.default_workers()
 
     bundles = effect_bundles()
     where, bad = {}, []

@@ -27,6 +27,7 @@ A chunk's `group` is '' for what the scene shows at rest and the sub-graphic nam
 for the meshes the game switches on later.
 """
 import json
+import os
 import re
 import struct
 from pathlib import Path
@@ -336,19 +337,61 @@ def map_exports(kind, keywords):
     return out
 
 
+# [CUSTOM 2026-12-14] Set in a worker of extract.py's side-by-side battlefield export: the shared textures of scene/tex
+# are claimed (claim) so that one process writes each, not every battlefield that uses it.
+SHARED_CLAIMS = False
+CLAIM_SUFFIX = '.claim'
+
+
+def claim(tex_dir, stem):
+    """Whether this process writes `stem` (the first to create its claim file in `tex_dir`)."""
+    try:
+        os.close(os.open(Path(tex_dir) / f'.{stem}{CLAIM_SUFFIX}', os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        return True
+    except FileExistsError:
+        return False
+
+
+def clear_claims(tex_dir):
+    """Remove the claim files of a side-by-side export."""
+    for p in Path(tex_dir).glob(f'.*{CLAIM_SUFFIX}') if Path(tex_dir).is_dir() else []:
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
+
+def planned_entry(stem, w, h, lossless):
+    """The manifest entry save_image returns for a `w`×`h` image it writes (WebP when Pillow has it)."""
+    try:
+        from PIL import features
+        webp = bool(features.check('webp'))
+    except Exception:
+        webp = False
+    if webp:
+        return {'path': f'/assets/local/{TEX_SUB}/{stem}.webp', 'w': w, 'h': h, 'webp': 'lossless' if lossless else 'lossy'}
+    return {'path': f'/assets/local/{TEX_SUB}/{stem}.png', 'w': w, 'h': h}
+
+
 def save_image(img, out_dir, stem, sub, lossless=False):
     """Write `img` as <stem>.png and a WebP copy beside it. `lossless` uses extract.py WEBP_OPTIONS['lossless']
     (normal, metallic-gloss and emission). Albedo and lightmaps stay lossy at quality 95 with the alpha lossless
     and the RGB under transparent texels kept. Returns the manifest entry, which lists the copy (the PNG when
     Pillow has no WebP)."""
-    img.save(Path(out_dir) / f'{stem}.png')
+    # ([CUSTOM 2026-12-14] written under a temporary name and moved into place: battlefields exported side by side may
+    # write the same shared texture of scene/tex at once)
+    def put(name, *a, **kw):
+        tmp = Path(out_dir) / f'.{name}.{os.getpid()}.tmp'
+        img.save(tmp, *a, **kw)
+        os.replace(tmp, Path(out_dir) / name)
+    put(f'{stem}.png', 'PNG')
     entry = {'path': f'/assets/local/{sub}/{stem}.png', 'w': img.width, 'h': img.height}
     try:
         if lossless:
-            img.save(Path(out_dir) / f'{stem}.webp', 'WEBP', lossless=True, quality=100, method=6, exact=True)
+            put(f'{stem}.webp', 'WEBP', lossless=True, quality=100, method=6, exact=True)
             mode = 'lossless'
         else:
-            img.save(Path(out_dir) / f'{stem}.webp', 'WEBP', quality=95, method=6, alpha_quality=100, exact=True)
+            put(f'{stem}.webp', 'WEBP', quality=95, method=6, alpha_quality=100, exact=True)
             mode = 'lossy'
         entry.update(path=f'/assets/local/{sub}/{stem}.webp', webp=mode)
     except Exception:
@@ -744,8 +787,14 @@ def export_scene(stage_id, deps, scene_path, ab_root, out_root, manifest, log, m
                 materials[name][key] = tname
                 if tname in manifest.get(TEX_SUB, {}):
                     continue
+                lossless = key in LOSSLESS_MAPS
+                if SHARED_CLAIMS and not claim(tex_dir, tname):
+                    # ([CUSTOM 2026-12-14] battlefields exported side by side: another process writes this shared
+                    # texture; its entry is the one save_image returns)
+                    manifest.setdefault(TEX_SUB, {})[tname] = {**planned_entry(tname, tex.m_Width, tex.m_Height, lossless), 'kind': 'Texture2D'}
+                    continue
                 img = normal_rgb(tex.image) if key == 'normalMap' else tex.image
-                manifest.setdefault(TEX_SUB, {})[tname] = {**save_image(img, tex_dir, tname, TEX_SUB, key in LOSSLESS_MAPS), 'kind': 'Texture2D'}
+                manifest.setdefault(TEX_SUB, {})[tname] = {**save_image(img, tex_dir, tname, TEX_SUB, lossless), 'kind': 'Texture2D'}
                 n += 1
             except Exception as e:
                 log(f'  warn {stage_id}: texture {slot} of {name}: {e}')
