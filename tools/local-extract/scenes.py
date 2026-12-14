@@ -62,7 +62,9 @@ SCENE_VERSION = 1
 # existing record is older (DESIGN §34.12). 3: emission maps are lossless too, so a version-2 extract (normal and
 # gloss only) is stale and that same prompt asks again. 4: remove exact redundant renderers (#684, §34.24).
 # 5: [CUSTOM] (2026-10-31) vertex colours read as 0–1 (unit_colors: they were 0 / 255 only — the sand maps' blend)
-SCENE_EXTRACT_VERSION = 5
+# 6: [CUSTOM] (2026-12-14) the Windows client's reflection cubemap (DXT5) is decoded: a fresh install's scenes had no
+#    env.png ("reflection cubemap: 'DXT5'"), so a version-5 extract from a Windows install is redone once
+SCENE_EXTRACT_VERSION = 6
 # display-space light value that a lightmap page's 1.0 stands for (decode_rgbm; scene.json lightRange, with
 # lightEncoding 'gamma'). The pages of the eleven scenes stay below 2.8.
 LIGHT_RANGE = 3.0
@@ -79,7 +81,7 @@ LOSSLESS_MAPS = frozenset({'normalMap', 'glossMap', 'emissionMap'})
 # RGBM range of a reflection cubemap in gamma colour space (the same 5 as the lightmap pages)
 ENV_RGBM = 5.0
 # bytes of one 4 × 4 block of the cubemap formats the scenes use
-ENV_BLOCK_BYTES = {'ETC2_RGBA8': 16}
+ENV_BLOCK_BYTES = {'ETC2_RGBA8': 16, 'DXT5': 16, 'BC7': 16}   # [CUSTOM 2026-12-14] DXT5: the Windows client's (owner's laptop: no env.png)
 HIDDEN_NAME = re.compile(r'^[A-Z_]+@\d+$')
 WATER_SHADERS = ('StylizedWater', 'StandardWater', 'DynamicWaterTile')
 # [ASSUMED] Maintainer decision, 2026-10-17 (#684, DESIGN §34.24): correct exact source-scene duplicates,
