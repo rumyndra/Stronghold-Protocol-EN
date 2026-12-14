@@ -322,6 +322,7 @@ export function clientPlanDigest(dir = path.join(ROOT, 'tools', 'assets')) {
   const h = crypto.createHash('sha1');
   h.update('statistics-art-1');   // (what the base extraction adds beyond the list: the statistics screen's art, 2026-12-13)
   h.update(`redo:${BASE_REDO.join(',')}`);   // (a new entry there makes the base extraction run again)
+  h.update('stand-in-1');   // ([CUSTOM 2026-12-14] the stand-in files of tools/assets/stand-in, copied by the base extraction)
   for (const p of [path.join(dir, 'client-plan.json'), path.join(dir, 'tables', '_banks.json'), path.join(dir, 'tables', '_unitsfx.json')]) {
     try { h.update(fs.readFileSync(p)); } catch { /* absent */ }
   }

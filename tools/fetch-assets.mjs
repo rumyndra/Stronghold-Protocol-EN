@@ -529,7 +529,35 @@ async function clientPlan(opts) {
     if (f.endsWith('.png')) plan.template.ui[`helpBattleDialog/${f.slice(0, -4)}`] = { alts: [{ rel: `ui/helpBattleDialog/${f}`, urls: [], kind: 'png' }] };
   }
   await statisticsArt(plan);
+  await standInFiles();
   return plan;
+}
+
+/**
+ * [CUSTOM 2026-12-14] (owner: "for the sounds that the pc install cannot find, keep the sound effect in the .zip. write a
+ * comment or something that its an exception, and will be in the project until the real sound is found") An exception
+ * to "everything comes from the install": the few files the English client does not have (tools/assets/stand-in,
+ * its README lists them) are copied to the same path under public/assets when the extraction did not write them.
+ */
+async function standInFiles() {
+  const root = join(ROOT, 'tools', 'assets', 'stand-in');
+  const files = [];
+  const visit = async (dir) => {
+    for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      if (e.isDirectory()) await visit(join(dir, e.name));
+      else if (e.name !== 'README.md') files.push(join(dir, e.name));
+    }
+  };
+  await visit(root);
+  let n = 0;
+  for (const src of files) {
+    const dst = join(ASSETS, relative(root, src));
+    if (existsSync(dst)) continue;
+    await mkdir(dirname(dst), { recursive: true });
+    await writeFile(dst, await readFile(src));
+    n += 1;
+  }
+  if (n) log(`[client] ${n} stand-in file(s) the English client lacks, from tools/assets/stand-in`);
 }
 
 /**
