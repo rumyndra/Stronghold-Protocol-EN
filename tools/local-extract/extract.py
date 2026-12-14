@@ -1487,6 +1487,25 @@ def main():
         return n
 
     total += take(('avatars', 'namecards'))
+    # [CUSTOM 2026-12-14] (owner: "you can build those" — the CPU idled between the parts) the battlefields do not read
+    # what the illustrations and outfits write: with cores to spare they are exported meanwhile, on a quarter of the
+    # workers (their own pool: one process per battlefield), and merged at their usual place below
+    scene_job = None
+    if stage_ids and (charart_on or skin_on):
+        scene_workers = (args.art_jobs or abroots.default_workers()) // 4
+        if scene_workers >= 2:
+            import threading
+            scene_job = {'manifest': {}, 'lines': [], 'n': 0}
+
+            def run_scenes():
+                try:
+                    scene_job['n'] = export_scenes(ab_root, out_root, scene_job['manifest'], scene_job['lines'].append, stage_ids,
+                                                   scene_roots(ab_root, args.scenes), workers=scene_workers)
+                except Exception as e:  # noqa: BLE001  (reported where the battlefields' lines are printed)
+                    scene_job['lines'].append(f'FAIL battlefields: {e}')
+            scene_job['thread'] = threading.Thread(target=run_scenes, daemon=True)
+            scene_job['thread'].start()
+            print(f'  battlefields: exported alongside the illustrations and outfits ({scene_workers} processes)')
     if charart_on:
         total += chararts.export(ab_root, out_root, manifest, print, workers=args.art_jobs or None)
         lap('illustrations')
@@ -1513,7 +1532,15 @@ def main():
                               fx_manifest=Path(args.manifest).with_name(fx.FX_MANIFEST), texture_format=args.fx_texture_format,
                               add_only=args.fx_add_only)
         lap('official effects list')
-    if stage_ids:
+    if scene_job:
+        scene_job['thread'].join()
+        for line in scene_job['lines']:
+            print(line)
+        for group, entries in scene_job['manifest'].items():
+            manifest.setdefault(group, {}).update(entries)
+        total += scene_job['n']
+        lap('battlefields (the rest of their time ran alongside)')
+    elif stage_ids:
         total += export_scenes(ab_root, out_root, manifest, print, stage_ids, scene_roots(ab_root, args.scenes), workers=args.art_jobs or None)
         lap('battlefields')
     old, old_chars = {}, {}

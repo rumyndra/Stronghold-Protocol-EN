@@ -150,4 +150,12 @@ def default_workers(cap=None):
         n = min(n, max(1, mb // WORKER_MB))
     if cap:
         n = min(n, max(1, cap))
+    global _REPORTED
+    if not _REPORTED:  # ([CUSTOM 2026-12-14] once per run: how many, and what limited it)
+        _REPORTED = True
+        print(f'  workers: {n} (CPU threads {os.cpu_count()}, free memory {mb if mb else "unknown"} MB at {WORKER_MB} MB each)',
+              flush=True)
     return n
+
+
+_REPORTED = False

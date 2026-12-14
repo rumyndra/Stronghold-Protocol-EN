@@ -303,7 +303,9 @@ def build_from_tables(ab_root, out_root, chars, log):
     with tempfile.TemporaryDirectory(prefix='skin-audio-') as tmp:
         jobs = Path(tmp) / 'jobs.json'
         jobs.write_text(json.dumps({'assetsRoot': str(assets_root), 'fontsRoot': str(Path(tmp) / 'fonts'),
-                                    'indexCache': str(Path(tmp) / 'index.json'), 'files': doc['files'], 'models': [], 'fonts': []}),
+                                    # ([CUSTOM 2026-12-14] the base pass's index of where each sound is: bundles it
+                                    # already read are not read again)
+                                    'indexCache': str(ROOT / '.cache' / 'client-containers.json'), 'files': doc['files'], 'models': [], 'fonts': []}),
                         encoding='utf8')
         n = base.export(ab_root, assets_root, {}, lambda *_: None, str(jobs))
     have = lambda rec: all((assets_root / u[len('/assets/'):]).is_file() for u in _urls(rec, set()))  # noqa: E731
