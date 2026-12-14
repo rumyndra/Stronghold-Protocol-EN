@@ -214,7 +214,15 @@ def _export_bundle(args):
             target = Path(assets_root) / rel
             if kind in ('Sprite', 'Texture2D'):
                 buf = io.BytesIO()
-                data.image.save(buf, format='PNG')
+                im = data.image
+                # [CUSTOM 2026-12-14] (owner: "i needed content comparison" — the settle screen's white flag came out
+                # black) an Alpha8 texture holds coverage only: Unity samples it as white × alpha, so it is written
+                # white (it decoded as black RGB)
+                tex = data.m_RD.texture.read() if kind == 'Sprite' else data
+                if int(getattr(tex, 'm_TextureFormat', 0)) == 1:
+                    from PIL import Image
+                    im = Image.merge('RGBA', (*[Image.new('L', im.size, 255)] * 3, im.convert('RGBA').getchannel('A')))
+                im.save(buf, format='PNG')
                 _write(target, buf.getvalue())
             elif kind == 'AudioClip':
                 samples = data.samples

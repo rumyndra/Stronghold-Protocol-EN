@@ -306,10 +306,18 @@ function groupEntryCount(groups) {
   return n;
 }
 
+/**
+ * [CUSTOM 2026-12-14] (owner: "i needed content comparison") base-extraction files an earlier extractor wrote wrong,
+ * under public/assets: deleted before the next base extraction so it writes them again. The settle screen's white
+ * flag is an Alpha8 texture that came out black before base.py wrote Alpha8 as white × alpha.
+ */
+export const BASE_REDO = ['ui/settle/img_white_ftg.png'];
+
 /** [CUSTOM 2026-12-13] What the base extraction follows: the file list and the sound tables that go with it. */
 export function clientPlanDigest(dir = path.join(ROOT, 'tools', 'assets')) {
   const h = crypto.createHash('sha1');
   h.update('statistics-art-1');   // (what the base extraction adds beyond the list: the statistics screen's art, 2026-12-13)
+  h.update(`redo:${BASE_REDO.join(',')}`);   // (a new entry there makes the base extraction run again)
   for (const p of [path.join(dir, 'client-plan.json'), path.join(dir, 'tables', '_banks.json'), path.join(dir, 'tables', '_unitsfx.json')]) {
     try { h.update(fs.readFileSync(p)); } catch { /* absent */ }
   }
@@ -1152,6 +1160,8 @@ async function main() {
       else {
         log(`\n${c.cyan('▶')} Extracting the game's art, models, sounds and fonts from Arknights (${client.kind}):\n  ${c.dim(client.path)}`);
         log('  The first run takes several minutes; an interrupted run continues where it stopped.');
+        // [CUSTOM 2026-12-14] files an earlier extractor wrote wrong are written again (the extraction keeps what is there)
+        for (const rel of BASE_REDO) { try { fs.rmSync(path.join(ROOT, 'public', 'assets', rel)); } catch { /* not there */ } }
         const r = run(process.execPath, [path.join(ROOT, 'tools', 'fetch-assets.mjs'), '--client', `--game=${client.path}`, `--python=${venv.python}`]);
         assets = checkAssets();
         if (r.ok) saveState({ clientPlanDone: planDigest });
@@ -1385,6 +1395,21 @@ async function main() {
       const r = run(venv.python, [path.join(ROOT, 'tools', 'ui', 'official-plates.py'), '--game', plateClient.path, '--sprites-only'], { env: PY_ENV });
       saveState({ platesFailed: !r.ok });
       if (!r.ok) add('warn', 'Result and run-end plates', `their art was not extracted (exit ${r.code}); the plain plates are shown`);
+    }
+  }
+  // [CUSTOM 2026-12-14] (owner: "i needed content comparison") the water's ripple map of an extract made before
+  // extract.py rewrote it into the layout the water shader reads (NORMAL_IN_PLACE: no `normal` in its entry) is
+  // extracted again on its own — that one bundle, a few seconds
+  {
+    const water = readJson(LOCAL_MANIFEST)?.groups?.['map/water']?.TX_SmoothWaves;
+    if (!opts.check && opts.local !== 'no' && water && !water.normal && !loadState().waterNormalFailed) {
+      const waterClient = findClient(opts.game);
+      const py = waterClient ? findPython() : null, venv = py && ensureVenv(py, log);
+      if (venv?.ok) {
+        const r = run(venv.python, [EXTRACT_PY, '--game', waterClient.path, '--only', 'map/water'], { env: PY_ENV });
+        saveState({ waterNormalFailed: !r.ok });
+        if (!r.ok) add('warn', 'Water ripples', `not re-extracted (exit ${r.code}); the water looks flatter`);
+      }
     }
   }
   // [CUSTOM 2026-12-13] the 远程位 platform block (public/assets/local/scene/platform-block, cut from its donor

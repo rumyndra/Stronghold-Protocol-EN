@@ -383,10 +383,6 @@ TOKEN_SPINES = [
     # carries only its boc#4 outfit, which every 海嗣 wore (the web model stays as its fallback, like 香槟's); its own
     # model is in pkgrps/btl_pfb_tokens_0.ab
     'token_10017_skadi2_dedant',
-    # [CUSTOM 2026-12-14] (owner: "do whatever it takes for the repo to have the tools needed for a fresh install to
-    # match the game") two devices of the waves whose model is a token prefab (pkgrps/btl_pfb_tokens_0 / _1); the
-    # manifest has them as enemies (data/assets.json spine/enemy/<id>): written under spine/enemy, TOKEN_SPINE_DEST
-    'trap_039_dstnta', 'trap_185_vtlntw',
     'token_10020_ling_soul1', 'token_10020_ling_soul2', 'token_10020_ling_soul3', 'token_10024_ebnhlz_rcube',
     'token_10025_doroth_recttp', 'token_10026_bgsnow_subbow', 'token_10027_ironmn_pile1', 'token_10027_ironmn_pile2',
     'token_10027_ironmn_pile3', 'token_10029_slent2_protrb', 'token_10031_swire2_gdtrap', 'token_10032_jesca2_jckshd', 'token_10034_ray_sndbst',
@@ -395,6 +391,10 @@ TOKEN_SPINES = [
     'token_10057_svash2_eagle1', 'token_10057_svash2_eagle2', 'token_10057_svash2_eagle3', 'token_10059_nasti_nstdef',
     'token_10060_nasti_nstchr', 'token_10061_nasti_nstbld', 'token_10064_wang_stone1', 'token_10066_closur_ourbase',
     'token_10068_kalts2_mtship', 'token_10069_mcnist_mcgraf', 'token_10070_aphris_pc',
+    # [CUSTOM 2026-12-14] (owner: "do whatever it takes for the repo to have the tools needed for a fresh install to
+    # match the game") two devices of the waves whose model is a token prefab (pkgrps/btl_pfb_tokens_0 / _1); the
+    # manifest has them as enemies (data/assets.json spine/enemy/<id>): written under spine/enemy, TOKEN_SPINE_DEST
+    'trap_039_dstnta', 'trap_185_vtlntw',
 ]
 TOKEN_PACKS = 'pkgrps/btl_pfb_tokens_*.ab'
 TOKEN_SPINE_SUB = 'spine/token'
@@ -725,6 +725,38 @@ def derive_rough_from_gloss(img):
 
 DERIVERS = {'normal_rg': derive_normal_rg, 'rough_from_gloss': derive_rough_from_gloss}
 
+# [CUSTOM 2026-12-14] (owner: "i needed content comparison" — a fresh install's water ripples differed from the PC's)
+# normal maps a shader samples as they are (render/board3d/materials.js SW_BUMP reads .xyz): the EN Windows client
+# stores TX_SmoothWaves as DXT5nm (R = 1, G = Y, A = X), the layout the PC copy and the shader expect is R = X, G = Y,
+# B = 0, A = 1. Rewritten in place; the manifest entry gets `normal: 'rgb'` so setup can tell an older extract.
+NORMAL_IN_PLACE = [('map/water', 'TX_SmoothWaves')]
+
+
+def normal_in_place(img):
+    """(R = X, G = Y, B = 0, A = 1) from a DXT5nm normal map (R = 1, A = X); None when it is not in that layout."""
+    from PIL import Image
+    rgba = img.convert('RGBA')
+    r, g, _, a = rgba.split()
+    if r.getextrema()[0] < 250:
+        return None
+    return Image.merge('RGBA', (a, g, Image.new('L', rgba.size, 0), Image.new('L', rgba.size, 255)))
+
+
+def run_normal_in_place(out_root, sub, manifest, log):
+    from PIL import Image
+    for nsub, name in NORMAL_IN_PLACE:
+        entry = manifest.get(sub, {}).get(name)
+        path = Path(out_root) / sub / f'{name}.png'
+        if nsub != sub or not isinstance(entry, dict) or not path.exists():
+            continue
+        try:
+            img = normal_in_place(Image.open(path))
+            if img is not None:
+                img.save(path)
+            entry['normal'] = 'rgb'
+        except Exception as e:  # the raw map stays (the water's ripples come out flat)
+            log(f'  warn normal {name}: {e}')
+
 
 def run_derived(out_root, sub, manifest, log):
     """Write the DERIVED maps of output subdir `sub` (from its exported PNGs) and record them in the manifest."""
@@ -910,6 +942,7 @@ def export_bundle(ab_root, job, out_root, manifest, log):
         (out_dir / fname).write_text(json.dumps(payload, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         manifest.setdefault(sub, {})[key] = {'path': f'/assets/local/{sub}/{fname}', 'kind': key.capitalize(), 'count': len(payload)}
         n += 1
+    run_normal_in_place(out_root, sub, manifest, log)
     n += run_derived(out_root, sub, manifest, log)
     log(f'{rel}: {n} files -> {sub}')
     k = run_webp(out_root, sub, manifest, log)

@@ -52,13 +52,15 @@ describe('extract.py helpers (no UnityPy needed)', { skip: !PY && 'no python3' }
     assert.equal(enemySpines.sub, 'spine/enemy');
     // every listed id is a token of the game data without a web model (data/assets.json tokens[id].spine), sorted, unique
     const ids = tokenSpines.ids;
-    assert.equal(ids.length, 41); // [CUSTOM 2026-12-04] +斯卡蒂的海嗣 (token_10017_skadi2_dedant)
+    assert.equal(ids.length, 43); // [CUSTOM 2026-12-04] +斯卡蒂的海嗣 (token_10017_skadi2_dedant); [CUSTOM 2026-12-13] +the two devices drawn as enemies (trap_039_dstnta, trap_185_vtlntw)
     assert.deepEqual([...ids].sort(), ids);
     assert.equal(new Set(ids).size, ids.length);
     const tokens = JSON.parse(readFileSync(path.join(ROOT, 'data/tokens.json'), 'utf8'));
     const backups = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8'));
     const web = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8')).tokens;
     for (const id of ids) {
+      // ([CUSTOM 2026-12-14] the two devices drawn as enemies are enemies of the game data, written under spine/enemy)
+      if (id.startsWith('trap_')) { assert.ok(JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8')).enemies[id], `${id}: an enemy model`); continue; }
       assert.ok(tokens[id] || backups.tokens[id], `${id}: a token of the game data`);
       // ([CUSTOM 2026-12-04] 斯卡蒂的海嗣 too: the web model is its boc#4 outfit, kept as the fallback)
       if (id === 'token_10031_swire2_gdtrap' || id === 'token_10017_skadi2_dedant') assert.ok(web[id]?.spine, `${id} has a web skin fallback`);
