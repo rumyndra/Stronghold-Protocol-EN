@@ -77,6 +77,7 @@ Everything is (c) Hypergryph; for private, non-commercial fan use only.
 """
 import argparse
 import json
+import time
 import os
 import re
 import sys
@@ -1423,11 +1424,20 @@ def main():
     out_root.mkdir(parents=True, exist_ok=True)
     manifest, total = {}, 0
     chars = {}
+    # [CUSTOM 2026-12-14] (owner: "sometimes the utilization goes down to 10% during the process ... what could those
+    # be") how long each part of this run took, printed at the end like setup's "Time per step"
+    t_mark, parts = [time.monotonic()], []
+
+    def lap(name):
+        now = time.monotonic()
+        parts.append((name, now - t_mark[0]))
+        t_mark[0] = now
     if versions_on:
         total += versions.export(ab_root, out_root, manifest, print, ROOT)
     if art_ids:
         chars, n = operators.export(ab_root, out_root, manifest, print, art_ids)
         total += n
+    lap('versions, operators')
     print(f'AB root: {ab_root}')
     # [CUSTOM 2026-12-12] (owner: "why does the operator stuff take so long to extract" / "make everything multi core")
     # the art steps that do not read each other's output — the avatars, the name cards, each output folder's bundles,
@@ -1457,6 +1467,7 @@ def main():
             futures = [pool.submit(_step, (kind, str(ab_root), str(out_root), payload)) for kind, payload in tasks]
             for i, fut in enumerate(futures):
                 done[i] = fut.result()
+    lap(f'art steps ({len(tasks)})')
 
     def take(kinds):
         """The steps of these kinds, in order: run now (one after another) or merged from their worker's result."""
@@ -1478,11 +1489,13 @@ def main():
     total += take(('avatars', 'namecards'))
     if charart_on:
         total += chararts.export(ab_root, out_root, manifest, print, workers=args.art_jobs or None)
+        lap('illustrations')
     if skin_on:
         only_chars = {c.strip() for c in args.skin_ids.split(',') if c.strip()} or None
         raw, n = skins.export(ab_root, out_root, manifest, print, ids=only_chars, workers=args.art_jobs or None)
         total += n
         chars = operators.merge_chars(chars, skins.finish(raw, out_root, ROOT, print))
+        lap('outfits')
         # [CUSTOM 2026-11-28] (owner: "Continue with voice and sound effects that accompany the outfits") the sounds and the
         # voice set an outfit brings, and the operators' voiced sounds (skin_audio.py: needs node and ffmpeg)
         try:
@@ -1490,15 +1503,19 @@ def main():
             total += skin_audio.build(ab_root, out_root, chars, print)
         except Exception as e:  # noqa: BLE001  (the outfits themselves are extracted: their audio is an extra)
             print(f'warn: outfit sounds / voices not extracted ({e})', file=sys.stderr)
+        lap('outfit sounds / voices')
     total += take(('jobs', 'enemy', 'token'))
+    lap('enemies, summons, art folders')
     if fx_on:
         keys = [k.strip().lower() for k in args.fx_keys.split(',') if k.strip()]
         total += fx.export_fx(ab_root, out_root, manifest, print, selection=args.fx_set, keys=keys or None,
                               jobs=args.fx_jobs or None, root=ROOT,
                               fx_manifest=Path(args.manifest).with_name(fx.FX_MANIFEST), texture_format=args.fx_texture_format,
                               add_only=args.fx_add_only)
+        lap('official effects list')
     if stage_ids:
         total += export_scenes(ab_root, out_root, manifest, print, stage_ids, scene_roots(ab_root, args.scenes), workers=args.art_jobs or None)
+        lap('battlefields')
     old, old_chars = {}, {}
     if Path(args.manifest).exists():
         try:
@@ -1523,6 +1540,11 @@ def main():
             skin_audio.keep(old_chars, chars)
         doc['chars'] = operators.merge_chars(old_chars, chars)
     Path(args.manifest).write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    lap('manifest')
+    print('── extract.py: time per part')
+    for name, sec in parts:
+        if sec >= 0.5:
+            print(f'  {sec:6.0f} s  {name}')
     print(f'done: {total} files extracted, manifest {args.manifest} ({count} entries)')
     return 0 if total else 1
 
