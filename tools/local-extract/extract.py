@@ -375,6 +375,7 @@ ENEMY_SPINE_SUB = 'spine/enemy'
 # Not here: the tokens whose prefab draws nothing (an EmptyAnimator in place of the Spine renderer, displayType HIDDEN
 # or an effect only, and no avatar in either install's asset index) — 乌尔比安's 从不混淆的方向, 圣聆初雪's frozen
 # protection point, 酒神's 迷狂牢笼, 贝洛内's 牵绊, 予愿安洁莉娜's “一会儿见！” (token_10039 / 10058 / 10055 / 10065 / 10071).
+TOKEN_SPINE_DEST = {'trap_039_dstnta': 'spine/enemy', 'trap_185_vtlntw': 'spine/enemy'}
 TOKEN_SPINES = [
     'token_10002_kalts_mon3tr', 'token_10003_cgbird_bird', 'token_10005_mgllan_drone1', 'token_10005_mgllan_drone2',
     'token_10005_mgllan_drone3', 'token_10007_phatom_twin', 'token_10008_cqbw_box', 'token_10009_weedy_cannon',
@@ -382,6 +383,10 @@ TOKEN_SPINES = [
     # carries only its boc#4 outfit, which every 海嗣 wore (the web model stays as its fallback, like 香槟's); its own
     # model is in pkgrps/btl_pfb_tokens_0.ab
     'token_10017_skadi2_dedant',
+    # [CUSTOM 2026-12-14] (owner: "do whatever it takes for the repo to have the tools needed for a fresh install to
+    # match the game") two devices of the waves whose model is a token prefab (pkgrps/btl_pfb_tokens_0 / _1); the
+    # manifest has them as enemies (data/assets.json spine/enemy/<id>): written under spine/enemy, TOKEN_SPINE_DEST
+    'trap_039_dstnta', 'trap_185_vtlntw',
     'token_10020_ling_soul1', 'token_10020_ling_soul2', 'token_10020_ling_soul3', 'token_10024_ebnhlz_rcube',
     'token_10025_doroth_recttp', 'token_10026_bgsnow_subbow', 'token_10027_ironmn_pile1', 'token_10027_ironmn_pile2',
     'token_10027_ironmn_pile3', 'token_10029_slent2_protrb', 'token_10031_swire2_gdtrap', 'token_10032_jesca2_jckshd', 'token_10034_ray_sndbst',
@@ -1118,7 +1123,7 @@ def expected_local_groups():
     """
     keys = [job[1] for job in JOBS]
     keys += [f'{ENEMY_SPINE_SUB}/{i}' for i in ENEMY_SPINES]
-    keys += [f'{TOKEN_SPINE_SUB}/{i}' for i in TOKEN_SPINES]
+    keys += [f'{TOKEN_SPINE_DEST.get(i, TOKEN_SPINE_SUB)}/{i}' for i in TOKEN_SPINES]
     keys += [f'{scenes.SCENE_SUB}/{sid}' for sid, _deps in scenes.SCENES]
     keys.append(scenes.TEX_SUB)
     # (the player avatars — avatars.SUB / DYN_SUB — are written by a full run but not required: an older extract without
@@ -1207,7 +1212,7 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None):
             tid = token_prefab_id(name, wanted)
             if not tid:
                 continue
-            sub = f'{TOKEN_SPINE_SUB}/{tid}'
+            sub = f'{TOKEN_SPINE_DEST.get(tid, TOKEN_SPINE_SUB)}/{tid}'
             try:
                 node = pick_spine_node(prefab_spine_nodes(ref.read_typetree(), objects))
                 sda = objects.get(node[2]['m_PathID']) if node and not node[2].get('m_FileID') else None

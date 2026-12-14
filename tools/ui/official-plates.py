@@ -79,16 +79,52 @@ def export_sprites(bundle, plates):
     return len(files)
 
 
+HELP_SPRITES = ['arrow', 'assist_emoji_01', 'assist_emoji_02', 'doc_01', 'doc_text_01', 'doc_text_02', 'dot_blank',
+                'left_cross', 'left_frame', 'round_bg', 'round_bg_line', 'tile_line']
+
+
+def export_help(bundle, out_dir):
+    """[CUSTOM 2026-12-14] The 联防 plate's sprites (public/assets/ui/helpBattleDialog, render: ui/matchPopups.js HELP_ART,
+    transClips.js), until now from a community mirror: the sprites its prefab (help_battle_dialog) draws — by the
+    prefab's own references, so of two sprites named `arrow` the plate's — and `left_frame_tint`, its side frame in the
+    colour the prefab gives it. → the number written."""
+    from PIL import Image
+    raw = subprocess.check_output([sys.executable, os.path.join(HERE, 'ui-prefab.py'), bundle, 'help_battle_dialog', 'help_battle_dialog@container'])
+    nodes = json.loads(raw)['nodes'].values()
+    sys.path.insert(0, os.path.join(HERE, '..', 'ofx'))
+    import load
+    objs = {o.path_id: o for o in load.load(bundle).objects}
+    os.makedirs(out_dir, exist_ok=True)
+    done = set()
+    for nd in nodes:
+        name, pid = nd.get('sprite'), nd.get('spriteId')
+        if name not in HELP_SPRITES or pid not in objs:
+            continue
+        im = objs[pid].read().image.convert('RGBA')
+        if name not in done and name != 'left_frame':
+            im.save(os.path.join(out_dir, name + '.png'), optimize=True)
+            done.add(name)
+        if name == 'left_frame' and 'left_frame_tint' not in done:
+            r, g, b = (round(255 * c) for c in (nd.get('color') or [1, 1, 1])[:3])
+            ch = im.split()
+            tint = Image.merge('RGBA', [c.point(lambda v, k=k: v * k // 255) for c, k in zip(ch[:3], (r, g, b))] + [ch[3]])
+            tint.save(os.path.join(out_dir, 'left_frame_tint.png'), optimize=True)
+            done.add('left_frame_tint')
+    return len(done)
+
+
 def main():
     # [CUSTOM 2026-12-13] (owner: "do whatever it takes for the repo to have the tools needed for a fresh install to
     # match the game") `--game <an AB root of the install> --sprites-only`: what the setup runs — the plates' sprites
     # from the player's own install, the generated script (in git) left as it is. The prefabs are baked side by side.
     sprites_only = '--sprites-only' in sys.argv
-    args = [a for a in sys.argv[1:] if a != '--sprites-only']
+    help_out = sys.argv[sys.argv.index('--help-dialog') + 1] if '--help-dialog' in sys.argv else None
+    args = [a for i, a in enumerate(sys.argv[1:], 1) if a not in ('--sprites-only', '--help-dialog') and sys.argv[i - 1] != '--help-dialog']
     if args and args[0] == '--game':
         sys.path.insert(0, os.path.join(HERE, '..', 'local-extract'))
         import abroots
-        found = abroots.find(args[1], 'ui/autochess/[uc]autochessbattle.ab')
+        from extract import locate_client
+        found = abroots.find(locate_client(args[1] if len(args) > 1 and args[1] != 'auto' else None), 'ui/autochess/[uc]autochessbattle.ab')
         if not found:
             raise SystemExit('ui/autochess/[uc]autochessbattle.ab is not in this install')
         bundle = str(found)
@@ -103,6 +139,9 @@ def main():
         '// two sprites another bundle holds (`unresolvedSprites`). Sprites: public/assets/local/ui/oplate/<sprite>.png, written',
         '// from the same bundle by the tool (the local client\'s art, not in git).',
     ]
+    if help_out:
+        print('help dialog:', export_help(bundle, help_out), 'sprites')
+        return
     from concurrent.futures import ThreadPoolExecutor
     bake = lambda p: subprocess.check_output([sys.executable, os.path.join(HERE, 'ui-prefab.py'), bundle, p[1], p[2]])  # noqa: E731
     with ThreadPoolExecutor(max(1, min(len(PLATES), (os.cpu_count() or 2) - 1))) as pool:

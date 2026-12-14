@@ -520,6 +520,14 @@ async function clientPlan(opts) {
     log(`[client] ${res.written} files written (${res.skipped} already there), ${Object.keys(res.models).length} models, ` +
       `${res.fonts.length} fonts; ${res.problems.length} not in this install (see ${relative(ROOT, jobsFile)}.result.json)`);
   } catch { /* the summary below still lists what the manifest lacks */ }
+  // [CUSTOM 2026-12-14] the 联防 plate's sprites, by its prefab's own references (tools/ui/official-plates.py)
+  const help = join(ASSETS, 'ui', 'helpBattleDialog');
+  const hr = spawnSync(python, ['-I', '-B', join(ROOT, 'tools', 'ui', 'official-plates.py'), '--game', opts.game || 'auto', '--help-dialog', help],
+    { stdio: 'inherit', env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' } });
+  if (hr.status !== 0) log('[client] the joint-defence plate\'s sprites were not extracted');
+  for (const f of existsSync(help) ? await readdir(help) : []) {
+    if (f.endsWith('.png')) plan.template.ui[`helpBattleDialog/${f.slice(0, -4)}`] = { alts: [{ rel: `ui/helpBattleDialog/${f}`, urls: [], kind: 'png' }] };
+  }
   await statisticsArt(plan);
   return plan;
 }
