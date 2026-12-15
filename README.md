@@ -5,7 +5,7 @@
 ![node](https://img.shields.io/badge/node-22%20%7C%2024-339933)
 
 > [!NOTE]
-> **About this fork:** this fork (its `main` branch; releases numbered EN 1.0, EN 1.1 …) is built on Stronghold Protocol 0.3.3 and changes it to match the original game more closely: unit and enemy behaviour, battle effects, sounds and outfits, checked against the game's own files. Its own release notes are in [CHANGELOG.md](CHANGELOG.md). The rest of this page is the original project's English summary.
+> **About this fork:** this fork (its `main` branch; releases numbered EN 1.0, EN 1.1 …) is built on Stronghold Protocol v0.3.3 and  adds several changes to it. The goals are to 1) match the original game more closely: improved accuracy of game mechanics, improved visual and audio effects, extracted more outfits. 2) Optimize device resource usage to deliver smoother and crisper visuals: offloading non-critical tasks from the main CPU thread to worker threads and GPU. 3) GUI overhaul: removed redundant information, improved English translation accuracy, extracted more gui elements from the game 4) Improved bot competency (WIP). 5) Reduced reliance on server feedback for network instability. Its own release notes are in [CHANGELOG.md](CHANGELOG.md). The rest of this page is the original project's English summary.
 
 An **unofficial, non-commercial fan remake** of Arknights' seasonal auto-chess tower-defense mode *Stronghold Protocol: Alliance*, played in the browser: solo, or 1–4 player co-op (AI teammates can fill seats). Combat is simulated in each player's browser, so a low-power PC can host.
 
