@@ -10,6 +10,7 @@ About this fork: this fork (its `main` branch; releases numbered EN 1.0, EN 1.1 
 3) GUI overhaul: removed redundant information, improved English translation accuracy, extracted more gui elements from the game
 4) Improved bot competency (WIP).
 5) Reduced reliance on server feedback for network instability.
+
 Its own release notes are in [CHANGELOG.md](CHANGELOG.md). The rest of this page is the original project's English summary.
 
 An **unofficial, non-commercial fan remake** of Arknights' seasonal auto-chess tower-defense mode *Stronghold Protocol: Alliance*, played in the browser: solo, or 1–4 player co-op (AI teammates can fill seats). Combat is simulated in each player's browser, so a low-power PC can host.
