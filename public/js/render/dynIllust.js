@@ -119,7 +119,7 @@ function start() {
 /** [CUSTOM 2026-11-28] Drawn frames before an animation is shown in place of its still picture. */
 const SETTLE_FRAMES = 4;
 /** A frame that came on time (seconds since the one before), and the wait (ms from its first frame) after which it is shown anyway. */
-const SETTLE_DT = 0.05, SETTLE_MAX_MS = 1200, FX_WAIT_MS = 4000;
+const SETTLE_DT = 0.05, SETTLE_MAX_MS = 1200;
 const IDLE_MS = 10 * 60 * 1000;
 let idleTimer = null;
 function release() {
@@ -373,7 +373,7 @@ async function mountPage(el, dyn, { clip = null, interactive = false, onLive = n
       orders: Array.isArray(sp.orders) ? sp.orders : [], order: Number.isFinite(sp.order) ? sp.order : 0 };
   };
   let fxWait = !!(dyn.fx && /^[A-Za-z0-9_.-]+$/.test(dyn.fx));
-  if (fxWait) setupFx().catch((e) => console.warn('[dyn illust] effect layers', e)).finally(() => { fxWait = false; drawn = 0; });
+  if (fxWait) setupFx().catch((e) => console.warn('[dyn illust] effect layers', e)).finally(() => { fxWait = false; drawn = 0; total = 0; });
 
   /** The skeleton's parts in draw order: [{ order, slots: [slot container] }] (one part without separators). */
   const partsNow = () => {
@@ -490,9 +490,11 @@ async function mountPage(el, dyn, { clip = null, interactive = false, onLive = n
       if (!live) {
         if (!total) total = performance.now();
         drawn = dt > 0 && dt < SETTLE_DT ? drawn + 1 : 0;
-        // (an illustration with effect layers is shown with them: it waits for them, FX_WAIT_MS at most)
+        // [CUSTOM 2026-12-15] (owner: "nothing shows until l2d is fully loaded") an illustration with effect layers is
+        // shown only once they are all in (or failed) — no time limit: 荒芜拉普兰德's outfit showed without its backdrop
+        // when they took longer than the old 4 s cap
         const waited = performance.now() - total;
-        if (fxWait ? waited >= FX_WAIT_MS : drawn >= SETTLE_FRAMES || waited >= SETTLE_MAX_MS + (dyn.fx ? FX_WAIT_MS : 0)) setLive(true);
+        if (!fxWait && (drawn >= SETTLE_FRAMES || waited >= SETTLE_MAX_MS)) setLive(true);
       }
     },
     fail(e) {

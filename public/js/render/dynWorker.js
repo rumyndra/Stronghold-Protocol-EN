@@ -22,7 +22,7 @@
 
 const FRAME_MS = 1000 / 60;
 /** (render/dynIllust.js: frames on time before an animation is shown; the waits) */
-const SETTLE_FRAMES = 4, SETTLE_DT = 0.05, SETTLE_MAX_MS = 1200, FX_WAIT_MS = 4000;
+const SETTLE_FRAMES = 4, SETTLE_DT = 0.05, SETTLE_MAX_MS = 1200, FX_WAIT_MS = 4000;  // FX_WAIT_MS: getting one ready ahead only
 const post = (m, transfer) => self.postMessage(m, transfer || []);
 const errText = (e) => String((e && (e.stack || e.message)) || e).slice(0, 600);
 const now = () => performance.now();
@@ -179,7 +179,7 @@ async function mount(m) {
   inst.scene = mods.createDynScene(P, s, m.dyn, data, {
     gpu: m.gpu !== false && s.renderer.context.webGLVersion === 2,
     isLive: () => inst.live,
-    onFx: () => { inst.drawn = 0; },
+    onFx: () => { inst.drawn = 0; inst.total = 0; },
   });
   inst.scene.setView(m.view);
   list.set(m.id, inst);
@@ -227,14 +227,15 @@ function frame(inst, dt, direct) {
   }
   if (perfOn) { perf.pose += sc.tp; perf.fx += sc.tf; perf.draw += now() - t0; }
   // (the first frames after a load come late — textures uploading, the first shader compiles: it is shown once
-  // SETTLE_FRAMES frames in a row came on time; an illustration with effect layers waits for them, FX_WAIT_MS at most)
+  // SETTLE_FRAMES frames in a row came on time; [CUSTOM 2026-12-15] (owner: "nothing shows until l2d is fully loaded")
+  // an illustration with effect layers waits for all of them (or their failure), with no time limit)
   // ([CUSTOM 2026-12-02] got ready ahead: shown from its first frame drawn with its effect layers)
   if (!inst.live && inst.instant && !sc.fxWait) setLive(inst, true);
   if (!inst.live) {
     if (!inst.total) inst.total = now();
     inst.drawn = dt > 0 && dt < SETTLE_DT ? inst.drawn + 1 : 0;
     const waited = now() - inst.total;
-    if (sc.fxWait ? waited >= FX_WAIT_MS : inst.drawn >= SETTLE_FRAMES || waited >= SETTLE_MAX_MS + (inst.dyn.fx ? FX_WAIT_MS : 0)) setLive(inst, true);
+    if (!sc.fxWait && (inst.drawn >= SETTLE_FRAMES || waited >= SETTLE_MAX_MS)) setLive(inst, true);
   }
 }
 
