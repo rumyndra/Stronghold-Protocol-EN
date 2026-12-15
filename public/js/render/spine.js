@@ -60,6 +60,11 @@ const modelOfEntry = (entry) => {
   const m = /\/((?:char|token)_[0-9a-z]+_[0-9a-z]+)/i.exec(String(entry?.skel || ''));
   return m ? m[1] : null;
 };
+/**
+ * [CUSTOM 2026-12-15] (owner: "vigil's s3 … alternates between three different shot poses") models whose lettered
+ * attack clips (Skill3_Attack_A / _B / _C) are alternates played in turn (SpineActor._attackClip), checked against the game.
+ */
+export const ROTATING_ATTACKS = new Set(['char_427_vigil']);
 const clampN = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /** Longest wind-up compression (× the rhythm speed) when the look-ahead is shorter than the natural wind-up. */
@@ -1103,6 +1108,7 @@ export class SpineActor {
     if (this._continuousSkill()) return true;   // [CUSTOM] the skill's loop keeps running: no per-attack swing
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || !(wind > 0)) return false;
     if (this._inSkillEnd()) return true;   // [CUSTOM] the skill's End clip plays out (attack())
+    this.attackTurn = (this.attackTurn || 0) + 1;   // [CUSTOM 2026-12-15] a new attack: the next lettered alternate (_attackClip)
     const clip = this._attackClip();
     if (!clip) return false;
     const loopDur = this.dur(clip.loop);
@@ -1203,6 +1209,8 @@ export class SpineActor {
     if (this._inSkillEnd()) { if (!once) this.interval = clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8); return; }
     if (this._continuousSkill()) return;   // [CUSTOM] the skill's loop keeps running at its own speed
     if (!once) this.interval = clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
+    // [CUSTOM 2026-12-15] an attack no swing announced (a swing's own strike arrives here too, and counts nothing)
+    if (!this.swingDriven || once) this.attackTurn = (this.attackTurn || 0) + 1;
     const clip = this._attackClip();
     if (!clip) return;
     const loopDur = this.dur(clip.loop);
@@ -1373,10 +1381,39 @@ export class SpineActor {
    */
   _swingDriven() { return !!this.swingDriven && this.swingClip === this._attackClip()?.loop; }
 
+  /**
+   * [CUSTOM 2026-12-15] (owner, after a clip of the game: "vigil's s3 … when he shoots, he alternates between three
+   * different shot poses. in our project, he only does one of them") The attack clip of this attack: the role
+   * (_attackClipRole), with a skeleton's lettered alternates of it taken in turn — 伺夜's Skill3_Attack_A, _B, _C, one per
+   * attack (attackTurn, counted as each attack starts). Only the operators in ROTATING_ATTACKS: the other models with
+   * lettered clips (*_A / *_B …) are unchecked against the game, and some letters are forms, not alternates.
+   * [ASSUMED] in order A → B → C → A (the game's order is not in any table; the clip shows all three in use).
+   * The same object is returned for one attack, so identity checks against it hold.
+   */
+  _attackClip() {
+    const role = this._attackClipRole();
+    if (!role || !ROTATING_ATTACKS.has(modelOfEntry(this.entry))) return role;
+    const m = /^(.*_)A$/.exec(role.loop || '');
+    if (!m) return role;
+    const set = [];
+    for (const letter of 'ABCDEFGH') {
+      if (!this.has(m[1] + letter)) break;
+      set.push(m[1] + letter);
+    }
+    if (set.length < 2) return role;
+    const loop = set[Math.max(0, (this.attackTurn || 1) - 1) % set.length];   // (the first attack: A)
+    if (loop === role.loop) return role;
+    const c = this._turnClip;
+    if (c && c.role === role && c.loop === loop) return c.clip;
+    const clip = { ...role, loop };
+    this._turnClip = { role, loop, clip };
+    return clip;
+  }
+
   /** [CUSTOM] The skill's End clip is playing (setSkill off): attacks leave it alone. */
   _inSkillEnd() { return this.mode === 'skillEnd' && this.skillEndUntil != null && this.clock < this.skillEndUntil; }
 
-  _attackClip() {
+  _attackClipRole() {
     if (this.strike) return this.strike;
     const sk = this.roles.skill;
     if (this.skillOn && sk && sk.stance) return null;   // [CUSTOM] the stance plays on, attacks change nothing
@@ -1427,7 +1464,7 @@ export class SpineActor {
   _skillIdle() {
     const sk = this.roles.skill;
     if (!this.skillOn || !sk || sk.idle === sk.loop || !this.has(sk.idle)) return null;
-    return this._attackClip() === sk ? sk.idle : null;
+    return this._attackClipRole() === sk ? sk.idle : null;
   }
 
   /**
@@ -1796,7 +1833,7 @@ export class SpineActor {
           const clip = this._attackClip() || this.roles.attack;
           this.strike = null;   // a strike attack is over (castStrike)
           // a skill with its own idle: back to that idle (its end clip is for the end of the skill, setSkill(false))
-          const toSkillIdle = clip === this.roles.skill && !!this._skillIdle();
+          const toSkillIdle = (clip === this.roles.skill || this._attackClipRole() === this.roles.skill) && !!this._skillIdle();
           // ([CUSTOM] 2026-11-14) a strike clip that `holds` its end (an enemy's Combat _endAnim: 萨卡兹大剑手's Attack_Idle,
           // the sword kept out between its attacks): that clip stays on its last frame until the next attack or a walk
           // [CUSTOM] (owner's report 2026-11-20: 萨卡兹大剑手 slid along in Attack_Idle) not when it walks already — the base
