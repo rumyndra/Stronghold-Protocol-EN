@@ -5,7 +5,8 @@
 ![node](https://img.shields.io/badge/node-22%20%7C%2024-339933)
 
 > [!NOTE]
-> **About this fork:** this fork (its `main` branch; releases numbered EN 1.0, EN 1.1 …) is built on Stronghold Protocol v0.3.3 and  adds several changes to it. The goals are to 1) match the original game more closely: improved accuracy of game mechanics, improved visual and audio effects, extracted more outfits.
+> **About this fork:** this fork (its `main` branch; releases numbered EN 1.0, EN 1.1 …) is built on Stronghold Protocol v0.3.3 and  adds several changes to it. The goals are to
+1) match the original game more closely: improved accuracy of game mechanics, improved visual and audio effects, extracted more outfits.
 2) Optimize device resource usage to deliver smoother and crisper visuals: offloading non-critical tasks from the main CPU thread to worker threads and GPU.
 3) GUI overhaul: removed redundant information, improved English translation accuracy, extracted more gui elements from the game
 4) Improved bot competency (WIP).
