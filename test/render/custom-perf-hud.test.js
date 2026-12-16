@@ -135,3 +135,9 @@ test('the frames of the second after a tap are kept; a slow frame is split into 
       { duration: 10, invoker: 'FrameRequestCallback' }] });
   assert.deepEqual(h.slow[0], { ms: 80, js: 40, forced: 5, raf: 10, layout: 20, other: 20, top: 'TimerHandler:setTimeout @ ui/shopBar.js:120 tick', topMs: 30 });
 });
+
+// [CUSTOM 2026-12-15] the leak counters hand frame callbacks over unwrapped, so the browser names a slow one's own code
+test('render/leakWatch.js counts frame callbacks without wrapping them', () => {
+  const src = readFileSync(new URL('../../public/js/render/leakWatch.js', import.meta.url), 'utf8');
+  assert.match(src, /G\.requestAnimationFrame = function \(fn\) \{\n\s+rate\.raf\+\+; rafFns\.add\(fn\); roll\(\);\n\s+return raf\.call\(G, fn\);\n\s+\};/);
+});

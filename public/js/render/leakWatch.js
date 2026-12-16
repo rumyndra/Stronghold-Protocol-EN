@@ -66,8 +66,12 @@ export function installLeakWatch() {
   }
   const raf = G.requestAnimationFrame;
   if (typeof raf === 'function') {
+    // [CUSTOM 2026-12-15] (owner, Samsung A34: the frame meter named every slow frame callback "render/leakWatch.js")
+    // counted when asked for, the callback itself handed over as it is: a wrapper made every frame callback this file's
+    // to the browser, hiding which code a slow one is
     G.requestAnimationFrame = function (fn) {
-      return raf.call(G, (t) => { rate.raf++; rafFns.add(fn); roll(); return fn(t); });
+      rate.raf++; rafFns.add(fn); roll();
+      return raf.call(G, fn);
     };
   }
   const si = G.setInterval, ci = G.clearInterval, st = G.setTimeout;
