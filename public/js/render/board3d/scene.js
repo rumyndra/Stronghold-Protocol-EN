@@ -87,6 +87,8 @@ const steady = (a) => a[0] === a[1];
  */
 /** [CUSTOM 2026-11-26] 设置「棋盘动画」 流畅: the board's animated parts drawn at most this many times a second. */
 export const SMOOTH_BOARD_HZ = 30;
+/** [CUSTOM 2026-12-16] (owner: "lets try lower resolution tilt only") the board's size on the tilt's frames (_drawWholeLowRes). */
+export const LOW_RES_MOVE = 0.75;
 /** [CUSTOM 2026-12-06] the lit field's ease lands once its four edges together are this close (tiles). */
 export const FOCUS_SNAP = 0.2;
 /**
@@ -1783,6 +1785,7 @@ export class BoardScene {
       // round trip on every frame of a flight, where the motion hides the steps anyway; the frames after it (the focus
       // easing in, which the jagged second was) are smoothed as before)
       if (this.opts.fxaa !== false && !this._camMoved) this._drawWholeSmoothed(cache, W, H);
+      else if (this._camMoved && this.lowResMove) this._drawWholeLowRes(cache, W, H);
       else R.render(this.scene, C);
       this._liveAt = now;
       return;
@@ -1885,6 +1888,41 @@ export class BoardScene {
     try { R.render(cache.fxScene, cache.cam); } finally {
       fx.uniforms.tColor.value = cache.rt.texture; fx.uniforms.tDepth.value = cache.rt.depthTexture;
     }
+  }
+
+  /**
+   * [CUSTOM 2026-12-16] (owner, Samsung A34: "lets try lower resolution tilt only, since with 75% resolution i can see fps
+   * increase") a frame of the tilt (render/app.js sets lowResMove while the side-by turn runs and the camera moves): the
+   * board drawn into the lower left LOW_RES_MOVE of `frame` and stretched over the canvas (linear filtering) — the tilt
+   * lasts SIDE_BY.ms and its motion hides the softness; the first still frame after it draws the cache at full size.
+   */
+  _drawWholeLowRes(cache, W, H) {
+    const R = this.renderer, C = this.camera, F = cache.frame;
+    const w = Math.max(1, Math.round(W * LOW_RES_MOVE)), h = Math.max(1, Math.round(H * LOW_RES_MOVE));
+    if (!cache.up) {
+      const T = this.THREE;
+      const up = new T.RawShaderMaterial({ glslVersion: T.GLSL3,
+        uniforms: { tColor: { value: F.texture }, uOut: { value: new T.Vector2(1, 1) }, uSub: { value: new T.Vector2(1, 1) }, uMax: { value: new T.Vector2(1, 1) } },
+        vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        // (the sub-rectangle's own edge kept half a texel in, so the stretch never reads beyond what was drawn)
+        fragmentShader: 'precision highp float; precision highp sampler2D; uniform sampler2D tColor; uniform vec2 uOut; uniform vec2 uSub; uniform vec2 uMax; out vec4 outColor;'
+          + ' void main() { vec2 uv = min(gl_FragCoord.xy / uOut * uSub, uMax); outColor = texture(tColor, uv); }',
+        depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false });
+      const q = new T.Mesh(cache.quad.geometry, up); q.frustumCulled = false;
+      const sc = new T.Scene(); sc.add(q);
+      cache.up = { mat: up, scene: sc };
+    }
+    const prev = R.getRenderTarget();
+    F.scissorTest = false;
+    F.viewport.set(0, 0, w, h);
+    R.setRenderTarget(F);
+    R.render(this.scene, C);
+    R.setRenderTarget(prev);
+    const u = cache.up.mat.uniforms;
+    u.uOut.value.set(W, H); u.uSub.value.set(w / F.width, h / F.height); u.uMax.value.set((w - 0.5) / F.width, (h - 0.5) / F.height);
+    u.tColor.value = F.texture;
+    R.render(cache.up.scene, cache.cam);
+    F.viewport.set(0, 0, F.width, F.height);
   }
 
   /** A battle device shown on the board (the dynamic group's meshes; the range bands' group is not one). */

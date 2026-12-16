@@ -2839,6 +2839,9 @@ export async function createFieldView(host, options = {}) {
       // as the piece is picked up: the target tile and the dragged piece are judged again at the pointer
       if (flying && mode === 'prep' && drag.dragging) drag.refresh();
       if (board3d) {
+        // [CUSTOM 2026-12-16] (owner, Samsung A34: "lets try lower resolution tilt only, since with 75% resolution i can see
+        // fps increase") the board drawn smaller while the tilt turns (board3d/scene.js lowResMove)
+        board3d.lowResMove = sideBy.k !== sideBy.to;
         if (board3d.lost) onBoard3dLost();
         else if (perfHud) { perfHud.watchPrograms?.(board3d.renderer); const t0 = performance.now(); board3d.render(cam, clock); b3Ms = performance.now() - t0; }
         else board3d.render(cam, clock);
