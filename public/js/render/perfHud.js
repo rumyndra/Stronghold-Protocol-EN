@@ -82,6 +82,40 @@ export class PerfHud {
     } catch { this.slowOff = true; }
   }
 
+  /**
+   * [CUSTOM 2026-12-16] (owner's phone recording: three.js getProgram 288 ms in 15 s, under the board's _patchGates — never
+   * on the PC) the board's shader programs chosen again, per second, and why: every material's program map is watched
+   * (renderer.properties), and at each lookup the material's last state is compared with this draw's — the target's colour
+   * space, tone mapping, the scene's fog and environment; none of those differing means its version changed (needsUpdate)
+   * or the lights did. (`prog` lines.)
+   */
+  watchPrograms(R) {
+    if (!R || this._progR === R || !R.properties?.get) return;
+    this._progR = R;
+    this.prog = { n: 0, why: new Map() };
+    const P = R.properties, get = P.get.bind(P), hud = this;
+    const label = (m) => `${m.name || m.type}#${m.id}${m.userData?.water ? ' water' : ''}`;
+    P.get = function (obj) {
+      const p = get(obj);
+      if (obj?.isMaterial && p.programs instanceof Map && !p.programs._spWatch) {
+        p.programs._spWatch = true;
+        const mget = Map.prototype.get;
+        p.programs.get = function (k) {
+          const rt = R.getRenderTarget?.();
+          const cs = !rt ? R.outputColorSpace : rt.isXRRenderTarget ? rt.texture.colorSpace : 'working';
+          const why = p.outputColorSpace !== cs ? `colour space ${p.outputColorSpace}→${cs}`
+            : p.toneMapping !== undefined && obj.toneMapped && p.toneMapping !== ((!rt || rt.isXRRenderTarget) ? R.toneMapping : 0) ? 'tone mapping'
+              : p.numClippingPlanes !== undefined && p.numClippingPlanes !== (R.clippingPlanes?.length || 0) ? 'clipping'
+                : 'version or lights';
+          const key = `${label(obj)}: ${why}`;
+          hud.prog.n++; hud.prog.why.set(key, (hud.prog.why.get(key) || 0) + 1);
+          return mget.call(this, k);
+        };
+      }
+      return p;
+    };
+  }
+
   /** One long animation frame: its parts (ms) and the script that took longest. */
   _slowEntry(e) {
     const end = e.startTime + e.duration;
@@ -192,6 +226,15 @@ export class PerfHud {
       lines.push(` gap ${this.tap.map((f) => r(f.gap)).join(' ')}`);
       lines.push(` js  ${this.tap.map((f) => r(f.cpu)).join(' ')}`);
       lines.push(` ui  ${this.tap.map((f) => r(f.ui)).join(' ')}`);
+    }
+    // ([CUSTOM 2026-12-16] the board's shader programs chosen again in the last second, and why — watchPrograms)
+    if (this.prog) {
+      const now = F[F.length - 1].at;
+      this._progSince ??= now;
+      const sec = Math.max(0.25, (now - this._progSince) / 1000);
+      lines.push(`PROG board shaders chosen again: ${d1(this.prog.n / sec)}/s (last ${r(sec)} s)`);
+      for (const [k, n] of [...this.prog.why.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)) lines.push(`  ${n}× ${k}`.slice(0, 90));
+      if (sec > 5) { this.prog.n = 0; this.prog.why.clear(); this._progSince = now; }
     }
     if (this.slowOff) lines.push('slow frames: this browser cannot split them');
     else if (this.slow?.length) {

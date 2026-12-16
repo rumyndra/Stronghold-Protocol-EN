@@ -141,3 +141,16 @@ test('render/leakWatch.js counts frame callbacks without wrapping them', () => {
   const src = readFileSync(new URL('../../public/js/render/leakWatch.js', import.meta.url), 'utf8');
   assert.match(src, /G\.requestAnimationFrame = function \(fn\) \{\n\s+rate\.raf\+\+; rafFns\.add\(fn\); roll\(\);\n\s+return raf\.call\(G, fn\);\n\s+\};/);
 });
+
+// [CUSTOM 2026-12-16] the board's shader programs chosen again, counted with their reason (watchPrograms)
+test('watchPrograms counts program lookups per material with the reason', () => {
+  const h = new PerfHud(null);
+  const props = new Map();
+  const R = { outputColorSpace: 'srgb', toneMapping: 0, getRenderTarget: () => null, properties: { get(o) { if (!props.has(o)) props.set(o, { programs: new Map([['k', 1]]), outputColorSpace: 'srgb-linear' }); return props.get(o); } } };
+  h.watchPrograms(R);
+  const mat = { isMaterial: true, id: 7, type: 'MeshStandardMaterial', toneMapped: true };
+  const p = R.properties.get(mat);
+  assert.equal(p.programs.get('k'), 1);
+  assert.equal(h.prog.n, 1);
+  assert.deepEqual([...h.prog.why.keys()], ['MeshStandardMaterial#7: colour space srgb-linear→srgb']);
+});

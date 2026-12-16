@@ -2840,7 +2840,7 @@ export async function createFieldView(host, options = {}) {
       if (flying && mode === 'prep' && drag.dragging) drag.refresh();
       if (board3d) {
         if (board3d.lost) onBoard3dLost();
-        else if (perfHud) { const t0 = performance.now(); board3d.render(cam, clock); b3Ms = performance.now() - t0; }
+        else if (perfHud) { perfHud.watchPrograms?.(board3d.renderer); const t0 = performance.now(); board3d.render(cam, clock); b3Ms = performance.now() - t0; }
         else board3d.render(cam, clock);
       }
       syncOcclusion();   // [CUSTOM 2026-11-27] (render/occlusion.js)
