@@ -1200,6 +1200,11 @@ export class BoardScene {
           mat = new T.MeshBasicMaterial({
             color, map, transparent: true, opacity: Math.min(1, opacity), depthTest: true, depthWrite: false,
             side: T.DoubleSide, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+            // [CUSTOM 2026-12-16] (owner's phone, its frame meter: "board shaders chosen again: 2178/s", these materials'
+            // version climbing every draw) one pass: three.js draws a transparent double-sided material twice — back faces,
+            // then front — setting needsUpdate before each, so every highlight mesh re-chose its shader twice a draw. The
+            // highlights are flat quads: one pass draws exactly the same pixels
+            forceSinglePass: true,
           });
           this._hlMats.set(mk, mat);
         }
@@ -1342,7 +1347,7 @@ export class BoardScene {
     try {
       const tex = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
       tex.needsUpdate = true;
-      const opts = { transparent: true, depthTest: true, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false,
+      const opts = { transparent: true, depthTest: true, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false, forceSinglePass: true,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
       const mats = [new T.MeshBasicMaterial({ ...opts, color: 0xff9c33, opacity: 0.3 }), new T.MeshBasicMaterial({ ...opts, color: 0xff9c33, opacity: 0.5, map: tex })];
       const geom = new T.BufferGeometry();

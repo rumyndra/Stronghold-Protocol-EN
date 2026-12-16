@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
 import { BoardScene } from '../../public/js/render/board3d/scene.js';
 import { sceneMaterial, focusUniforms } from '../../public/js/render/board3d/materials.js';
 import { resolveUvTable } from '../../public/js/render/board3d/atlas.js';
@@ -75,4 +76,13 @@ test('a camera move does not hand the highlights to the 3D board again (render/t
   const src = readFileSync(new URL('../../public/js/render/tiles.js', import.meta.url), 'utf8');
   const body = src.slice(src.indexOf('  project(cam, force = false) {'), src.indexOf('  setHighlights(tiles,'));
   assert.match(body, /if \(!\(this\.external && typeof this\.externalHighlights === 'function'\)\) this\._drawHighlights\(\);/);
+});
+
+// [CUSTOM 2026-12-16] (owner's phone: "board shaders chosen again: 2178/s" while a range showed) the highlights are drawn in
+// one pass: three.js re-chooses the shader of a transparent double-sided material twice a draw otherwise
+test('the tile highlights are single-pass materials', () => {
+  const src = readFileSync(new URL('../../public/js/render/board3d/scene.js', import.meta.url), 'utf8');
+  const hl = src.slice(src.indexOf('  setHighlights(groups) {'), src.indexOf('  setHighlights(groups) {') + 6000);
+  assert.match(hl, /new T\.MeshBasicMaterial\(\{[\s\S]*?side: T\.DoubleSide[\s\S]*?forceSinglePass: true,/);
+  assert.match(src, /const opts = \{ transparent: true, depthTest: true, depthWrite: false, side: T\.DoubleSide, fog: false, toneMapped: false, forceSinglePass: true,/);
 });
