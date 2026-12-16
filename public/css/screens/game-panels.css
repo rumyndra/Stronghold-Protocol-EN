@@ -122,6 +122,14 @@
   -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 55%, rgba(0, 0, 0, .5) 80%, transparent 100%);
   mask-image: linear-gradient(90deg, #000 0%, #000 55%, rgba(0, 0, 0, .5) 80%, transparent 100%); }
 .dbanner__img { position: absolute; left: 0; top: 50%; width: 8.1rem; height: 8.1rem; transform: translateY(-62%); object-fit: cover; opacity: .5; }
+/* [CUSTOM 2026-12-16] (owner, Samsung A34: "when operator is tapped, fps dips") the placed picture with the fade and its 50 %
+   drawn into it (ui/gameComponents.js CroppedArt `is-baked`): no mask, no layer opacity — the box's dark backdrop takes
+   the mask's fade itself (the product of the two gradients at their stops). Not while an animated illustration is held
+   or plays in the box: it keeps the mask */
+.dbanner__img.is-baked { opacity: 1; }
+.dbanner__art.is-placed:has(> .dbanner__img.is-baked):not([data-dyn-live]):not([data-dyn-hold]) {
+  -webkit-mask-image: none; mask-image: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .4) 0%, rgba(0, 0, 0, .235) 55%, rgba(0, 0, 0, .198) 60%, rgba(0, 0, 0, .055) 80%, transparent 100%); }
 /* [CUSTOM 2026-11-25] (owner: "find the placement setting from the game for the art") the game's own placement
    (detailPanel.js bannerArtStyle: the illust's ILLUST_OFFSET / ILLUST_SIZE in panel_illust), clipped to the panel's 785
    units as mask_illust does */

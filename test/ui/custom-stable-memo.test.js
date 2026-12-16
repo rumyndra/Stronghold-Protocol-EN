@@ -57,3 +57,16 @@ test('the shop robot keeps one canvas for both boxes', () => {
   assert.match(s, /try \{ kept\.place\(w, h, res\); \} catch/);
   assert.match(s, /if \(resChanged \|\| app\.renderer\.screen\.width !== bw \|\| app\.renderer\.screen\.height !== bh\) app\.renderer\.resize\(bw, bh\);/);
 });
+
+// [CUSTOM 2026-12-16] (owner's phone: a forced layout in the tap that opens a card, and the card's masked half-transparent
+// picture over the moving board) the panel frame is kept per window / text size; the placed art carries its fade itself
+test('the panel frame is read once per window size; the card art bakes its fade', () => {
+  const g = fs.readFileSync('public/js/screens/game.js', 'utf8');
+  assert.match(g, /if \(c\.v && c\.iw === iw && c\.ih === ih && c\.ts === ts\) return c\.v;/);
+  const c = fs.readFileSync('public/js/ui/gameComponents.js', 'utf8');
+  assert.match(c, /g\.globalCompositeOperation = 'destination-in';/);
+  assert.match(c, /export const ART_FADE = Object\.freeze\(\[\[0, 1\], \[0\.55, 1\], \[0\.8, 0\.5\], \[1, 0\]\]\);/);
+  const css = fs.readFileSync('public/css/screens/game-panels.css', 'utf8');
+  assert.match(css, /mask-image: linear-gradient\(90deg, #000 0%, #000 55%, rgba\(0, 0, 0, \.5\) 80%, transparent 100%\)/, 'the stops it bakes are the mask\'s');
+  assert.match(css, /\.dbanner__art\.is-placed:has\(> \.dbanner__img\.is-baked\):not\(\[data-dyn-live\]\):not\(\[data-dyn-hold\]\) \{\n\s+-webkit-mask-image: none; mask-image: none;/);
+});

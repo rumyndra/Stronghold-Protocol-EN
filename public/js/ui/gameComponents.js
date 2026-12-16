@@ -218,7 +218,8 @@ export function cropPlan(lay, { rem = rootRem(), boxH = artBoxHeight(), dpr = gl
   const k = Math.min(3, dpr > 0 ? dpr : 1);
   const r = (n) => Math.round(n * 100) / 100;
   return { sx: (x0 - L) / W, sy: (y0 - T) / H, sw: (x1 - x0) / W, sh: (y1 - y0) / H,
-    dx: r(x0), dy: r(y0), dw: r(x1 - x0), dh: r(y1 - y0), out: [Math.max(1, Math.round((x1 - x0) * k)), Math.max(1, Math.round((y1 - y0) * k))] };
+    dx: r(x0), dy: r(y0), dw: r(x1 - x0), dh: r(y1 - y0), out: [Math.max(1, Math.round((x1 - x0) * k)), Math.max(1, Math.round((y1 - y0) * k))],
+    bw: r(785 * U) };   // ([CUSTOM 2026-12-16] the art box's width: CroppedArt bakes the box's fade into the picture)
 }
 const cropKey = (src, p) => `${src}#${p.sx.toFixed(4)},${p.sy.toFixed(4)},${p.sw.toFixed(4)},${p.sh.toFixed(4)}@${p.out[0]}x${p.out[1]}`;
 const canCrop = () => typeof createImageBitmap === 'function' && typeof fetch === 'function' && typeof document !== 'undefined';
@@ -258,7 +259,10 @@ export function croppedArt(src, plan) {
  * The placed card art as a <canvas> drawn from croppedArt's decoded crop — drawn before the first paint when the warm-up
  * made it (no blank frame, nothing decoded on the tap), else as soon as it is made; `fallback` where it cannot be made.
  */
-export function CroppedArt({ src, plan, class: cls, fallback = null }) {
+/** [CUSTOM 2026-12-16] The card art box's fade (css .dbanner__art mask-image: [stop, alpha]) and the picture's opacity. */
+export const ART_FADE = Object.freeze([[0, 1], [0.55, 1], [0.8, 0.5], [1, 0]]);
+export const ART_ALPHA = 0.5;
+export function CroppedArt({ src, plan, class: cls, fallback = null, bake = true }) {
   const ref = useRef(null);
   const key = src && plan ? cropKey(src, plan) : '';
   const [bad, setBad] = useState('');
@@ -273,6 +277,19 @@ export function CroppedArt({ src, plan, class: cls, fallback = null }) {
       if (!g) return;
       g.clearRect(0, 0, c.width, c.height);
       g.drawImage(bm, 0, 0);
+      // [CUSTOM 2026-12-16] (owner, Samsung A34: "when operator is tapped, fps dips") the card's fade (css .dbanner__art's
+      // mask) and the picture's 50 % (.dbanner__img) drawn into the picture once: the browser then blends one plain picture
+      // over the board instead of a masked, half-transparent layer, again on every frame the board under it moves
+      if (bake && plan.bw > 0 && plan.dw > 0 && typeof g.createLinearGradient === 'function') {
+        const at = (p) => ((p - plan.dx) / plan.dw) * c.width;
+        const fade = g.createLinearGradient(at(0), 0, at(plan.bw), 0);
+        for (const [f, a] of ART_FADE) fade.addColorStop(f, `rgba(0,0,0,${a * ART_ALPHA})`);
+        g.globalCompositeOperation = 'destination-in';
+        g.fillStyle = fade;
+        g.fillRect(0, 0, c.width, c.height);
+        g.globalCompositeOperation = 'source-over';
+        c.classList.add('is-baked');
+      }
     };
     const ready = cropReady.get(key);
     if (ready && ready.width) draw(ready);

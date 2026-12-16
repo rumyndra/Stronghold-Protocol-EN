@@ -118,6 +118,8 @@ import { actions, onRefreshBusy } from '../ui/gameActions.js';
 import { FacingWheel, holdPiece, setPieceDir, syncPieceDirs, showRange, useTileScreen } from '../ui/facingWheel.js';
 /** useTileScreen's option: the place once it holds still (facingWheel.js) */
 const SETTLED = Object.freeze({ settle: true });
+/** [CUSTOM 2026-12-16] the panel frame (MatchScreen panelFrame) kept for one window size and text size */
+const panelFrameCache = { iw: 0, ih: 0, ts: null, v: null };
 /** [CUSTOM 2026-12-16] SETTLED with a sig ref (useTileScreen `sig`): one options object per ref, kept */
 const SIG_OPTS = new WeakMap();
 const ufSigOpts = (ref) => { let o = SIG_OPTS.get(ref); if (!o) { o = Object.freeze({ settle: true, sig: ref }); SIG_OPTS.set(ref, o); } return o; };
@@ -2117,7 +2119,20 @@ function MatchScreen() {
   const readyWhy = phase === PHASE.PREP && alive && !priv?.ready && (hasPersonalChoice || temp.count > 0);
   // the frame the panels are laid out in: the HUD layer (client px; inside the safe-area insets of a notched phone),
   // and the root font size (1rem)
+  // ([CUSTOM 2026-12-16] (owner's phone: a 13 ms forced layout in the tap that opens a card — measured here: this read, in
+  // the middle of the tap's drawing) kept while the window keeps its size: the HUD layer and the root font size change only
+  // with it (a resize, a rotation, 设置 文字大小 — which redraws on a new size class too); innerWidth / innerHeight need no layout)
   const panelFrame = () => {
+    const iw = globalThis.innerWidth || 0, ih = globalThis.innerHeight || 0, ts = settingsStore.get()?.textSize;
+    const c = panelFrameCache;
+    if (c.v && c.iw === iw && c.ih === ih && c.ts === ts) return c.v;
+    const v = panelFrameRead();
+    Object.assign(c, { iw, ih, ts, v });
+    return v;
+  };
+  // (read once after the screen is shown, while nothing is waiting to be laid out: the first tap finds it kept)
+  useEffect(() => { const id = setTimeout(() => { try { panelFrame(); } catch { /* later */ } }, 0); return () => clearTimeout(id); }, []);
+  const panelFrameRead = () => {
     let rem = 100;
     try { rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100; } catch { /* default */ }
     let b = null;
