@@ -335,6 +335,15 @@ describe('D3 client: the official model only when data/local-assets.json lists i
       assert.equal(failed.actor.entry, webOf(SLUGS[1]));
       assert.equal(failed.actor.spine.tint, ALIAS_TINT[SLUGS[1]], 'the web fallback of a failed official model is tinted too');
       assert.equal(plain.actor.spine.tint, 0xffffff, 'the plain 源石虫 itself');
+      // [CUSTOM 2026-12-15] the slug's own model served as its plain `spine` (the install's extraction) is not tinted
+      const ownSkel = `/assets/spine/enemy/${SLUGS[1]}/${SLUGS[1]}.skel`;
+      const own = { ...webOf(SLUGS[1]), skel: ownSkel, atlas: ownSkel.replace(/\.skel$/, '.atlas') };
+      const served = mk(SLUGS[1], { ...store(null), spineEntry: () => own });
+      for (let i = 0; i < 4; i++) await tick();
+      served.update(1 / 60, cam(), 0);
+      assert.equal(served.actor.entry.skel, ownSkel);
+      assert.equal(served.actor.spine.tint, 0xffffff, 'its own model as it is');
+      served.destroy?.();
       web0.flags = UF.FROZEN;
       web0.update(1 / 60, cam(), 1 / 60);
       assert.equal(web0.actor.spine.tint, 0x9fd4ff, 'a status tint wins (frozen)');

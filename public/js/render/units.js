@@ -1478,7 +1478,11 @@ export class UnitView {
       if (swap) this._dropActor();
       this.actor = actor;
       this._actorEntry = entry;
-      this.baseTint = (!entry.local && ALIAS_TINT[id]) || 0xffffff;   // the web alias of a local-only model
+      // the web alias of a local-only model — [CUSTOM 2026-12-15] (owner: "pyric originium slug and blazing … It's like
+      // the same picture tinted red and yellow") never the slug's own model, wherever the manifest serves it from (the
+      // install's extraction now lists it as the enemy's `spine`, without the `local` mark)
+      const own = String(entry.skel || '').includes(`/${id}/`);
+      this.baseTint = (!entry.local && !own && ALIAS_TINT[id]) || 0xffffff;
       this.body.addChild(this.actor.spine);
       this.spineReady = true;
       this.swapT = swap || cached ? 1 : 0;
