@@ -117,3 +117,20 @@ test('countLayer: a layer\'s own draw calls and time, shown per frame on the DRA
   b.render(r);
   assert.equal(pending, 2, 'its own render back');
 });
+
+// [CUSTOM 2026-12-15] (owner, Samsung A34: "in prep, it struggles when clicking") the second after a tap, and the
+// browser's own split of a slow frame (Long Animation Frames)
+test('the frames of the second after a tap are kept; a slow frame is split into its parts', () => {
+  const h = new PerfHud(null);
+  h.tap = []; h.tapUntil = 0;
+  let at = 0;
+  const f = (gap) => { at += gap; h.frame({ at, gap, cpu: 2, ui: 1, b3: 1, sb: 0, units: 1, dpr: 2, w: 1, h: 1 }); };
+  f(16);
+  h.tapUntil = -1;    // a tap (pointerdown)
+  f(72); f(30); f(400); f(700); f(16);
+  assert.deepEqual(h.tap.map((x) => x.gap), [72, 30, 400], 'the frames up to a second after the first one');
+  h.slow = []; h.slowN = 0;
+  h._slowEntry({ startTime: 100, duration: 80, renderStart: 150, styleAndLayoutStart: 160,
+    scripts: [{ duration: 30, invoker: 'https://x.test/js/ui/shopBar.js', forcedStyleAndLayoutDuration: 5 }, { duration: 10, invoker: 'FrameRequestCallback' }] });
+  assert.deepEqual(h.slow[0], { ms: 80, js: 40, forced: 5, raf: 10, layout: 20, top: '/js/ui/shopBar.js', topMs: 30 });
+});

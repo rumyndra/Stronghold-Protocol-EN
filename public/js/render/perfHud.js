@@ -52,6 +52,49 @@ export class PerfHud {
     el.append(this.txt, this.cv);
     (doc.body || doc.documentElement).appendChild(el);
     this.el = el;
+    this._watchTaps(doc);
+    this._watchSlow();
+  }
+
+  /**
+   * [CUSTOM 2026-12-15] (owner, Samsung A34: "in prep, it struggles when clicking … Its choppy regardless") the frames of
+   * the second after the last tap (`last tap` lines), kept until the next tap — the `last turn` lines are the camera's.
+   */
+  _watchTaps(doc) {
+    this.tap = []; this.tapUntil = 0;
+    this._onTap = () => { this.tap = []; this.tapUntil = -1; };
+    try { doc.addEventListener?.('pointerdown', this._onTap, { capture: true, passive: true }); this._doc = doc; } catch { /* no events */ }
+  }
+
+  /**
+   * [CUSTOM 2026-12-15] Where the browser's own time goes in a slow frame — what `browser/wait` cannot split: its Long
+   * Animation Frame entries (frames over 50 ms; Chrome 123+, Android included), each split into scripts (with the
+   * layout they forced), frame callbacks, and style + layout; what is left of the frame (paint, the GPU, waiting) is not
+   * in the entry. The last few are kept (`slow` lines).
+   */
+  _watchSlow() {
+    this.slow = []; this.slowN = 0;
+    const PO = globalThis.PerformanceObserver;
+    if (!PO?.supportedEntryTypes?.includes?.('long-animation-frame')) { this.slowOff = true; return; }
+    try {
+      this._po = new PO((list) => { for (const e of list.getEntries()) this._slowEntry(e); });
+      this._po.observe({ type: 'long-animation-frame', buffered: false });
+    } catch { this.slowOff = true; }
+  }
+
+  /** One long animation frame: its parts (ms) and the script that took longest. */
+  _slowEntry(e) {
+    const end = e.startTime + e.duration;
+    const scripts = e.scripts || [];
+    const js = scripts.reduce((x, s) => x + s.duration, 0);
+    const forced = scripts.reduce((x, s) => x + (s.forcedStyleAndLayoutDuration || 0), 0);
+    const raf = e.renderStart && e.styleAndLayoutStart ? e.styleAndLayoutStart - e.renderStart : 0;
+    const layout = e.styleAndLayoutStart ? end - e.styleAndLayoutStart : 0;
+    const top = scripts.slice().sort((x, y) => y.duration - x.duration)[0];
+    const name = top ? `${top.invoker || top.sourceFunctionName || '?'}`.replace(/^https?:\/\/[^/]+/, '').slice(0, 40) : '';
+    this.slowN++;
+    this.slow.push({ ms: e.duration, js, forced, raf, layout, top: name, topMs: top ? top.duration : 0 });
+    while (this.slow.length > 3) this.slow.shift();
   }
 
   /** One frame drawn. */
@@ -76,6 +119,9 @@ export class PerfHud {
     if (moving && !this.turnOn) { this.turnOn = true; this.turn = []; }
     if (this.turnOn) this.turn.push(f);
     if (!moving && this.turnOn && this.turn.length) this.turnOn = false;
+    // ([CUSTOM 2026-12-15] the second after a tap: from the first frame after it)
+    if (this.tapUntil === -1) this.tapUntil = f.at + 1000;
+    if (f.at <= this.tapUntil) this.tap.push(f);
     if (this.el && f.at >= this.next) { this.next = f.at + 250; this.draw(rec); }
   }
 
@@ -135,6 +181,21 @@ export class PerfHud {
       `most: ${top[0]} ${d1(top[1])} ms (${r((top[1] / Math.max(1, gap)) * 100)}%)`,
       `units ${rec.units}  dpr ${rec.dpr}  ${rec.w}×${rec.h}  sb ${rec.sb.toFixed(2)}`,
     ];
+    // ([CUSTOM 2026-12-15] the second after the last tap, and the browser's own split of its slow frames)
+    if (this.tap?.length) {
+      lines.push(`last tap: ${this.tap.length} frames in 1 s, ms each:`);
+      lines.push(` gap ${this.tap.map((f) => r(f.gap)).join(' ')}`);
+      lines.push(` js  ${this.tap.map((f) => r(f.cpu)).join(' ')}`);
+      lines.push(` ui  ${this.tap.map((f) => r(f.ui)).join(' ')}`);
+    }
+    if (this.slowOff) lines.push('slow frames: this browser cannot split them');
+    else if (this.slow?.length) {
+      lines.push(`slow frames (>50 ms): ${this.slowN}, last ${this.slow.length}:`);
+      for (const x of this.slow) {
+        lines.push(` ${r(x.ms)} = scripts ${r(x.js)} (forced layout ${r(x.forced)})  frame cb ${r(x.raf)}  style+layout ${r(x.layout)}`);
+        if (x.top) lines.push(`   longest script ${r(x.topMs)}: ${x.top}`);
+      }
+    }
     if (this.turn.length) {
       lines.push(`last turn ${this.turn.length} frames:`);
       lines.push(` gap ${this.turn.map((f) => r(f.gap)).join(' ')}`);
@@ -162,5 +223,10 @@ export class PerfHud {
     }
   }
 
-  destroy() { try { this.el?.remove(); } catch { /* gone */ } this.el = null; }
+  destroy() {
+    try { this.el?.remove(); } catch { /* gone */ }
+    this.el = null;
+    try { this._po?.disconnect(); } catch { /* gone */ }
+    try { this._doc?.removeEventListener?.('pointerdown', this._onTap, { capture: true }); } catch { /* gone */ }
+  }
 }
