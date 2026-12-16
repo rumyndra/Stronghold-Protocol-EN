@@ -460,7 +460,10 @@ export async function createFieldView(host, options = {}) {
   // tilts") a turn of its own is paced by the frames drawn — each frame moves it on by its time but by SIDE_BY_STEP_MS at
   // most — so the slow frame or two of the card opening at the same moment (its first layout, its art) do not eat the
   // 0.2 s turn and leave a jump; a turn synced to a camera flight keeps the flight's clock (`synced`)
-  const SIDE_BY_STEP_MS = 34;
+  // [CUSTOM 2026-12-16] (owner: "why does the tilt appear slow, then accelerates? … it also doesn't feel like 0.2s at all,
+  // much longer" → "try real clock") the cap is lifted (Infinity): the turn follows the clock and takes SIDE_BY.ms however
+  // slow its frames — the card opening's slow frames had stretched its fast start (easeOutQuart) into a crawl
+  const SIDE_BY_STEP_MS = Infinity;
   const sideBy = { k: 0, from: 0, to: 0, t0: 0, dir: 1, ms: SIDE_BY.ms, ease: easeOutQuart, u: 1, last: 0, synced: false };
   function syncSideByTo(t0, ms) {
     sideBy.from = sideBy.k; sideBy.t0 = t0; sideBy.ms = ms; sideBy.ease = easeInOutCubic; sideBy.synced = true;

@@ -120,6 +120,8 @@ test('view.setSideBy: the render app eases it on top of the shown camera; the ho
   // (owner's report 2026-11-13 "it's still laggy when it tilts" on a phone) a turn of its own is paced by the frames drawn,
   // SIDE_BY_STEP_MS at most a frame, so a slow frame of the card opening does not eat it
   assert.match(app, /const dt = Math\.min\(SIDE_BY_STEP_MS, Math\.max\(0, now - sideBy\.last\)\);/);
+  // [CUSTOM 2026-12-16] (owner: "try real clock") the cap lifted: the turn follows the clock
+  assert.match(app, /const SIDE_BY_STEP_MS = Infinity;/);
   assert.match(app, /if \(sideBy\.k !== sideBy\.to && camT0 - sideBy\.t0 < SIDE_BY_SYNC_MS\) syncSideByTo\(camT0, camMs\);/);
   const host = readFileSync(new URL('../../public/js/ui/fieldHost.js', import.meta.url), 'utf8');
   assert.match(host, /const OPTIONAL = \[[^\]]*'setSideBy'/);
