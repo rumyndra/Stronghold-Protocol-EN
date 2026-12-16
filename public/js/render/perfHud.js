@@ -91,9 +91,14 @@ export class PerfHud {
     const raf = e.renderStart && e.styleAndLayoutStart ? e.styleAndLayoutStart - e.renderStart : 0;
     const layout = e.styleAndLayoutStart ? end - e.styleAndLayoutStart : 0;
     const top = scripts.slice().sort((x, y) => y.duration - x.duration)[0];
-    const name = top ? `${top.invoker || top.sourceFunctionName || '?'}`.replace(/^https?:\/\/[^/]+/, '').slice(0, 40) : '';
+    // ([CUSTOM 2026-12-15] where it is: its file, function and position — "FrameRequestCallback" alone names no code)
+    const file = top?.sourceURL ? String(top.sourceURL).replace(/^https?:\/\/[^/]+/, '').replace(/\?.*$/, '').replace(/^\/(?:js\/)?/, '') : '';
+    const where = top ? [file && `${file}${top.sourceCharPosition >= 0 ? ':' + top.sourceCharPosition : ''}`, top.sourceFunctionName].filter(Boolean).join(' ') : '';
+    const name = top ? `${String(top.invoker || '?').replace(/^https?:\/\/[^/]+/, '').slice(0, 30)}${where ? ' @ ' + where : ''}`.slice(0, 90) : '';
+    // (the scripts under 5 ms are not listed: what neither scripts nor rendering account for is `other`)
+    const other = Math.max(0, e.duration - js - (layout || 0) - Math.max(0, raf - scripts.filter((x) => /FrameRequest/.test(x.invoker || '')).reduce((a, x) => a + x.duration, 0)));
     this.slowN++;
-    this.slow.push({ ms: e.duration, js, forced, raf, layout, top: name, topMs: top ? top.duration : 0 });
+    this.slow.push({ ms: e.duration, js, forced, raf, layout, other, top: name, topMs: top ? top.duration : 0 });
     while (this.slow.length > 3) this.slow.shift();
   }
 
@@ -192,7 +197,7 @@ export class PerfHud {
     else if (this.slow?.length) {
       lines.push(`slow frames (>50 ms): ${this.slowN}, last ${this.slow.length}:`);
       for (const x of this.slow) {
-        lines.push(` ${r(x.ms)} = scripts ${r(x.js)} (forced layout ${r(x.forced)})  frame cb ${r(x.raf)}  style+layout ${r(x.layout)}`);
+        lines.push(` ${r(x.ms)} = scripts ${r(x.js)} (forced layout ${r(x.forced)})  frame cb ${r(x.raf)}  style+layout ${r(x.layout)}  other ${r(x.other)}`);
         if (x.top) lines.push(`   longest script ${r(x.topMs)}: ${x.top}`);
       }
     }

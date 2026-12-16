@@ -131,6 +131,7 @@ test('the frames of the second after a tap are kept; a slow frame is split into 
   assert.deepEqual(h.tap.map((x) => x.gap), [72, 30, 400], 'the frames up to a second after the first one');
   h.slow = []; h.slowN = 0;
   h._slowEntry({ startTime: 100, duration: 80, renderStart: 150, styleAndLayoutStart: 160,
-    scripts: [{ duration: 30, invoker: 'https://x.test/js/ui/shopBar.js', forcedStyleAndLayoutDuration: 5 }, { duration: 10, invoker: 'FrameRequestCallback' }] });
-  assert.deepEqual(h.slow[0], { ms: 80, js: 40, forced: 5, raf: 10, layout: 20, top: '/js/ui/shopBar.js', topMs: 30 });
+    scripts: [{ duration: 30, invoker: 'TimerHandler:setTimeout', sourceURL: 'https://x.test/js/ui/shopBar.js?v=1', sourceFunctionName: 'tick', sourceCharPosition: 120, forcedStyleAndLayoutDuration: 5 },
+      { duration: 10, invoker: 'FrameRequestCallback' }] });
+  assert.deepEqual(h.slow[0], { ms: 80, js: 40, forced: 5, raf: 10, layout: 20, other: 20, top: 'TimerHandler:setTimeout @ ui/shopBar.js:120 tick', topMs: 30 });
 });
