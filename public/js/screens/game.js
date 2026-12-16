@@ -118,6 +118,9 @@ import { actions, onRefreshBusy } from '../ui/gameActions.js';
 import { FacingWheel, holdPiece, setPieceDir, syncPieceDirs, showRange, useTileScreen } from '../ui/facingWheel.js';
 /** useTileScreen's option: the place once it holds still (facingWheel.js) */
 const SETTLED = Object.freeze({ settle: true });
+/** [CUSTOM 2026-12-16] SETTLED with a sig ref (useTileScreen `sig`): one options object per ref, kept */
+const SIG_OPTS = new WeakMap();
+const ufSigOpts = (ref) => { let o = SIG_OPTS.get(ref); if (!o) { o = Object.freeze({ settle: true, sig: ref }); SIG_OPTS.set(ref, o); } return o; };
 import { Underframe, underframeRect, TempRowNotice, itemFocusOf, skillRangeIcons } from '../ui/underframe.js';
 import { StandInTags } from './game/standInTags.js';
 import { needsFacing, facingIntent, previewGrid, pieceDir, underframeActions, retreatSlot, itemDestroyable } from '../ui/facing.js';
@@ -1825,7 +1828,10 @@ function MatchScreen() {
   // panel anyway (css z-index), this keeps it visible too
   const ufTile = selEntry && editable && showPrep ? pieceTile(selEntry) : null;
   // (settled: this screen needs the place only to pick the card's / popup's side — the Underframe follows it itself)
-  const ufGeo = useTileScreen(view, ufTile ? ufTile.row : null, ufTile ? ufTile.col : null, SETTLED);
+  // ([CUSTOM 2026-12-16] (owner, Samsung A34: "when operator is tapped, fps dips 30-50") drawn again only when what this
+  // screen does with the place changes — the card's side, or the place itself while the bond popup is open: ufSig below)
+  const ufSig = useRef(null);
+  const ufGeo = useTileScreen(view, ufTile ? ufTile.row : null, ufTile ? ufTile.col : null, ufSigOpts(ufSig));
   // the gold tile of an armed merge card (mergeAt): the detail card the first tap opened docks away from it (QA 6b — at
   // 1920×1080 the left card covered half of a target tile in the leftmost legal column)
   const mergeGeo = useTileScreen(view, mergeAt ? mergeAt.row : null, mergeAt ? mergeAt.col : null, SETTLED);
@@ -2120,6 +2126,19 @@ function MatchScreen() {
       : { left: 0, top: 0, width: globalThis.innerWidth || 1920, height: globalThis.innerHeight || 1080 };
     return { rem, vp };
   };
+  // ([CUSTOM 2026-12-16] what the selected piece's place decides here — useTileScreen draws this screen again only when it
+  // changes: the bond popup's place follows the pixel; otherwise only the card's side does. The panel frame is read once
+  // per drawing, not on every frame the place is followed)
+  {
+    let frame = null;
+    const fr = () => (frame ||= panelFrame());
+    const bondOn = !!bondOpen, slotsFor = shopOpen;
+    ufSig.current = (g) => {
+      if (bondOn) return `${g.x.toFixed(1)},${g.y.toFixed(1)},${g.s.toFixed(2)}`;
+      const { rem, vp } = fr();
+      return `side:${panelSide(underframeRect(g, rem), panelSlots(vp, rem, { shopOpen: slotsFor }))}`;
+    };
+  }
   const dSide = (() => {
     // the operator banner always docks on the left like the game's card (the side-by camera makes room for it)
     if (isBannerDetail(resolved)) return 'left';

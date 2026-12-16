@@ -145,15 +145,31 @@ export function showRange(view, grid, row, col, dir, style = FACING_STYLE) {
 }
 
 /** Follow a tile's screen position (the camera may still be moving, the window may resize). */
+const placeKey = (t) => (t ? `${t.x.toFixed(1)},${t.y.toFixed(1)},${t.s.toFixed(2)}` : '');
+/**
+ * `opts.sig` ([CUSTOM 2026-12-16] owner, Samsung A34: "when operator is tapped, fps dips 30-50") a ref holding
+ * (place) => string: the screen is drawn again only when that string changes — the game screen asks for the side its card
+ * docks on, not the pixel (a tap on an operator drew the whole match screen three times: the place arriving a frame after
+ * the tap, then again once the side-by tilt settled, the card on the same side). Without it, any move of the place counts.
+ * The place of a new tile is taken while the screen is drawn ([CUSTOM 2026-12-16]): its first place no longer needs a
+ * second drawing.
+ */
 export function useTileScreen(view, row, col, opts) {
   const settle = !!(opts && opts.settle);
-  const [g, setG] = useState(() => tileScreen(view, row, col));
-  const last = useRef('');
+  const sigRef = opts && opts.sig;
+  const sigOf = (t) => { if (!t) return ''; try { const f = sigRef?.current; return f ? String(f(t)) : placeKey(t); } catch { return placeKey(t); } };
+  const [, bump] = useState(0);
+  const rc = view && Number.isInteger(row) && Number.isInteger(col) ? `${row},${col}` : '';
+  const cur = useRef(null);
+  if (!cur.current || cur.current.rc !== rc || cur.current.view !== view) {
+    const g = rc ? tileScreen(view, row, col) : null;
+    cur.current = { rc, view, g, sig: sigOf(g) };
+  }
   useEffect(() => {
     let raf = 0;
     let alive = true;
     // no tile (nothing selected): nothing to follow
-    if (!view || !Number.isInteger(row) || !Number.isInteger(col)) { last.current = ''; setG(null); return undefined; }
+    if (!rc) return undefined;
     // [CUSTOM] (owner's report 2026-11-12: "the field tilt is very laggy or choppy on phone") `settle`: the place is
     // passed on only once it holds still (the same for SETTLE_FRAMES frames) — or appears / goes — so a whole screen that
     // only needs it to pick a side (game.js: the card's side, the bond popup) is not drawn again on every frame of a
@@ -162,20 +178,21 @@ export function useTileScreen(view, row, col, opts) {
     const tick = () => {
       if (!alive) return;
       const t = tileScreen(view, row, col);
-      const key = t ? `${t.x.toFixed(1)},${t.y.toFixed(1)},${t.s.toFixed(2)}` : '';
-      if (key !== last.current) {
-        if (!settle || !key || !last.current) { last.current = key; setG(t); }
+      const key = sigOf(t);
+      const c = cur.current;
+      if (key !== c.sig) {
+        if (!settle || !key || !c.sig) { c.sig = key; c.g = t; bump((n) => n + 1); }
         else {
           if (key === pend) still++; else { pend = key; still = 0; }
-          if (still >= SETTLE_FRAMES) { last.current = key; setG(t); }
+          if (still >= SETTLE_FRAMES) { c.sig = key; c.g = t; bump((n) => n + 1); }
         }
-      } else { pend = ''; still = 0; }
+      } else { pend = ''; still = 0; c.g = t; }
       raf = requestAnimationFrame(tick);
     };
     tick();
     return () => { alive = false; cancelAnimationFrame(raf); };
   }, [view, row, col, settle]);
-  return g;
+  return cur.current.g;
 }
 /** Frames a place must hold still before useTileScreen({ settle }) passes it on. */
 export const SETTLE_FRAMES = 2;
