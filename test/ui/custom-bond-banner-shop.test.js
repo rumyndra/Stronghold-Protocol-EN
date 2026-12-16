@@ -100,5 +100,5 @@ test('re-measured on resize, content changes and the shop opening / folding / go
   // the shop bar and the popup share the HUD layer (the observed host), so a 收起 / 展开 swap is a child mutation there
   const g = read('public/js/screens/game.js');
   const hud = g.indexOf("<div class=${cx('gm__hud'");
-  assert.ok(hud > 0 && g.indexOf('<${ShopBar}', hud) > hud && g.indexOf('<${BondPopup}', hud) > hud);
+  assert.ok(hud > 0 && g.indexOf('<${ShopBarMemo}', hud) > hud && g.indexOf('<${BondPopup}', hud) > hud);
 });

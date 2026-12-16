@@ -33,6 +33,7 @@ import { OperatorImage, Img, BondGlyph, CoinGlyph, GIcon, RichText } from './gam
 import { priceTone, mergeProgress, mergeTarget, shopBlockReason, chessLoadout, offerHeader, briefingBondTip, ownStandIn, standInLoadout, standInLabel, standInTip, standInForText, ownDiyRecord, diyGetter } from './gameLogic.js';
 import { itemIconUrl, profIconUrl, profCardGlyphUrl, garrisonTypeIconUrl, uiUrl, skillIconUrl, skillRecordIconUrl, moduleTypeIconUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
+import { stableMemo } from './memo.js';
 import { hotkeyLabelOf } from './settings.js';
 import { useStore } from '../store.js';
 import { settingsStore } from './settingsStore.js';
@@ -431,18 +432,42 @@ function EmptyCard({ item = false }) {
  * 1) and icon_ice pops (scale 0 → .784 → 1) with its additive flash; ice_matte and icon_ice stay.
  */
 function Frost() {
+  // [CUSTOM 2026-12-16] (owner: "make the freeze animation only play on the freeze action, not whenever the shop pops back
+  // up after collapsing") a card frozen before it was shown — the shop opened again, a new round's kept cards — shows the
+  // frost at rest: the flash only within FROST_FX_MS of the shop seeing the freeze happen (ShopBar `frostFlashUntil`)
+  const [play] = useState(() => now() < frostFlashUntil);
   // [CUSTOM 2026-12-15] (owner, Samsung A34: "in prep, it struggles when clicking" — "tapping without freezing shop,
   // noticeably smoother") the flash layers (additive blends over masks) go once they have played: left in place at
   // opacity 0 the browser still composited them into every repaint of the shop bar for the rest of the round
-  const [fx, setFx] = useState(true);
-  useEffect(() => { const id = setTimeout(() => setFx(false), FROST_FX_MS); return () => clearTimeout(id); }, []);
-  return html`<span class="scard__frost" aria-hidden="true">
+  const [fx, setFx] = useState(play);
+  useEffect(() => { if (!play) return undefined; const id = setTimeout(() => setFx(false), FROST_FX_MS); return () => clearTimeout(id); }, []);
+  return html`<span class=${cx('scard__frost', !play && 'is-still')} aria-hidden="true">
     ${fx ? html`<i class="scard__frost-outline"></i><i class="scard__frost-smoke"></i><i class="scard__frost-grad"></i>` : null}<i class="scard__frost-matte"></i>
     <span class="scard__ice"><${Icon} name="snow" />${fx ? html`<i class="scard__ice-add"></i>` : null}</span>
   </span>`;
 }
+/** [CUSTOM 2026-12-16] The data files the shop's cards read (ShopBar's `rev`). */
+const SHOP_FILES = Object.freeze(['assets', 'local', 'chess', 'backups']);
+/** A count that goes up whenever one of `names` arrives or changes (data.subscribe); starts their loads. */
+function useFilesRev(names) {
+  const [rev, bump] = useState(0);
+  useEffect(() => {
+    const off = data.subscribe((n) => { if (names.includes(n)) bump((c) => c + 1); });
+    for (const n of names) data.load(n);
+    return off;
+  }, []);
+  return rev;
+}
+/** [CUSTOM 2026-12-16] (owner, Samsung A34) the cards render again only when their own props change (ui/memo.js): arming
+ *  one card, or a tap elsewhere, no longer redraws every card of the bar */
+const ChessCardMemo = stableMemo(ChessCard);
+const ItemCardMemo = stableMemo(ItemCard);
+
 /** How long a frozen card's flash layers stay: the clip's 0.833 s and a frame or two (game-shop.css frost-*). */
 export const FROST_FX_MS = 900;
+/** [CUSTOM 2026-12-16] Until when a frost mounting now plays its flash: set by ShopBar as it sees the shop freeze. */
+let frostFlashUntil = -Infinity;
+const now = () => globalThis.performance?.now?.() ?? 0;
 
 function LevelCard({ shop, reason, armed = false, onTap }) {
   const lv = shop?.level ?? 1;
@@ -565,6 +590,9 @@ export function RewardCards({ offer, priv, editable, onPick, onDetail, onLater, 
  */
 export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onCollapse, onBuy, onLevel, onRefresh, onFreeze, onDetail, onDetailClose, onRefuse, barRef,
   reward = null, onReward, onRewardLater, onArm = null, offBonds = null }) {
+  // ([CUSTOM 2026-12-16] its own subscription to the files its cards read: game.js renders it only when its props change —
+  // ui/memo.js — so a file arriving later redraws it, and its cards (`rev`: they skip a render whose props are the same)
+  const rev = useFilesRev(SHOP_FILES);
   const shop = priv?.shop || {};
   const slots = Array.isArray(shop.slots) ? shop.slots : [];
   // Empty slots have no kind. In 第一期 the first equipment slot opens empty at level 5; use the server's layout
@@ -575,6 +603,11 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
   const chessSlots = indexed.filter(({ s, i }) => layout ? i < layout.chess : !s || s.kind !== 'item');
   const itemSlots = indexed.filter(({ s, i }) => layout ? i >= layout.chess && i < layout.chess + layout.item : s && s.kind === 'item');
   const frozen = !!shop.frozen;
+  // [CUSTOM 2026-12-16] the shop freezing while this bar is mounted (the button, the hotkey, the server's answer): the
+  // frosts mounting with it play their flash (Frost); a bar mounted already frozen shows them at rest
+  const wasFrozen = useRef(frozen);
+  if (frozen && !wasFrozen.current) frostFlashUntil = now() + 300;
+  wasFrozen.current = frozen;
   const funds = Number(priv?.funds) || 0;
   const remaining = Math.max(0, (priv?.deployCap ?? 8) - (priv?.deployCount ?? 0));
   const lvReason = shopBlockReason('levelUp', { priv, editable });
@@ -642,7 +675,15 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
     ro.observe(el);
     if (host) ro.observe(host);
     // the panel opening / closing (a child of the HUD) and resizing
-    const watchPanel = () => { const p = host?.querySelector(':scope > .combat-metrics'); if (p) ro.observe(p); fit(); };
+    // ([CUSTOM 2026-12-16] owner, Samsung A34: "in prep, it struggles when clicking" — every HUD child coming or going (a
+    // detail card, a popup) ran fit() at once, a layout forced in the middle of the tap (15 ms there): now only when the
+    // panel itself comes or goes; its size, the bar's and the HUD's are the ResizeObserver's, after layout)
+    let had;
+    const watchPanel = () => {
+      const p = host?.querySelector(':scope > .combat-metrics');
+      if (p) ro.observe(p);
+      if (!!p !== had) { had = !!p; fit(); }
+    };
     const mo = host && typeof MutationObserver === 'function' ? new MutationObserver(watchPanel) : null;
     mo?.observe(host, { childList: true });
     watchPanel();
@@ -720,8 +761,8 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
           if (!s) return html`<${EmptyCard} key=${`e${i}`} />`;
           if (s.sold) return html`<${SoldCard} key=${`s${i}`} />`;
           const reason = shopBlockReason('buy', { priv, editable, slot: s, ...LOOKUPS });
-          return html`<${ChessCard} key=${`c${i}:${s.id}:${gen}`} slot=${s} idx=${i} priv=${priv} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} offBonds=${offBonds}
-              reason=${reason} armed=${armed === armKey('c', i, s)} onTap=${editable ? (idx) => tapCard('c', idx, s, 'chess', reason, onBuy) : null} />`;
+          return html`<${ChessCardMemo} key=${`c${i}:${s.id}:${gen}`} slot=${s} idx=${i} priv=${priv} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} offBonds=${offBonds}
+              rev=${rev} reason=${reason} armed=${armed === armKey('c', i, s)} onTap=${editable ? (idx) => tapCard('c', idx, s, 'chess', reason, onBuy) : null} />`;
         })}
       </div>`}
       ${showReward ? null : html`<div class="shopbar__item">
@@ -730,7 +771,7 @@ export function ShopBar({ priv, editable, collapsed, refreshBusy = false, onColl
             if (!s) return html`<${EmptyCard} key=${`ie${i}`} item=${true} />`;
             if (s.sold) return html`<${SoldCard} key=${`is${i}`} item=${true} />`;
             const reason = shopBlockReason('buy', { priv, editable, slot: s, ...LOOKUPS });
-            return html`<${ItemCard} key=${`i${i}:${s.id}:${gen}`} slot=${s} idx=${i} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} reason=${reason}
+            return html`<${ItemCardMemo} key=${`i${i}:${s.id}:${gen}`} slot=${s} idx=${i} frozen=${slotFrozen(s, frozen)} onBuy=${onBuy} onDetail=${onDetail} reason=${reason} rev=${rev}
               armed=${armed === armKey('i', i, s)} onTap=${editable ? (idx) => tapCard('i', idx, s, 'item', reason, onBuy) : null} />`;
           })
           : layout?.item === 0 ? null : html`<${EmptyCard} item=${true} />`}

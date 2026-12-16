@@ -730,6 +730,8 @@
 .shopbar.is-game .scard__frost-matte { left: 0; right: 0; bottom: 0; height: .67rem; background: var(--sp-ice-matte) center bottom / 100% 100% no-repeat;
   animation: frost-matte .367s linear both; }
 .shopbar.is-game .scard__frost .scard__ice { animation: frost-ice .4s linear both; transform-origin: 50% 50%; }
+/* [CUSTOM 2026-12-16] a card frozen before it was shown (the shop opened again, a kept card): the frost at rest */
+.shopbar.is-game .scard__frost.is-still .scard__frost-matte, .shopbar.is-game .scard__frost.is-still .scard__ice { animation: none; }
 .shopbar.is-game .scard__ice-add { display: block; position: absolute; inset: 0; background: var(--sp-ice-icon) center / 100% 100% no-repeat;
   mix-blend-mode: plus-lighter; opacity: 0; animation: frost-ice-add .833s linear forwards; }
 @keyframes frost-outline { 0% { opacity: 0; } 8% { opacity: 1; } 100% { opacity: 0; } }
