@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PerfHud, perfHudWanted } from '../../public/js/render/perfHud.js';
+import { PerfHud, perfHudWanted, diffKey } from '../../public/js/render/perfHud.js';
 
 const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 
@@ -153,4 +153,15 @@ test('watchPrograms counts program lookups per material with the reason', () => 
   assert.equal(p.programs.get('k'), 1);
   assert.equal(h.prog.n, 1);
   assert.deepEqual([...h.prog.why.keys()], ['MeshStandardMaterial#7: colour space srgb-linear→srgb']);
+  // the version bumped between setProgram's read and the lookup
+  p.outputColorSpace = 'srgb';
+  p.__version = 1; R.properties.get(mat); p.__version = 2; R.properties.get(mat);
+  p.programs.get('k');
+  assert.ok([...h.prog.why.keys()].includes('MeshStandardMaterial#7: version 1→2'));
+});
+
+test('diffKey names the first differing field of two program keys', () => {
+  assert.equal(diffKey('a,b,c', 'a,x,c'), '#1 b→x');
+  assert.equal(diffKey(undefined, 'a'), '(first)');
+  assert.equal(diffKey('a', 'a'), 'same');
 });

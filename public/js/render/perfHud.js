@@ -30,6 +30,14 @@ export function perfHudOn(store = globalThis.localStorage) {
   try { return store?.getItem(KEY) === '1'; } catch { return false; }
 }
 
+/** [CUSTOM 2026-12-16] Where two three.js program cache keys differ: the first differing field, its index and both values. */
+export function diffKey(a, b) {
+  if (a == null) return '(first)';
+  const x = String(a).split(','), y = String(b).split(',');
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if (x[i] !== y[i]) return `#${i} ${x[i]}→${y[i]}`;
+  return 'same';
+}
+
 /** A frame record: the gap since the last frame, the frame body's own script time, the 3D board's part, the turn. */
 export class PerfHud {
   constructor(doc = globalThis.document) {
@@ -94,23 +102,30 @@ export class PerfHud {
     this._progR = R;
     this.prog = { n: 0, why: new Map() };
     const P = R.properties, get = P.get.bind(P), hud = this;
-    const label = (m) => `${m.name || m.type}#${m.id}${m.userData?.water ? ' water' : ''}`;
+    const label = (m) => `${m.name || m.type}#${m.id}${m.userData?.water ? ' water' : ''}${m.color?.getHexString ? ' #' + m.color.getHexString() : ''}${m.map ? ' map' : ''}${m.transparent ? ' t' : ''}`;
     P.get = function (obj) {
       const p = get(obj);
-      if (obj?.isMaterial && p.programs instanceof Map && !p.programs._spWatch) {
-        p.programs._spWatch = true;
-        const mget = Map.prototype.get;
-        p.programs.get = function (k) {
-          const rt = R.getRenderTarget?.();
-          const cs = !rt ? R.outputColorSpace : rt.isXRRenderTarget ? rt.texture.colorSpace : 'working';
-          const why = p.outputColorSpace !== cs ? `colour space ${p.outputColorSpace}→${cs}`
-            : p.toneMapping !== undefined && obj.toneMapped && p.toneMapping !== ((!rt || rt.isXRRenderTarget) ? R.toneMapping : 0) ? 'tone mapping'
-              : p.numClippingPlanes !== undefined && p.numClippingPlanes !== (R.clippingPlanes?.length || 0) ? 'clipping'
-                : 'version or lights';
-          const key = `${label(obj)}: ${why}`;
-          hud.prog.n++; hud.prog.why.set(key, (hud.prog.why.get(key) || 0) + 1);
-          return mget.call(this, k);
-        };
+      if (obj?.isMaterial) {
+        // (the state setProgram read, before getProgram updates it: the snapshot before the last one)
+        p._spA = p._spB; p._spB = { fog: p.fog, env: p.envMap, ver: p.__version };
+        if (p.programs instanceof Map && !p.programs._spWatch) {
+          p.programs._spWatch = true;
+          const mget = Map.prototype.get;
+          p.programs.get = function (k) {
+            const rt = R.getRenderTarget?.();
+            const cs = !rt ? R.outputColorSpace : rt.isXRRenderTarget ? rt.texture.colorSpace : 'working';
+            const a = p._spA || {};
+            const why = p.outputColorSpace !== cs ? `colour space ${p.outputColorSpace}→${cs}`
+              : a.ver !== undefined && a.ver !== p.__version ? `version ${a.ver}→${p.__version}`
+                : a.fog !== undefined && a.fog !== p.fog ? 'fog'
+                  : a.env !== undefined && a.env !== p.envMap ? 'environment'
+                    : k !== p._spKey ? `key ${diffKey(p._spKey, k)}` : 'object flags / lights';
+            p._spKey = k;
+            const key = `${label(obj)}: ${why}`;
+            hud.prog.n++; hud.prog.why.set(key, (hud.prog.why.get(key) || 0) + 1);
+            return mget.call(this, k);
+          };
+        }
       }
       return p;
     };
@@ -233,7 +248,7 @@ export class PerfHud {
       this._progSince ??= now;
       const sec = Math.max(0.25, (now - this._progSince) / 1000);
       lines.push(`PROG board shaders chosen again: ${d1(this.prog.n / sec)}/s (last ${r(sec)} s)`);
-      for (const [k, n] of [...this.prog.why.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)) lines.push(`  ${n}× ${k}`.slice(0, 90));
+      for (const [k, n] of [...this.prog.why.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)) lines.push(`  ${n}× ${k}`.slice(0, 110));
       if (sec > 5) { this.prog.n = 0; this.prog.why.clear(); this._progSince = now; }
     }
     if (this.slowOff) lines.push('slow frames: this browser cannot split them');
