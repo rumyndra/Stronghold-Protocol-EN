@@ -1358,6 +1358,20 @@ export class BoardScene {
       this.scene.add(g);
       this.renderer.compile(this.scene, this.camera);
       this.scene.remove(g);
+      // [CUSTOM 2026-12-16] (owner's phone recording: the first tap on an operator spent ~40 ms in three.js onFirstUse —
+      // getProgramParameter / getProgramInfoLog, waiting for the range highlights' programs to finish) used once, now: the
+      // two meshes drawn on their own into a 1 × 1 target written as the canvas is (sRGB, `isXRRenderTarget` — the same
+      // programs as on the canvas and the cache targets; their triangle has no area anyway), so the first draw of a real
+      // highlight finds the programs ready. (Not the canvas itself: a canvas drawn to is shown anew, and the board relies on
+      // an undrawn canvas keeping its last picture.)
+      if (T.WebGLRenderTarget && this.renderer.setRenderTarget) {
+        const R = this.renderer, warm = new T.Scene();
+        const rt = new T.WebGLRenderTarget(1, 1, { colorSpace: T.SRGBColorSpace, depthBuffer: true });
+        rt.isXRRenderTarget = true;
+        const prev = R.getRenderTarget();
+        warm.add(g);
+        try { R.setRenderTarget(rt); R.render(warm, this.camera); } finally { R.setRenderTarget(prev); warm.remove(g); rt.dispose(); }
+      }
       this._hlWarm = { mats, tex, geom };
     } catch { this._hlWarm = { mats: [] }; }
   }

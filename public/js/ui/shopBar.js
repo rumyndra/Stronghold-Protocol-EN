@@ -100,17 +100,17 @@ export const SHOP_ROBOT = Object.freeze({ skel: 'trap_1096_acshopup.json', anim:
  */
 /**
  * [CUSTOM 2026-11-23] (owner: "I see some red frames in frame time when I tap on an operator …") a robot's canvas, once
- * made, is kept for the next box of the same size (`robotApps`, by width × height × resolution): the shop folds and opens
+ * made, is kept for the next box ([CUSTOM 2026-12-16] of any size: resized — `robotApps`, by skeleton): the shop folds and opens
  * as a piece is tapped or dragged, and each time the robot used to build a new WebGL context, its shaders and its
  * skeleton, and throw the old one away. A box that goes stops its ticker and hands the canvas back; at most
- * ROBOT_APPS_MAX [ASSUMED] are kept (the folded box and the funds panel).
+ * ROBOT_APPS_MAX are kept ([CUSTOM 2026-12-16] one: the folded box and the funds panel never show at once).
  */
 const robotApps = new Map();   // key → { app, busy }
 const ROBOT_FPS = 60;   // [ASSUMED] the robot's frames a second (a small idle loop)
 /** [CUSTOM 2026-12-16] (owner, Samsung A34: the robot's own canvas cost ~7 fps when a tap opened the operator card — "30fps
  *  on power saving") its frames a second under 省电模式 (settings powerSaver), read each frame: the switch applies at once */
 const ROBOT_FPS_SAVER = 30;
-const ROBOT_APPS_MAX = 2;
+const ROBOT_APPS_MAX = 1;   // ([CUSTOM 2026-12-16] one canvas, resized between the two boxes)
 function ShopRobot({ bubble = true } = {}) {
   const host = useRef(null);
   // [CUSTOM 2026-11-26] 设置「画面预设」 界面动画 (public/js/graphics.js hudAnim) off: the robot drawn once in its pose, its ticker
@@ -135,10 +135,14 @@ function ShopRobot({ bubble = true } = {}) {
       // ([CUSTOM 2026-11-23] (owner: "it's only during prep phase that I notice non smoothness") at most 3, from 4: a phone's
       // 2.75 × 1.17 asked 3.2 for a box this small)
       const res = Math.min(3, Math.max(2, (globalThis.devicePixelRatio || 1) * (shown > 0 ? shown : 1))); // ≥ 2: supersampled edges
-      const key = `${w}x${h}@${res.toFixed(2)}${skel}`;
+      // [CUSTOM 2026-12-16] (owner's phone recording: the first tap on an operator built a WebGL context, ~130 ms, for the
+      // folded box's robot) one canvas for both boxes — the folded box and the funds panel never show at once: a box of
+      // another size resizes it (`place`) instead of building a second context
+      const key = skel;
       const free = robotApps.get(key);
       if (free && !free.busy && !free.app.destroyed) {
         kept = free; kept.busy = true; app = kept.app;
+        try { kept.place(w, h, res); } catch { /* cosmetic */ }
         el.prepend(app.view);
         if (still) { try { app.render(); } catch { /* cosmetic */ } } else app.ticker.start();
         return;
@@ -151,13 +155,21 @@ function ShopRobot({ bubble = true } = {}) {
       // most ROBOT_FPS a second whatever the screen's rate: its own canvas drew and posed it 144 times a second all prep
       { const upd = app.ticker.update, st = { last: -Infinity };
         app.ticker.update = function robotRate(now = performance.now()) { if (frameDue(st, now, settingsStore.get()?.powerSaver ? ROBOT_FPS_SAVER : ROBOT_FPS)) upd.call(this, now); }; }
-      const k = w / SHOP_ROBOT.mask.w; // css px per canvas unit
       const robot = new PIXI.spine.Spine(spineData);
       // (posed on this app's own capped ticker, not pixi-spine's shared one, which knows nothing of the cap)
       robot.autoUpdate = false;
       app.ticker.add(() => robot.update(Math.min(0.1, app.ticker.deltaMS / 1000)));
-      robot.scale.set(SHOP_ROBOT.scale * k * (SHOP_ROBOT.flipX ? -1 : 1), SHOP_ROBOT.scale * k);
-      robot.position.set(SHOP_ROBOT.origin.x * k, h - SHOP_ROBOT.origin.y * k);
+      // (its box's size: css px per canvas unit, the canvas resized and the robot placed again for another box)
+      const place = (bw, bh, bres) => {
+        const resChanged = app.renderer.resolution !== bres;
+        if (resChanged) app.renderer.resolution = bres;
+        if (resChanged || app.renderer.screen.width !== bw || app.renderer.screen.height !== bh) app.renderer.resize(bw, bh);
+        const k = bw / SHOP_ROBOT.mask.w;
+        robot.scale.set(SHOP_ROBOT.scale * k * (SHOP_ROBOT.flipX ? -1 : 1), SHOP_ROBOT.scale * k);
+        robot.position.set(SHOP_ROBOT.origin.x * k, bh - SHOP_ROBOT.origin.y * k);
+      };
+      if (kept) kept.place = place;
+      place(w, h, res);
       if (robot.state.hasAnimation(SHOP_ROBOT.anim)) robot.state.setAnimation(0, SHOP_ROBOT.anim, true);
       const bases = new Set();
       for (const slot of robot.skeleton?.slots || []) { const b = slot.attachment?.region?.texture?.baseTexture; if (b) bases.add(b); }

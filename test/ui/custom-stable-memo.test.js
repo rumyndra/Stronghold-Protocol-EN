@@ -47,3 +47,13 @@ test('the shop robot runs at 30 fps under Power Saver', () => {
   assert.match(set, /t\('· 商店机器人每秒 30 帧'\)/);
   for (const lang of ['en', 'ja', 'ko', 'zh-TW']) assert.ok(JSON.parse(fs.readFileSync(`public/i18n/${lang}.json`, 'utf8'))['· 商店机器人每秒 30 帧'], lang);
 });
+
+// [CUSTOM 2026-12-16] (owner's phone recording) the first tap on an operator built a second WebGL context for the folded
+// box's robot: one canvas now, resized between the boxes
+test('the shop robot keeps one canvas for both boxes', () => {
+  const s = fs.readFileSync('public/js/ui/shopBar.js', 'utf8');
+  assert.match(s, /const ROBOT_APPS_MAX = 1;/);
+  assert.match(s, /const key = skel;/);
+  assert.match(s, /try \{ kept\.place\(w, h, res\); \} catch/);
+  assert.match(s, /if \(resChanged \|\| app\.renderer\.screen\.width !== bw \|\| app\.renderer\.screen\.height !== bh\) app\.renderer\.resize\(bw, bh\);/);
+});

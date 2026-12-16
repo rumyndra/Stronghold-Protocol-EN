@@ -86,3 +86,12 @@ test('the tile highlights are single-pass materials', () => {
   assert.match(hl, /new T\.MeshBasicMaterial\(\{[\s\S]*?side: T\.DoubleSide[\s\S]*?forceSinglePass: true,/);
   assert.match(src, /const opts = \{ transparent: true, depthTest: true, depthWrite: false, side: T\.DoubleSide, fog: false, toneMapped: false, forceSinglePass: true,/);
 });
+
+// [CUSTOM 2026-12-16] (owner's phone recording: onFirstUse on the first tap) the highlight programs are used once ahead,
+// into a 1 × 1 sRGB target written as the canvas is
+test('the highlight programs are drawn once ahead, off the canvas', () => {
+  const src = readFileSync(new URL('../../public/js/render/board3d/scene.js', import.meta.url), 'utf8');
+  const w = src.slice(src.indexOf('  _warmHighlightShaders() {'), src.indexOf('  _warmHighlightShaders() {') + 4000);
+  assert.match(w, /const rt = new T\.WebGLRenderTarget\(1, 1, \{ colorSpace: T\.SRGBColorSpace, depthBuffer: true \}\);\n\s+rt\.isXRRenderTarget = true;/);
+  assert.match(w, /try \{ R\.setRenderTarget\(rt\); R\.render\(warm, this\.camera\); \} finally \{ R\.setRenderTarget\(prev\); warm\.remove\(g\); rt\.dispose\(\); \}/);
+});
