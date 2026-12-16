@@ -107,6 +107,9 @@ export const SHOP_ROBOT = Object.freeze({ skel: 'trap_1096_acshopup.json', anim:
  */
 const robotApps = new Map();   // key → { app, busy }
 const ROBOT_FPS = 60;   // [ASSUMED] the robot's frames a second (a small idle loop)
+/** [CUSTOM 2026-12-16] (owner, Samsung A34: the robot's own canvas cost ~7 fps when a tap opened the operator card — "30fps
+ *  on power saving") its frames a second under 省电模式 (settings powerSaver), read each frame: the switch applies at once */
+const ROBOT_FPS_SAVER = 30;
 const ROBOT_APPS_MAX = 2;
 function ShopRobot({ bubble = true } = {}) {
   const host = useRef(null);
@@ -147,7 +150,7 @@ function ShopRobot({ bubble = true } = {}) {
       // [CUSTOM 2026-11-23] (owner: "it's only during prep phase that I notice non smoothness") the robot's idle loop at
       // most ROBOT_FPS a second whatever the screen's rate: its own canvas drew and posed it 144 times a second all prep
       { const upd = app.ticker.update, st = { last: -Infinity };
-        app.ticker.update = function robotRate(now = performance.now()) { if (frameDue(st, now, ROBOT_FPS)) upd.call(this, now); }; }
+        app.ticker.update = function robotRate(now = performance.now()) { if (frameDue(st, now, settingsStore.get()?.powerSaver ? ROBOT_FPS_SAVER : ROBOT_FPS)) upd.call(this, now); }; }
       const k = w / SHOP_ROBOT.mask.w; // css px per canvas unit
       const robot = new PIXI.spine.Spine(spineData);
       // (posed on this app's own capped ticker, not pixi-spine's shared one, which knows nothing of the cap)

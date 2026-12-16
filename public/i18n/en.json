@@ -2525,6 +2525,7 @@
   "开启后：": "When on:",
   "· 准备阶段画面静止时降到 60 帧": "· 60 FPS while prep is idle",
   "· 棋盘动画每秒 30 帧": "· Board animation at 30 FPS",
+  "· 商店机器人每秒 30 帧": "· Shop robot at 30 FPS",
   "· 缓存棋盘的静止部分": "· Board caching (still parts drawn once)",
   "· 同一处的相同特效过多时淡出多余的": "· Extra stacked copies of an effect fade out",
   "精简特效": "Lite Effects",

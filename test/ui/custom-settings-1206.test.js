@@ -105,7 +105,7 @@ test('the 「?」 of the packaged switches: their details in the tooltip, on hov
   assert.match(ui, /data-autofocus=\$\{first \? '' : undefined\}/);
   const packs = ['en', 'ja', 'ko', 'zh-TW'].map((l) => JSON.parse(read(`public/i18n/${l}.json`)));
   const lines = [...ui.slice(ui.indexOf('const HELP = {'), ui.indexOf('};', ui.indexOf('const HELP = {'))).matchAll(/t\('([^']+)'\)/g)].map((m) => m[1]);
-  assert.equal(lines.length, 16);
+  assert.equal(lines.length, 17);   // ([CUSTOM 2026-12-16] + 商店机器人每秒 30 帧: owner, "30fps on power saving")
   for (const p of packs) for (const l of lines) assert.ok(typeof p[l] === 'string' && p[l], l);
   assert.equal(packs[0]['省电模式'], 'Power Saver');
   assert.doesNotMatch(lines.join('\n'), /屏幕常亮/, 'the screen staying awake is not part of 省电模式');

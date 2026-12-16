@@ -37,3 +37,13 @@ test('render/app.js reads the host size only when the ResizeObserver flagged it'
   assert.match(a, /if \(vpDirty \|\| !ro\) \{ vp\.width = Math\.max\(1, host\.clientWidth \|\| 1\); vp\.height = Math\.max\(1, host\.clientHeight \|\| 1\); vpDirty = false; \}/);
   assert.match(a, /ro = new ResizeObserver\(\(\) => \{ vpDirty = true; resize\(\); \}\);/);
 });
+
+// [CUSTOM 2026-12-16] (owner: "30fps on power saving") the shop robot's rate under 省电模式, read every frame
+test('the shop robot runs at 30 fps under Power Saver', () => {
+  const s = fs.readFileSync('public/js/ui/shopBar.js', 'utf8');
+  assert.match(s, /const ROBOT_FPS_SAVER = 30;/);
+  assert.match(s, /frameDue\(st, now, settingsStore\.get\(\)\?\.powerSaver \? ROBOT_FPS_SAVER : ROBOT_FPS\)/);
+  const set = fs.readFileSync('public/js/ui/settings.js', 'utf8');
+  assert.match(set, /t\('· 商店机器人每秒 30 帧'\)/);
+  for (const lang of ['en', 'ja', 'ko', 'zh-TW']) assert.ok(JSON.parse(fs.readFileSync(`public/i18n/${lang}.json`, 'utf8'))['· 商店机器人每秒 30 帧'], lang);
+});

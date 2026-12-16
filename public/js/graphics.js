@@ -7,6 +7,8 @@
 //                           below: the board's animated parts at 30 draws a second, the board's still parts cached, a 4th
 //                           copy of one effect fading the oldest and 60 frames a second while preparation stands still
 //                           (the effects at half resolution were in it until the owner's FSR made them too blurry)
+//                           ([CUSTOM 2026-12-16] owner: "30fps on power saving" — the shop robot's idle loop at 30 frames a
+//                           second too, read by ui/shopBar.js ShopRobot from `powerSaver` itself, not through settings.gfx)
 //   界面动画 / GPU加速 / CPU多线程   their own switches (hudAnim / gpuAccel / cpuThreads)
 //   渲染分辨率 / 帧率上限             their own three steps (resolution; fpsCap in ui/gameLogic/settings.js)
 // The renderer still reads one object of effective features, `settings.gfx` (gfxFeatures): nothing downstream knows

@@ -169,7 +169,7 @@ const resolutionLabel = (v) => `${Math.round(v * 1000) / 10}%`;
  * item (the tooltip keeps line breaks).
  */
 const HELP = {
-  powerSaver: () => [t('开启后：'), t('· 准备阶段画面静止时降到 60 帧'), t('· 棋盘动画每秒 30 帧'), t('· 缓存棋盘的静止部分'), t('· 同一处的相同特效过多时淡出多余的')].join('\n'),
+  powerSaver: () => [t('开启后：'), t('· 准备阶段画面静止时降到 60 帧'), t('· 棋盘动画每秒 30 帧'), t('· 商店机器人每秒 30 帧'), t('· 缓存棋盘的静止部分'), t('· 同一处的相同特效过多时淡出多余的')].join('\n'),
   gpuAccel: () => [t('交给显卡处理：'), t('· 单位模型的骨骼蒙皮'), t('· 特效的批量绘制与专用渲染器'), t('· 动态立绘的骨骼蒙皮')].join('\n'),
   cpuThreads: () => [t('放到后台线程处理：'), t('· 特效模拟'), t('· 战斗模型的姿势计算'), t('· 动态立绘的绘制')].join('\n'),
   // [CUSTOM 2026-12-07] (owner: "Sorry not low, lite") 精简特效 (public/js/graphics.js liteFx)
