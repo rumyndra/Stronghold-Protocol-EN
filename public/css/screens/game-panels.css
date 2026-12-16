@@ -100,6 +100,10 @@
 @keyframes obanner-in { from { opacity: 0; } }
 .obanner.is-leaving { animation: obanner-out .15s cubic-bezier(.25, .46, .45, .94) forwards; }
 @keyframes obanner-out { to { opacity: 0; } }
+/* [CUSTOM 2026-12-16] the banner kept built after its fade (screens/game.js cardKept): not shown, not reachable, nothing
+   animating; shown again, its fade-in plays anew (the animation comes back) */
+.obanner.is-hidden { visibility: hidden; animation: none; pointer-events: none; }
+.obanner.is-hidden * { animation: none !important; transition: none !important; }
 /* (decompiled AutoChessDragState.OnEnter → ReqShowCharacterMenu(foldIllust: true); BattleIllustration._FoldInternal with
    _foldAlpha 0.4, _foldOffset (−100, 0), _foldTime 0.3) while the piece is dragged its art folds: 40 % and 100 canvas
    units to the left, both ways over 0.3 s */

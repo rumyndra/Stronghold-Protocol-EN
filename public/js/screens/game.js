@@ -1885,6 +1885,11 @@ function MatchScreen() {
   // mounted that long, passive (css .obanner.is-leaving)
   const cardNow = isBannerDetail(resolved) ? resolved : isBannerDetail(handShown) ? handShown : null;
   const [cardGone, setCardGone] = useState(null);
+  // [CUSTOM 2026-12-16] (owner, Samsung A34: opening and closing an operator card dipped 60 → 48 — "probably only operator
+  // and equipment then") the banner stays built: one DetailPanel (key "banner") shows the open card, the dragged piece's,
+  // the fading one and, after the fade, the last one hidden (css .obanner.is-hidden) — opening fills in the operator's
+  // own parts instead of building and painting the whole banner anew, closing takes nothing down
+  const [cardKept, setCardKept] = useState(null);
   const lastCardRef = useRef(null);
   // (a layout effect: the fading card replaces the closed one before the next paint, no blank frame between)
   useLayoutEffect(() => {
@@ -1893,7 +1898,7 @@ function MatchScreen() {
     lastCardRef.current = null;
     if (!last) return undefined;
     setCardGone(last);
-    const tm = setTimeout(() => setCardGone(null), 150);
+    const tm = setTimeout(() => { setCardGone(null); setCardKept(last); }, 150);
     return () => clearTimeout(tm);
   }, [cardNow]);
   const boardTouch = detailTarget?.kind === 'unit' || detailTarget?.kind === 'piece';
@@ -2350,13 +2355,23 @@ function MatchScreen() {
         place=${bpPlace} over=${!!resolved && bpPlace === dSide}
         onClose=${() => setBondOpen(null)} onMember=${(id, items, standInFor, diy) => setDetail({ kind: 'chess', id, owner: bondPop.ownerId, items: items || null, standInFor: standInFor || null, diy: diy || null })} />` : null}
 
-      ${cardGone && !isBannerDetail(resolved) && !isBannerDetail(handShown) ? html`<${DetailPanel} key="gone" detail=${cardGone} passive=${true} leaving=${true} onClose=${() => {}}
+      ${/* [CUSTOM 2026-12-16] the banner (operator, equipment, summon): one kept DetailPanel — open, the dragged piece's, fading
+        out, or hidden after the fade (cardKept) */ ''}
+      ${isBannerDetail(resolved) ? html`<${DetailPanel} key="banner" detail=${resolved} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }} passive=${!!drag}
+        bonds=${detailBonds} offBonds=${offBonds} loadout=${detailLoadout} ops=${priv?.ops ?? null} side=${dSide} shopOpen=${shopOpen} live=${liveStats} bondTimers=${bondTimers} voice=${true}
+        morphMode=${morphMode} unequipAllowed=${unequipAllow}
+        onUnequip=${editable && unequipAllow ? (itemUid) => actions.unequip(itemUid) : null}
+        onBond=${(id) => openBond(id, detailOwner, 'detail')} />`
+      : !resolved && isBannerDetail(handShown) ? html`<${DetailPanel} key="banner" detail=${handShown} passive=${true} onClose=${() => {}}
+        bonds=${detailBonds} offBonds=${offBonds} loadout=${priv?.loadout ?? null} ops=${priv?.ops ?? null} side="left" shopOpen=${shopOpen} live=${liveStats}
+        morphMode=${morphMode} onBond=${() => {}} />`
+      : (cardGone || cardKept) && !isBannerDetail(handShown) ? html`<${DetailPanel} key="banner" detail=${cardGone || cardKept} passive=${true} leaving=${!!cardGone} hidden=${!cardGone}
+        onClose=${() => {}} bonds=${detailBonds} offBonds=${offBonds} loadout=${priv?.loadout ?? null} ops=${priv?.ops ?? null} side="left" shopOpen=${shopOpen}
+        live=${cardGone ? liveStats : null} morphMode=${morphMode} onBond=${() => {}} />` : null}
+      ${handShown && !resolved && !isBannerDetail(handShown) ? html`<${DetailPanel} key="hand" detail=${handShown} passive=${true} onClose=${() => {}}
         bonds=${detailBonds} offBonds=${offBonds} loadout=${priv?.loadout ?? null} ops=${priv?.ops ?? null} side="left" shopOpen=${shopOpen} live=${liveStats}
         morphMode=${morphMode} onBond=${() => {}} />` : null}
-      ${handShown && !resolved ? html`<${DetailPanel} key="hand" detail=${handShown} passive=${true} onClose=${() => {}}
-        bonds=${detailBonds} offBonds=${offBonds} loadout=${priv?.loadout ?? null} ops=${priv?.ops ?? null} side="left" shopOpen=${shopOpen} live=${liveStats}
-        morphMode=${morphMode} onBond=${() => {}} />` : null}
-      ${resolved ? html`<${DetailPanel} detail=${resolved} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }} passive=${!!drag}
+      ${resolved && !isBannerDetail(resolved) ? html`<${DetailPanel} detail=${resolved} snapHp=${snapHp} onClose=${() => { setDetail(null); setSel(null); }} passive=${!!drag}
         bonds=${detailBonds} offBonds=${offBonds} loadout=${detailLoadout} ops=${priv?.ops ?? null} side=${dSide} shopOpen=${shopOpen} live=${liveStats} bondTimers=${bondTimers} voice=${true}
         morphMode=${morphMode} unequipAllowed=${unequipAllow}
         onUnequip=${editable && unequipAllow ? (itemUid) => actions.unequip(itemUid) : null}

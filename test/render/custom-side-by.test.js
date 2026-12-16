@@ -133,7 +133,9 @@ test('view.setSideBy: the render app eases it on top of the shown camera; the ho
   // a drag passes through the open banner (owner's report 2026-11-10: equipment onto an operator behind it)
   assert.match(game, /onClose=\$\{\(\) => \{ setDetail\(null\); setSel\(null\); \}\} passive=\$\{!!drag\}/);
   assert.match(game, /view\?\.setSideBy\?\.\(!!sideByOn\)/);
-  assert.match(game, /handShown && !resolved \? html`<\$\{DetailPanel\} key="hand" detail=\$\{handShown\} passive=\$\{true\}/);
+  // [CUSTOM 2026-12-16] a dragged piece's banner shows in the kept banner slot (key "banner"); other kinds keep key "hand"
+  assert.match(game, /!resolved && isBannerDetail\(handShown\) \? html`<\$\{DetailPanel\} key="banner" detail=\$\{handShown\} passive=\$\{true\}/);
+  assert.match(game, /handShown && !resolved && !isBannerDetail\(handShown\) \? html`<\$\{DetailPanel\} key="hand" detail=\$\{handShown\} passive=\$\{true\}/);
 });
 
 test('chessArtUrl: the full art from the manifest, E2 for a golden piece, a skin\'s own picture first', () => {

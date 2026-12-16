@@ -1141,7 +1141,7 @@ function bannerSprites() {
 }
 
 /** The art layer behind the banner: the effective operator (a stand-in's for a 补位 chess), E2 for a golden piece. */
-function BannerArt({ detail }) {
+function BannerArt({ detail, hidden = false }) {
   const si = detail.standIn && detail.standIn.standInFor ? detail.standIn : null;
   const body = si || detail.chess;
   const golden = !!(detail.chess?.isGolden || detail.piece?.golden);
@@ -1153,7 +1153,7 @@ function BannerArt({ detail }) {
       class=${cx('dbanner__img', lay && 'is-placed')} style=${lay ? bannerArtStyle(lay) : undefined} cssW=${cardArtCssWidth(lay)}
       placed=${lay ? cropPlan(lay) : null} />
     ${/* [CUSTOM 2026-11-28] the picture's animated illustration (an outfit's, or the operator's own 精英二 one) in the same box */ ''}
-    ${lay ? html`<${OperatorDynArt} chess=${body} golden=${golden} ownerId=${detail.ownerId} skin=${detail.skin}
+    ${lay && !hidden ? html`<${OperatorDynArt} chess=${body} golden=${golden} ownerId=${detail.ownerId} skin=${detail.skin}
       class="dbanner__img is-placed" style=${bannerArtStyle(lay)} />` : null}
   </div>`;
 }
@@ -1195,7 +1195,7 @@ export const TILE_CARDS = Object.freeze(new Set(['terrain', 'device']));
  */
 export const NO_CLOSE_CARDS = Object.freeze(new Set([...TILE_CARDS, 'enemy']));
 
-export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestroy, bonds = [], offBonds = null, loadout = null, ops = null, onBond = null, side = 'left', shopOpen = false, live = null, bondTimers = null, voice = false, morphMode = 'official', onUnequip = null, unequipAllowed = false, passive = false, leaving = false }) {
+export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestroy, bonds = [], offBonds = null, loadout = null, ops = null, onBond = null, side = 'left', shopOpen = false, live = null, bondTimers = null, voice = false, morphMode = 'official', onUnequip = null, unequipAllowed = false, passive = false, leaving = false, hidden = false }) {
   const getter = typeof live === 'function' ? live : null;
   useTicker(detail && (getter || bondTimers) ? 250 : 0);
   // 选中干员 voice (audio.voice 'select'): once per opened operator — the panel stays mounted while the target changes,
@@ -1232,7 +1232,7 @@ export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestr
   // pointer through to the field
   if (detail.type === 'item' && detail.item) {
     const it = detail.item;
-    return html`<aside class=${cx('obanner', 'obanner--item', passive && 'is-passive', leaving && 'is-leaving')} style=${bannerSprites()} role="dialog" aria-label=${t('详情')} data-side="left">
+    return html`<aside class=${cx('obanner', 'obanner--item', passive && 'is-passive', leaving && 'is-leaving', hidden && 'is-hidden')} style=${bannerSprites()} role="dialog" aria-label=${t('详情')} aria-hidden=${hidden ? 'true' : undefined} data-side="left">
       <${ChessBanner} blocks=${[it.trap ? ItemBannerBlocks(it) : [
         BannerItemHead({ icon: itemIconUrl(data.get('assets'), it), name: it.name, tier: it.tier, golden: !!it.isGolden,
           tag: html`<span class="dtag-kind">${it.itemType === 'MAGIC' ? t('奇术') : t('装备')}</span>${it.isGolden ? html`<span class="dtag-elite">${t('进阶')}</span>` : null}` }),
@@ -1244,13 +1244,13 @@ export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestr
   // the mode: the same side banner as a chess (its art, the status part, 技能 / 特性 / 天赋)
   if (detail.type === 'token' && detail.token && detail.token.kind === 'mapChar') {
     const tk = detail.token;
-    return html`<aside class=${cx('obanner', passive && 'is-passive', leaving && 'is-leaving')} style=${bannerSprites()} role="dialog" aria-label=${t('详情')} data-side="left" data-map-char=${tk.tokenId}>
+    return html`<aside class=${cx('obanner', passive && 'is-passive', leaving && 'is-leaving', hidden && 'is-hidden')} style=${bannerSprites()} role="dialog" aria-label=${t('详情')} aria-hidden=${hidden ? 'true' : undefined} data-side="left" data-map-char=${tk.tokenId}>
       <div class="dbanner__art" aria-hidden="true"><${OperatorImage} m=${data.get('assets')} chess=${{ charId: tk.tokenId }} art class="dbanner__img" /></div>
       <${ChessBanner} blocks=${MapCharBannerBlocks({ token: tk, snapHp, live: liveNow })} />
     </aside>`;
   }
   if (detail.type === 'token' && detail.token && detail.token.kind !== 'mapChar') {
-    return html`<aside class=${cx('obanner', 'obanner--token', passive && 'is-passive', leaving && 'is-leaving')} role="dialog" aria-label=${t('详情')} data-side="left">
+    return html`<aside class=${cx('obanner', 'obanner--token', passive && 'is-passive', leaving && 'is-leaving', hidden && 'is-hidden')} role="dialog" aria-label=${t('详情')} aria-hidden=${hidden ? 'true' : undefined} data-side="left">
       <div class="dbanner__art dbanner__art--token" aria-hidden="true"><${Img} src=${tokenAvatarUrl(data.get('assets'), detail.token.tokenId)} class="dbanner__img" /></div>
       <${ChessBanner} blocks=${TokenBannerBlocks({ token: detail.token, piece: detail.piece, ownerId: detail.ownerId ?? null, tokenPick: detail.tokenPick ?? null, snapHp, live: liveNow })} />
     </aside>`;
@@ -1258,8 +1258,8 @@ export function DetailPanel({ detail, editable, snapHp, onClose, onSell, onDestr
   // the operator card is the game's side banner (ui/operatorBanner.js): its own full-height layer on the left, without
   // the frame and the close button of the other cards (it closes as the game's does: a tap elsewhere)
   if (chess) {
-    return html`<aside class=${cx('obanner', passive && 'is-passive', leaving && 'is-leaving')} style=${bannerSprites()} role="dialog" aria-label=${t('详情')} data-side="left">
-      <${BannerArt} detail=${detail} />
+    return html`<aside class=${cx('obanner', passive && 'is-passive', leaving && 'is-leaving', hidden && 'is-hidden')} style=${bannerSprites()} role="dialog" aria-label=${t('详情')} aria-hidden=${hidden ? 'true' : undefined} data-side="left">
+      <${BannerArt} detail=${detail} hidden=${hidden} />
       ${bondTimers ? html`<div class="obanner__timers"><${BondTimers} rows=${bondTimers()} /></div>` : null}
       <${ChessBanner} blocks=${ChessDetail({ chess: detail.chess, ownerId: detail.ownerId, skin: detail.skin, piece: detail.piece, snapHp, editable: editable && !passive, onSell: sellIt,
         bonds, offBonds, loadout, onBond: passive ? null : onBond, live: liveNow, hint: detail.hint || null, unitItems: detail.unitItems || null,
