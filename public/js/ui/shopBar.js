@@ -431,11 +431,18 @@ function EmptyCard({ item = false }) {
  * 1) and icon_ice pops (scale 0 → .784 → 1) with its additive flash; ice_matte and icon_ice stay.
  */
 function Frost() {
+  // [CUSTOM 2026-12-15] (owner, Samsung A34: "in prep, it struggles when clicking" — "tapping without freezing shop,
+  // noticeably smoother") the flash layers (additive blends over masks) go once they have played: left in place at
+  // opacity 0 the browser still composited them into every repaint of the shop bar for the rest of the round
+  const [fx, setFx] = useState(true);
+  useEffect(() => { const id = setTimeout(() => setFx(false), FROST_FX_MS); return () => clearTimeout(id); }, []);
   return html`<span class="scard__frost" aria-hidden="true">
-    <i class="scard__frost-outline"></i><i class="scard__frost-smoke"></i><i class="scard__frost-grad"></i><i class="scard__frost-matte"></i>
-    <span class="scard__ice"><${Icon} name="snow" /><i class="scard__ice-add"></i></span>
+    ${fx ? html`<i class="scard__frost-outline"></i><i class="scard__frost-smoke"></i><i class="scard__frost-grad"></i>` : null}<i class="scard__frost-matte"></i>
+    <span class="scard__ice"><${Icon} name="snow" />${fx ? html`<i class="scard__ice-add"></i>` : null}</span>
   </span>`;
 }
+/** How long a frozen card's flash layers stay: the clip's 0.833 s and a frame or two (game-shop.css frost-*). */
+export const FROST_FX_MS = 900;
 
 function LevelCard({ shop, reason, armed = false, onTap }) {
   const lv = shop?.level ?? 1;
