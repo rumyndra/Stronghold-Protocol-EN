@@ -14,7 +14,8 @@ export const APP_VERSION = '0.3.3';
  * push is 0.4.0, each push after it the next release.
  * [CUSTOM 2026-12-10] (owner: "Let's do EN 1.0 1.1 etc.") a numbering of its own, so it never reads like upstream's
  * releases: the title screen shows "EN <this>"; 0.4.0 became EN 1.0, 0.4.1 EN 1.1. */
-export const FORK_VERSION = '1.2';
+// [CUSTOM 2026-12-16] (owner: "Stage release") EN 1.4 (EN 1.3 went out on 2026-12-13 still reading 1.2 here)
+export const FORK_VERSION = '1.4';
 /** A development build (the public `dev` branch): the title screen, the boot banner and the README say so, and
  * tools/package.mjs refuses to build a release zip from it without --allow-dev. */
 export const DEV_BUILD = /-dev$/.test(APP_VERSION);
