@@ -30,3 +30,10 @@ test('the shop bar fits itself again when the analytics panel comes or goes, not
   const s = fs.readFileSync('public/js/ui/shopBar.js', 'utf8');
   assert.match(s, /if \(!!p !== had\) \{ had = !!p; fit\(\); \}/);
 });
+
+// [CUSTOM 2026-12-16] (owner's phone recording) the field reads its host's size only after a resize, not every frame
+test('render/app.js reads the host size only when the ResizeObserver flagged it', () => {
+  const a = fs.readFileSync('public/js/render/app.js', 'utf8');
+  assert.match(a, /if \(vpDirty \|\| !ro\) \{ vp\.width = Math\.max\(1, host\.clientWidth \|\| 1\); vp\.height = Math\.max\(1, host\.clientHeight \|\| 1\); vpDirty = false; \}/);
+  assert.match(a, /ro = new ResizeObserver\(\(\) => \{ vpDirty = true; resize\(\); \}\);/);
+});

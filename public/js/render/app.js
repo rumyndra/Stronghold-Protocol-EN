@@ -2806,6 +2806,7 @@ export async function createFieldView(host, options = {}) {
       }
     }
   }
+  let vpDirty = true;   // ([CUSTOM 2026-12-16] the host's size to be read again: frameBody)
   function frameBody(now) {
     frameNo++;
     watchCamera();   // ([CUSTOM 2026-11-26] the prep idle half rate: a camera change is activity)
@@ -2824,7 +2825,10 @@ export async function createFieldView(host, options = {}) {
     frame.playbackT = playbackT;
     if (dtRaw < 0.25) frameMs = frameMs * 0.9 + dtRaw * 1000 * 0.1;
     fps = 1000 / Math.max(1, frameMs);
-    vp.width = Math.max(1, host.clientWidth || 1); vp.height = Math.max(1, host.clientHeight || 1);
+    // [CUSTOM 2026-12-16] (owner's phone recording: "Recalculate style" and "Layout" every frame, from this line) the host's
+    // size read only after the ResizeObserver says it changed (vpDirty): read every frame it made the browser lay out the
+    // page in the middle of the frame whenever the interface had changed since the last one
+    if (vpDirty || !ro) { vp.width = Math.max(1, host.clientWidth || 1); vp.height = Math.max(1, host.clientHeight || 1); vpDirty = false; }
     clock += dt;
     if ((globalThis.devicePixelRatio || 1) !== lastDpr) { lastDpr = globalThis.devicePixelRatio || 1; resize(); }
     try {
@@ -2958,7 +2962,7 @@ export async function createFieldView(host, options = {}) {
   }
   let ro = null;
   if (typeof ResizeObserver === 'function') {
-    ro = new ResizeObserver(() => resize());
+    ro = new ResizeObserver(() => { vpDirty = true; resize(); });
     setupCleanup.push(() => ro.disconnect());
     ro.observe(host);
   }
