@@ -137,7 +137,7 @@ test('ready ahead, kept, and nothing shown until it plays', async () => {
   assert.match(src, /for \(const e of idle\.slice\(KEEP\)\) unload\(e\);/);
   assert.match(src, /for \(let i = 0; i < 2; i\+\+\) \{ sc\.update\(1 \/ 60\); sc\.draw\(s\.renderer, rt\); \}/);
   assert.match(src, /if \(!inst\.live && inst\.instant && !sc\.fxWait\) setLive\(inst, true\);/);
-  // the place: the still picture never under an animation (held from the first paint until it plays — WAIT_MS at most)
+  // the place: the still picture never under an animation (held from the first paint until it plays or fails — [CUSTOM 2026-12-15] no time limit)
   const art = read('public/js/ui/dynArt.js'), css = read('public/css/components.css');
   assert.match(art, /useLayoutEffect\(\(\) => \{\n    const parent = host\.current\?\.parentElement;\n    if \(!parent \|\| !key\) return undefined;\n    parent\.setAttribute\('data-dyn-hold', ''\);/);
   assert.match(css, /\[data-dyn-hold\] > :not\(\.dynart\) \{ visibility: hidden; \}/);

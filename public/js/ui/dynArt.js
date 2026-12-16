@@ -16,8 +16,6 @@ import { html } from './components.js';
 import { useStore } from '../store.js';
 import { settingsStore } from './settingsStore.js';
 
-/** How long a place holds its still picture back for an animation that has not started. */
-const WAIT_MS = 9000;
 /** The renderer's module (loaded with the first animation). */
 const loadDyn = () => import('../render/dynIllust.js');
 
@@ -39,13 +37,13 @@ export function DynArt({ art, class: cls, style, clip = null, interactive = fals
   // [CUSTOM 2026-12-02] (owner: "show nothing until its fully loaded" — "I like the doesn't play until it's ready") the
   // still picture is never shown under an animation: from the first paint (a layout effect) until it plays the place
   // holds it back (`data-dyn-hold`) and shows nothing; the animation then fades in where the place does so. The still
-  // picture only when the animation cannot play (it failed, or WAIT_MS passed).
+  // picture only when the animation cannot play (it failed). [CUSTOM 2026-12-15] (owner: "Remove it until it's ready so I
+  // don't mistake it for bug again") no time limit: a slow animation is waited for, never replaced by the still picture.
   useLayoutEffect(() => {
     const parent = host.current?.parentElement;
     if (!parent || !key) return undefined;
     parent.setAttribute('data-dyn-hold', '');
-    const t = setTimeout(() => parent.removeAttribute('data-dyn-hold'), WAIT_MS);
-    return () => { clearTimeout(t); parent.removeAttribute('data-dyn-hold'); };
+    return () => { parent.removeAttribute('data-dyn-hold'); };
   }, [key]);
   useEffect(() => {
     const el = host.current;
@@ -60,9 +58,8 @@ export function DynArt({ art, class: cls, style, clip = null, interactive = fals
     // [CUSTOM 2026-11-28] (owner: "l2d's noticeably shrink after being loaded") an animation frames its picture its own
     // way (the game's placement: larger or smaller than the still one). While it loads the parent carries
     // `data-dyn-wait`, so a place can hold the still picture back (the detailed information menu dims and blurs it) and
-    // the change of size is not seen; dropped when it plays, fails, or after WAIT_MS
-    let timer = 0;
-    const wait = (on) => { clearTimeout(timer); if (!parent) return; if (on) { parent.setAttribute('data-dyn-wait', ''); timer = setTimeout(() => wait(false), WAIT_MS); } else parent.removeAttribute('data-dyn-wait'); };
+    // the change of size is not seen; dropped when it plays or fails ([CUSTOM 2026-12-15] no time limit)
+    const wait = (on) => { if (!parent) return; if (on) parent.setAttribute('data-dyn-wait', ''); else parent.removeAttribute('data-dyn-wait'); };
     wait(true);
     loadDyn()
       // ([CUSTOM 2026-12-01] 画面预设 CPU多线程 (was 立绘后台绘制): drawn by the illustrations' worker — render/dynRemote.js; [CUSTOM 2026-12-05]

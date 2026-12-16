@@ -13,3 +13,11 @@ for (const f of ['public/js/render/dynIllust.js', 'public/js/render/dynWorker.js
     assert.doesNotMatch(live[0], /FX_WAIT_MS/);
   });
 }
+
+// [CUSTOM 2026-12-15] (owner: "Remove it until it's ready so I don't mistake it for bug again") the place shows the
+// still picture only when the animation fails: no timer gives up on a slow one
+test('ui/dynArt.js: no time limit on the wait for an animation', () => {
+  const src = fs.readFileSync('public/js/ui/dynArt.js', 'utf8');
+  assert.doesNotMatch(src, /WAIT_MS|setTimeout/);
+  assert.match(src, /\.catch\(\(e\) => \{ console\.warn\('\[dyn illust\]', e\); wait\(false\); parent\?\.removeAttribute\('data-dyn-hold'\); \}\)/);
+});
