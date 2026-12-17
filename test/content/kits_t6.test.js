@@ -1358,3 +1358,63 @@ test('default skills: the attack-interval change follows the skill buff\'s BASE_
     }
   }
 });
+
+// [CUSTOM 2026-12-17] (owner, with a recording of the game: "the missing effects weren't wired up … Match this properly")
+// the game's own CreateEffect nodes (config/buff_template_holder.ab): sbell2_t1[enemy_enter] → sbell2_buff_01_hit_01 with
+// the snow damage, sbell2_t1[s2_dot] → sbell2_buff_01_hit_02 with each S2 DoT tick, sbell2_s3[switch_mode] →
+// sbell2_skill_03_flow on her as S3 starts (one 10.5 s run of its clip, stopped if she falls)
+const ofxSent = (h, name, from = 0) => h.events.slice(from).filter((ev) => ev[0] === 'fx' && ev[1] === 'ofx' && ev[4]?.name === name);
+
+test('圣聆初雪: the snow damage plays sbell2_buff_01_hit_01 on the enemy it hits, once per hit', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 5 }],
+    enemies: [{ key: 'enemy_walker', time: 6, pos: [9, 9], route: { motion: 'WALK', start: [9, 9], end: [9, 2], checkpoints: [] } }],
+  });
+  const u = h.unit('chess_char_6_02_a');
+  assert.ok(h.runUntil(() => h.dmg.some((d) => d.tags.includes('snow') && !d.skill), 30), 'snow hit');
+  const w = enemyAt(h, 'enemy_walker');
+  const hits = h.dmg.filter((d) => d.tags.includes('snow') && !d.skill);
+  const sent = ofxSent(h, 'sbell2_buff_01_hit_01');
+  assert.equal(sent.length, hits.length, 'one effect per snow hit');
+  assert.deepEqual({ id: sent[0][4].id, on: sent[0][4].on }, { id: u.id, on: w.id }, 'on the enemy hit, from her effects');
+  assert.equal(sent[0][4].dur, undefined, 'a one-shot (its clip once)');
+  checkInvariants(h.b);
+});
+
+test('圣聆初雪: S3 lays sbell2_skill_03_flow on her for one run of its clip; it stops if she falls', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 5 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 6] }],
+  });
+  const u = h.unit('chess_char_6_02_a');
+  assert.ok(h.runUntil(() => u.skill.active, 120), 'S3 starts');
+  const flow = ofxSent(h, 'sbell2_skill_03_flow');
+  assert.equal(flow.length, 1);
+  assert.equal(flow[0][4].on, u.id);
+  assert.equal(flow[0][4].dur, 10.5);
+  const key = flow[0][4].key;
+  assert.ok(key, 'keyed, so it can be stopped');
+  const from = h.events.length;
+  u.mem.blessUsed = true;
+  h.b.kill(u);
+  h.step();
+  assert.ok(h.events.slice(from).some((ev) => ev[0] === 'fx' && ev[1] === 'ofx' && ev[4]?.key === key && ev[4]?.stop), 'stopped as she falls');
+  checkInvariants(h.b);
+});
+
+test('圣聆初雪: each S2 DoT tick plays sbell2_buff_01_hit_02 on the enemy it hurts', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 5, skillIndex: 1 }],
+    enemies: [{ key: 'enemy_walker', time: 2, pos: [9, 9], route: { motion: 'WALK', start: [9, 9], end: [9, 2], checkpoints: [] } }],
+  });
+  const u = h.unit('chess_char_6_02_a');
+  h.step();
+  u.skill.activate('manual', { free: true });   // (S2 is a toggle: on from here)
+  assert.ok(u.mem.sbellS2, 'S2 on');
+  assert.ok(h.runUntil(() => h.dmg.some((d) => d.src === u.id && d.tags.includes('snow') && d.skill), 120), 'an S2 DoT tick');
+  const ticks = h.dmg.filter((d) => d.src === u.id && d.tags.includes('snow') && d.skill);
+  const sent = ofxSent(h, 'sbell2_buff_01_hit_02');
+  assert.equal(sent.length, ticks.length, 'one effect per DoT hit');
+  assert.deepEqual(sent.map((ev) => ev[4].on), ticks.map((d) => d.tgt));
+  checkInvariants(h.b);
+});

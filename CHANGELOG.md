@@ -32,6 +32,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - The board tilt when you open an operator's card now draws the board at 75% resolution while it turns, then goes back to full sharpness, so it's lighter on phones.
 - The board tilt now follows the clock and always takes 0.2 seconds; slow frames no longer stretch it out.
 - The element meter on enemies and operators is now the game's size (scaled up like our models), and the enemy meter's colour disc no longer covers the whole meter.
+- Pramanix the Prerita: her S3 now shows the game's inward wind around her while it lures enemies, her snow's damage shows its hit on the enemy, and each S2 snow damage tick shows its own hit.
 
 ## EN 1.3 — 2026-12-13
 

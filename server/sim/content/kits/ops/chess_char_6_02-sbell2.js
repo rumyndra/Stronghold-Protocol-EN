@@ -6,6 +6,9 @@ import { bodyInKeys } from '../../../body.js';
 import { num, tbb, moduleBb, live, keyOf, enemiesIn, isTok, instantKind, AROUND8, aura } from '../shared/tier6.js';
 import { hypot } from '../../../detmath.js';
 
+/** [CUSTOM 2026-12-17] One run of sbell2_skill_03_flow's clip (sbell2.json: 10.5 s, faded out from 10 s). */
+export const S3_FLOW_RUN = 10.5;
+
 // ------------------------------------------------------------------------------------------------------------------
 // 圣聆初雪 chess_char_6_02 (阵法术师) — S3 群山俯首; 无垠的雪景; 圣山的祝福; module 千分之一的心
 
@@ -106,7 +109,12 @@ function sbell2(bb, chess, def) {
       // [CUSTOM] (owner's report 2026-11-10 "pramanix the prerita's talent effects should go away when she dies") her snow
       // goes with her: the layers (their slow, their damage, S2's cold and DoT) and the drawn SnowAccumulation effects
       // (the next tick sends fx 'snowTiles' with no tiles)
-      battle.on('death', (ctx) => { if (ctx.unit === unit) snow.clear(); }, { owner: unit });
+      battle.on('death', (ctx) => {
+        if (ctx.unit !== unit) return;
+        snow.clear();
+        // [CUSTOM 2026-12-17] S3's flow goes with her (its buff ends with its owner)
+        battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `sbell2:flow:${unit.id}`, stop: true });
+      }, { owner: unit });
       battle.on('tick', ({ dt }) => {
         if (!live(unit)) return;
         acc += dt;
@@ -121,7 +129,14 @@ function sbell2(bb, chess, def) {
             last.set(e, k);
             const hadSnow = prev !== undefined && !e.isFlying && snow.has(prev);
             if (hadSnow) snow.delete(prev); // first enemy leaving clears it
-            if (!e.isFlying && snow.has(k) && scale > 0) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'snow'] });
+            if (!e.isFlying && snow.has(k) && scale > 0) {
+              // [CUSTOM 2026-12-17] (owner, with a recording of the game: "the missing effects weren't wired up … Match this
+              // properly") the game's sbell2_t1[enemy_enter] / [enemy_character] (config/buff_template_holder.ab, ON_BUFF_START):
+              // its talent damage and, with it, CreateEffect sbell2_buff_01_hit_01 on the enemy (the prefab's own loc 2: its
+              // hit point) — sent before the damage, so an enemy it kills still shows it
+              battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'sbell2_buff_01_hit_01' });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'snow'] });
+            }
             if (S2 && hadSnow && !snow.has(k) && e.alive && S2.cold > 0) battle.applyStatus(e, 'cold', { duration: S2.cold, source: unit });
           }
           const L = snow.get(k);
@@ -132,7 +147,12 @@ function sbell2(bb, chess, def) {
         if (dotAcc + 1e-9 < 1) return;
         dotAcc -= 1;
         for (const e of battle.enemies) {
-          if (e.alive && !e.hidden && !e.isFlying && bodyInKeys(e, snow)) battle.dealDamage(unit, e, { amount: unit.s.atk * S2.dot, type: 'arts', isSkill: true, tags: ['skill', 'snow'] });
+          if (e.alive && !e.hidden && !e.isFlying && bodyInKeys(e, snow)) {
+            // [CUSTOM 2026-12-17] (owner: "Match this properly") the game's sbell2_t1[s2_dot] (ON_BUFF_TRIGGER, while she
+            // holds sbell2_s2[mark]): its damage and CreateEffect sbell2_buff_01_hit_02 on the enemy (loc 2: its hit point)
+            battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'sbell2_buff_01_hit_02' });
+            battle.dealDamage(unit, e, { amount: unit.s.atk * S2.dot, type: 'arts', isSkill: true, tags: ['skill', 'snow'] });
+          }
         }
       }, { owner: unit });
       // [CUSTOM] (user report 2026-10-17) the snow on the field, for the client: fx 'snowTiles' { id, tiles: [[row, col,
@@ -233,7 +253,14 @@ function sbell2(bb, chess, def) {
       mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed), resIgnoreFlat: num(bb.magic_resist_penetrate_fixed) },
       ...(skillGrid ? { targeting: { rangeGrid: skillGrid } } : {}),
       attack: { atkScale: num(bb['attack@atk_scale_s3'], 1) },
+      onEnd({ battle, unit }) { battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `sbell2:flow:${unit.id}`, stop: true }); },
       onStart({ battle, unit }) { // 立即诱导攻击范围内的所有敌人至自身周围的可达地面，持续 attract_time 秒
+        // [CUSTOM 2026-12-17] (owner, with a recording of the game: "Match this properly") the skill's sbell2_s3[switch_mode]
+        // buff ([uc]skills.ab skchr_sbell2_3; buff_template_holder ON_BUFF_START) switches her mode, lures (AttractSelector →
+        // sbell2_s3[attract_core]) and creates sbell2_skill_03_flow on her — unconditionally, lured enemies or not. Its clip
+        // (sbell2.json) is one 10.5 s run, faded in over 0.5 s and out from 10 s, the inward lines' emission with it: played
+        // for that run (S3 lasts longer); stopped early if she falls or the skill ends (the buff goes with her)
+        battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, on: unit.id, name: 'sbell2_skill_03_flow', dur: S3_FLOW_RUN, key: `sbell2:flow:${unit.id}` });
         const dur = num(bb.attract_time);
         if (!(dur > 0)) return;
         let n = 0;
