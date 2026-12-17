@@ -31,6 +31,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - The operator and equipment card now stays built after closing and is only hidden, so opening one just fills in that operator's details instead of building the whole card again (smoother on phones).
 - The board tilt when you open an operator's card now draws the board at 75% resolution while it turns, then goes back to full sharpness, so it's lighter on phones.
 - The board tilt now follows the clock and always takes 0.2 seconds; slow frames no longer stretch it out.
+- The element meter on enemies and operators is now the game's size (scaled up like our models), and the enemy meter's colour disc no longer covers the whole meter.
 
 ## EN 1.3 — 2026-12-13
 

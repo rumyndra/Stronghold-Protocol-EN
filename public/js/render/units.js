@@ -400,6 +400,13 @@ export const ALIAS_TINT = Object.freeze({ enemy_1305_mhslim: 0xffc48a, enemy_130
  * RectTransform sizes / colours. Element order of `_elementDatas`: 神经 / 侵蚀 (water) / 灼燃 (fire) / 凋亡 (dark).
  * `color` = elementColor (char: the centre disc; enemy: the disc), `brk` = epBreakColor (rgb, alpha).
  */
+/**
+ * [CUSTOM 2026-12-17] One of the game's HUD units in tiles. The battle HUD (battle/[pack]common.ab: hud_unit under
+ * UI/orthogonal_root/panel_root_scaler/group_dynamic/panel_hud) lives on the screen canvas, its CanvasScaler 1920 × 1080
+ * (scale with screen size, matching width): a HUD unit is a design pixel. On the 1920 × 1080 design screen the official
+ * battle camera (projection.js presetCamera 'normal') shows a tile at the screen's centre 153.69 px wide.
+ */
+export const GAME_HUD_TILES = 1 / 153.69;
 export const EP_RING = Object.freeze({
   scale: 1.2,
   char: Object.freeze({
@@ -420,7 +427,10 @@ export const EP_RING = Object.freeze({
     y: 28.8,
     layers: Object.freeze([
       ['back', 'slider_ep_back_enemy', 51, 51],
-      ['color', 'slider_ep_color_enemy', 51, 51],
+      // [CUSTOM 2026-12-17] (owner: "The teal circle is very big, compared to the meter. Why?") the sprite is tight-packed:
+      // its rect is 51 × 51 but only the 26.89 × 26.89 middle (textureRectOffset 12.06, centred) carries pixels, which is
+      // all our extracted png holds — drawn at that size, not stretched over the whole 51
+      ['color', 'slider_ep_color_enemy', 26.887, 26.887],
       // [CUSTOM] (owner's report 2026-11-16: the enemies' burn gauge looked off) fill_back is no back slider here: the enemy
       // prefab's UIHudUnitEpSlider has no _backSlider and no _sliderFillBackImage, so this dark disc stays whole (fillAmount
       // 1) under the radial fill ring, leaving the element colour as a rim around it — it did trail the gauge before
@@ -3196,8 +3206,11 @@ export class UnitView {
     // icons when there are any
     this._updateChargeBadge(badgeOn, x, badgeBottom, s, dt);
     {
-      // the EP meter sits on the game's HUD under the feet, sized by the plain bar width (HUD units → px)
-      const k = clamp(s * UNIT.barWidth, 24, 96) / 125;
+      // the EP meter sits on the game's HUD under the feet. [CUSTOM 2026-12-17] (owner: "Make it Match with the game's
+      // size … But scaled up to our operator size … match operator's size for operator. But enemy for enemy") one HUD unit
+      // is the game's (GAME_HUD_TILES of a tile, at this unit's own px per tile) — no longer our plain bar width / 125;
+      // _updateElementBar grows it by MODEL_VS_GAME, by which our operators and enemies alike stand larger than the game's
+      const k = s * GAME_HUD_TILES;
       this._updateElementBar(showBars && !!this.el, x + sx, Number.isFinite(this._feetY) ? this._feetY : cy, k, dt);
     }
     this._updateDownRing(!prep && !!this.down && !this.alive, x, this.screen.y - DOWN_LOOK.height * s, s, t);
