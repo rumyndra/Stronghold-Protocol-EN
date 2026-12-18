@@ -309,10 +309,19 @@ function kitLeaderMisc(key, ab, e) {
       return [skill(s, (b, e2) => {
         b.addBuff(e2, {
           key: 'ab:takeoff', duration: s.bb.duration ?? 0, flags: { unblockable: true, float: true, noDisplace: true }, mods: { moveMul: 1 + (s.bb['balloon_s[fly].move_speed'] ?? 0) }, visible: true,
-          onExpire: ({ battle }) => { if (e2.alive) battle.addBuff(e2, { key: 'ab:landing', duration: LANDING, flags: { unblockable: true }, mods: BRAKE }); },
+          onExpire: ({ battle }) => {
+            if (!e2.alive) return;
+            battle.addBuff(e2, { key: 'ab:landing', duration: LANDING, flags: { unblockable: true }, mods: BRAKE });
+            // [CUSTOM 2026-12-17] back to the prefab's Default mode: the model lands (render/units.js FORMS: its Land clip);
+            // the landing's own effects are the client's (ofx STATUS_MODE_FX 'ab:takeoff' end), nothing drawn for this fx
+            setForm(battle, e2, null, 'telegraph', { r: 0.5, kind: 'land' });
+          },
         });
         b.addBuff(e2, { key: 'ab:takeoffBrake', duration: BRAKE_UP, mods: BRAKE });
-        b.fx('telegraph', { x: e2.x, y: e2.y, r: 0.5, kind: 'takeoff', id: e2.id });
+        // [CUSTOM 2026-12-17] (owner: "jetman supposed to fly over operators with his jetpack, he's just walking past") the
+        // take-off is the prefab's Fly mode (battle/enm_pfb_19.ab): the model takes off and flies on its own clips
+        // (render/units.js FORMS 'Fly') — sent with the take-off's telegraph (the game's take-off effects)
+        setForm(b, e2, 'Fly', 'telegraph', { r: 0.5, kind: 'takeoff' });
       }, { cond: (b, e2) => !!e2.blockedBy })];
     }
     case 'enemy_2005_axetro':

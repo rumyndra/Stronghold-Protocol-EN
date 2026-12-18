@@ -2244,6 +2244,17 @@ test(`${nm('enemy_2004_balloon')}: takes off (unblockable) when blocked`, () => 
   const e = put(h, 'enemy_2004_balloon', [9, 5]);
   h.run(skb('enemy_2004_balloon', 'TakeOff').initCooldown + 0.2);
   assert.ok(e.s.flags.unblockable && !e.blockedBy);
+  // [CUSTOM 2026-12-17] (owner: "jetman supposed to fly over operators with his jetpack, he's just walking past") its
+  // prefab's Fly mode for the model (render/units.js FORMS: Take off → Move_02), sent with the take-off telegraph; it lands
+  // (form back to none, its Land clip) as the flight ends
+  assert.equal(e.form, 'Fly');
+  const up = h.events.filter((ev) => ev[0] === 'fx' && ev[4]?.id === e.id && Object.hasOwn(ev[4], 'form'));
+  assert.deepEqual(up.map((ev) => [ev[1], ev[4].kind, ev[4].form]), [['telegraph', 'takeoff', 'Fly']]);
+  const n = h.events.length;
+  h.run(skb('enemy_2004_balloon', 'TakeOff').bb.duration + 0.2);
+  const down = h.events.slice(n).filter((ev) => ev[0] === 'fx' && ev[4]?.id === e.id && Object.hasOwn(ev[4], 'form'));
+  assert.deepEqual(down.map((ev) => [ev[1], ev[4].kind, ev[4].form]), [['telegraph', 'land', null]]);
+  assert.equal(e.form, null);
 });
 
 test(`${nm('enemy_2005_axetro')}: stacking ATK/ASPD while attacking, reset after ${tb('enemy_2005_axetro', 'checker.delay')} s idle`, () => {

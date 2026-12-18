@@ -663,6 +663,9 @@ export const PULSE_OFFICIAL = Object.freeze(new Set(['enemy_1234_dsubrl', 'enemy
 export const ENEMY_TELEGRAPH_FX = Object.freeze({
   // 喷气人's take-off: enemy_balloon_s[trigger] CreateEffect ×3 on itself (the _l / _r pair turns with it: FOUR_DIRECTION)
   takeoff: Object.freeze({ fx: Object.freeze(['enemy_balloon_take_off_01_start_l', 'enemy_balloon_take_off_01_start_r', 'enemy_balloon_take_off_01_start_02']) }),
+  // [CUSTOM 2026-12-17] its landing (the sim's form back to Default: the model's Land clip): its effects come with the
+  // flight's end (STATUS_MODE_FX 'ab:takeoff' end) — nothing more here
+  land: Object.freeze({ none: true }),
   // 绯红歌伶's 战歌: csdcr_t CreateEffect enemy_csder_buff_01_range_01 on itself (the buffed enemies: DOC_STATUS_FX)
   songOfWar: Object.freeze({ fx: Object.freeze(['enemy_csder_buff_01_range_01']) }),
   // 水遁忍者's spin: ymgtop_m1_t[rotate_effect] → ymgtop_m1_t[rotate_effect_core] wearing enemy_ymgtop_skill_01_buff_01

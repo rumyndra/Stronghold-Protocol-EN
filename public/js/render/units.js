@@ -671,6 +671,13 @@ export const FORMS = Object.freeze({
       }),
     }),
   }),
+  // [CUSTOM 2026-12-17] (owner: "Bounty Enemy "jetman" supposed to fly over operators with his jetpack, he's just walking
+  // past operator right now") 喷气人 taking off (sim form 'Fly', content/enemies/leaders.js): its battle prefab's mode Fly
+  // (battle/enm_pfb_19.ab) — the animator swap Move → Fly (Move_02, looped), Die → Die_02 — and the Graphic's mix clips
+  // between them: Move_01 / Idle → Move_02 through 'Take off', Move_02 → Move_01 / Idle through 'Land'
+  enemy_2004_balloon: Object.freeze({
+    Fly: Object.freeze({ change: 'Take off', leave: 'Land', roles: Object.freeze({ move: loop('Move_02'), die: 'Die_02' }) }),
+  }),
   enemy_2025_syufo: Object.freeze({
     crawl: Object.freeze({ change: 'Change', roles: clipSet('Idle_02', 'Move_02', 'Die_02', 'Attack_02') }),
   }),
