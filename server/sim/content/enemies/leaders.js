@@ -65,6 +65,8 @@ const MCM_BOMB_RADIUS = 3;
 
 /** 自在 【纬地经天】: tiles covered along the row and the column of the centre ("十字型") [ASSUMED]. */
 const XI_CROSS_REACH = 2;
+/** [CUSTOM 2026-12-18] “自在” 破桎而出's three barrier layers, in the order they are spent (its ShieldBurst _buffs). */
+const XI_LAYERS = Object.freeze(['a', 'b', 'c']);
 
 /** 扎罗 (PRTS 扎罗，“狼之主” 天赋; no numbers in the data): form-2 attack radius ("进行远程攻击，普通攻击为2连击，攻击范围半径1.25"),
  *  【远古威慑】 aura radius / ASPD ("自身1.5半径范围内的我方单位攻击速度-50(指定状况下生效)" — during the 重生 and in the second form).
@@ -539,20 +541,61 @@ function kitXi(ab) {
     b.fx('telegraph', { x: e.x, y: e.y, r, dur, kind: 'breakFree', id: e.id });
     // enemy_xi_s2[shield_normal] / [shield_last]: BlockDamage _damageMask PHYSICAL_AND_MAGICAL — true damage passes (until r278 it
     // soaked that too); broken ⇒ InterruptEnemyAbility: no blast
-    b.addBuff(e, { key: 'ab:xiShield', duration: dur, shield: s.bb.dynamic ?? 0, shieldType: ['phys', 'arts'], visible: true,
-      // expiry (not breaking: a broken barrier is removed without onExpire) = the barrier held
-      onExpire: ({ battle }) => {
-        if (!e.alive) return;
-        battle.fx('explode', { x: e.x, y: e.y, r, kind: 'breakFree', id: e.id });
-        for (const u of areaAllies(battle, e, e.x, e.y, r)) hurt(battle, e, u, e.s.atk * (s.bb.atk_scale ?? 0), 'arts');
-      } });
+    // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies" → "start wiring") the game's three layers (its
+    // ShieldBurst _buffs: enemy_xi_s2[shield][a] / [b] with [shield_normal], [c] with [shield_last], spent in that order),
+    // each showing its own effect while it stands (overrideEffectKey enemy_xi_skill_02_buff / _01 / _02: 'tfx' by its
+    // official key — bindings skills.ShieldBurst.buffs), each blocked hit its _specifyBlockEffect enemy_xi_skill_02_buff_hit,
+    // the last one's break its CreateEffect enemy_xi_skill_02_buff_03. The barrier keeps its total (the skill's `dynamic`
+    // over the three — [ASSUMED] the game may give each layer the whole of it; asked)
+    const total = s.bb.dynamic ?? 0;
+    XI_LAYERS.forEach((tag, i) => {
+      const last = i === XI_LAYERS.length - 1;
+      let had = total / XI_LAYERS.length;
+      const layer = b.addBuff(e, { key: `ab:xiShield_${tag}`, official: `enemy_xi_s2[shield][${tag}]`, duration: dur, shield: had,
+        shieldType: ['phys', 'arts'], visible: last,
+        // (watching its own pool: an observer keeps an emptied shield buff, so it goes here, and only here)
+        observeInjury: ({ battle, buff }) => {
+          if (!(buff.shield < had)) return;
+          had = buff.shield;
+          battle.fx('ofx', { x: e.x, y: e.y, id: e.id, on: e.id, name: 'enemy_xi_skill_02_buff_hit' });
+          if (buff.shield > 0) return;
+          battle.removeBuff(e, buff.key);
+          if (last) battle.fx('ofx', { x: e.x, y: e.y, id: e.id, on: e.id, name: 'enemy_xi_skill_02_buff_03' });
+        },
+        // the last layer's expiry (not breaking: a broken one is removed without onExpire) = the barrier held
+        onExpire: last ? ({ battle }) => {
+          if (!e.alive) return;
+          battle.fx('explode', { x: e.x, y: e.y, r, kind: 'breakFree', id: e.id });
+          for (const u of areaAllies(battle, e, e.x, e.y, r)) hurt(battle, e, u, e.s.atk * (s.bb.atk_scale ?? 0), 'arts');
+        } : undefined });
+      void layer;
+    });
   };
+  // [CUSTOM 2026-12-18] (owner: "start wiring") 【纬地经天】's mark: CrossAttackMark (form 2: CrossAttackMarkReborn's MinDist /
+  // MaxDist) casts once and puts its _uniqueBuff enemy_xi_mark[a] (form 2 also [b]) — infinite, one holder at a time —
+  // on the unit its cross would strike (the nearest; form 2 also the farthest), showing overrideEffectKey
+  // enemy_xi_skill_01_buff_02 on it: the mark follows that unit
+  const mark = { a: null, b: null };
+  const markOn = (b, e, tag, u) => {
+    const held = mark[tag];
+    if (held === (u ? u.id : null)) return;
+    const key = `xi:mark:${e.id}:${tag}`;
+    if (held != null) b.fx('ofx', { x: e.x, y: e.y, id: e.id, key, stop: true });
+    mark[tag] = u ? u.id : null;
+    if (u) b.fx('ofx', { x: u.x, y: u.y, id: e.id, on: u.id, name: 'enemy_xi_skill_01_buff_02', key });
+  };
+  const marks = { tick(b, e) {
+    if (!e.alive) { markOn(b, e, 'a', null); markOn(b, e, 'b', null); return; }
+    const l = byDist(b, e);
+    markOn(b, e, 'a', l[0] || null);
+    markOn(b, e, 'b', P.form2 && l.length > 1 ? l[l.length - 1] : null);
+  } };
   const re = reborn({
     dur: T(ab, 'reborn.duration') ?? 0, invincible: T(ab, 'reborn.invincible') ?? 0,
     // #510: Xi's post-rebirth 无敌 also prevents hostile selection (PRTS “自在” / 无敌).
     // Explicit opt-in: the engine's general invulnerable flag remains damage protection only.
     invincibleUntargetable: true,
-    onKo(b, e) { b.removeBuff(e, 'ab:xiShield'); },
+    onKo(b, e) { for (const tag of XI_LAYERS) b.removeBuff(e, `ab:xiShield_${tag}`); markOn(b, e, 'a', null); markOn(b, e, 'b', null); },
     onReborn(b, e) {
       P.form2 = true;
       b.addBuff(e, { key: 'ab:xiReborn', persist: true, visible: true, mods: { atkPct: T(ab, 'reborn.atk') ?? 0 } });   // 攻击力提升
@@ -563,7 +606,7 @@ function kitXi(ab) {
   // selector of its own: it waits for a swing at the attack's target (`own` false; PRTS 「触发索敌和普通攻击相同」, §35.54)
   const s1 = skill(sb, burst(sb), { cond: () => !P.form2, turn: attackSkillOf('enemy_1517_xi', 'ShieldBurst', false) });
   const s2 = skill(sb2, sb2 ? burst(sb2) : null, { cond: () => P.form2, turn: attackSkillOf('enemy_1517_xi', 'ShieldBurstReborn', false) });
-  return [re, s1, s2, doubleHit(() => P.form2),                   // 普通攻击进行两次
+  return [re, s1, s2, marks, doubleHit(() => P.form2),            // 普通攻击进行两次
     skill(cross, (b, e) => {
       const l = byDist(b, e);
       if (!l.length) return;

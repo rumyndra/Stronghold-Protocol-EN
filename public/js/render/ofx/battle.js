@@ -336,7 +336,11 @@ const COLUMN_STRIKE = Object.freeze({
 // [CUSTOM 2026-12-05] (owner: "check where else has this generic ring …") + their skill casts in place of our telegraph:
 // 腐败骑士's ChargeAttack, 鼠王's DriftSand / SandStorm, 高准度伦蒂尼姆城防自行炮's Cannon, 孽罪奇美拉's triggerAnim, 阿利斯泰尔's
 // Suicide (斥退) — ENEMY_CAST_ANIM too where the skill has a clip of its own and deals its damage without an attack (sim hurt())
-const ENEMY_CAST_FX = new Set(['enemy_9033_acdeer', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_1321_wdarft',
+// [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies" → "start wiring") “自在”'s CrossAttack (anim Skill_01: its
+// held enemy_xi_skill_01_buff / _03 and start burst) and ShieldBurst (enemy_xi_skill_02_buff_04, the rising barrier's
+// enemy_xi_skill_02_hit) — bindings skills (tools/ofx/enemies_merge.py: its Skills under Modes/Default/Body); its cross
+// deals its damage itself (sim hurt()), so ENEMY_CAST_ANIM too
+const ENEMY_CAST_FX = new Set(['enemy_1517_xi', 'enemy_9033_acdeer', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_1321_wdarft',
   'enemy_1513_dekght', 'enemy_1509_mousek', 'enemy_1273_stmgun_2', 'enemy_1425_lrcmra', 'enemy_1425_lrcmra_2', 'enemy_9032_aclionk']);
 // [CUSTOM 2026-11-20] (owner: "Pride of the Sankta missing his effects") enemies whose skill ability has a clip of its own
 // but no attack turn to draw its casts: “萨科塔昂首”'s Roar (anim Skill, cast enemy_hllevi_skill_01_range) — enemyCast plays them
@@ -344,7 +348,7 @@ const ENEMY_CAST_FX = new Set(['enemy_9033_acdeer', 'enemy_10085_hllevi_2', 'ene
 // [CUSTOM 2026-12-01] (owner: "the icicle guy … has a map wide attack … missing the screen wide effect … white or light blue")
 // “萨米的意志”'s Doom (anim Skill_02, cast enemy_smdeer_die_hit: the field-wide white-blue flash at its feet — its burst
 // billboards 15 / 20 / 30 wide) — its turn draws no cast of its own, so it was never played
-const ENEMY_CAST_ANIM = new Set(['enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_9033_acdeer', 'enemy_1321_wdarft',
+const ENEMY_CAST_ANIM = new Set(['enemy_1517_xi', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_9033_acdeer', 'enemy_1321_wdarft',
   'enemy_1509_mousek', 'enemy_1273_stmgun_2', 'enemy_1425_lrcmra', 'enemy_1425_lrcmra_2', 'enemy_9032_aclionk']);   // (+ 枯朽萃聚使徒's BornBugs, anim Skill — 2026-12-02)   // (+ 凋零骑士's TripleAttack, anim Skill — 2026-11-27)
 // [CUSTOM] (owner's report 2026-11-15) enemies whose Default mode's buff effects loop from their spawn (ofx enemyMode):
 // 卷心籽's enemy_ftsjc[can_burn] (enemy_ftzlc_buff_01) until it is lit
@@ -654,7 +658,8 @@ export const DOC_STATUS_FX = Object.freeze({
  *   none    the game draws nothing there but what already plays: its skill's cast effects (ofx enemyCast — 腐败骑士's
  *           ChargeAttack, 鼠王's DriftSand, “萨科塔昂首”'s Roar, 城防自行炮's Cannon, 孽罪奇美拉's triggerAnim), its projectile
  *           (“自在”'s cross, 凋零骑士's arrows) or nothing at all (乌顶巨角卢鲁's charge, “巨大的丑东西”'s blast, 清明's veil —
- *           its common_invisible —, “自在”'s 破桎而出: enemy_xi_s2[shield_normal] has no effect; 假想敌：再生's shield aura)
+ *           its common_invisible —, 假想敌：再生's shield aura). [2026-12-18] “自在”'s 破桎而出 is no longer "none": its three layers
+ *           are their own buffs (enemy_xi_s2[shield][a|b|c], each its _buffs effect) — the sim reports them by official key
  * Every one listed draws no generic telegraph.
  */
 /** [CUSTOM 2026-12-05] Enemies whose sim 'pulse' (our rings) the game draws as its own talent effect: 深溟巢涌者's dsubrl_buff

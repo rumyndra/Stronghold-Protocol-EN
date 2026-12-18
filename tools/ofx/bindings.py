@@ -959,8 +959,10 @@ def enemypack(env, eid):
     def scan_mode(m, mname):
         abil, bl, ex = ability_scan(m, ENEMY_SKILLS)
         res['modes'][mname] = {'abilities': abil, 'buffs': bl, **{k: v for k, v in ex.items() if v}}
-        for c in kids(m):
-            if c.m_GameObject.read().m_Name in ENEMY_SKILLS:
+        # [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") the mode's Skills folder at any depth — “自在”'s
+        # lie under its body (Modes/Default/Body/Skills: CrossAttack, ShieldBurst, CrossAttackMark), not under the mode
+        for c in walk(m):
+            if c is not m and c.m_GameObject.read().m_Name in ENEMY_SKILLS:
                 scan_skills(c)
 
     def scan_skills(folder):
@@ -980,8 +982,11 @@ def enemypack(env, eid):
         name = top.m_GameObject.read().m_Name
         if name in ENEMY_SKIP:
             continue
-        # a folder of modes: Modes, or one whose children are the modes _modes names (暴鸰's Mode → Default / S1)
-        if name == 'Modes' or (name not in order and any(c.m_GameObject.read().m_Name in order for c in kids(top))):
+        # a folder of modes: Modes, or one whose children are the modes _modes names (暴鸰's Mode → Default / S1) — never
+        # the talents' ([CUSTOM 2026-12-18]: “自在”'s Talents/Reborn shares its name with its Reborn mode, and read as a mode
+        # it overwrote that mode's attack)
+        if name == 'Modes' or (name not in order and name not in ENEMY_TALENTS + ENEMY_COMMON + ENEMY_SKILLS
+                                and any(c.m_GameObject.read().m_Name in order for c in kids(top))):
             for m in kids(top):
                 scan_mode(m, m.m_GameObject.read().m_Name)
         elif name in ENEMY_SKILLS:

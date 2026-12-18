@@ -60,7 +60,7 @@ test('HUD: hp + shield over maxHp + shield — the green shrinks, the shield fol
 });
 
 test('no status icon for a shield; other icons unchanged', () => {
-  for (const k of ['shield', 'angel2:barrier', 'shining:barrier', 'papyrs:shield', 'ab:xiShield', 'nasti:s2shield']) assert.equal(statusIconKey(k), null, k);
+  for (const k of ['shield', 'angel2:barrier', 'shining:barrier', 'papyrs:shield', 'ab:xiShield_a', 'ab:xiShield_c', 'nasti:s2shield']) assert.equal(statusIconKey(k), null, k);
   assert.equal(statusIconKey('stun'), 'stun');
   assert.equal(statusIconKey('invulnerable'), 'invuln');
   assert.equal(statusIconKey('ab:resistUp'), 'shield', 'a RES buff keeps its glyph');
