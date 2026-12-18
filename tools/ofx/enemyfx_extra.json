@@ -1,0 +1,3909 @@
+{
+ "added": {
+  "enemy_10001_trslim": [
+   "enemy_trslim_skill_01",
+   "enemy_trslim_skill_buff_01"
+  ],
+  "enemy_10027_vtsk": [
+   "enemy_vtsk_skill_01_marker_01"
+  ],
+  "enemy_10029_vtshld": [
+   "enemy_vtshld_buff_03",
+   "enemy_vtshld_shield_01",
+   "enemy_vtshld_shield_02"
+  ],
+  "enemy_10031_cnvsld": [
+   "enemy_cnvsld_buff_02"
+  ],
+  "enemy_10040_cnvbln": [
+   "enemy_cnvbln_hit_01"
+  ],
+  "enemy_10043_sailor": [
+   "enemy_sailor_move"
+  ],
+  "enemy_10045_parrot": [
+   "enemy_parrot_land",
+   "enemy_parrot_move_1",
+   "enemy_parrot_move_2",
+   "enemy_parrot_takeoff"
+  ],
+  "enemy_10081_mpplai": [
+   "enemy_mpplai_brith_01"
+  ],
+  "enemy_10083_hlbird": [
+   "enemy_hlbird_buff_01"
+  ],
+  "enemy_10084_hlegle": [
+   "enemy_hlegle_buff_01_l",
+   "enemy_hlegle_buff_02",
+   "enemy_hlegle_buff_03"
+  ],
+  "enemy_10085_hllevi": [
+   "enemy_hllevi_buff_01",
+   "enemy_hllevi_buff_03"
+  ],
+  "enemy_10087_hlchgr": [
+   "enemy_hlchgr_buff_01",
+   "enemy_hlchgr_buff_02",
+   "enemy_hlchgr_skill_01_start"
+  ],
+  "enemy_10097_crshd": [
+   "enemy_crshd_tip_01"
+  ],
+  "enemy_10098_crhro": [
+   "enemy_crhro_2_buff_01",
+   "enemy_crhro_2_buff_02"
+  ],
+  "enemy_10112_ymgds": [
+   "enemy_ymgds_buff_01"
+  ],
+  "enemy_10118_ymgprc": [
+   "enemy_ymgprc_skill_hit_01",
+   "enemy_ymgprc_skill_start_01",
+   "enemy_ymgprc_skill_start_02"
+  ],
+  "enemy_10122_uacann": [
+   "enemy_uacann_buff_01"
+  ],
+  "enemy_10124_uashld": [
+   "enemy_uashld_buff_01"
+  ],
+  "enemy_10138_xdsnow": [
+   "enemy_xdsnow_die_01"
+  ],
+  "enemy_10141_xdpeng": [
+   "enemy_xdpeng_die_01"
+  ],
+  "enemy_10144_xdelk": [
+   "enemy_xdelk_buff_01",
+   "enemy_xdelk_buff_02",
+   "enemy_xdelk_buff_03",
+   "enemy_xdelk_skill_hit_01",
+   "enemy_xdelk_skill_start_01"
+  ],
+  "enemy_10156_mncrer": [
+   "enemy_mncrer_die_start"
+  ],
+  "enemy_1112_emppnt": [
+   "enemy_emppnt_scanning_buff",
+   "enemy_emppnt_scanning_buff_02"
+  ],
+  "enemy_1119_vofsd": [
+   "enemy_vofsd_def_down_01"
+  ],
+  "enemy_1158_divman": [
+   "enemy_divman_2_attack_01_start_02",
+   "enemy_divman_2_buff"
+  ],
+  "enemy_1160_hvyslr": [
+   "enemy_hvyslr_2_attack_01_buff",
+   "enemy_hvyslr_2_buff"
+  ],
+  "enemy_1162_magmot": [
+   "enemy_magmot_idle_01",
+   "enemy_magmot_move_01"
+  ],
+  "enemy_1172_dugago": [
+   "enemy_dugago _2_start_01"
+  ],
+  "enemy_1175_dushdo": [
+   "enemy_dushdo_2_buff_01",
+   "enemy_dushdo_2_buff_03"
+  ],
+  "enemy_1183_mlasrt": [
+   "enemy_mlasrt_buff_01"
+  ],
+  "enemy_1196_msfyin": [
+   "enemy_msfyin_idle_01",
+   "enemy_msfyin_idle_02"
+  ],
+  "enemy_1198_msfshu": [
+   "enemy_msfshu_idle_01",
+   "enemy_msfshu_idle_02"
+  ],
+  "enemy_1200_msfjin": [
+   "enemy_msfjin_idle_01",
+   "enemy_msfjin_idle_02"
+  ],
+  "enemy_1202_msfzhi": [
+   "enemy_msfzhi_idle_01",
+   "enemy_msfzhi_idle_02"
+  ],
+  "enemy_1204_msfhu": [
+   "enemy_msfhu_idle_01",
+   "enemy_msfhu_idle_02"
+  ],
+  "enemy_1208_msfji": [
+   "enemy_msfji_idle_01",
+   "enemy_msfji_idle_02"
+  ],
+  "enemy_1210_msfden": [
+   "enemy_msfden_idle_01",
+   "enemy_msfden_idle_02"
+  ],
+  "enemy_1234_dsubrl": [
+   "enemy_dsubrl_attack_hit"
+  ],
+  "enemy_1251_lysyta": [
+   "enemy_lysyta_die"
+  ],
+  "enemy_1252_lysytb": [
+   "enemy_lysytb_die"
+  ],
+  "enemy_1270_nhstlk": [
+   "enemy_nhstlk_attack_buff_01"
+  ],
+  "enemy_1272_nhtank": [
+   "enemy_nhtank_attack_buff_01"
+  ],
+  "enemy_1283_sgkill": [
+   "enemy_sgkill_eye_02"
+  ],
+  "enemy_1288_duskls": [
+   "enemy_duskls_revive_3",
+   "enemy_duskls_revive_4"
+  ],
+  "enemy_1292_duskld": [
+   "enemy_duskld_revive_1",
+   "enemy_duskld_revive_2"
+  ],
+  "enemy_1302_ymtro": [
+   "enemy_ymtro_buff_01",
+   "enemy_ymtro_buff_02",
+   "enemy_ymtro_buff_03",
+   "enemy_ymtro_buff_04"
+  ],
+  "enemy_1320_wdrrl": [
+   "enemy_wdrrl_skill_hit_01",
+   "enemy_wdrrl_skill_hit_rangre_01"
+  ],
+  "enemy_1321_wdarft": [
+   "enemy_wdarft_skill_summon"
+  ],
+  "enemy_1329_cbshld": [
+   "enemy_cbshld_shield_02",
+   "enemy_cbshld_shield_03"
+  ],
+  "enemy_1364_spnaxe": [
+   "enemy_spnaxe_buff_1",
+   "enemy_spnaxe_buff_4",
+   "enemy_spnaxe_buff_3",
+   "enemy_spnaxe_buff_2",
+   "enemy_spnaxe_heal"
+  ],
+  "enemy_1387_winshd": [
+   "enemy_winshd_buff_01",
+   "enemy_winshd_buff_02"
+  ],
+  "enemy_1407_hummbd": [
+   "enemy_hummbd_buff_01",
+   "enemy_hummbd_die_02"
+  ],
+  "enemy_1415_mmkabi": [
+   "enemy_mmkabi_hit_02",
+   "enemy_mmkabi_range_01"
+  ],
+  "enemy_1422_lrsldr": [
+   "enemy_lrsldr_buff_01"
+  ],
+  "enemy_1438_dspred": [
+   "enemy_dspred_buff_01"
+  ],
+  "enemy_1439_dslntf": [
+   "enemy_dslntf_buff_02"
+  ],
+  "enemy_1511_mdrock": [
+   "enemy_mdrock_buff_01_start",
+   "enemy_mdrock_buff_02_start",
+   "enemy_mdrock_buff_03_start",
+   "enemy_mdrock_skill_01_buff_hit",
+   "enemy_mdrock_skill_buff_05"
+  ],
+  "enemy_1516_jakill": [
+   "enemy_jakill_reborn_01_start",
+   "enemy_jakill_reborn_02_start",
+   "enemy_jakill_reborn_03_start",
+   "enemy_jakill_skill_01_hit_reborn"
+  ],
+  "enemy_1517_xi": [
+   "enemy_xi_attack_01_start_02",
+   "enemy_xi_skill_01_buff",
+   "enemy_xi_skill_01_buff_02",
+   "enemy_xi_skill_01_buff_03",
+   "enemy_xi_skill_01_buff_03_2",
+   "enemy_xi_skill_01_start",
+   "enemy_xi_skill_01_start_02",
+   "enemy_xi_skill_02_buff",
+   "enemy_xi_skill_02_buff_01",
+   "enemy_xi_skill_02_buff_02",
+   "enemy_xi_skill_02_buff_03",
+   "enemy_xi_skill_02_buff_04",
+   "enemy_xi_skill_02_buff_hit",
+   "enemy_xi_skill_02_hit"
+  ],
+  "enemy_1521_dslily": [
+   "enemy_dslily_skill_04_range"
+  ],
+  "enemy_1525_blkswb": [
+   "enemy_blkswb_attack_b_hit_01",
+   "enemy_blkswb_attack_b_start_01",
+   "enemy_blkswb_attack_b_weapon_01",
+   "enemy_blkswb_attack_b_weapon_02",
+   "enemy_blkswb_buff_01",
+   "enemy_blkswb_buff_02",
+   "enemy_blkswb_skill_01_hit_01",
+   "enemy_blkswb_skill_03_start_01",
+   "enemy_blkswb_skill_03_start_02"
+  ],
+  "enemy_1535_wlfmster": [
+   "enemy_wlfmster_a_skill_end_buff",
+   "enemy_wlfmster_a_skill_end_buff_hit",
+   "enemy_wlfmster_a_skill_end_start_03",
+   "enemy_wlfmster_b_buff_02",
+   "enemy_wlfmster_b_buff_02_02",
+   "enemy_wlfmster_b_skill_loop_start",
+   "enemy_wlfmster_b_skill_loop_start_02"
+  ],
+  "enemy_1539_reid": [
+   "enemy_reid_attack_01",
+   "enemy_reid_attack_01_hit",
+   "enemy_reid_attack_02",
+   "enemy_reid_attack_02_hit"
+  ],
+  "enemy_2034_sythef": [
+   "enemy_sythef_attack_buff_01",
+   "enemy_sythef_attack_buff_02"
+  ],
+  "enemy_2050_smsha": [
+   "enemy_smsha_buff",
+   "enemy_smsha_idle_2_01",
+   "enemy_smsha_idle_2_02",
+   "enemy_smsha2_buff_01"
+  ],
+  "enemy_9006_actoxi": [
+   "enemy_actoxi_die_2_start",
+   "enemy_actoxi_idle_hit"
+  ],
+  "enemy_9007_acelem": [
+   "enemy_acelem_buff"
+  ],
+  "enemy_9008_acbunn": [
+   "enemy_acbunn_switch"
+  ],
+  "enemy_9010_acpupp": [
+   "enemy_acpupp_henshin",
+   "enemy_acpupp_shield"
+  ],
+  "enemy_9012_acloon": [
+   "enemy_acloon_skill_hit",
+   "enemy_acloon_skill_hit_range",
+   "enemy_acloon_skill_loop_1_line"
+  ],
+  "enemy_9013_acstmk": [
+   "enemy_acstmk_buff_1"
+  ],
+  "enemy_9014_acstma": [
+   "enemy_acstma_back_end",
+   "enemy_acstma_revive"
+  ],
+  "enemy_9015_acstmb": [
+   "enemy_acstmb_back_end",
+   "enemy_acstmb_revive"
+  ],
+  "enemy_9016_acstmr": [
+   "enemy_acstmr_explode",
+   "enemy_acstmr_explode_range_hit"
+  ],
+  "enemy_9017_achunt": [
+   "enemy_achunt_chain_hit",
+   "enemy_achunt_skill_1_hit"
+  ],
+  "enemy_9018_actrpa": [
+   "enemy_actrpa_shield_hit"
+  ],
+  "enemy_9022_acdumm": [
+   "enemy_acdumm_invincible"
+  ],
+  "enemy_9023_acdums": [
+   "enemy_acdums_switch"
+  ]
+ },
+ "named": {
+  "enemy_acbunn_attack_1_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9008_acbunn"
+  },
+  "enemy_acbunn_attack_2_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9008_acbunn"
+  },
+  "enemy_acbunn_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_9008_acbunn"
+  },
+  "enemy_acbunn_switch": {
+   "by": [
+    "template enemy_acbunn[cute]",
+    "template enemy_acbunn[horror]"
+   ],
+   "doc": "enemy_9008_acbunn"
+  },
+  "enemy_acduml_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9021_acduml"
+  },
+  "enemy_acduml_lockon": {
+   "by": [
+    "prefab _castTargetEffects/_effects"
+   ],
+   "doc": "enemy_9021_acduml"
+  },
+  "enemy_acduml_skill_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9021_acduml"
+  },
+  "enemy_acdumm_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9022_acdumm"
+  },
+  "enemy_acdumm_invincible": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_9022_acdumm"
+  },
+  "enemy_acdumm_skill_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9022_acdumm"
+  },
+  "enemy_acdumm_skill_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9022_acdumm"
+  },
+  "enemy_acdums_a_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_9023_acdums"
+  },
+  "enemy_acdums_a_skill_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9023_acdums"
+  },
+  "enemy_acdums_a_skill_start_2": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9023_acdums"
+  },
+  "enemy_acdums_b_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_9023_acdums"
+  },
+  "enemy_acdums_b_skill_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9023_acdums"
+  },
+  "enemy_acdums_switch": {
+   "by": [
+    "template acdums_t_1"
+   ],
+   "doc": "enemy_9023_acdums"
+  },
+  "enemy_acelem_buff": {
+   "by": [
+    "template enemy_acelem[to_parasitic]"
+   ],
+   "doc": "enemy_9007_acelem"
+  },
+  "enemy_acfort_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9009_acfort"
+  },
+  "enemy_acfort_skill_01": {
+   "by": [
+    "prefab _effect"
+   ],
+   "doc": "enemy_9009_acfort"
+  },
+  "enemy_acfort_skill_01_end": {
+   "by": [
+    "template enemy_acfort_vfx"
+   ],
+   "doc": "enemy_9009_acfort"
+  },
+  "enemy_acfort_skill_02_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9009_acfort"
+  },
+  "enemy_acfort_trapped": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey"
+   ],
+   "doc": "enemy_9009_acfort"
+  },
+  "enemy_achunt_attack_start_1": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9017_achunt"
+  },
+  "enemy_achunt_chain_hit": {
+   "by": [
+    "template achunt_line_damage"
+   ],
+   "doc": "enemy_9017_achunt"
+  },
+  "enemy_achunt_shield": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_9017_achunt"
+  },
+  "enemy_achunt_skill_1": {
+   "by": [
+    "prefab _passiveBuffs/overrideEffectKey"
+   ],
+   "doc": "enemy_9017_achunt"
+  },
+  "enemy_achunt_skill_1_hit": {
+   "by": [
+    "template achunt_s_1[damage]"
+   ],
+   "doc": "enemy_9017_achunt"
+  },
+  "enemy_achunt_skill_2": {
+   "by": [
+    "prefab _effect"
+   ],
+   "doc": "enemy_9017_achunt"
+  },
+  "enemy_acloon_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9012_acloon"
+  },
+  "enemy_acloon_skill_hit": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey",
+    "template acloon_s_2"
+   ],
+   "doc": "enemy_9012_acloon"
+  },
+  "enemy_acloon_skill_hit_range": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey"
+   ],
+   "doc": "enemy_9012_acloon"
+  },
+  "enemy_acloon_skill_loop_1_line": {
+   "by": [
+    "template acloon_s_1"
+   ],
+   "doc": "enemy_9012_acloon"
+  },
+  "enemy_acpupp_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_9010_acpupp"
+  },
+  "enemy_acpupp_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9010_acpupp"
+  },
+  "enemy_acpupp_henshin": {
+   "by": [
+    "template enemy_acpupp[born_anim]",
+    "template enemy_acpupp_revive_listener"
+   ],
+   "doc": "enemy_9010_acpupp"
+  },
+  "enemy_acpupp_shield": {
+   "by": [
+    "template enemy_acpupp[aura]"
+   ],
+   "doc": "enemy_9010_acpupp"
+  },
+  "enemy_acrefr_attack_a": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9011_acrefr"
+  },
+  "enemy_acrefr_attack_a_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_9011_acrefr"
+  },
+  "enemy_acrefr_attack_b_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_9011_acrefr"
+  },
+  "enemy_acrefr_idle_a": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_9011_acrefr"
+  },
+  "enemy_acstma_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_9014_acstma"
+  },
+  "enemy_acstma_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9014_acstma"
+  },
+  "enemy_acstma_back_end": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9014_acstma"
+  },
+  "enemy_acstma_dizzy_loop": {
+   "by": [
+    "template acstma_s_1",
+    "template acstmb_s_1"
+   ],
+   "doc": "enemy_9014_acstma"
+  },
+  "enemy_acstma_invincible": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_9014_acstma"
+  },
+  "enemy_acstma_launch": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9014_acstma"
+  },
+  "enemy_acstma_revive": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9014_acstma"
+  },
+  "enemy_acstmb_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9015_acstmb"
+  },
+  "enemy_acstmb_back_end": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9015_acstmb"
+  },
+  "enemy_acstmb_launch": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9015_acstmb"
+  },
+  "enemy_acstmb_revive": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9015_acstmb"
+  },
+  "enemy_acstmk_attack_line": {
+   "by": [
+    "template acstmk_line_effect"
+   ],
+   "doc": "enemy_9013_acstmk"
+  },
+  "enemy_acstmk_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9013_acstmk"
+  },
+  "enemy_acstmk_buff_1": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_9013_acstmk"
+  },
+  "enemy_acstmk_revive_1": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9013_acstmk"
+  },
+  "enemy_acstmk_skill_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9013_acstmk"
+  },
+  "enemy_acstmr_explode": {
+   "by": [
+    "template acstmr_suicide"
+   ],
+   "doc": "enemy_9016_acstmr"
+  },
+  "enemy_acstmr_explode_range_hit": {
+   "by": [
+    "template acstmr_passive"
+   ],
+   "doc": "enemy_9016_acstmr"
+  },
+  "enemy_actoxi_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_9006_actoxi"
+  },
+  "enemy_actoxi_die_2_start": {
+   "by": [
+    "template enemy_actoxi_deadrattle"
+   ],
+   "doc": "enemy_9006_actoxi"
+  },
+  "enemy_actoxi_idle_hit": {
+   "by": [
+    "template enemy_actoxi_deadrattle[projectile]"
+   ],
+   "doc": "enemy_9006_actoxi"
+  },
+  "enemy_actrpa_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9018_actrpa"
+  },
+  "enemy_actrpa_shield": {
+   "by": [
+    "prefab _buffs/overrideEffectKey",
+    "template actrpa_t_1[regenerate]"
+   ],
+   "doc": "enemy_9018_actrpa"
+  },
+  "enemy_actrpa_shield_hit": {
+   "by": [
+    "template actrpa_t_1"
+   ],
+   "doc": "enemy_9018_actrpa"
+  },
+  "enemy_actrpa_skill_a": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_9018_actrpa"
+  },
+  "enemy_actrpa_skill_a_hit": {
+   "by": [
+    "prefab _buffs/overrideEffectKey",
+    "template actrpc_s_1[damage]"
+   ],
+   "doc": "enemy_9018_actrpa"
+  },
+  "enemy_actrpb_shield": {
+   "by": [
+    "prefab _buffs/overrideEffectKey",
+    "template actrpb_t_1[renegerate]"
+   ],
+   "doc": "enemy_9019_actrpb"
+  },
+  "enemy_actrpb_skill_b_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_9019_actrpb"
+  },
+  "enemy_actrpc_shield": {
+   "by": [
+    "prefab _buffs/overrideEffectKey",
+    "template actrpc_t_1[regenerate]"
+   ],
+   "doc": "enemy_9020_actrpc"
+  },
+  "enemy_balloon_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_2004_balloon"
+  },
+  "enemy_balloon_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2004_balloon"
+  },
+  "enemy_balloon_land_01_start_02": {
+   "by": [
+    "template enemy_balloon_s[fly]"
+   ],
+   "doc": "enemy_2004_balloon"
+  },
+  "enemy_balloon_land_01_start_l": {
+   "by": [
+    "template enemy_balloon_s[fly]"
+   ],
+   "doc": "enemy_2004_balloon"
+  },
+  "enemy_balloon_land_01_start_r": {
+   "by": [
+    "template enemy_balloon_s[fly]"
+   ],
+   "doc": "enemy_2004_balloon"
+  },
+  "enemy_balloon_move_02_buff_l": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2004_balloon"
+  },
+  "enemy_balloon_move_02_buff_r": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2004_balloon"
+  },
+  "enemy_balloon_take_off_01_start_02": {
+   "by": [
+    "template enemy_balloon_s[trigger]"
+   ],
+   "doc": "enemy_2004_balloon"
+  },
+  "enemy_balloon_take_off_01_start_l": {
+   "by": [
+    "template enemy_balloon_s[trigger]"
+   ],
+   "doc": "enemy_2004_balloon"
+  },
+  "enemy_balloon_take_off_01_start_r": {
+   "by": [
+    "template enemy_balloon_s[trigger]"
+   ],
+   "doc": "enemy_2004_balloon"
+  },
+  "enemy_blkswb_attack_a_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_attack_a_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_attack_b_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_attack_b_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_attack_b_weapon_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_attack_b_weapon_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_buff_01": {
+   "by": [
+    "prefab _buffs/blackboard/valueStr"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_buff_02": {
+   "by": [
+    "prefab _buffs/blackboard/valueStr"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_buff_03": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_reborn_loop_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_reborn_loop_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_reborn_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_reborn_weapon_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_reborn_weapon_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_01_hit_01": {
+   "by": [
+    "template enemy_blkswb_s[blink_damage]"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_01_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_02_a_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_02_a_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_02_a_weapon_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_02_b_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_02_b_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_02_b_start_03": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_02_b_weapon_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_02_b_weapon_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_02_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_03_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_blkswb_skill_03_start_02": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1525_blkswb"
+  },
+  "enemy_cbgpro_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1325_cbgpro"
+  },
+  "enemy_cbjedi_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1328_cbjedi"
+  },
+  "enemy_cbjedi_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1328_cbjedi"
+  },
+  "enemy_cbjedi_buff_01": {
+   "by": [
+    "prefab _attachEffects/_effects"
+   ],
+   "doc": "enemy_1328_cbjedi"
+  },
+  "enemy_cbshld_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1329_cbshld"
+  },
+  "enemy_cbshld_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1329_cbshld"
+  },
+  "enemy_cbshld_attack_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1329_cbshld"
+  },
+  "enemy_cbshld_shield_01": {
+   "by": [
+    "template enemy_cbshld_t"
+   ],
+   "doc": "enemy_1329_cbshld"
+  },
+  "enemy_cbshld_shield_02": {
+   "by": [
+    "template enemy_cbshld_t"
+   ],
+   "doc": "enemy_1329_cbshld"
+  },
+  "enemy_cbshld_shield_03": {
+   "by": [
+    "template enemy_cbshld_t"
+   ],
+   "doc": "enemy_1329_cbshld"
+  },
+  "enemy_cjhot_debuff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10054_cjhot"
+  },
+  "enemy_cjhot_idle_01": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_10054_cjhot"
+  },
+  "enemy_cjhot_idle_02": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_10054_cjhot"
+  },
+  "enemy_cnvbln_die_01": {
+   "by": [
+    "prefab _deadEffect"
+   ],
+   "doc": "enemy_10040_cnvbln"
+  },
+  "enemy_cnvbln_hit_01": {
+   "by": [
+    "template enemy_cnvbln[heal]",
+    "template enemy_cnvlap[lock_firework]"
+   ],
+   "doc": "enemy_10040_cnvbln"
+  },
+  "enemy_cnvsax_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10034_cnvsax"
+  },
+  "enemy_cnvsax_idlebuff_01": {
+   "by": [
+    "prefab _attachEffects/_effects"
+   ],
+   "doc": "enemy_10034_cnvsax"
+  },
+  "enemy_cnvsld_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10031_cnvsld"
+  },
+  "enemy_cnvsld_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10031_cnvsld"
+  },
+  "enemy_cnvsld_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10031_cnvsld"
+  },
+  "enemy_cqbw_die_01_start": {
+   "by": [
+    "prefab _deadEffect"
+   ],
+   "doc": "enemy_1504_cqbw"
+  },
+  "enemy_crhro_2_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10098_crhro"
+  },
+  "enemy_crhro_2_attack_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10098_crhro"
+  },
+  "enemy_crhro_2_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10098_crhro"
+  },
+  "enemy_crhro_2_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10098_crhro"
+  },
+  "enemy_crhro_2_buff_03": {
+   "by": [
+    "prefab _attachEffects/_effects"
+   ],
+   "doc": "enemy_10098_crhro"
+  },
+  "enemy_crhro_2_revive_loop": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10098_crhro"
+  },
+  "enemy_crhro_2_revive_loop_end": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10098_crhro"
+  },
+  "enemy_crhro_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10098_crhro"
+  },
+  "enemy_crhro_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10098_crhro"
+  },
+  "enemy_crshd_shield_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10097_crshd"
+  },
+  "enemy_crshd_tip_01": {
+   "by": [
+    "template enemy_crshd_a[direction_listener]"
+   ],
+   "doc": "enemy_10097_crshd"
+  },
+  "enemy_crstf_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10094_crstf"
+  },
+  "enemy_crstf_buff_01": {
+   "by": [
+    "prefab _attachEffects/_effects"
+   ],
+   "doc": "enemy_10094_crstf"
+  },
+  "enemy_crvln_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10099_crvln"
+  },
+  "enemy_crvln_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10099_crvln"
+  },
+  "enemy_crvln_buff_02": {
+   "by": [
+    "prefab _attachEffects/_effects"
+   ],
+   "doc": "enemy_10099_crvln"
+  },
+  "enemy_csphtm_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_2016_csphtm"
+  },
+  "enemy_csphtm_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2016_csphtm"
+  },
+  "enemy_csphtm_buff_01_start": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2016_csphtm"
+  },
+  "enemy_csphtm_skill_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2016_csphtm"
+  },
+  "enemy_csphtm_skill_02_range": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2016_csphtm"
+  },
+  "enemy_csphts_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_2017_csphts"
+  },
+  "enemy_csphts_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2017_csphts"
+  },
+  "enemy_csphts_skill_01_start": {
+   "by": [
+    "prefab _startEffect"
+   ],
+   "doc": "enemy_2017_csphts"
+  },
+  "enemy_csphts_skill_02_range": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2017_csphts"
+  },
+  "enemy_darmy_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1229_darmy"
+  },
+  "enemy_divman_2_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1158_divman"
+  },
+  "enemy_divman_2_attack_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1158_divman"
+  },
+  "enemy_divman_2_buff": {
+   "by": [
+    "template enemy_divman_swim"
+   ],
+   "doc": "enemy_1158_divman"
+  },
+  "enemy_dsbasi_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1433_dsbasi"
+  },
+  "enemy_dseed_idle_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1367_dseed"
+  },
+  "enemy_dslily_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_attack_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_attack_01_start_02_1": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_buff_01_start": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_buff_02_start": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_buff_02_start_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_01_range": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_01_start_02_1": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_02_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_02_range": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_02_start_l": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_02_start_r": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_03_start_l": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_03_start_r": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_04_range": {
+   "by": [
+    "template dslily_doom[effect]"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_04_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_04_start_l": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslily_skill_04_start_r": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1521_dslily"
+  },
+  "enemy_dslntf_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1439_dslntf"
+  },
+  "enemy_dslntf_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1439_dslntf"
+  },
+  "enemy_dslntf_buff_02": {
+   "by": [
+    "template dslntf_s_1[block]"
+   ],
+   "doc": "enemy_1439_dslntf"
+  },
+  "enemy_dslntf_buff_03": {
+   "by": [
+    "template dslntf_tr_1"
+   ],
+   "doc": "enemy_1439_dslntf"
+  },
+  "enemy_dspred_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1438_dspred"
+  },
+  "enemy_dspred_attack_hit_02": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1438_dspred"
+  },
+  "enemy_dspred_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1438_dspred"
+  },
+  "enemy_dspred_buff_01": {
+   "by": [
+    "template dspred_tr_1[switch_mode_2]"
+   ],
+   "doc": "enemy_1438_dspred"
+  },
+  "enemy_dsubrl_attack_hit": {
+   "by": [
+    "template enemy_dsubrl_aoe[aura]"
+   ],
+   "doc": "enemy_1234_dsubrl"
+  },
+  "enemy_dsubrl_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1234_dsubrl"
+  },
+  "enemy_dsubrl_buff_01_01": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1234_dsubrl"
+  },
+  "enemy_dsubrl_buff_01_02": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1234_dsubrl"
+  },
+  "enemy_dsubrl_buff_01_03": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1234_dsubrl"
+  },
+  "enemy_dsubrl_buff_01_04": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1234_dsubrl"
+  },
+  "enemy_dugago _2_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1172_dugago"
+  },
+  "enemy_dugago _2_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1172_dugago"
+  },
+  "enemy_dugago _2_attack_02_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1172_dugago"
+  },
+  "enemy_dugago _2_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1172_dugago"
+  },
+  "enemy_dugago _2_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1172_dugago"
+  },
+  "enemy_dugago _2_start_01": {
+   "by": [
+    "template enemy_dugago_t[stone]"
+   ],
+   "doc": "enemy_1172_dugago"
+  },
+  "enemy_duholy_2_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1174_duholy"
+  },
+  "enemy_duholy_2_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1174_duholy"
+  },
+  "enemy_duholy_2_attack_02_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1174_duholy"
+  },
+  "enemy_duholy_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1174_duholy"
+  },
+  "enemy_dumage_2_attack_01_stait": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1168_dumage"
+  },
+  "enemy_dushdo_2_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1175_dushdo"
+  },
+  "enemy_dushdo_2_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1175_dushdo"
+  },
+  "enemy_dushdo_2_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1175_dushdo"
+  },
+  "enemy_dushdo_2_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1175_dushdo"
+  },
+  "enemy_dushdo_2_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1175_dushdo"
+  },
+  "enemy_dushdo_2_buff_03": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1175_dushdo"
+  },
+  "enemy_duskld_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1292_duskld"
+  },
+  "enemy_duskld_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1292_duskld"
+  },
+  "enemy_duskld_attack_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1292_duskld"
+  },
+  "enemy_duskld_idle_2": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1292_duskld"
+  },
+  "enemy_duskld_revive_1": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1292_duskld"
+  },
+  "enemy_duskld_revive_2": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1292_duskld"
+  },
+  "enemy_duskld_shield": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1292_duskld"
+  },
+  "enemy_duskls_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1288_duskls"
+  },
+  "enemy_duskls_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1288_duskls"
+  },
+  "enemy_duskls_idle_2": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1288_duskls"
+  },
+  "enemy_duskls_revive_2": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1288_duskls"
+  },
+  "enemy_duskls_revive_3": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1288_duskls"
+  },
+  "enemy_duskls_revive_4": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1288_duskls"
+  },
+  "enemy_duskls_weapon_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1288_duskls"
+  },
+  "enemy_dwlock_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1275_dwlock"
+  },
+  "enemy_dwlock_skill_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1275_dwlock"
+  },
+  "enemy_dwlock_skill_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1275_dwlock"
+  },
+  "enemy_emppnt_attack_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1112_emppnt"
+  },
+  "enemy_emppnt_scanning_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1112_emppnt"
+  },
+  "enemy_emppnt_scanning_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1112_emppnt"
+  },
+  "enemy_ftsjc_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10067_ftsjc"
+  },
+  "enemy_ftsjc_boom_01": {
+   "by": [
+    "template enemy_ftsjc[aoe]"
+   ],
+   "doc": "enemy_10067_ftsjc"
+  },
+  "enemy_ftsjc_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10067_ftsjc"
+  },
+  "enemy_ftsjc_buff_01": {
+   "by": [
+    "template enemy_ftsjc[first_attack_finish]"
+   ],
+   "doc": "enemy_10067_ftsjc"
+  },
+  "enemy_ftzlc_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10065_ftzlc"
+  },
+  "enemy_ftzlc_birth_01": {
+   "by": [
+    "prefab _startEffect"
+   ],
+   "doc": "enemy_10065_ftzlc"
+  },
+  "enemy_ftzlc_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10065_ftzlc"
+  },
+  "enemy_ftzlc_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10065_ftzlc"
+  },
+  "enemy_hlbird_buff_01": {
+   "by": [
+    "template hlbird_t[self_fear]"
+   ],
+   "doc": "enemy_10083_hlbird"
+  },
+  "enemy_hlchgr_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10087_hlchgr"
+  },
+  "enemy_hlchgr_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10087_hlchgr"
+  },
+  "enemy_hlchgr_buff_01": {
+   "by": [
+    "template hlchgr_t[attribute_storage]"
+   ],
+   "doc": "enemy_10087_hlchgr"
+  },
+  "enemy_hlchgr_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10087_hlchgr"
+  },
+  "enemy_hlchgr_skill_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10087_hlchgr"
+  },
+  "enemy_hlegle_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10084_hlegle"
+  },
+  "enemy_hlegle_buff_01_l": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10084_hlegle"
+  },
+  "enemy_hlegle_buff_02": {
+   "by": [
+    "template hlegle_t[self_fear]"
+   ],
+   "doc": "enemy_10084_hlegle"
+  },
+  "enemy_hlegle_buff_03": {
+   "by": [
+    "template hlegle_a[steal]"
+   ],
+   "doc": "enemy_10084_hlegle"
+  },
+  "enemy_hllevi_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10085_hllevi"
+  },
+  "enemy_hllevi_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10085_hllevi"
+  },
+  "enemy_hllevi_buff_03": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey",
+    "template hllevi_t[self_fear]"
+   ],
+   "doc": "enemy_10085_hllevi"
+  },
+  "enemy_hllevi_skill_01_range": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10085_hllevi"
+  },
+  "enemy_hummbd_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1407_hummbd"
+  },
+  "enemy_hummbd_buff_01": {
+   "by": [
+    "prefab _castTargetEffects/_effects",
+    "prefab _inputTargetEffects/_effects"
+   ],
+   "doc": "enemy_1407_hummbd"
+  },
+  "enemy_hummbd_die_01": {
+   "by": [
+    "prefab _deadEffect"
+   ],
+   "doc": "enemy_1407_hummbd"
+  },
+  "enemy_hummbd_die_02": {
+   "by": [
+    "template enemy_hummbd_t"
+   ],
+   "doc": "enemy_1407_hummbd"
+  },
+  "enemy_hvyslr_2_attack_01_buff": {
+   "by": [
+    "prefab _effect"
+   ],
+   "doc": "enemy_1160_hvyslr"
+  },
+  "enemy_hvyslr_2_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1160_hvyslr"
+  },
+  "enemy_hvyslr_2_attack_01_hit_02": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1160_hvyslr"
+  },
+  "enemy_hvyslr_2_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1160_hvyslr"
+  },
+  "enemy_hvyslr_2_buff": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1160_hvyslr"
+  },
+  "enemy_jakill_attack_01_hit_reborn": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_attack_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_attack_01_start_reborn": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_attack_01_start_reborn_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_buff_01_start": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_buff_02_start": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_buff_02_start_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_buff_02_start_03": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_reborn_01_start": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_reborn_02_start": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_reborn_03_start": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_skill_01_hit_reborn": {
+   "by": [
+    "template jakill_skill_1_reborn_hit"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_skill_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_skill_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_skill_01_start_03": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_skill_01_start_reborn": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_skill_01_start_reborn_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_jakill_skill_01_start_reborn_03": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1516_jakill"
+  },
+  "enemy_lidbox_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1118_lidbox"
+  },
+  "enemy_lidbox_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1118_lidbox"
+  },
+  "enemy_lifbos_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1121_lifbos"
+  },
+  "enemy_lifbos_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1121_lifbos"
+  },
+  "enemy_lifbos_open_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1121_lifbos"
+  },
+  "enemy_lrnazg_attack_hit_01": {
+   "by": [
+    "template enemy_lrnazg[AOE]"
+   ],
+   "doc": "enemy_1427_lrnazg"
+  },
+  "enemy_lrnazg_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1427_lrnazg"
+  },
+  "enemy_lrsldr_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1422_lrsldr"
+  },
+  "enemy_lrsldr_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1422_lrsldr"
+  },
+  "enemy_lrsldr_buff_01": {
+   "by": [
+    "template enemy_lrsldr[switchMode][toOrig]"
+   ],
+   "doc": "enemy_1422_lrsldr"
+  },
+  "enemy_lypa_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1254_lypa"
+  },
+  "enemy_lypa_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1254_lypa"
+  },
+  "enemy_lysdb_attack_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1249_lysdb"
+  },
+  "enemy_lysdb_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1249_lysdb"
+  },
+  "enemy_lysdb_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1249_lysdb"
+  },
+  "enemy_lysyta_die": {
+   "by": [
+    "template enemy_lysyta[sp_to_car]"
+   ],
+   "doc": "enemy_1251_lysyta"
+  },
+  "enemy_lysytb_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1252_lysytb"
+  },
+  "enemy_lysytb_die": {
+   "by": [
+    "template enemy_lysytb[sp_to_car]"
+   ],
+   "doc": "enemy_1252_lysytb"
+  },
+  "enemy_magmot_attack_01_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1162_magmot"
+  },
+  "enemy_magmot_die_01": {
+   "by": [
+    "prefab _deadEffect"
+   ],
+   "doc": "enemy_1162_magmot"
+  },
+  "enemy_magmot_idle_01": {
+   "by": [
+    "template enemy_magmot_effect"
+   ],
+   "doc": "enemy_1162_magmot"
+  },
+  "enemy_magmot_move_01": {
+   "by": [
+    "template enemy_magmot_effect"
+   ],
+   "doc": "enemy_1162_magmot"
+  },
+  "enemy_mdgint_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1092_mdgint"
+  },
+  "enemy_mdgint_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1092_mdgint"
+  },
+  "enemy_mdgint_attack_01_start _02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1092_mdgint"
+  },
+  "enemy_mdrock_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_attack_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_attack_02_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_attack_02_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_attack_02_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_attack_03_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_attack_03_hit_02": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_attack_03_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_attack_03_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_buff_01_start": {
+   "by": [
+    "template enemy_mdrock_s_1[effect_a_creator]"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_buff_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_buff_02_start": {
+   "by": [
+    "template enemy_mdrock_s_1[effect_b_creator]"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_buff_02_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_buff_03_start": {
+   "by": [
+    "template enemy_mdrock_s_1[effect_c_creator]"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_buff_03_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_buff_03_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_skill_01_buff_hit": {
+   "by": [
+    "template enemy_mdrock_s_2[shield_last]",
+    "template enemy_mdrock_s_2[shield_normal]"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_skill_01_range": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_skill_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_skill_buff_01": {
+   "by": [
+    "template enemy_flking_shiled",
+    "template enemy_mdrock_s_2[shield][refresh]"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_skill_buff_02": {
+   "by": [
+    "template enemy_mdrock_s_2[shield][refresh]"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_skill_buff_03": {
+   "by": [
+    "template enemy_mdrock_s_2[shield][refresh]"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_skill_buff_04": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mdrock_skill_buff_05": {
+   "by": [
+    "template enemy_mdrock_s_2[shield_last]"
+   ],
+   "doc": "enemy_1511_mdrock"
+  },
+  "enemy_mhslim_attack": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1305_mhslim"
+  },
+  "enemy_mlasrt_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1183_mlasrt"
+  },
+  "enemy_mlasrt_attack_start_02_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1183_mlasrt"
+  },
+  "enemy_mlasrt_attack_start_02_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1183_mlasrt"
+  },
+  "enemy_mlasrt_attack_start_02_03": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1183_mlasrt"
+  },
+  "enemy_mlasrt_buff_01": {
+   "by": [
+    "prefab _effect"
+   ],
+   "doc": "enemy_1183_mlasrt"
+  },
+  "enemy_mmkabi_attack_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1415_mmkabi"
+  },
+  "enemy_mmkabi_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1415_mmkabi"
+  },
+  "enemy_mmkabi_hit_02": {
+   "by": [
+    "template enemy_mmkabi_touched_rope[aoe_damage]"
+   ],
+   "doc": "enemy_1415_mmkabi"
+  },
+  "enemy_mmkabi_range_01": {
+   "by": [
+    "template enemy_mmkabi_touched_rope[aoe_damage]"
+   ],
+   "doc": "enemy_1415_mmkabi"
+  },
+  "enemy_mncrer_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10156_mncrer"
+  },
+  "enemy_mncrer_die_start": {
+   "by": [
+    "template enemy_mncrer_heal_water"
+   ],
+   "doc": "enemy_10156_mncrer"
+  },
+  "enemy_mnctpt_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10162_mnctpt"
+  },
+  "enemy_mnctpt_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10162_mnctpt"
+  },
+  "enemy_mnctpt_lockon_1": {
+   "by": [
+    "prefab _castTargetEffects/_effects"
+   ],
+   "doc": "enemy_10162_mnctpt"
+  },
+  "enemy_mnctpt_lockon_2": {
+   "by": [
+    "prefab _castTargetEffects/_effects"
+   ],
+   "doc": "enemy_10162_mnctpt"
+  },
+  "enemy_mpcar_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10073_mpcar"
+  },
+  "enemy_mpplai_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10081_mpplai"
+  },
+  "enemy_mpplai_attack_02_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10081_mpplai"
+  },
+  "enemy_mpplai_attack_02_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10081_mpplai"
+  },
+  "enemy_mpplai_brith_01": {
+   "by": [
+    "template enemy_mpplai_passive_p0"
+   ],
+   "doc": "enemy_10081_mpplai"
+  },
+  "enemy_mpplai_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10081_mpplai"
+  },
+  "enemy_mrfly_buff_01": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1355_mrfly"
+  },
+  "enemy_msfden_idle_01": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1210_msfden"
+  },
+  "enemy_msfden_idle_02": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1210_msfden"
+  },
+  "enemy_msfhu_idle_01": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1204_msfhu"
+  },
+  "enemy_msfhu_idle_02": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1204_msfhu"
+  },
+  "enemy_msfji_idle_01": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1208_msfji"
+  },
+  "enemy_msfji_idle_02": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1208_msfji"
+  },
+  "enemy_msfjin_idle_01": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1200_msfjin"
+  },
+  "enemy_msfjin_idle_02": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1200_msfjin"
+  },
+  "enemy_msfshu_idle_01": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1198_msfshu"
+  },
+  "enemy_msfshu_idle_02": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1198_msfshu"
+  },
+  "enemy_msfyin_idle_01": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1196_msfyin"
+  },
+  "enemy_msfyin_idle_02": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1196_msfyin"
+  },
+  "enemy_msfzhi_idle_01": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1202_msfzhi"
+  },
+  "enemy_msfzhi_idle_02": {
+   "by": [
+    "prefab _basicEffects"
+   ],
+   "doc": "enemy_1202_msfzhi"
+  },
+  "enemy_msnip_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1404_msnip"
+  },
+  "enemy_msnip_skill_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1404_msnip"
+  },
+  "enemy_nhpbr_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1267_nhpbr"
+  },
+  "enemy_nhpbr_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1267_nhpbr"
+  },
+  "enemy_nhstlk_attack_buff_01": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1270_nhstlk"
+  },
+  "enemy_nhstlk_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1270_nhstlk"
+  },
+  "enemy_nhstlk_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1270_nhstlk"
+  },
+  "enemy_nhtank_attack_buff_01": {
+   "by": [
+    "template enemy_nhtank_s_effect[buff]"
+   ],
+   "doc": "enemy_1272_nhtank"
+  },
+  "enemy_nhtank_attack_buff_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1272_nhtank"
+  },
+  "enemy_nhtank_attack_hit_02": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1272_nhtank"
+  },
+  "enemy_nhtank_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1272_nhtank"
+  },
+  "enemy_nhtank_attack_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1272_nhtank"
+  },
+  "enemy_parrot_land": {
+   "by": [
+    "template parrot_a[fly]"
+   ],
+   "doc": "enemy_10045_parrot"
+  },
+  "enemy_parrot_move_1": {
+   "by": [
+    "template parrot_m0_t[speed_up]"
+   ],
+   "doc": "enemy_10045_parrot"
+  },
+  "enemy_parrot_move_2": {
+   "by": [
+    "template parrot_m1_t[speed_up]"
+   ],
+   "doc": "enemy_10045_parrot"
+  },
+  "enemy_parrot_takeoff": {
+   "by": [
+    "template parrot_a[fly]"
+   ],
+   "doc": "enemy_10045_parrot"
+  },
+  "enemy_prtrop_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10042_prtrop"
+  },
+  "enemy_reid_attack_01": {
+   "by": [
+    "template enemy_reid_cast_effect"
+   ],
+   "doc": "enemy_1539_reid"
+  },
+  "enemy_reid_attack_01_hit": {
+   "by": [
+    "template enemy_reid_hit_effect"
+   ],
+   "doc": "enemy_1539_reid"
+  },
+  "enemy_reid_attack_02": {
+   "by": [
+    "template enemy_reid_cast_effect"
+   ],
+   "doc": "enemy_1539_reid"
+  },
+  "enemy_reid_attack_02_hit": {
+   "by": [
+    "template enemy_reid_hit_effect"
+   ],
+   "doc": "enemy_1539_reid"
+  },
+  "enemy_reid_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1539_reid"
+  },
+  "enemy_reid_revive_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1539_reid"
+  },
+  "enemy_reid_revive_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1539_reid"
+  },
+  "enemy_reid_skill_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey",
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1539_reid"
+  },
+  "enemy_rkmbst_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10127_rkmbst"
+  },
+  "enemy_rkmbst_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10127_rkmbst"
+  },
+  "enemy_rkmbst_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10127_rkmbst"
+  },
+  "enemy_sailor_attack_hit_1": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10043_sailor"
+  },
+  "enemy_sailor_attack_hit_2": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10043_sailor"
+  },
+  "enemy_sailor_move": {
+   "by": [
+    "template sailor_t[move_speed_up]"
+   ],
+   "doc": "enemy_10043_sailor"
+  },
+  "enemy_sfden_02_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1209_sfden"
+  },
+  "enemy_sfden_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1209_sfden"
+  },
+  "enemy_sfden_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1209_sfden"
+  },
+  "enemy_sfden_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1209_sfden"
+  },
+  "enemy_sfden_die_01": {
+   "by": [
+    "prefab _deadEffect"
+   ],
+   "doc": "enemy_1209_sfden"
+  },
+  "enemy_sfhu_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1203_sfhu"
+  },
+  "enemy_sfhu_attack_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1203_sfhu"
+  },
+  "enemy_sfhu_die_01": {
+   "by": [
+    "prefab _deadEffect"
+   ],
+   "doc": "enemy_1203_sfhu"
+  },
+  "enemy_sfji_02_attack_02_hit_02": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_02_attack_02_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_02_attack_02_weapon_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_02_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_02_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_02_buff_03": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_02_buff_04": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_attack_01_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_attack_01_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_attack_02_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_attack_02_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_attack_02_weapon_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_buff_03": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfji_buff_04": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1207_sfji"
+  },
+  "enemy_sfjin_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1199_sfjin"
+  },
+  "enemy_sfjin_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1199_sfjin"
+  },
+  "enemy_sfjin_die_01": {
+   "by": [
+    "prefab _deadEffect"
+   ],
+   "doc": "enemy_1199_sfjin"
+  },
+  "enemy_sgkill_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1283_sgkill"
+  },
+  "enemy_sgkill_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1283_sgkill"
+  },
+  "enemy_sgkill_eye_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1283_sgkill"
+  },
+  "enemy_sgkill_eye_02": {
+   "by": [
+    "template enemy_sgkill_passive"
+   ],
+   "doc": "enemy_1283_sgkill"
+  },
+  "enemy_sgrobh_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10018_sgrobh"
+  },
+  "enemy_skzjxd_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2085_skzjxd"
+  },
+  "enemy_skzjxd_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2085_skzjxd"
+  },
+  "enemy_skzjxd_buff_03": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2085_skzjxd"
+  },
+  "enemy_smgia_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_2052_smgia"
+  },
+  "enemy_smgia_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2052_smgia"
+  },
+  "enemy_smgia_debuff": {
+   "by": [
+    "template enemy_smgia_t_weak"
+   ],
+   "doc": "enemy_2052_smgia"
+  },
+  "enemy_smgia_die": {
+   "by": [
+    "prefab _deadEffect"
+   ],
+   "doc": "enemy_2052_smgia"
+  },
+  "enemy_smgia_idle": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2052_smgia"
+  },
+  "enemy_smgia_skill_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_2052_smgia"
+  },
+  "enemy_smgia_skill_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2052_smgia"
+  },
+  "enemy_smgrd_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_2048_smgrd"
+  },
+  "enemy_smgrd_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2048_smgrd"
+  },
+  "enemy_smgrd_attack_02_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_2048_smgrd"
+  },
+  "enemy_smgrd_attack_02_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2048_smgrd"
+  },
+  "enemy_smgrd_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2048_smgrd"
+  },
+  "enemy_smsha_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2050_smsha"
+  },
+  "enemy_smsha_buff": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2050_smsha"
+  },
+  "enemy_smsha_idle_1_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2050_smsha"
+  },
+  "enemy_smsha_idle_2_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2050_smsha"
+  },
+  "enemy_smsha_skill_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2050_smsha"
+  },
+  "enemy_spnaxe_2_buff_1": {
+   "by": [
+    "template enemy_spnaxe_buffs2[mark]"
+   ],
+   "doc": "enemy_1364_spnaxe"
+  },
+  "enemy_spnaxe_attack_1_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1364_spnaxe"
+  },
+  "enemy_spnaxe_attack_1_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1364_spnaxe"
+  },
+  "enemy_spnaxe_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1364_spnaxe"
+  },
+  "enemy_spnaxe_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1364_spnaxe"
+  },
+  "enemy_spnaxe_buff_1": {
+   "by": [
+    "template enemy_spnaxe_buffs[mark]"
+   ],
+   "doc": "enemy_1364_spnaxe"
+  },
+  "enemy_spnaxe_heal": {
+   "by": [
+    "template enemy_spnaxe_buffs2[mark]",
+    "template enemy_spnaxe_buffs[mark]"
+   ],
+   "doc": "enemy_1364_spnaxe"
+  },
+  "enemy_stmgun_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1273_stmgun"
+  },
+  "enemy_stmgun_skill_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1273_stmgun"
+  },
+  "enemy_syfish_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_2021_syfish"
+  },
+  "enemy_syfish_attack_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2021_syfish"
+  },
+  "enemy_sythef_attack_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2034_sythef"
+  },
+  "enemy_syufo_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2025_syufo"
+  },
+  "enemy_syufo_attack_02_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_2025_syufo"
+  },
+  "enemy_syufo_attack_02_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2025_syufo"
+  },
+  "enemy_syufo_attack_02_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_2025_syufo"
+  },
+  "enemy_syufo_c1_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2025_syufo"
+  },
+  "enemy_syufo_c2_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_2025_syufo"
+  },
+  "enemy_tgshd_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1402_tgshd"
+  },
+  "enemy_tgshd_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1402_tgshd"
+  },
+  "enemy_tgshd_attack_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1402_tgshd"
+  },
+  "enemy_tidmag_attack_01_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1161_tidmag"
+  },
+  "enemy_trslim_skill_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10001_trslim"
+  },
+  "enemy_trslim_skill_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10001_trslim"
+  },
+  "enemy_uacann_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10122_uacann"
+  },
+  "enemy_uacann_buff_01": {
+   "by": [
+    "template uacann_a[extra_effect]"
+   ],
+   "doc": "enemy_10122_uacann"
+  },
+  "enemy_uashld_attack_hit_a_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10124_uashld"
+  },
+  "enemy_uashld_attack_hit_b_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10124_uashld"
+  },
+  "enemy_uashld_attack_start_a_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10124_uashld"
+  },
+  "enemy_uashld_attack_start_b_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10124_uashld"
+  },
+  "enemy_uashld_buff_01": {
+   "by": [
+    "template uashld_a[extra_effect]"
+   ],
+   "doc": "enemy_10124_uashld"
+  },
+  "enemy_vofsd_attack_01_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1119_vofsd"
+  },
+  "enemy_vofsd_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1119_vofsd"
+  },
+  "enemy_vofsd_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1119_vofsd"
+  },
+  "enemy_vofsd_def_down_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1119_vofsd"
+  },
+  "enemy_vtshld_buff_01": {
+   "by": [
+    "template enemy_vtmstr_equip_C[char]",
+    "template enemy_vtmstr_equip_shield[C]"
+   ],
+   "doc": "enemy_10029_vtshld"
+  },
+  "enemy_vtshld_buff_03": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10029_vtshld"
+  },
+  "enemy_vtshld_buff_birth_01": {
+   "by": [
+    "prefab _startEffect",
+    "template enemy_vtmstr_equip_tr"
+   ],
+   "doc": "enemy_10029_vtshld"
+  },
+  "enemy_vtshld_shield_01": {
+   "by": [
+    "template enemy_vtmstr_equip_damage_res"
+   ],
+   "doc": "enemy_10029_vtshld"
+  },
+  "enemy_vtshld_shield_02": {
+   "by": [
+    "template enemy_vtmstr_equip_damage_res"
+   ],
+   "doc": "enemy_10029_vtshld"
+  },
+  "enemy_vtsk_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtsk_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtsk_attack_weapon_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtsk_birth_01": {
+   "by": [
+    "prefab _startEffect"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtsk_skill_01_marker_01": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtsk_skill_01_range_01": {
+   "by": [
+    "template enemy_vtsk_skillRange"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtsk_skill_01_trail_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtsk_skill_02_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtsk_skill_02_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtsk_skill_02_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtsk_skill_02_start_03": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10027_vtsk"
+  },
+  "enemy_vtswd_buff_01": {
+   "by": [
+    "template enemy_vtmstr_equip_A[char]",
+    "template enemy_vtmstr_equip_shield[A]"
+   ],
+   "doc": "enemy_10028_vtswd"
+  },
+  "enemy_vtwand_buff_01": {
+   "by": [
+    "template enemy_vtmstr_equip_B[char]",
+    "template enemy_vtmstr_equip_shield[B]"
+   ],
+   "doc": "enemy_10030_vtwand"
+  },
+  "enemy_wdarft_idle_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1321_wdarft"
+  },
+  "enemy_wdarft_skill_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1321_wdarft"
+  },
+  "enemy_wdarft_skill_summon": {
+   "by": [
+    "template enemy_dhdcr_summon",
+    "template enemy_wdarft[skill]"
+   ],
+   "doc": "enemy_1321_wdarft"
+  },
+  "enemy_wdrrl_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1320_wdrrl"
+  },
+  "enemy_wdrrl_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1320_wdrrl"
+  },
+  "enemy_wdrrl_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1320_wdrrl"
+  },
+  "enemy_wdrrl_skill_hit_01": {
+   "by": [
+    "template enemy_wdrrl[AOE_attack]"
+   ],
+   "doc": "enemy_1320_wdrrl"
+  },
+  "enemy_wdrrl_skill_hit_rangre_01": {
+   "by": [
+    "template enemy_wdrrl[AOE_attack]"
+   ],
+   "doc": "enemy_1320_wdrrl"
+  },
+  "enemy_wdrrl_skill_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1320_wdrrl"
+  },
+  "enemy_wdrrl_skill_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1320_wdrrl"
+  },
+  "enemy_wdrrl_skill_start_weapon_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1320_wdrrl"
+  },
+  "enemy_winbab_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1389_winbab"
+  },
+  "enemy_winman_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1381_winman"
+  },
+  "enemy_winshd_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1387_winshd"
+  },
+  "enemy_winshd_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1387_winshd"
+  },
+  "enemy_winshd_buff_01": {
+   "by": [
+    "template enemy_winshd_shield_effect"
+   ],
+   "doc": "enemy_1387_winshd"
+  },
+  "enemy_winshd_buff_02": {
+   "by": [
+    "template enemy_winshd_shield_effect"
+   ],
+   "doc": "enemy_1387_winshd"
+  },
+  "enemy_wintun_attack_1_hit": {
+   "by": [
+    "template wintun_m1_s1[damage_to_blockee]",
+    "template wintun_m1_s1[real_damage]"
+   ],
+   "doc": "enemy_10044_wintun"
+  },
+  "enemy_wintun_attack_1_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10044_wintun"
+  },
+  "enemy_wintun_attack_2_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10044_wintun"
+  },
+  "enemy_wintun_move": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10044_wintun"
+  },
+  "enemy_wintun_range_buff": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10044_wintun"
+  },
+  "enemy_wlfmster_a_attack_01_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_a_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_a_revive_2": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_a_revive_3": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_a_revive_3_03": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_a_skill_end_buff": {
+   "by": [
+    "prefab _activeBuffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_a_skill_end_buff_hit": {
+   "by": [
+    "template enemy_wlfmster_fearcage"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_a_skill_end_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_a_skill_end_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_a_skill_end_start_03": {
+   "by": [
+    "template enemy_wlfmster_damage_record"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_b_attack_01_hit": {
+   "by": [
+    "prefab _hitGroups/effects/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_b_attack_01_hit_02": {
+   "by": [
+    "prefab _hitGroups/effects/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_b_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_b_attack_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_b_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_b_buff_02": {
+   "by": [
+    "prefab _effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_b_buff_02_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_b_skill_loop_start": {
+   "by": [
+    "prefab _spineEffectPresets/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_wlfmster_b_skill_loop_start_02": {
+   "by": [
+    "prefab _spineEffectPresets/_effects"
+   ],
+   "doc": "enemy_1535_wlfmster"
+  },
+  "enemy_xdelk_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10144_xdelk"
+  },
+  "enemy_xdelk_buff_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10144_xdelk"
+  },
+  "enemy_xdelk_buff_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10144_xdelk"
+  },
+  "enemy_xdelk_buff_03": {
+   "by": [
+    "prefab _castTargetEffects/_effects"
+   ],
+   "doc": "enemy_10144_xdelk"
+  },
+  "enemy_xdelk_skill_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10144_xdelk"
+  },
+  "enemy_xdelk_skill_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10144_xdelk"
+  },
+  "enemy_xdpeng_die_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10141_xdpeng"
+  },
+  "enemy_xdsnow_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10138_xdsnow"
+  },
+  "enemy_xdsnow_die_01": {
+   "by": [
+    "template enemy_xdsnow_t[wall]"
+   ],
+   "doc": "enemy_10138_xdsnow"
+  },
+  "enemy_xi_attack_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_attack_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_01_buff": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_01_buff_02": {
+   "by": [
+    "prefab _uniqueBuff/overrideEffectKey"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_01_buff_03": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_01_start": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_01_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_02_buff": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_02_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_02_buff_02": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_02_buff_03": {
+   "by": [
+    "template enemy_xi_s2[shield_last]"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_02_buff_04": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_02_buff_hit": {
+   "by": [
+    "template enemy_xi_s2[shield_last]",
+    "template enemy_xi_s2[shield_normal]"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_xi_skill_02_hit": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1517_xi"
+  },
+  "enemy_ymgds_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10112_ymgds"
+  },
+  "enemy_ymgds_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_10112_ymgds"
+  },
+  "enemy_ymgprc_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10118_ymgprc"
+  },
+  "enemy_ymgprc_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10118_ymgprc"
+  },
+  "enemy_ymgprc_attack_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10118_ymgprc"
+  },
+  "enemy_ymgprc_skill_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_10118_ymgprc"
+  },
+  "enemy_ymgprc_skill_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10118_ymgprc"
+  },
+  "enemy_ymgprc_skill_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10118_ymgprc"
+  },
+  "enemy_ymgtop_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects",
+    "template dqgtop_m1_t[rotate_attack]",
+    "template ymgtop_m1_t[rotate_attack]"
+   ],
+   "doc": "enemy_10116_ymgtop"
+  },
+  "enemy_ymgtop_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_10116_ymgtop"
+  },
+  "enemy_ymgtop_skill_01_buff_01": {
+   "by": [
+    "template ymgtop_m1_t[rotate_effect]"
+   ],
+   "doc": "enemy_10116_ymgtop"
+  },
+  "enemy_ymkilr_attack_hit_01": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1299_ymkilr"
+  },
+  "enemy_ymkilr_attack_hit_02": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1299_ymkilr"
+  },
+  "enemy_ymkilr_attack_start_01": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1299_ymkilr"
+  },
+  "enemy_ymkilr_attack_start_02": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1299_ymkilr"
+  },
+  "enemy_ymkilr_buff_01": {
+   "by": [
+    "prefab _buffs/overrideEffectKey"
+   ],
+   "doc": "enemy_1299_ymkilr"
+  },
+  "enemy_ymkilr_buff_02": {
+   "by": [
+    "template enemy_ymkilr_t_invisible"
+   ],
+   "doc": "enemy_1299_ymkilr"
+  },
+  "enemy_ymtro_attack": {
+   "by": [
+    "prefab _castEffects/_effects"
+   ],
+   "doc": "enemy_1302_ymtro"
+  },
+  "enemy_ymtro_attack_hit": {
+   "by": [
+    "prefab _hitEffects/_effects"
+   ],
+   "doc": "enemy_1302_ymtro"
+  },
+  "enemy_ymtro_buff_01": {
+   "by": [
+    "prefab _passengerEffects"
+   ],
+   "doc": "enemy_1302_ymtro"
+  },
+  "enemy_ymtro_buff_02": {
+   "by": [
+    "prefab _passengerEffects"
+   ],
+   "doc": "enemy_1302_ymtro"
+  },
+  "enemy_ymtro_buff_03": {
+   "by": [
+    "prefab _passengerEffects"
+   ],
+   "doc": "enemy_1302_ymtro"
+  },
+  "enemy_ymtro_buff_04": {
+   "by": [
+    "prefab _passengerEffects"
+   ],
+   "doc": "enemy_1302_ymtro"
+  }
+ }
+}
