@@ -36,6 +36,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Jetman now takes off with his jetpack when blocked and flies over operators on his own flying animation, landing when the flight ends.
 - The operator from the Pith strategy now shows its real attack effects from its first attack, instead of a stand-in effect the first time.
 - Gnosis: the sounds and effects the game gives him that were missing now play — S2's hit sound on each enemy, S3's final burst sounds, the burst and sound when his second talent kicks in at 10 seconds, and its mark on every Kjerag operator. His S2 and S3 final hits no longer show his normal attack's hit effect on top. A fully charged S2 now plays its own stronger cast animation, and S3 plays its own animations — he holds a casting pose while firing, then a closing motion whose strike sets off the final burst, as in the game.
+- The "Life Points depleted" banner after a round now fits its number: the English words are set slightly smaller so the lost-LP count is no longer cut off.
 
 ## EN 1.3 — 2026-12-13
 

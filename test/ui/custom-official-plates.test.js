@@ -68,3 +68,28 @@ test('screens/game.js: the plates once their art is in, the CSS box / 0.3.x plat
   assert.match(g, /if \(officialPlateReady\('SELF_DEAD'\)\) setDowned\('official'\);\n\s+else if \(downedArtReady\(\)\) setDowned\(true\);/);
   assert.match(g, /<\$\{DownedPlate\} open=\$\{downed === true\}/);
 });
+
+// [CUSTOM 2026-12-18] (owner: "the life points depleted banner doesn't fit on screen … the number gets cut off") the round
+// result's "Life Points depleted" (longer than the client's 生命值减少) sizes to its words inside mask_desc, a clipping box,
+// with the blood icon and the loss anchored after it: the words are set smaller so the loss ends inside the box.
+test('a words-wide text in a clipping box gives up what runs over, so the loss after it stays in the box', async () => {
+  const { overrunShrink } = await import('../../public/js/ui/transPlate.js');
+  const n = C.MISS.nodes;
+  const box = n['panel_right/mask_desc'].size[0];
+  const x = n['panel_right/mask_desc/text_desc'].pos[0] + box / 2;   // (pivot x 0, from the box's centre)
+  const blood = n['panel_right/mask_desc/text_desc/text_blood'];
+  const tail = blood.pos[0] + blood.size[0];                          // (anchored to the words' end)
+  assert.ok(n['panel_right/mask_desc'].clip && n['panel_right/mask_desc/text_desc'].fitWidth);
+  // 生命值减少 (5 × 19): fits as it is
+  assert.equal(overrunShrink(95, x, [95 + tail], box), 1);
+  // "Life Points depleted" (~190): smaller, by exactly what ran over — the loss's right edge then at the box's
+  const w = 190, k = overrunShrink(w, x, [w + tail], box);
+  assert.ok(k < 1 && k >= 0.5);
+  assert.ok(Math.abs(x + w * k + tail - box) < 1e-6);
+  assert.equal(overrunShrink(2000, x, [2000 + tail], box), 0.5, 'never below half');
+  assert.equal(overrunShrink(0, x, [], box), 1);
+  // the shrink applies to such texts too, and the box says it clips
+  const src = read('public/js/ui/transPlate.js');
+  assert.match(src, /if \(shrink\) st\.push\(`font-size:calc\(/);
+  assert.match(src, /data-clip=\$\{nd\.clip \? '' : null\}/);
+});

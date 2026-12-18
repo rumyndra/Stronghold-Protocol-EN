@@ -106,17 +106,50 @@ const animName = (clip, path, unit) => `tp-${clip.clip}-${String(unit).replace('
  * `loop`: { clip, at, delay } — a looping clip whose paths start at node `at` (played from `delay` s, for ever).
  * @param {{ clip: any, unit?: number, text?: any, group?: string, loop?: { clip: any, at: string, delay?: number } | null }} props
  */
+/**
+ * [CUSTOM 2026-12-18] The scale a words-wide text needs so that it and what is anchored to its end (`ends`: each child's
+ * right edge, from the text's left) end inside its clipping box: `w` the text's width, `x` its left in the box, `box`
+ * the box's width. 1 when it fits; never below 0.5. The anchored children move with the text's end, so the text gives up
+ * exactly what runs over.
+ */
+export function overrunShrink(w, x, ends, box) {
+  if (!(w > 0)) return 1;
+  const over = x + Math.max(w, ...ends) - box;
+  return over > 1 ? Math.max(0.5, (w - over) / w) : 1;
+}
+
 export function TransPlate({ clip, unit = 0.05, text = null, texts = null, group = 'hudPanel', loop = null, art = null, fill = false, images = null, actions = null, shrink = false }) {
   // [CUSTOM 2026-12-08] `shrink`: a text wider than its box (a translation longer than the client's Chinese) is set smaller
   // until it fits, at least half its size — as the client's best-fit texts do
   const rootRef = useRef(null);
-  useLayoutEffect(() => {
+  const fit = () => {
     if (!shrink || !rootRef.current) return;
     for (const el of rootRef.current.querySelectorAll('.tplate__text:not([data-fitw])')) {
       el.style.removeProperty('--tp-shrink');
       const w = el.clientWidth, sw = el.scrollWidth;
       if (w > 0 && sw > w + 1) el.style.setProperty('--tp-shrink', String(Math.max(0.5, w / sw).toFixed(3)));
     }
+    // [CUSTOM 2026-12-18] (owner: "the life points depleted banner doesn't fit on screen … the number gets cut off") a text
+    // as wide as its words (a ContentSizeFitter) inside a clipping box (a RectMask2D): the words and what is anchored to
+    // their end — the round result's blood icon and lost-LP count after "Life Points depleted", longer than the client's
+    // 生命值减少 — must end inside the box, so the words are set smaller by what runs over (at least half their size).
+    // Layout boxes (offsetLeft / offsetWidth), not the animated transforms
+    for (const el of rootRef.current.querySelectorAll('.tplate__text[data-fitw]')) {
+      el.style.removeProperty('--tp-shrink');
+      const mask = el.closest('[data-clip]');
+      const w = el.offsetWidth;
+      if (!mask || !(w > 0)) continue;
+      let x = 0;
+      for (let n = el; n && n !== mask; n = n.offsetParent) x += n.offsetLeft;
+      const k = overrunShrink(w, x, [...el.children].map((c) => c.offsetLeft + c.offsetWidth), mask.clientWidth);
+      if (k < 1) el.style.setProperty('--tp-shrink', k.toFixed(3));
+    }
+  };
+  useLayoutEffect(() => {
+    fit();
+    // ([CUSTOM 2026-12-18] once the plate's fonts are in: measured in a fallback font the words are another width)
+    const fonts = globalThis.document?.fonts;
+    if (shrink && fonts && fonts.status !== 'loaded') fonts.ready.then(() => fit(), () => {});
   });
   inject(clip, unit);
   if (loop) inject(loop.clip, unit);
@@ -234,7 +267,7 @@ export function TransPlate({ clip, unit = 0.05, text = null, texts = null, group
       if (nd.font && FONTS[nd.font]) st.push(FONTS[nd.font]);
       // a ContentSizeFitter's preferred width: as wide as the words, from the node's own left edge (pivot x 0)
       if (nd.fitWidth) st.push('width:max-content');
-      if (shrink && !nd.fitWidth) st.push(`font-size:calc(${((nd.fontSize || 12) * unit).toFixed(4)}rem * var(--tp-shrink, 1))`);
+      if (shrink) st.push(`font-size:calc(${((nd.fontSize || 12) * unit).toFixed(4)}rem * var(--tp-shrink, 1))`);
       body = texts && Object.hasOwn(texts, p) ? texts[p] : text;
     }
     const cls = `tplate__n${nd.text ? ' tplate__text' : ''}${p.endsWith('root_mask') ? ' tplate__mask' : ''}`;
@@ -244,7 +277,7 @@ export function TransPlate({ clip, unit = 0.05, text = null, texts = null, group
       return html`<button key=${p} type="button" class=${`${cls} tplate__act`} style=${st.join(';')} data-node=${p}
         aria-label=${act.label || null} onClick=${act.onClick}>${body}${(kids.get(p) || []).map(node)}</button>`;
     }
-    return html`<div key=${p} class=${cls} style=${st.join(';')} data-node=${p} data-fitw=${nd.fitWidth ? '' : null}>${body}${(kids.get(p) || []).map(node)}</div>`;
+    return html`<div key=${p} class=${cls} style=${st.join(';')} data-node=${p} data-fitw=${nd.fitWidth ? '' : null} data-clip=${nd.clip ? '' : null}>${body}${(kids.get(p) || []).map(node)}</div>`;
   };
   const root = clip.nodes[''];
   const rootSt = fill ? ['position:absolute', 'inset:0'] : [`width:${f4(root.size[0] * unit)}rem`, `height:${f4(root.size[1] * unit)}rem`];
