@@ -306,8 +306,8 @@
       ],
       "enemies": {"enemy_1166_dusbr_2":[14,14,0,209,46200],"enemy_1170_dushld_2":[4,4,0,14368,27000],"enemy_9011_acrefr":[4,4,0,11331,108000]},
       "hooks": [1,37,4601,736,736,771,775,52,24,26,51,50,0,17933,1465,24,22,0,1,25,0,0,0],
-      "events": {"atk":736,"deploy":12,"die":26,"dmg":775,"engage":10,"fx":83,"heal":51,"rate":82,"skill":101,"spawn":36,"status":68,"swing":756,"tfx":22},
-      "fx": {"aoe":5,"crit":10,"displace":4,"explosion":9,"frostNova":4,"ofx":43,"revive":1,"substitute":1,"summon":3,"swap":1,"swordStorm":2},
+      "events": {"atk":736,"deploy":12,"die":26,"dmg":775,"engage":10,"fx":90,"heal":51,"rate":82,"skill":101,"spawn":36,"status":68,"swing":756,"tfx":22},
+      "fx": {"aoe":5,"crit":10,"displace":4,"explosion":9,"frostNova":4,"ofx":50,"revive":1,"substitute":1,"summon":3,"swap":1,"swordStorm":2},
       "snaps": "8d7dd29d 1cae576b 66304534 d87e4dad d0fb705d 11aec10e eafc7925 6f7b19d9 6fa6776f 7f3263bc a95875bc 4b1481bc 2297eb4c 9fe61a52 a3860f7a a55a09f6"
     },
     "bond-investShip-low": {
@@ -345,8 +345,8 @@
       ],
       "enemies": {"enemy_1158_divman":[15,15,0,3212,39600],"enemy_1160_hvyslr":[2,2,0,149,16000],"enemy_1161_tidmag":[1,1,0,1184,4800]},
       "hooks": [1,30,1640,141,141,201,210,21,18,19,21,19,7,6558,302,10,18,0,1,18,0,0,0],
-      "events": {"atk":158,"deploy":9,"die":19,"dmg":210,"engage":4,"fx":34,"heal":19,"rate":99,"skill":42,"spawn":30,"status":161,"swing":150},
-      "fx": {"coin":3,"explosion":4,"frostNova":7,"garrisonGrant":1,"ofx":9,"shot":1,"spGift":9},
+      "events": {"atk":158,"deploy":9,"die":19,"dmg":210,"engage":4,"fx":66,"heal":19,"rate":99,"skill":42,"spawn":30,"status":161,"swing":150},
+      "fx": {"coin":3,"explosion":4,"frostNova":7,"garrisonGrant":1,"ofx":41,"shot":1,"spGift":9},
       "snaps": "14eb169f e9bce647 dd407d23 0dae48f0 510d0993 b021af9a"
     },
     "bond-investShip-high": {
@@ -637,8 +637,8 @@
         "enemy_1208_msfji": [4,4,0,0,76]
       },
       "hooks": [1,80,2382,145,145,304,304,886,69,69,10,9,0,10462,941,11,68,0,1,69,0,0,0],
-      "events": {"atk":191,"deploy":9,"die":69,"dmg":304,"engage":8,"fx":64,"heal":2,"rate":54,"skill":19,"spawn":80,"status":219,"swing":169},
-      "fx": {"copy":1,"displace":16,"dp":1,"healAoe":1,"ofx":31,"shield":10,"summon":4},
+      "events": {"atk":191,"deploy":9,"die":69,"dmg":304,"engage":8,"fx":79,"heal":2,"rate":54,"skill":19,"spawn":80,"status":219,"swing":169},
+      "fx": {"copy":1,"displace":16,"dp":1,"healAoe":1,"ofx":46,"shield":10,"summon":4},
       "snaps": "e6714777 c63fc7c9 7874f626 029e117c 2144e3a5 b4fe1435 32ef7914 0e472636"
     },
     "bond-miraShip-low": {
@@ -821,8 +821,8 @@
       ],
       "enemies": {"enemy_1043_zomsbr":[18,18,0,100,39136],"enemy_1045_hammer":[1,1,0,2544,8000],"enemy_1046_agent":[5,5,0,34,10000]},
       "hooks": [1,33,2961,168,168,268,271,1218,24,25,19,18,0,10006,474,11,24,0,1,24,8,0,0],
-      "events": {"atk":196,"cast":2,"deploy":9,"die":25,"dmg":271,"engage":6,"fx":43,"heal":42,"layer":8,"rate":93,"skill":37,"spawn":32,"status":68,"swing":174},
-      "fx": {"aoe":3,"blink":1,"buff":1,"displace":7,"explosion":3,"frostNova":6,"garrison":8,"ofx":14},
+      "events": {"atk":196,"cast":2,"deploy":9,"die":25,"dmg":271,"engage":6,"fx":51,"heal":42,"layer":8,"rate":93,"skill":37,"spawn":32,"status":68,"swing":174},
+      "fx": {"aoe":3,"blink":1,"buff":1,"displace":7,"explosion":3,"frostNova":6,"garrison":8,"ofx":22},
       "snaps": "f74cb040 59c6b10d bbbdd776 3284bd12 c6afb063 875c6e03 e1b1fc53 79abe7b9 b48041ab be7680a6"
     },
     "bond-raidShip-high": {
@@ -859,8 +859,8 @@
       ],
       "enemies": {"enemy_1010_demon":[7,7,0,2725,52500],"enemy_1422_lrsldr_2":[14,14,0,88,77000],"enemy_1425_lrcmra_2":[3,3,0,0,75000]},
       "hooks": [1,37,2035,136,136,186,188,60,24,26,20,19,0,6307,556,7,24,0,1,24,0,0,0],
-      "events": {"atk":141,"deploy":10,"die":26,"dmg":188,"engage":4,"fx":42,"heal":60,"rate":146,"skill":39,"spawn":35,"status":118,"swing":143},
-      "fx": {"aoe":2,"blink":2,"displace":3,"explosion":5,"frostNova":11,"garrisonGrant":1,"ofx":18},
+      "events": {"atk":141,"deploy":10,"die":26,"dmg":188,"engage":4,"fx":66,"heal":60,"rate":146,"skill":39,"spawn":35,"status":118,"swing":143},
+      "fx": {"aoe":2,"blink":2,"displace":3,"explosion":5,"frostNova":11,"garrisonGrant":1,"ofx":42},
       "snaps": "92684333 7c062e5b c0224825 e9240ac6 b4a490b5 5711a42b 1aab27ea"
     },
     "bond-sargonShip-low": {
@@ -1137,8 +1137,8 @@
       ],
       "enemies": {"enemy_1249_lysdb_2":[5,5,0,601,24000],"enemy_1251_lysyta":[15,15,0,50,33000],"enemy_1254_lypa":[2,2,0,1227,12800]},
       "hooks": [1,33,1428,118,118,209,208,250,23,22,15,13,0,5519,303,17,22,0,1,23,0,0,1],
-      "events": {"atk":173,"deploy":8,"die":22,"dmg":203,"engage":6,"fx":48,"heal":7,"rate":89,"skill":28,"spawn":33,"status":198,"swing":141},
-      "fx": {"crit":3,"displace":6,"dodge":1,"dp":1,"frostNova":6,"lob":1,"ofx":11,"shieldBreak":5,"spGift":11,"swordStorm":2,"zone":1},
+      "events": {"atk":173,"deploy":8,"die":22,"dmg":203,"engage":6,"fx":80,"heal":7,"rate":89,"skill":28,"spawn":33,"status":198,"swing":141},
+      "fx": {"crit":3,"displace":6,"dodge":1,"dp":1,"frostNova":6,"lob":1,"ofx":43,"shieldBreak":5,"spGift":11,"swordStorm":2,"zone":1},
       "snaps": "4f83874c 8bd43b2c 55636663 2c098735 a5878e7a"
     },
     "bond-swiftShip-high": {
@@ -1441,8 +1441,8 @@
       ],
       "enemies": {"enemy_1009_lurker":[23,23,0,53,37950],"enemy_1019_jshoot_2":[7,7,0,1294,14175],"enemy_1404_msnip":[5,5,0,840,22500]},
       "hooks": [1,70,2148,68,68,101,101,46,35,58,16,16,0,8930,321,32,35,0,1,35,0,0,0],
-      "events": {"atk":75,"cast":5,"deploy":32,"die":58,"dmg":100,"engage":5,"fx":121,"heal":1,"rate":12,"skill":36,"spawn":70,"status":22,"swing":133},
-      "fx": {"bombThrow":23,"coin":24,"displace":3,"explode":23,"explosion":5,"frostNova":7,"ofx":9,"shield":3,"summon":23,"yanyouSummon":1},
+      "events": {"atk":75,"cast":5,"deploy":32,"die":58,"dmg":100,"engage":5,"fx":130,"heal":1,"rate":12,"skill":36,"spawn":70,"status":22,"swing":133},
+      "fx": {"bombThrow":23,"coin":24,"displace":3,"explode":23,"explosion":5,"frostNova":7,"ofx":18,"shield":3,"summon":23,"yanyouSummon":1},
       "snaps": "2ce9bd23 44738afe f76dc9b4 e6f8b88c 96aaffd4 081a56ad 5aa491f1 5751b154"
     }
   }

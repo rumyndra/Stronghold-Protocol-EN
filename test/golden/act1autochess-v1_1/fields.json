@@ -194,8 +194,8 @@
       ],
       "enemies": {"enemy_1005_yokai_2":[6,6,0,1279,9300],"enemy_1430_lrrook":[2,2,0,0,120000],"enemy_9017_achunt":[1,0,0,9715,383573]},
       "hooks": [1,36,6000,1075,1075,1748,3776,5395,9,10,98,93,49,39308,1149,0,9,0,1,9,0,11,2],
-      "events": {"atk":1130,"cast":7,"deploy":21,"die":10,"dmg":1750,"engage":14,"fx":775,"heal":255,"rate":2911,"skill":191,"spawn":35,"status":157,"swing":1026},
-      "fx": {"aoe":28,"appear":1,"blink":1,"buff":5,"burst":11,"charge":7,"counter":49,"crit":2,"dilemma":1,"disappear":1,"dodge":2,"dp":11,"explosion":22,"frostNova":17,"garrisonGrant":1,"lob":11,"ofx":324,"sermon":2,"shield":4,"sp":33,"stealth":7,"swordStorm":2,"zone":233},
+      "events": {"atk":1130,"cast":7,"deploy":21,"die":10,"dmg":1750,"engage":14,"fx":796,"heal":255,"rate":2911,"skill":191,"spawn":35,"status":157,"swing":1026},
+      "fx": {"aoe":28,"appear":1,"blink":1,"buff":5,"burst":11,"charge":7,"counter":49,"crit":2,"dilemma":1,"disappear":1,"dodge":2,"dp":11,"explosion":22,"frostNova":17,"garrisonGrant":1,"lob":11,"ofx":345,"sermon":2,"shield":4,"sp":33,"stealth":7,"swordStorm":2,"zone":233},
       "snaps": "e9f21a72 f98f00f6 975647a3 9f56cebd a52eb6c0 b644d6cd 2a3c474e e9bb3513 670203bc 1c88de7f 750d441a eebf2f0a 20eebdda c3e0ba6a 7bdced51 f72102c0 ab17a3e9 f4f14c74 5ef80f04 6651e5a1"
     },
     "boss-boss_2-solo": {
@@ -418,8 +418,8 @@
       ],
       "enemies": {"enemy_1010_demon":[4,4,0,205,30000],"enemy_1438_dspred":[10,10,0,2511,132000],"enemy_1521_dslily":[1,0,0,38376,700961],"trap_039_dstnta":[4,4,0,1290,12000]},
       "hooks": [1,48,6000,930,918,1392,1608,3533,24,26,64,63,40,43074,1152,7,19,0,1,25,0,16,0],
-      "events": {"atk":1040,"cast":12,"deploy":27,"die":26,"dmg":1568,"engage":13,"fx":319,"heal":50,"rate":2283,"skill":127,"spawn":44,"status":416,"swing":948,"tfx":1},
-      "fx": {"aoe":4,"bombard":40,"bombardShell":40,"buff":3,"burst":16,"camouflage":1,"dilemma":5,"dp":8,"explosion":8,"frostNova":2,"garrisonGrant":2,"grow":1,"lock":40,"ofx":115,"rockfall":14,"slash":4,"sp":6,"swordStorm":1,"talent":1,"tide":6,"wanted":2},
+      "events": {"atk":1040,"cast":12,"deploy":27,"die":26,"dmg":1568,"engage":13,"fx":323,"heal":50,"rate":2283,"skill":127,"spawn":44,"status":416,"swing":948,"tfx":1},
+      "fx": {"aoe":4,"bombard":40,"bombardShell":40,"buff":3,"burst":16,"camouflage":1,"dilemma":5,"dp":8,"explosion":8,"frostNova":2,"garrisonGrant":2,"grow":1,"lock":40,"ofx":119,"rockfall":14,"slash":4,"sp":6,"swordStorm":1,"talent":1,"tide":6,"wanted":2},
       "snaps": "8f5c716c 04ba4ecd fdbb6367 f6e62f40 77ba4805 06ba2e38 ca2508ff c8f22814 2573b3af f69f460d 8e079c86 7f4c41d1 9f5d0ee8 38b1c2c7 6dc3632d b7412b1d c2f26cf7 7d89de8a 5ec08ab1 b772594c"
     },
     "boss-boss_4-solo": {
@@ -643,8 +643,8 @@
       ],
       "enemies": {"enemy_1067_snslime":[6,6,0,0,19500],"enemy_1081_sotisd":[4,4,0,0,60000],"enemy_1249_lysdb":[6,6,0,0,27000],"enemy_9033_acdeer":[1,0,0,29433,2404907]},
       "hooks": [1,48,6000,1074,1074,1968,2227,2232,16,22,115,110,202,53907,2205,0,17,0,1,16,0,0,0],
-      "events": {"atk":1241,"cast":3,"deploy":27,"die":22,"dmg":1961,"engage":9,"fx":956,"heal":244,"rate":56,"skill":225,"spawn":48,"status":301,"swing":1035,"tfx":1},
-      "fx": {"aoe":18,"beam":4,"bombard":40,"bombardShell":40,"column":80,"drone":270,"droneLock":42,"drones":3,"explode":6,"explosion":20,"lock":41,"ofx":312,"phase":1,"slash":60,"sp":8,"summon":3,"swordStorm":1,"talent":1,"tide":4,"wanted":2},
+      "events": {"atk":1241,"cast":3,"deploy":27,"die":22,"dmg":1961,"engage":9,"fx":959,"heal":244,"rate":56,"skill":225,"spawn":48,"status":301,"swing":1035,"tfx":1},
+      "fx": {"aoe":18,"beam":4,"bombard":40,"bombardShell":40,"column":80,"drone":270,"droneLock":42,"drones":3,"explode":6,"explosion":20,"lock":41,"ofx":315,"phase":1,"slash":60,"sp":8,"summon":3,"swordStorm":1,"talent":1,"tide":4,"wanted":2},
       "snaps": "dcfcaa7f cf2df9d5 20584845 4553cdaf 27c4763d bf052b96 7f65cbc3 efcdf927 24549c79 4488ef84 30dc7ec4 b852cf13 6e0c35f4 f8c0050c 3ccb4f89 4f6931f6 8f2c9ab3 884de533 cc97884b ae5c2c68"
     },
     "boss-boss_7-solo": {
@@ -789,8 +789,8 @@
         "enemy_9016_acstmr": [6,6,0,0,36]
       },
       "hooks": [1,47,6000,679,673,701,833,194,31,31,82,80,40,28238,2602,0,32,0,1,27,0,0,0],
-      "events": {"atk":938,"cast":20,"deploy":11,"die":31,"dmg":819,"engage":7,"fx":334,"heal":90,"rate":179,"skill":163,"spawn":46,"status":1041,"swing":583,"tfx":1},
-      "fx": {"beam":39,"blink":10,"bombard":40,"bombardShell":40,"charge":6,"explode":1,"explosion":6,"frostNova":36,"lock":40,"ofx":47,"phase":5,"shell":6,"shield":5,"slash":30,"sp":2,"spGift":1,"summon":4,"swordStorm":1,"talent":1,"telegraph":3,"turretOnline":2,"wanted":9},
+      "events": {"atk":938,"cast":20,"deploy":11,"die":31,"dmg":819,"engage":7,"fx":411,"heal":90,"rate":179,"skill":163,"spawn":46,"status":1041,"swing":583,"tfx":1},
+      "fx": {"beam":39,"blink":10,"bombard":40,"bombardShell":40,"charge":6,"explode":1,"explosion":6,"frostNova":36,"lock":40,"ofx":124,"phase":5,"shell":6,"shield":5,"slash":30,"sp":2,"spGift":1,"summon":4,"swordStorm":1,"talent":1,"telegraph":3,"turretOnline":2,"wanted":9},
       "snaps": "b7ceda29 1fd9b4f1 5177f4b6 d8e96d29 0ad01f60 b026d4a4 5d7f03c3 0376d126 23d94728 bc20963a 764e874b 67c20d09 7447fac7 ff557d49 20127536 85c72128 bed077d4 4a4c72f5 e00951b9 c8c350fb"
     },
     "hidden-boss_9-pair": {
@@ -968,8 +968,8 @@
         "enemy_9023_acdums": [12,12,0,4839,120]
       },
       "hooks": [1,45,6000,1189,1189,1957,4100,470,17,17,69,66,0,37864,1321,4,18,0,1,21,0,2,0],
-      "events": {"atk":1308,"cast":4,"deploy":21,"die":17,"dmg":2122,"engage":10,"fx":830,"heal":275,"rate":2309,"skill":135,"spawn":44,"status":365,"swing":1208},
-      "fx": {"aoe":91,"beam":42,"blink":1,"buff":4,"burst":2,"camouflage":2,"dp":8,"ember":2,"explode":131,"expose":28,"frostNova":14,"garrisonGrant":1,"ofx":356,"phase":29,"saltWard":3,"sermon":1,"shield":1,"shieldBreak":2,"sp":15,"stealth":6,"summon":8,"swordStorm":3,"telegraph":2,"zone":78},
+      "events": {"atk":1308,"cast":4,"deploy":21,"die":17,"dmg":2122,"engage":10,"fx":847,"heal":275,"rate":2309,"skill":135,"spawn":44,"status":365,"swing":1208},
+      "fx": {"aoe":91,"beam":42,"blink":1,"buff":4,"burst":2,"camouflage":2,"dp":8,"ember":2,"explode":131,"expose":28,"frostNova":14,"garrisonGrant":1,"ofx":373,"phase":29,"saltWard":3,"sermon":1,"shield":1,"shieldBreak":2,"sp":15,"stealth":6,"summon":8,"swordStorm":3,"telegraph":2,"zone":78},
       "snaps": "086c27c9 e3bcd17e 8afeb732 31a3fcd6 ddf6ec9a 8c28b261 b4c183e5 bd7470c6 6f5364ed 72736678 c116114b 7e6d54f4 8fd18d8a 7e4580d2 18ff3197 1410f448 a01666bd 3a13fd2d 48e88142 8249e974"
     },
     "hidden-boss_10-solo": {
