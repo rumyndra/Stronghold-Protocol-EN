@@ -489,6 +489,30 @@ def add_enemy(src, table_path=None):
         if any_:
             casts[eid] = row
     table['casts'] = casts
+    # [CUSTOM 2026-12-18] (owner: "the water splash caster bounty enemy has no splash sound on attack, same with the water
+    # aoe crab") an enemy's attack projectile lands with its own bank (battle.ON_PROJECTILE_HIT.projectile_enemy_tidmag:
+    # 控潮术师's splash), which no table read — no enemy projectile made its landing sound. `projs` { enemy id: the
+    # ON_PROJECTILE_HIT (else _REACH) bank of its base mode's attack projectile } — audio.js rings it at the impact
+    bind = json.load(open(os.path.join(ROOT, 'tools', 'ofx', 'tables', '_bindings.json'), encoding='utf-8'))['enemies']
+    projs = {}
+    for eid in sorted(roster):
+        r = bind.get(eid) or bind.get('_'.join(eid.split('_')[:3]))
+        if not r:
+            continue
+        md = (r.get('modes') or {}).get(r.get('baseMode') or 'Default') or next(iter((r.get('modes') or {}).values()), {})
+        for a in md.get('abilities') or []:
+            pj = a.get('proj')
+            if not pj:
+                continue
+            hit = next((n for n in (f'battle.ON_PROJECTILE_HIT.{pj}', f'battle.ON_PROJECTILE_REACH.{pj}') if bank(n)), None)
+            if hit in ENEMY_NAMED:   # (the sim already rings these by name: 帝国炮火中枢先兆者's shell …)
+                break
+            if hit:
+                named[hit] = bank(hit)
+                projs[eid] = hit
+                break
+    table['projs'] = projs
+    print(len(projs), 'enemies with a projectile landing sound')
     for n in ENEMY_NAMED_2:
         b = bank(n)
         if b:

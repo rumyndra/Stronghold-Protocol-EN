@@ -1557,7 +1557,7 @@ export class AudioManager {
   _officialOf(id, n) {
     if (!this.official && !this.officialReq && typeof fetch === 'function') {
       this.officialReq = fetch('/assets/audio/_unitsfx.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-        .then((j) => { this.official = (j && j.chars) || {}; this.namedBanks = (j && j.named) || {}; this.enemyCasts = (j && j.casts) || {}; });
+        .then((j) => { this.official = (j && j.chars) || {}; this.namedBanks = (j && j.named) || {}; this.enemyCasts = (j && j.casts) || {}; this.enemyProjs = (j && j.projs) || {}; });
     }
     // [CUSTOM 2026-11-28] `id` is a sound id: an outfit's (`<charId>@…`) lays its patch over the operator's table
     const defId = soundChar(id);
@@ -2353,7 +2353,7 @@ export class AudioManager {
             // last projectile landed (安洁莉娜 S2) gave an impact for only every other hit
             const prev = per.get(e[1]);
             per.delete(e[1]);   // re-insert: the newest attacker last
-            per.set(e[1], { def: src.def, snd: sndOf(src), at: now, skillIndex: src.skillIndex ?? null, skillActive: !!src.skillActive, melee: this._meleeStrike(e, now), n: Math.min(16, (prev && now - prev.at <= IMPACT_WINDOW_MS ? prev.n : 0) + (Number(e[4]) > 1 ? Math.floor(Number(e[4])) : 1)) });
+            per.set(e[1], { def: src.def, defId: src.defId ?? null, side: src.side, snd: sndOf(src), at: now, skillIndex: src.skillIndex ?? null, skillActive: !!src.skillActive, melee: this._meleeStrike(e, now), n: Math.min(16, (prev && now - prev.at <= IMPACT_WINDOW_MS ? prev.n : 0) + (Number(e[4]) > 1 ? Math.floor(Number(e[4])) : 1)) });
           }
           // one attack sound per attack: an attack on several targets is one 'atk' per target in the same batch, but the
           // game casts the ability once (its ON_ABILITY_* bank plays once; 空弦 S3 on 2 targets rang twice, stacked)
@@ -2427,6 +2427,12 @@ export class AudioManager {
             if (o.proj || o.reach) this._playBank(o.proj || o.reach, null);
             continue;
           }
+          // [CUSTOM 2026-12-18] (owner: "the water splash caster bounty enemy has no splash sound on attack, same with
+          // the water aoe crab") an enemy's projectile lands with its own bank (_unitsfx.json `projs`:
+          // battle.ON_PROJECTILE_HIT.projectile_enemy_tidmag — 控潮术师's / 术师快艇's splash), as an operator's does
+          // above; its ability's own hit bank, if it has one, as before
+          const pj = by.side === 'enemy' ? this.enemyProjs?.[by.defId || by.def] : null;
+          if (pj && this._playBank(this._named(sndOf(by), pj), null)) continue;
           this.unit(sndOf(by), 'hit', `h${srcId}:${e[1]}`, by.skillIndex ?? undefined, by.skillActive);
         } else if (kind === 'heal') {
           const hh = this.healHit?.get(e[1]);

@@ -100,3 +100,22 @@ test('an enemy skill cast: the bank its data slot names, once; an operator\'s or
   assert.equal(played.length, 1);
   assert.match(played[0], /\/assets\/audio\/sfx\/enemy\//);
 });
+
+// [CUSTOM 2026-12-18] (owner: "the water splash caster bounty enemy has no splash sound on attack, same with the water aoe
+// crab") an enemy's projectile landing rings its own bank (the tables' `projs`)
+test('控潮术师 / 术师快艇: the splash (ON_PROJECTILE_HIT) as their shot lands', async () => {
+  const { readFileSync } = await import('node:fs');
+  const table = JSON.parse(readFileSync(new URL('../tools/assets/tables/_unitsfx.json', import.meta.url), 'utf8'));
+  assert.equal(table.projs.enemy_1161_tidmag, 'battle.ON_PROJECTILE_HIT.projectile_enemy_tidmag');
+  assert.equal(table.projs.enemy_1162_magmot, 'battle.ON_PROJECTILE_HIT.projectile_enemy_magmot');
+  const { AudioManager } = await import('../public/js/audio.js');
+  const played = [];
+  const a = new AudioManager();
+  Object.assign(a, { ctx: {}, _warmTables() {}, official: table.chars, namedBanks: table.named, enemyCasts: table.casts, enemyProjs: table.projs,
+    _sound: () => null, random: () => 0, unit: () => false, battle: () => false, getManifest: () => ({}) });
+  a._playBank = (list) => { if (list) played.push(list[0][0]); return !!list; };
+  a.units.set(5, { def: 'enemy_1161_tidmag', defId: 'enemy_1161_tidmag', snd: 'enemy_1161_tidmag', side: 'enemy' });
+  a.units.set(6, { def: 'char_102_texas', defId: 'char_102_texas', snd: 'char_102_texas', side: 'ally' });
+  a.handleBattleEvents([['atk', 5, 6, 'enemy', 1], ['dmg', 6, 100, 'arts', 0, 5]]);
+  assert.ok(played.some((u) => /e_imp/.test(u)), played.join());
+});
