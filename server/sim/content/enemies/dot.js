@@ -1,7 +1,7 @@
 // server/sim/content/enemies/dot.js — DOT 持续 kits (pulses, 污染秽蚀 / burning zones, bleeding) and their part of KITS
 // (split from content/enemies.js).
 
-import { SHELL_SPLASH_RADIUS, num, T, elem, hurt, areaAllies, castSlot } from './helpers.js';
+import { SHELL_SPLASH_RADIUS, num, T, elem, hurt, areaAllies, castSlot, ofxOn } from './helpers.js';
 import { splashAttack, noAirTargets, resist, immuneTo, bleed, pollution, dmgZone, kitPolluted } from './archetypes.js';
 
 /** projectile_enemy_actoxi ([uc]projectiles.ab): CircleRange collider radius (scaled by projectile_range) and _speed. */
@@ -38,6 +38,7 @@ const NEST_PULSE_TAG = 'nestPulse';
  */
 function kitDsubrl(ab, e) {
   const ratio = T(ab, 'EpDamage.ep_damage_ratio') ?? 0;
+  const pulse = e.base.rangeRadius || 1.6;
   return [resist(['sluggish']), {
     spawn(b, e2) {
       e2.profile.noAttack = true;
@@ -54,7 +55,8 @@ function kitDsubrl(ab, e) {
       const l = areaAllies(b, e2, e2.x, e2.y, r);
       if (!l.length) return;
       b.fx('pulse', { x: e2.x, y: e2.y, r, id: e2.id, element: 'neural' });
-      for (const u of l) hurt(b, e2, u, e2.s.atk, 'arts', { canDodge: true, tags: [NEST_PULSE_TAG] });
+      // ([CUSTOM 2026-12-18] enemy_dsubrl_aoe[aura]: each pulse's CreateEffect enemy_dsubrl_attack_hit on the unit it hurts)
+      for (const u of l) { hurt(b, e2, u, e2.s.atk, 'arts', { canDodge: true, tags: [NEST_PULSE_TAG] }); ofxOn(b, e2, 'enemy_dsubrl_attack_hit', { on: u }); }
     },
   }];
 }

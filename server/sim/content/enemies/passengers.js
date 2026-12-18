@@ -15,7 +15,7 @@
 // passengers included, is counted once by Battle._timeout and is not unloaded into a second leak.
 
 import { hypot } from '../../detmath.js';
-import { canCast, T, setForm } from './helpers.js';
+import { canCast, T, setForm, ofxOn, ofxOff } from './helpers.js';
 
 const BOARD_RADIUS = 0.5;
 /** Half-width of the camel's 0.4-side unload square. `rng.range` is [a, b), so the far edge is not a possible value. */
@@ -86,7 +86,9 @@ function unload(b, e, a) {
  * [ASSUMED] A carried passenger also takes no new damage, because the attack/ pipeline returns 0 for `hidden` — not only
  * because nothing selects it. Identity, bounty and HP already lost stay on the unit.
  */
-export function passengerBus(ab, camel = false) {
+// [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") `seatFx`: its Talents/Bus _passengerEffects — one effect per
+// passenger aboard, the i-th on while it carries i + 1 (“越长尘”'s enemy_ymtro_buff_01…04) [ASSUMED: one per seat taken, in order]
+export function passengerBus(ab, camel = false, seatFx = null) {
   const max = T(ab, camel ? 'bus.max_cnt' : 'Bus.max_cnt', 'bus.max_cnt', 'Bus.max_cnt') ?? (camel ? 5 : 4);
   const speed = T(ab, 'bus.move_speed') ?? -0.2;
   const half = T(ab, 'bus.half_cnt') ?? 2;
@@ -126,6 +128,15 @@ export function passengerBus(ab, camel = false) {
         p.x = e.x;
         p.y = e.y;
         p.moving = false;
+      }
+      if (seatFx && (a.fxOn ?? 0) !== a.passengers.length) {
+        const n = Math.min(seatFx.length, a.passengers.length);
+        for (let i = 0; i < seatFx.length; i++) {
+          const k = `bus:${e.id}:${i}`, was = i < (a.fxOn ?? 0);
+          if (i < n && !was) ofxOn(b, e, seatFx[i], { key: k });
+          else if (i >= n && was) ofxOff(b, e, k);
+        }
+        a.fxOn = n;
       }
       if (camel && a.seats !== a.passengers.length) {
         const more = a.passengers.length > a.seats;

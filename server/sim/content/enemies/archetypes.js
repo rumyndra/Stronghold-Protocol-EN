@@ -7,7 +7,7 @@ import { MOVE_SCALE, COLS, STEALTH_RESTORE } from '../../constants.js';
 import {
   HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, nthOf, stOf, safe, num, T, elem, hurt,
   areaAllies, areaAlliesInTiles, zone, spawnChildren, standableSpread, remainingRoute, stepToward, setHits, hitCount, setForm, auraBuff,
-  unbalancedNow, castSlot,
+  unbalancedNow, castSlot, ofxOn,
 } from './helpers.js';
 import { hypot } from '../../detmath.js';
 
@@ -253,12 +253,16 @@ const deathBoom = ({ scale, type = 'phys', r = BOOM_RADIUS, status = null, sil =
  * 折射: RES +res while not silenced. 镜膜's optional max HP bonus is permanently lost on the first silence
  * (PRTS 假想敌：镜膜, 天赋: "受沉默影响后失效，无法恢复"); its fan stays in the stopped B_* form afterwards.
  */
-const refraction = (res, hpPct = 0) => ({
+// ([CUSTOM 2026-12-18] `hpFx`: the game's key of its max-HP buff, for its effect until the first silence — 假想敌：镜膜's
+// enemy_acrefr_refacting_hp wearing enemy_acrefr_idle_a; its 'stopped' form is its NoRef mode — render FORM_MODE_BY_ENEMY)
+const refraction = (res, hpPct = 0, hpFx = null) => ({
   silAware: true,                                                    // SILENCE-flagged: silence switches it off in tick()
+  spawn(b, e) { if (hpPct && hpFx) b.addBuff(e, { key: 'ab:refractHp', persist: true, official: hpFx }); },
   tick(b, e, a) {
     const on = !e.s.flags.silence;
     if (hpPct && !on && !a.hpLost) {
       a.hpLost = true;
+      b.removeBuff(e, 'ab:refractHp');
       setForm(b, e, 'stopped');
     }
     if (on === a.on) return;
@@ -502,23 +506,56 @@ function unbalanced(onMove) {
   };
 }
 
-/** An arts-only barrier ("吸收法术伤害的屏障") of `amount`; `a.left` = what is left, `refresh(b, e)` restores it. */
-function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null } = {}) {
+/** An arts-only barrier ("吸收法术伤害的屏障") of `amount`; `a.left` = what is left, `refresh(b, e)` restores it.
+ *  [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") `layers`: the game's barrier is that many buffs, spent in
+ *  order (鼠王's mousek_shield[a] / [b] / [c], 泥岩巨像's enemy_mdrock_s_2[shield_a] / _b / _c — BlockDamage MAGICAL, each
+ *  wearing its own effect): each layer is a buff of its own reporting its official key (`official`, render talent()), the
+ *  total split evenly between them [ASSUMED: the game gives every layer the blackboard's `dynamic`; the sim keeps the
+ *  barrier's total as before]; `hit` plays on every hit a layer blocks (BlockDamage _specifyBlockEffect), `brk` as the last
+ *  one breaks (its CreateEffect); `onBroken(b, e)` then (mousek_shield_end's SwitchMode). No generic phase / break fx with
+ *  layers: their effects are the game's. */
+function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null, layers = null, onBroken = null } = {}) {
+  const broken = (b, e, a, c) => {
+    a.left = 0;
+    if (!layers) b.fx('shieldBreak', { x: e.x, y: e.y, id: e.id });
+    // Remove HP-changing bonuses after the breaking instance, even if a later effect dodges its overflow.
+    c.defer(() => { b.removeBuff(e, key); if (onBroken) onBroken(b, e); });
+  };
   return {
     refresh(b, e, a) {
       a.left = amount;
-      b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'artsBarrier', value: amount });
-      b.addBuff(e, { key, persist: true, visible: true, mods: whileUp, injury(c) {
-        if (c.type !== 'arts' || !(a.left > 0)) return;
-        const take = Math.min(a.left, c.amount);
-        a.left -= take;
-        c.amount -= take;
-        if (a.left > 1e-6) return;
-        a.left = 0;
-        b.fx('shieldBreak', { x: e.x, y: e.y, id: e.id });
-        // Remove HP-changing bonuses after the breaking instance, even if a later effect dodges its overflow.
-        c.defer(() => b.removeBuff(e, c.buff));
-      } });
+      if (!layers) {
+        b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'artsBarrier', value: amount });
+        b.addBuff(e, { key, persist: true, visible: true, mods: whileUp, injury(c) {
+          if (c.type !== 'arts' || !(a.left > 0)) return;
+          const take = Math.min(a.left, c.amount);
+          a.left -= take;
+          c.amount -= take;
+          if (a.left > 1e-6) return;
+          broken(b, e, a, c);
+        } });
+        return;
+      }
+      b.removeBuff(e, key);
+      b.addBuff(e, { key, persist: true, visible: true, mods: whileUp });
+      const n = layers.length, each = amount / n;
+      layers.forEach((L, i) => {
+        const lk = `${key}_${String.fromCharCode(97 + i)}`;
+        b.removeBuff(e, lk);
+        let left = each;
+        b.addBuff(e, { key: lk, persist: true, visible: false, official: L.official || undefined, injury(c) {
+          if (c.type !== 'arts' || !(left > 0) || !(c.amount > 0)) return;
+          const take = Math.min(left, c.amount);
+          left -= take;
+          a.left = Math.max(0, a.left - take);
+          c.amount -= take;
+          if (L.hit) ofxOn(b, e, L.hit);
+          if (left > 1e-6) return;
+          left = 0;
+          c.defer(() => b.removeBuff(e, lk));
+          if (i === n - 1) { if (L.brk) ofxOn(b, e, L.brk); broken(b, e, a, c); }
+        } });
+      });
     },
     spawn(b, e, a) { if (amount > 0) a.refresh(b, e, a); },
   };
@@ -540,7 +577,10 @@ function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null } = {}) {
  * fx (setForm): 'ember' {id, hits, dur, form: 'husk'} at the knock-out, 'revive' {id, form: 'revived'} when it stands
  * up (the renderer switches the model's clip set: render/units.js FORMS).
  */
-function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, key = 'ab:ember', born = 0, rise = 0 }) {
+// [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") `bornFx`: the effect its Prop mode's BornAnim buff wears for
+// the `born` s (深池逐火战士's enemy_duskls_invincible → enemy_duskls_revive_2); `riseFx`: its RebornToDefault _effects as it
+// stands up again (enemy_duskls_revive_3 / _4, 护卫's enemy_duskld_revive_1 / _2)
+function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, key = 'ab:ember', born = 0, rise = 0, bornFx = null, riseFx = null }) {
   // [CUSTOM 2026-12-06] (owner: "dublinn flamechaser soldier … after a few seconds he transforms back. during this transform
   // he has an animation. i think hes supposed to be stationary during it. check the game install") the battle prefabs
   // (enm_pfb_12 enemy_1288_duskls / enemy_1292_duskld): the knock-out's 重生 plays Reborn (= Die), then the Prop mode's
@@ -555,6 +595,7 @@ function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, ke
     if (!(rise > 0)) { revive(b, e, a); return; }
     a.risingUntil = b.time + rise;
     rebirthCleanse(b, e);
+    if (riseFx) ofxOn(b, e, riseFx);
     // (held a little past `rise`: revive() lifts it as it stands — a timer lands on the tick after the buff's own end)
     b.addBuff(e, { key: `${key}:rise`, duration: rise + 0.5, flags: { invulnerable: true, untargetable: true, unblockable: true, noMove: true, noDisplace: true } });
     b._unblock(e);
@@ -597,6 +638,7 @@ function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, ke
       // ([CUSTOM 2026-12-06] then the ember's BornAnim, `born` s: standing, 无敌, 无法阻挡, 失衡免疫 — selectable, its 隐匿 and
       // hit count on; one buff from the knock-out on, so no tick falls between the two)
       if (born > 0) b.addBuff(e, { key: `${key}:born`, duration: HUSK_REBIRTH + born, flags: { invulnerable: true, unblockable: true, noMove: true, noDisplace: true } });
+      if (born > 0 && bornFx) b.after(HUSK_REBIRTH, () => { if (e.alive && a.state === 'husk') ofxOn(b, e, bornFx, { dur: born }); }, { owner: e });
       // the 重生's 无法阻挡 ends a block at once (as applyStatus does for a status): a warrior knocked out while blocked
       // leaves an ember whose 隐匿 is switched off until STEALTH_RESTORE (3) s after that block ended
       // (Battle._stealthSwitch) — ~2 s after the 1 s 重生, which stays 无敌 + untargetable — so ranged operators and
@@ -629,7 +671,10 @@ function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, ke
  * already carries at the knock-out runs out. fx forms 'stone' / 'fly' (its Sleep and *_2 clips, render/units.js FORMS).
  * <破碎支柱> (an event device) has no counterpart in this mode.
  */
-function statue(ab) {
+// [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") `stoneFx` / `wakeFx`: the game's effects of the statue
+// (守墓石像: its reborn ability's dugago_reborn_begin_effect — enemy_dugago _2_buff_02 — through the stone, and
+// enemy_dugago_t[stone]'s CreateEffect enemy_dugago _2_start_01 as it wakes up)
+function statue(ab, { stoneFx = null, wakeFx = null } = {}) {
   const dur = T(ab, 'stone.duration') ?? 0;
   return {
     spawn(b, e) { e.profile.melee = true; },
@@ -643,6 +688,7 @@ function statue(ab) {
       e.hp = e.s.maxHp;
       ab2.immune = new Set([...(ab2.immune || []), 'levitate']);
       setForm(b, e, 'stone', 'stone', { dur });
+      if (stoneFx) ofxOn(b, e, stoneFx, { dur });
       b.addBuff(e, {
         key: 'ab:stone', duration: dur, visible: true, flags: { noMove: true, selfBound: true, unblockable: true, noDisplace: true },
         mods: { defFlat: T(ab, 'stone.def') ?? 0, resFlat: T(ab, 'stone.magic_resistance') ?? 0 },
@@ -653,6 +699,7 @@ function statue(ab) {
           battle.addBuff(e, { key: 'ab:flight', persist: true, flags: { noDisplace: true } });
           if (e.route) e.route.pts = null;
           setForm(battle, e, 'fly', 'revive', { kind: 'fly' });
+          if (wakeFx) ofxOn(battle, e, wakeFx);
         },
       });
       return true;
@@ -778,7 +825,12 @@ const kitSelfFear = (ab) => [selfFear(ab)];
  *  after a block ends, the warrior's own block that the knock-out releases included (Battle._stealthSwitch). */
 // [CUSTOM 2026-12-06] `born` / `rise`: the ember's Start and Revive clips (assets: 深池逐火战士 1 / 1 s, 深池逐火护卫 1 / 1.2 s —
 // their BornAnim and its way back, husk() above)
-const kitEmberOf = (rise) => (ab) => [husk({ hits: T(ab, 'Revive[Trigger].prop_max_hp'), delay: T(ab, 'Revive[Trigger].interval'), born: 1, rise })];
+const EMBER_FX = Object.freeze({   // ([CUSTOM 2026-12-18] each prefab's BornAnim buff effect / RebornToDefault _effects)
+  enemy_1288_duskls: { bornFx: 'enemy_duskls_revive_2', riseFx: ['enemy_duskls_revive_3', 'enemy_duskls_revive_4'] },
+  enemy_1292_duskld: { riseFx: ['enemy_duskld_revive_1', 'enemy_duskld_revive_2'] },
+});
+const kitEmberOf = (rise) => (ab, e) => [husk({ hits: T(ab, 'Revive[Trigger].prop_max_hp'), delay: T(ab, 'Revive[Trigger].interval'), born: 1, rise,
+  ...(EMBER_FX[String(e && e.defId || '').split('_').slice(0, 3).join('_')] || {}) })];
 const kitEmber = kitEmberOf(1);
 const kitEmberGuard = kitEmberOf(1.2);
 

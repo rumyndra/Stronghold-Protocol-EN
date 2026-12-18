@@ -292,7 +292,26 @@ export const FORM_MODE = Object.freeze({ husk: 'Prop', revived: 'Default' });
  *  (its jakill_enhance effects), 扎罗's M2, “巨大的丑东西”'s Bird (大祭司 fleeing). */
 export const FORM_MODE_BY_ENEMY = Object.freeze({
   enemy_1516_jakill: Object.freeze({ form2: 'R' }), enemy_1535_wlfmster: Object.freeze({ form2: 'M2' }), enemy_1512_mcmstr: Object.freeze({ form2: 'Bird' }),
+  // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") their prefab's Reborn mode — its own attacks (“自在”'s
+  // Attack_02 with enemy_xi_attack_01_start_02, 锏's B_Attack with enemy_blkswb_attack_B_*, “复仇者”'s Combat) and buffs;
+  // the bindings had read their Talents/Reborn as that mode until tools/ofx/enemies_merge.py took the corrected run
+  enemy_1517_xi: Object.freeze({ form2: 'Reborn' }), enemy_1525_blkswb: Object.freeze({ form2: 'Reborn' }), enemy_1539_reid: Object.freeze({ form2: 'Reborn' }),
+  // 守墓石像's statue (sim statue(): 'stone', then 'fly') is its Stone mode (enemy_dugago_stone_heal → enemy_dugago _2_buff_01),
+  // then its Fly mode (its Attack's enemy_dugago _2_attack_02_start)
+  enemy_1172_dugago: Object.freeze({ stone: 'Stone', fly: 'Fly' }), enemy_1172_dugago_2: Object.freeze({ stone: 'Stone', fly: 'Fly' }),
+  // 掠海漂移体's 爬行模式 (sim 'crawl') is its Normal mode: its Combat (enemy_syufo_attack_02_*) and syufo_effect
+  // (enemy_syufo_C2_buff_01) — its hovering Fly mode's enemy_syufo[fly] (enemy_syufo_C1_buff_01) until then (ENEMY_MODE_FX)
+  enemy_2025_syufo: Object.freeze({ crawl: 'Normal' }),
+  // “余音”'s dark form (sim 'depression') is its Depression mode (its Combat's enemy_acdums_B_attack_hit); gold its base Passion
+  enemy_9023_acdums: Object.freeze({ depression: 'Depression' }),
+  // 转译基底·α's changes: 寻仇者 ModeB (its Combat's enemy_mpplai_attack_02_*), 幽灵 MoveC, 特战术师 ModeD (enemy_mpplai_attack_01_start)
+  enemy_10081_mpplai: Object.freeze({ translator_fuchou: 'ModeB', translator_youling: 'MoveC', translator_shushi: 'ModeD' }),
+  // 假想敌：镜膜 silenced for the first time (sim 'stopped'): its NoRef mode (its Combat's enemy_acrefr_attack_b_hit)
+  enemy_9011_acrefr: Object.freeze({ stopped: 'NoRef' }),
 });
+/** [CUSTOM 2026-12-18] Enemies whose mode buffs the sim reports itself when they hold (their official keys): a mode it switches
+ *  to (enemyForm) plays none of them by the mode alone — 转译基底·α's ModeB anger (below half HP only). */
+const MODE_BUFFS_BY_SIM = new Set(['enemy_10081_mpplai']);
 
 export function spawnMount(loc) {
   if (loc === 1) return 'foot';
@@ -340,7 +359,21 @@ const COLUMN_STRIKE = Object.freeze({
 // held enemy_xi_skill_01_buff / _03 and start burst) and ShieldBurst (enemy_xi_skill_02_buff_04, the rising barrier's
 // enemy_xi_skill_02_hit) — bindings skills (tools/ofx/enemies_merge.py: its Skills under Modes/Default/Body); its cross
 // deals its damage itself (sim hurt()), so ENEMY_CAST_ANIM too
-const ENEMY_CAST_FX = new Set(['enemy_1517_xi', 'enemy_9033_acdeer', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_1321_wdarft',
+// [CUSTOM 2026-12-18] 锏's Blink / Blink2 (enemy_blkswb_skill_01_start_01) and 【肆虐风雪】 CircleAttack / CircleAttack2 (anim
+// A_Skill2 / B_Skill2: its _A / _B start and weapon effects, its hit enemy_blkswb_skill_02_hit_01 — castHits)
+// 泥岩巨像's RefreshShield (anim Skill_2: enemy_mdrock_skill_buff_04), 墓碑's (anim Skill: the same effect, its document's)
+// 盐风主教昆图斯's Tidewater / Rockfall / SummonTentac (+ their G1 / G2 copies) and Doom (anims Skill_01…04)
+// 扎罗's 【溶血骇惧】 FearCage (enemy_wlfmster_A_Skill_End_start / _02, on its attack event)
+// 杰斯顿's IronSandStorm / ArmorPiercing (anims C1_Skill / C2_Skill: their start / _02 / _03, the killer form's _reborn ones)
+// 萨卡兹悖谬暴虐兵长's first-attack AOEAttack (its Attack clip: enemy_wdrrl_skill_start_01 / _02)
+// “帝国的甲胄”'s Appear (anim Skill_1: enemy_vtsk_skill_01_trail_01) and MultiCombat (Skill_2: _02_start_01 / _02 / _03)
+// their power / stun attacks and casts (the sim names the skill as it strikes — its hit then is the skill's, castHits):
+// 迷路的巨像's / 纠缠藤蔓's StunAttack, 澪's / 无胄盟清扫小队's PowerAttack, 圣堂剑士's ForeverEnhance, 粉碎攻坚手's / 码头水手's
+// StunCombat, 山海众头目's InvisibleCombat, 简饲源石虫's StartRun, 重弩突袭者's CrossAttack
+// 碎铳之簧·b's every-nth bouncing shot (its skill 1, anim Skill_b: enemy_actrpb_skill_b_start)
+// 假想敌：胄's 灭顶之灾 launch (its skill 1, anim Skill_1: enemy_acstmk_skill_01_start)
+// 陷落雪祀's ChainBuff (anim Skill: enemy_smsha_skill_start_01)
+const ENEMY_CAST_FX = new Set(['enemy_2050_smsha', 'enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_9019_actrpb', 'enemy_2003_rockman', 'enemy_2052_smgia', 'enemy_10118_ymgprc', 'enemy_10087_hlchgr', 'enemy_1045_hammer', 'enemy_1045_hammer_2', 'enemy_1160_hvyslr', 'enemy_1160_hvyslr_2', 'enemy_1299_ymkilr', 'enemy_1299_ymkilr_2', 'enemy_10001_trslim', 'enemy_1183_mlasrt', 'enemy_1404_msnip', 'enemy_10027_vtsk', 'enemy_1320_wdrrl_2', 'enemy_1516_jakill', 'enemy_1535_wlfmster', 'enemy_1521_dslily', 'enemy_1511_mdrock', 'enemy_2008_flking', 'enemy_1525_blkswb', 'enemy_1517_xi', 'enemy_9033_acdeer', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_1321_wdarft',
   'enemy_1513_dekght', 'enemy_1509_mousek', 'enemy_1273_stmgun_2', 'enemy_1425_lrcmra', 'enemy_1425_lrcmra_2', 'enemy_9032_aclionk']);
 // [CUSTOM 2026-11-20] (owner: "Pride of the Sankta missing his effects") enemies whose skill ability has a clip of its own
 // but no attack turn to draw its casts: “萨科塔昂首”'s Roar (anim Skill, cast enemy_hllevi_skill_01_range) — enemyCast plays them
@@ -348,7 +381,7 @@ const ENEMY_CAST_FX = new Set(['enemy_1517_xi', 'enemy_9033_acdeer', 'enemy_1008
 // [CUSTOM 2026-12-01] (owner: "the icicle guy … has a map wide attack … missing the screen wide effect … white or light blue")
 // “萨米的意志”'s Doom (anim Skill_02, cast enemy_smdeer_die_hit: the field-wide white-blue flash at its feet — its burst
 // billboards 15 / 20 / 30 wide) — its turn draws no cast of its own, so it was never played
-const ENEMY_CAST_ANIM = new Set(['enemy_1517_xi', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_9033_acdeer', 'enemy_1321_wdarft',
+const ENEMY_CAST_ANIM = new Set(['enemy_2050_smsha', 'enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_9019_actrpb', 'enemy_2003_rockman', 'enemy_2052_smgia', 'enemy_10118_ymgprc', 'enemy_10087_hlchgr', 'enemy_1045_hammer', 'enemy_1045_hammer_2', 'enemy_1160_hvyslr', 'enemy_1160_hvyslr_2', 'enemy_1299_ymkilr', 'enemy_1299_ymkilr_2', 'enemy_10001_trslim', 'enemy_1183_mlasrt', 'enemy_10027_vtsk', 'enemy_1320_wdrrl_2', 'enemy_1516_jakill', 'enemy_1521_dslily', 'enemy_1511_mdrock', 'enemy_2008_flking', 'enemy_1525_blkswb', 'enemy_1517_xi', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_9033_acdeer', 'enemy_1321_wdarft',
   'enemy_1509_mousek', 'enemy_1273_stmgun_2', 'enemy_1425_lrcmra', 'enemy_1425_lrcmra_2', 'enemy_9032_aclionk']);   // (+ 枯朽萃聚使徒's BornBugs, anim Skill — 2026-12-02)   // (+ 凋零骑士's TripleAttack, anim Skill — 2026-11-27)
 // [CUSTOM] (owner's report 2026-11-15) enemies whose Default mode's buff effects loop from their spawn (ofx enemyMode):
 // 卷心籽's enemy_ftsjc[can_burn] (enemy_ftzlc_buff_01) until it is lit
@@ -358,9 +391,18 @@ const ENEMY_CAST_ANIM = new Set(['enemy_1517_xi', 'enemy_10085_hllevi_2', 'enemy
 const ENEMY_NO_PROJECTILE = new Set(['enemy_1521_dslily', 'enemy_1521_dslily_2']);
 // [CUSTOM] (owner's report 2026-11-15) the game's deploy effect of an operator without one of its own (ofx deploy)
 const GENERIC_BIRTH = 'common_char_birth_01';
+/** [CUSTOM 2026-12-18] s: how long after an enemy skill's cast its hits are that skill's (enemyCast castHits) — the sim deals
+ *  an instant skill's damage with the cast (its strike); a skill with a duration holds them for that long. */
+const CAST_HIT_HOLD = 0.3;
+/** [CUSTOM 2026-12-18] Enemies whose kit plays its skill's hit effect itself, on the hit it belongs to (sim fx 'ofx'): no
+ *  castHits for them — “帝国的甲胄”'s MultiCombat (its _onlyOnce hit lands with the attack after the cast). */
+const CAST_HITS_BY_KIT = new Set(['enemy_10027_vtsk']);
 // (+ “萨科塔昂首”'s hllevi_a[head_effect]: enemy_hllevi_buff_02 over its head, owner 2026-11-20)
 // (+ [CUSTOM 2026-11-22] 咸鳞汁推荐者's base mode M1: wintun_m0_t[move_speed]'s enemy_wintun_move while it carries the barrel)
-const ENEMY_MODE_FX = new Set(['enemy_10065_ftzlc', 'enemy_10065_ftzlc_2', 'enemy_10085_hllevi_2', 'enemy_10044_wintun', 'enemy_10044_wintun_2']);
+// [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") 杰斯顿's Default jakill_enhance (enemy_jakill_buff_01_start),
+// until its killer form's R takes over (enemyForm)
+// “巨大的丑东西”'s Default MachineFX / MachineMoveFX (mcmstr_buff_01_start, _02_start, _02_start_02, _03_start) until 大祭司's Bird
+const ENEMY_MODE_FX = new Set(['enemy_2025_syufo', 'enemy_1512_mcmstr', 'enemy_1516_jakill', 'enemy_10065_ftzlc', 'enemy_10065_ftzlc_2', 'enemy_10085_hllevi_2', 'enemy_10044_wintun', 'enemy_10044_wintun_2']);
 // [CUSTOM 2026-12-03] (owner: "Audit lappland alter s2", the owner's clip of the game) skill buffs the game puts on the
 // skill's TARGETS, not on the caster: 荒芜拉普兰德 S2's whitw2_s_2[effect_1] (whitw2_skill_02_buff_01 — the outfit's dark
 // cross — over each enemy a drone has locked; sim: 'tfx' with her as source → _talentHit). Left out of her skill loops
@@ -582,6 +624,8 @@ const INVINCIBLE_FX = Object.freeze([Object.freeze({ flag: 'INVULN', name: 'comm
 export const FLAG_FX = Object.freeze({
   enemy_9014_acstma: ARM_FX, enemy_9015_acstmb: ARM_FX,
   enemy_10098_crhro: INVINCIBLE_FX, enemy_1517_xi: INVINCIBLE_FX, enemy_1535_wlfmster: INVINCIBLE_FX,
+  // [CUSTOM 2026-12-18] 锏's and “复仇者”'s Talents/Reborn reborn_invincible wear it too (overrideEffectKey, battle/enm_pfb_18.ab)
+  enemy_1525_blkswb: INVINCIBLE_FX, enemy_1539_reid: INVINCIBLE_FX,
 });
 
 /**
@@ -635,7 +679,11 @@ export const BOOM_ZONE_HIT = Object.freeze({ enemy_10044_wintun: 'enemy_wintun_a
  * [CUSTOM 2026-11-22] Cast effects of enemy abilities that are no skill slot in the bindings (enemyCast), by enemy and
  * prefabKey: 咸鳞汁推荐者's BlockedBoom (its M1 Combat's barrel blow: castEffects enemy_wintun_attack_1_start).
  */
-export const ENEMY_CAST_EXTRA = Object.freeze({ enemy_10044_wintun: Object.freeze({ BlockedBoom: Object.freeze(['enemy_wintun_attack_1_start']) }) });
+export const ENEMY_CAST_EXTRA = Object.freeze({ enemy_10044_wintun: Object.freeze({ BlockedBoom: Object.freeze(['enemy_wintun_attack_1_start']) }),
+  // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") “巨大的丑东西”'s self-destruct (CommonAbility
+  // bomb[reborning]: mcmstr_buff_04_start, mcmstr_die_01_range, mcmstr_die_01_start — their own delays to the blast)
+  enemy_1512_mcmstr: Object.freeze({ 'bomb[reborning]': Object.freeze(['mcmstr_buff_04_start', 'mcmstr_die_01_range', 'mcmstr_die_01_start']) }),
+});
 /** [CUSTOM 2026-11-22] Statuses whose effect lives in an enemy's document: key → [document, effect]. */
 export const DOC_STATUS_FX = Object.freeze({
   'ab:barrelZone': Object.freeze(['enemy_10044_wintun', 'enemy_wintun_range_buff']),
@@ -688,7 +736,18 @@ export const ENEMY_TELEGRAPH_FX = Object.freeze({
   chargeAttack: Object.freeze({ none: true }), blastArrow: Object.freeze({ none: true }), driftSand: Object.freeze({ none: true }),
   roar: Object.freeze({ none: true }), cannon: Object.freeze({ none: true }), chimera: Object.freeze({ none: true }),
   xiCross: Object.freeze({ none: true }), breakFree: Object.freeze({ none: true }), elkCharge: Object.freeze({ none: true }),
-  mechBomb: Object.freeze({ none: true }), invisShield: Object.freeze({ none: true }), regenShield: Object.freeze({ none: true }),
+  mechBomb: Object.freeze({ none: true }), 'explode:mechBomb': Object.freeze({ none: true }), invisShield: Object.freeze({ none: true }), regenShield: Object.freeze({ none: true }),
+  // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") 锏's 【肆虐风雪】 — its CircleAttack's casts and hits
+  // (enemyCast) — and its 【瞬息杀机】: ClearSpAction's cast enemy_blkswb_skill_03_start_01 (the units caught wear
+  // enemy_blkswb_skill_03_start_02: the sim's ofx)
+  'explode:blizzard': Object.freeze({ none: true }),
+  // 乌顶巨角卢鲁's clash: enemy_xdelk_skill_start_01 / _skill_hit_01 (the sim's ofx)
+  'explode:elkClash': Object.freeze({ none: true }),
+  // 昆图斯's 【物种爆发】: its Doom casts and enemy_dslily_skill_04_range (the sim's ofx)
+  speciesBurst: Object.freeze({ none: true }),
+  // “余音”'s pulse and 合奏: its AOE / PassionSkill / DepassionSkill casts (the sim's ofx)
+  'explode:echoPulse': Object.freeze({ none: true }), 'explode:ensembleGold': Object.freeze({ none: true }), 'explode:ensembleDark': Object.freeze({ none: true }),
+  'explode:clearSp': Object.freeze({ fx: Object.freeze(['enemy_blkswb_skill_03_start_01']) }),
 });
 /**
  * [CUSTOM 2026-12-05] Sim statuses that are one of the enemy's prefab modes while they hold: 喷气人's 飞行模式 (sim
@@ -3695,11 +3754,15 @@ export class OfxBattle {
       const kind = this.kinds.get(src.id);
       const ranged = kind && kind !== 'none';
       const play = skill ? this.skills.get(src.id)?.playHit : null;
+      const castOn = isEnemyView(src) && this.castHits?.get(src.id) && this.time <= this.castHits.get(src.id).until;
       if (play && doc.prefabs[play]) hit = { name: play };
-      else if (ranged && pj?.hit && doc.prefabs[pj.hit]) hit = { name: pj.hit };
+      else if (ranged && !castOn && pj?.hit && doc.prefabs[pj.hit]) hit = { name: pj.hit };
       else {
         // every hit effect of the ability (char_1040_blaze2 S3: the falling flare, then its burst 0.4 s later on the ground)
-        const names = (this.hitFx.get(src.id) || ab?.hit || []).map((e) => castSlot(e[1], e[0], this._face(src))).filter((n) => n && this._docFor(n, doc));
+        // ([CUSTOM 2026-12-18] an enemy skill's while it acts: enemyCast castHits)
+        const ch = this.castHits?.get(src.id);
+        const castHit = ch && this.time <= ch.until ? ch.hit : null;
+        const names = (castHit || this.hitFx.get(src.id) || ab?.hit || []).map((e) => castSlot(e[1], e[0], this._face(src))).filter((n) => n && this._docFor(n, doc));
         if (names.length) hit = { name: names[0], more: names.slice(1) };
         else if (pj?.hit && doc.prefabs[pj.hit]) hit = { name: pj.hit };
       }
@@ -4198,7 +4261,19 @@ export class OfxBattle {
         if (this.playFx(at, d, name, { def: cam ? 'ground' : 'foot', loop: false, lead: e[2] === 2 ? lead : 0 })) n++;
       }
     }
+    // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") the skill's own hit effects (its _hitEffects: 锏's
+    // enemy_blkswb_skill_02_hit_01 on each unit 【肆虐风雪】 strikes) on what it hits — the 'dmg' of this enemy while the
+    // skill acts (`opt.dur`, else its strike: the sim's damage comes with the cast) — not its normal attack's
+    const hits = CAST_HITS_BY_KIT.has(String(view.info?.defId ?? '')) ? [] : abs.flatMap((ab) => (ab.anim && !anims ? [] : ab.hit || []));
+    if (hits.length) (this.castHits || (this.castHits = new Map())).set(view.id, { hit: hits, until: this.time + Math.max(CAST_HIT_HOLD, Number(opt.dur) || 0) });
+    else this.castHits?.delete(view.id);
     return n;
+  }
+
+  /** [CUSTOM 2026-12-18] Whether `src` is an enemy whose skill's hit effects stand for its hits right now (enemyCast castHits). */
+  castHitOn(src) {
+    const ch = src && this.enabled ? this.castHits?.get(src.id) : null;
+    return !!ch && this.time <= ch.until;
   }
 
   /** Each frame: the effects of the mode's effect-only buffs (modeLooks), looped on the unit while it is in that mode. */
@@ -4393,7 +4468,7 @@ export class OfxBattle {
    */
   /**
    * [CUSTOM 2026-12-02] (owner: "audit hateful avenger bounty enemy") An enemy's 重生 (sim reborn(): the 'telegraph' of form
-   * 'reborn', `dur` s): the cast effects of its Reborn mode's abilities (bindings modes.Reborn — “复仇者”'s
+   * 'reborn', `dur` s): the cast effects of its rebirth's abilities (bindings talentAbilities Reborn since 2026-12-18 — “复仇者”'s
    * enemy_reid_revive_01 (looped) and enemy_reid_revive_02; 黑骑士's reborn_start / _loop / weapon effects), each at its
    * prefab's spawn point, the looped ones until the rebirth ends (rebornEnd, or `dur` s). → true when one played (the
    * generic telegraph is then left out).
@@ -4401,7 +4476,10 @@ export class OfxBattle {
   enemyReborn(view, dur = 0) {
     if (!this.enabled || !view || !isEnemyView(view)) return false;
     const rec = this._rec(view), doc = this._doc(view);
-    const abs = [...(rec?.modes?.Reborn?.abilities || [])];
+    // [CUSTOM 2026-12-18] the rebirth's own: its Talents/Reborn ability (bindings talentAbilities — 锏's
+    // enemy_blkswb_reborn_*, “复仇者”'s enemy_reid_revive_*) and the buffs it gives (talentFx reborn_* / *[reborn]); the
+    // Reborn *mode* is the second form's attack set (FORM_MODE_BY_ENEMY), no longer read as the rebirth
+    const abs = (rec?.talentAbilities || []).filter((ab) => /^reborn$/i.test(String(ab.name)));
     // [CUSTOM 2026-12-05] (owner: "free revive also has the generic ring during his revive") the Reborn mode's buffs that
     // wear an effect count too: “自在”'s reborn_up (skulsr_buff_01_start) and reborn_invincible (common_invincible_01)
     // (an effect FLAG_FX already wears by the snapshot's flag — reborn_invincible's common_invincible_01 on the 无敌 — is
@@ -4412,7 +4490,7 @@ export class OfxBattle {
     // nothing for it — it is the game's (“巨大的丑东西”, 杰斯顿 …: the model's clips only), so ours is left out too
     for (const m of Object.values(rec?.modes || {})) for (const ab of m.abilities || []) if (ab.name === 'Reborn' && !abs.includes(ab)) abs.push(ab);
     const flagged = new Set((FLAG_FX[String(view.info?.defId ?? '')] || []).map((f) => f.name));
-    const worn = [...(rec?.modes?.Reborn?.buffs || []), ...(rec?.talentFx || []).filter((x) => /\[reborn\]/.test(String(x?.[0])))]
+    const worn = (rec?.talentFx || []).filter((x) => /^reborn_|\[reborn\]/.test(String(x?.[0])))
       .map((x) => x && x[1]).filter((n) => n && !flagged.has(n));
     if (!rec) return false;
     if (!abs.length && !worn.length) { (this._reborn || (this._reborn = new Set())).add(view.id); return true; }
@@ -4441,17 +4519,22 @@ export class OfxBattle {
       if (g && loop) on.push(g);
       else if (g) on.push(null);
     }
+    // ([CUSTOM 2026-12-18] a cast its ability starts at its end — event 3: “复仇者”'s enemy_reid_revive_02, 主角阵营角色's
+    // enemy_crhro_2_revive_loop_end — waits for the rebirth's end: rebornEnd)
+    const ends = [];
     for (const ab of abs) {
       for (const e of ab.cast || []) {
         const name = castSlot(e[1], e[0], face);
         const d = name && this._docFor(name, doc);
         if (!d) continue;
+        if (e[2] === 3) { ends.push([d, name]); continue; }
         const loop = !!d.prefabs[name]?.fx?.loop;
         const g = this.playFx(view, d, name, { def: 'foot', loop, keepOnDeath: false });
         if (g && loop) on.push(g);
         else if (g) on.push(null);
       }
     }
+    if (ends.length) (this._rebornEnds || (this._rebornEnds = new Map())).set(view.id, { view, ends });
     if (!on.length) { (this._reborn || (this._reborn = new Set())).add(view.id); return true; }
     const k = view.id + ':reborn';
     const live = on.filter(Boolean);
@@ -4470,6 +4553,11 @@ export class OfxBattle {
   rebornEnd(view) {
     const k = view?.id + ':reborn', g = this.statusFx.get(k);
     if (g) { g.stop(); this.statusFx.delete(k); }
+    const late = this._rebornEnds?.get(view?.id);
+    if (late) {
+      this._rebornEnds.delete(view.id);
+      if (this.enabled && !view.destroyed && view.alive !== false) for (const [d, name] of late.ends) this.playFx(view, d, name, { def: 'foot', loop: false });
+    }
     return !!this._reborn?.delete(view?.id);
   }
 
@@ -4945,8 +5033,19 @@ export class OfxBattle {
    * → true when the form names one of its modes.
    */
   enemyForm(view, form0) {
-    if (!view || !isEnemyView(view) || typeof form0 !== 'string') return false;
+    if (!view || !isEnemyView(view)) return false;
     const rec = this._rec(view);
+    // ([CUSTOM 2026-12-18] a form back to none — “余音” gold again — is its base mode, if it had left it for another)
+    if (form0 === null) {
+      const st0 = this.modeFx?.get(view.id);
+      const base = rec?.baseMode || rec?.modeOrder?.[0] || 'Default';
+      if (!st0?.form || !rec?.modes?.[base]) return false;
+      this.enemyMode(view, base);
+      const st1 = this.modeFx?.get(view.id);
+      if (st1) st1.form = null;
+      return true;
+    }
+    if (typeof form0 !== 'string') return false;
     // [CUSTOM 2026-12-05] (owner: "opfor: rebirth death effect also has generic ring") a sim form standing for one of the
     // enemy's modes under another name (FORM_MODE: a Revive[Trigger] knock-out's 'husk' is its Prop mode)
     const form = rec?.modes?.[form0] ? form0 : FORM_MODE_BY_ENEMY[String(view.info?.defId ?? '')]?.[form0] || FORM_MODE[form0];
@@ -4972,10 +5071,16 @@ export class OfxBattle {
       return false;
     }
     const gs = this.modeFx.get(view.id).gs;
+    if (MODE_BUFFS_BY_SIM.has(String(view.info?.defId ?? ''))) return false;
     const flagged = new Set((FLAG_FX[String(view.info?.defId ?? '')] || []).map((f) => f.name));   // ([CUSTOM 2026-12-05] worn by its flag)
+    // ([CUSTOM 2026-12-18] its stealth effect is stealthFx's, drawn while it is hidden: 锏's Reborn common_t_invisible)
+    const hid = STEALTH_FX[String(view.info?.defId ?? '')] || STEALTH_FX[String(view.info?.defId ?? '').split('_').slice(0, 3).join('_')];
     for (const b of m.buffs || []) {
       const name = b && b[1];
-      if (flagged.has(name)) continue;
+      if (flagged.has(name) || name === hid) continue;
+      // ([CUSTOM 2026-12-18] a buff the sim reports itself — its official key: talent() wears it, e.g. 守墓石像's
+      // enemy_refracting in every mode — not twice)
+      if (b[0] && this.talentState?.get(view.id + ':' + String(b[0]).split('[')[0])?.[1] > 0) continue;
       const nd = name && this._docFor(name, doc);
       if (!nd) continue;
       const g = this.playFx(view, nd, name, { def: 'foot', loop: true, track: true });

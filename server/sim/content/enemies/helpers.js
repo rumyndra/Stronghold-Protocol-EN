@@ -102,7 +102,9 @@ export function abOf(b, e) {
 }
 
 /** Native ordinary-priority phys/arts count shield; repeated grants keep the held instance and stronger count. */
-export function grantHitShield(battle, enemy, count) {
+// ([CUSTOM 2026-12-18] `official`: the game's key of that shield buff, for its effect — 莱茵生命防卫科高级成员's
+// lysdb[damage_block_once] wearing enemy_lysdb_attack_buff)
+export function grantHitShield(battle, enemy, count, official = null) {
   if (!Number.isFinite(count) || !(count > 0)) return null;
   const key = 'ab:hitShield';
   const held = enemy.findBuff(key);
@@ -111,7 +113,7 @@ export function grantHitShield(battle, enemy, count) {
     enemy.markDirty();
     return held;
   }
-  return battle.addBuff(enemy, { key, shieldHits: count, shieldType: ['phys', 'arts'],
+  return battle.addBuff(enemy, { key, shieldHits: count, shieldType: ['phys', 'arts'], ...(official ? { official } : {}),
     onRemove({ buff }) {
       if (!(buff.shieldHits > 0)) battle.fx('shieldBreak', { x: enemy.x, y: enemy.y, id: enemy.id });
     } });
@@ -499,3 +501,76 @@ export {
   BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, TEA_SPLASH_RADIUS, SHELL_SPLASH_RADIUS, stOf, safe, dispatch,
   num, auraBuff, watchDeaths, onTerrain,
 };
+
+/**
+ * [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") A display-only official effect of enemy `e` (its effect
+ * document): `name` (one or a list) on unit `on` (default `e` itself), looped for `dur` s when given, keyed by `key` so a
+ * later ofxOff(b, e, key) ends it — the game's CreateEffect / a buff's overrideEffectKey the sim has no buff of its own for.
+ */
+export function ofxOn(b, e, name, { on = e, dur = 0, key = null, sfx = null } = {}) {
+  if (!b || !e || !name || !on) return;
+  b.fx('ofx', { x: on.x, y: on.y, id: e.id, on: on.id, name, ...(dur > 0 ? { dur } : {}), ...(key != null ? { key } : {}), ...(sfx ? { sfx } : {}) });
+}
+/** [CUSTOM 2026-12-18] The official effect of enemy `e` keyed `key` (ofxOn) ends. */
+export function ofxOff(b, e, key) {
+  if (!b || !e || key == null) return;
+  b.fx('ofx', { x: e.x, y: e.y, id: e.id, key, stop: true });
+}
+/** [CUSTOM 2026-12-18] An official effect of enemy `e` laid on the ground at (x, y) (CreateTileEffect / a range effect). */
+export function ofxAt(b, e, name, x, y, { dur = 0, key = null } = {}) {
+  if (!b || !e || !name) return;
+  b.fx('ofx', { x, y, id: e.id, at: 'spot', name, ...(dur > 0 ? { dur } : {}), ...(key != null ? { key } : {}) });
+}
+/**
+ * [CUSTOM 2026-12-18] A buff `def` on `on` (default `e`) wearing the official effect `name` of enemy `e` while it holds
+ * (the game's overrideEffectKey of a buff its bindings do not list: 墓碑's flking_shield[core] → enemy_mdrock_skill_buff_01):
+ * looped from the add, ended by its removal (a spent shield, its expiry, a refresh replacing it — then started again).
+ */
+export function addFxBuff(b, e, def, name, { on = e } = {}) {
+  if (!b || !e || !on || !def) return null;
+  const key = `fxb:${on.id}:${def.key}`;
+  const prev = def.onRemove;
+  ofxOff(b, e, key);
+  const buff = b.addBuff(on, { ...def, onRemove: (ctx) => { ofxOff(b, e, key); if (prev) prev(ctx); } });
+  if (buff) ofxOn(b, e, name, { on, key });
+  return buff;
+}
+/**
+ * [CUSTOM 2026-12-18] Buffs the prefab gives an enemy for good (lifeTimeType INFINITY, no checker: 墓碑's PassiveEffect
+ * flking_effect[a…d]) — each reporting its official key from the spawn, for its effect (render talent()).
+ */
+export function passiveFx(...officials) {
+  return { spawn(b, e) { for (const k of officials) b.addBuff(e, { key: `ab:pfx:${k}`, persist: true, official: k }); } };
+}
+/**
+ * [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") Buffs each enemy's battle prefab gives it for good — a
+ * talent's or common ability's own buff (lifeTimeType INFINITY, no checker, no aura, its template never ending it) wearing
+ * an overrideEffectKey —, reported from its spawn so the client loops their effects (talent()). Read from battle/enm_pfb_*.ab.
+ */
+export const PASSIVE_FX = Object.freeze({
+  enemy_10112_ymgds: ['ymgds_a[effect]'],
+  enemy_1081_sotisd: ['sotisd_t'],
+  enemy_1112_emppnt: ['emppnt_scaning_buff', 'emppnt_scaning_buff_02'],
+  enemy_1112_emppnt_2: ['emppnt_scaning_buff', 'emppnt_scaning_buff_02'],
+  enemy_1199_sfjin: ['enemy_dead_spawn'],
+  enemy_1209_sfden: ['enemy_dead_spawn'],
+  enemy_1209_sfden_2: ['enemy_dead_spawn'],
+  enemy_1283_sgkill: ['enemy_sgkill_vg_check'],
+  enemy_1283_sgkill_2: ['enemy_sgkill_vg_check'],
+  enemy_1321_wdarft: ['enemy_wdarft[buff_fx]'],
+  enemy_1367_dseed: ['enemy_dseed_hp_loss'],
+  enemy_2001_duckmi: ['duckmi_t'],
+  enemy_2001_duckmi_2: ['duckmi_t'],
+  enemy_2034_sythef: ['sythef_effect'],
+  enemy_2034_sythef_2: ['sythef_effect'],
+  enemy_2048_smgrd: ['enemy_smgrd_t_blackfog'],
+  enemy_2050_smsha: ['enemy_smsha_effects'],
+  enemy_2052_smgia: ['enemy_smgia_t_weak'],
+  enemy_2085_skzjxd: ['skzjxd_t[shield]'],
+  enemy_2085_skzjxd_2: ['skzjxd_t[shield]'],
+  enemy_9013_acstmk: ['acstmk_passive'],
+  enemy_9013_acstmk_2: ['acstmk_passive'],
+  enemy_9022_acdumm: ['acdumm_passive'],
+  enemy_9032_aclionk: ['enemy_vtlionk_unmove'],
+  enemy_9033_acdeer: ['enemy_smdeer_passive'],
+});

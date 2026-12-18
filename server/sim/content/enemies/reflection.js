@@ -20,7 +20,8 @@ function kitPhalanx(ab) {
     tick(b, e2) {
       let n = 0;
       for (const o of b.enemiesInRadius(e2.x, e2.y, r)) if (o !== e2 && isPhalanx(o)) n++;
-      if (n > 0) auraBuff(b, e2, 'ab:phalanx', 0.5, { defFlat: def * n });
+      // ([CUSTOM 2026-12-18] its neighbours' auraDefup buff duphlx_t_aura wears enemy_duphx_2_buff on it)
+      if (n > 0) auraBuff(b, e2, 'ab:phalanx', 0.5, { defFlat: def * n }, null, false, { official: 'duphlx_t_aura' });
     },
   }];
 }
@@ -37,6 +38,9 @@ function kitHolyGuard(ab) {
       // traitAbility.range_radius (until r278 the 影刃 had to be within that 1.1 too)
       const on = b.enemiesInRadius(e.x, e.y, DUHOLY_TRIGGER_RADIUS).some((o) => /enemy_1175_dushdo/.test(o.defId));
       if (!on) return;
+      // ([CUSTOM 2026-12-18] its traitAbility's TauntLevelUp buff duholy_traitAbility[TauntLevelUp] wears enemy_duholy_buff
+      // while it holds)
+      auraBuff(b, e, 'ab:holyPair', 0.5, null, null, false, { official: 'duholy_traitAbility[TauntLevelUp]' });
       // a buff aura (auraAllies): no 隐匿 operator, the blocker included (PRTS 作战机制 §隐匿与Buff的关系 — no 无视 note on
       // its page), but an airborne 起飞 one still [ASSUMED, as §21.22's ground-enemy auras]
       for (const u of auraAllies(b, e, e.x, e.y, r)) auraBuff(b, u, 'ab:forceField', 0.5, { aspd }, null, true);
@@ -46,6 +50,9 @@ function kitHolyGuard(ab) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // this family's part of KITS (content/enemies.js spreads the parts in this order)
+
+/** [CUSTOM 2026-12-18] 守墓石像's statue effects (battle/enm_pfb: its Walk reborn's buff, its Stone talent's CreateEffect). */
+const DUGAGO_FX = Object.freeze({ stoneFx: 'enemy_dugago _2_buff_02', wakeFx: 'enemy_dugago _2_start_01' });
 
 export const REFLECTION_KITS = Object.freeze({
   // --- REFLECTION 折射
@@ -59,9 +66,9 @@ export const REFLECTION_KITS = Object.freeze({
   enemy_1170_dushld_2: kitRefraction,                                // 深池重甲卫士队长 · refraction
   enemy_1169_duphlx: kitPhalanx,                                     // 深池方阵步兵 · refraction + DEF +200 per nearby same unit
   enemy_1169_duphlx_2: kitPhalanx,                                   // 深池方阵指挥官 · same
-  enemy_1172_dugago: (ab) => [...kitRefraction(ab), statue(ab)],     // 守墓石像 · refraction; melee when blocked; 1st KO → unblockable statue 10 s → arts flyer
-  enemy_1172_dugago_2: (ab) => [...kitRefraction(ab), statue(ab)],   // 愤怒的守墓石像 · same
+  enemy_1172_dugago: (ab) => [...kitRefraction(ab), statue(ab, DUGAGO_FX)],     // 守墓石像 · refraction; melee when blocked; 1st KO → unblockable statue 10 s → arts flyer
+  enemy_1172_dugago_2: (ab) => [...kitRefraction(ab), statue(ab, DUGAGO_FX)],   // 愤怒的守墓石像 · same
   enemy_1174_duholy: kitHolyGuard,                                   // 深池伙友卫队 · refraction; ASPD-down field next to 影刃 (taunt from data)
   enemy_1174_duholy_2: kitHolyGuard,                                 // 深池伙友卫队精英 · same
-  enemy_9011_acrefr: (ab) => [refraction(T(ab, 'Refracting.magic_resistance') ?? 0, T(ab, 'Refracting.max_hp') ?? 0)], // 假想敌：镜膜 · refraction + max HP until first silence
+  enemy_9011_acrefr: (ab) => [refraction(T(ab, 'Refracting.magic_resistance') ?? 0, T(ab, 'Refracting.max_hp') ?? 0, 'enemy_acrefr_refacting_hp')], // 假想敌：镜膜 · refraction + max HP until first silence
 });

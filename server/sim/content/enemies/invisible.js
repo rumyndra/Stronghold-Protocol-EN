@@ -78,6 +78,10 @@ function kitJazz(ab, e) {
   const s = ab.sk.fire;
   const r = (e.def.raw && e.def.raw.stats && e.def.raw.stats.rawRangeRadius) || 2.5;
   const revealed = (u) => !enemyStealthed(u);                  // blocked, 反隐 (its 隐匿 returns 0 s after a block)
+  const jazz = s && (s.bb.hit_interval ?? 0.5) > 0 ? [
+    { on: 'skill', cd: s.cd, reach: r, at: 'target', r: 0, atk: (s.bb.atk_scale ?? 0) / (s.bb.hit_interval ?? 0.5), dur: s.bb['enemy_cnvsax[cd].duration'] ?? 0, type: 'arts' },
+    { on: 'skill', cd: s.cd, reach: r, at: 'target', r: 0, atk: (s.bb.ep_damage_ratio ?? 0) / (s.bb.hit_interval ?? 0.5), dur: s.bb['enemy_cnvsax[cd].duration'] ?? 0, type: 'element', element: 'burn' },
+  ] : [];
   return [stealth(), {
     // PRTS 天赋 "隐匿期间不进行普通攻击；未受隐匿影响时进入反击模式：仅进行阻挡攻击，造成100%物理伤害": its normal attack only ever
     // hits its blocker (`melee`), so a revealed (反隐) unblocked one neither shoots nor stands for its attack clip (until
@@ -129,7 +133,12 @@ function kitShadowBlade(ab) {
       // trigger_duholy (CircleCollider2D r 1.0, validator duholy_mask): a 伙友卫队 within 1.0 (until r278: within the guard's
       // traitAbility.range_radius 1.1)
       const partner = b.enemiesInRadius(e.x, e.y, SHADOW_TRIGGER_RADIUS).find((o) => /enemy_1174_duholy/.test(o.defId));
-      if (partner && e.base.bat > 0) auraBuff(b, e, 'ab:shadowSync', 0.5, { batPct: bat / e.base.bat });
+      // ([CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") its traitAbility's buffs wear enemy_dushdo_2_buff
+      // (BaseAttackTimeDown) and enemy_dushdo_2_buff_02 ([effect]) while it holds)
+      if (partner && e.base.bat > 0) {
+        auraBuff(b, e, 'ab:shadowSync', 0.5, { batPct: bat / e.base.bat }, null, false, { official: 'dushdo_traitAbility[BaseAttackTimeDown]' });
+        auraBuff(b, e, 'ab:shadowSyncFx', 0.5, null, null, false, { official: 'dushdo_traitAbility[effect]' });
+      }
     },
   }];
 }

@@ -77,7 +77,7 @@ import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, lpLoss, blinkForward, canCast, unbalancedNow, nthOf,
-  castSlot, attackTurnSkill,
+  castSlot, attackTurnSkill, ofxOn, ofxOff,
 } from './enemies.js';
 import { hypot, powi } from '../detmath.js';
 import { damageAttackType, isHpLoss } from '../attack.js';
@@ -617,7 +617,9 @@ function kitBlade(ab, e, b, tpl) {
       route: origin || { motion: 'FLY', start: home, end: home, steps: [{ t: 'wait', s: 99999 }] }, pos: origin ? undefined : home,
       tag: e2.tag, countInTotal: false, mods: e2.mods, ownerPlayerId: e2.ownerId,
     });
-    if (n) { n.hp = Math.min(n.s.maxHp, e2.hp); b2.fx('blink', { x: n.x, y: n.y, id: n.id, fx: e2.x, fy: e2.y }); }
+    // ([CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") the copy comes in with its BornAnim skill: the Born clip's
+    // cast enemy_acstma_revive / enemy_acstmb_revive — no generic blink streak)
+    if (n) { n.hp = Math.min(n.s.maxHp, e2.hp); ofxOn(b2, n, `enemy_${String(e2.defId).split('_')[2]}_revive`); }
     b2.kill(e2, null);
   };
   const shotDown = (b2, e2) => { // 【瘫痪】
@@ -753,7 +755,9 @@ function kitGun(ab, e, b) {
   const groundTargets = (b2) => allTargets(b2, e).filter((u) => u.ground);
   const list = [
     {
-      spawn(b2, e2) { b2.addBuff(e2, { key: 'boss:unblockable', persist: true, flags: { unblockable: true } }); setAspd(b2); },
+      // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") its CommonAbilities achunt_passive (abnormal flag 3:
+      // unblockable) wears enemy_achunt_shield for good
+      spawn(b2, e2) { b2.addBuff(e2, { key: 'boss:unblockable', persist: true, official: 'achunt_passive', flags: { unblockable: true } }); setAspd(b2); },
       // achunt_passive ON_OWNER_KILLED → kill_achunt_mark_boss (InstantKill) on every other unit its BossSelector takes —
       // every enemy carrying achunt_mark: the springs and the other gun
       death(c, b2, e2) { if (c.reason !== 'killed') return; for (const o of b2.aliveEnemies()) if (o !== e2 && (isSpring(o) || isGun(o))) b2.kill(o, null); },
@@ -786,10 +790,12 @@ function kitGun(ab, e, b) {
         const sp = (e2.s.moveSpeed + (T(ab, '3.move_speed') ?? 0)) * MOVE_SCALE * dt;
         const arrived = chaseStep(b2, e2, ch, t, sp);
         // "对进入自身0.35半径范围内的我方单位（包括飞行单位）造成一次…": an area selection (areaAllies)
-        for (const u of areaAllies(b2, e2, e2.x, e2.y, CHARGE_RADIUS)) if (!ch.hit.has(u)) { ch.hit.add(u); hurt(b2, e2, u, e2.s.atk * (T(ab, '3.atk_scale') ?? 1), 'phys'); }
+        // ([CUSTOM 2026-12-18] each unit run into: achunt_s_1[damage]'s CreateEffect enemy_achunt_skill_1_hit on it)
+        for (const u of areaAllies(b2, e2, e2.x, e2.y, CHARGE_RADIUS)) if (!ch.hit.has(u)) { ch.hit.add(u); hurt(b2, e2, u, e2.s.atk * (T(ab, '3.atk_scale') ?? 1), 'phys'); ofxOn(b2, e2, 'enemy_achunt_skill_1_hit', { on: u }); }
         if (arrived || arrived === null || b2.time >= ch.until) {
           P.charge = null;
           b2.removeBuff(e2, 'boss:charge');
+          ofxOff(b2, e2, `achunt:run:${e2.id}`);
           if (e2.route) e2.route.pts = null;
         }
       },
@@ -804,6 +810,8 @@ function kitGun(ab, e, b) {
         P.charge = { target: { x: t.x, y: t.y }, unit: t, until: b2.time + dur, hit: new Set() };
         b2.addBuff(e2, { key: 'boss:charge', duration: dur, visible: true, flags: { noMove: true, disarm: true } });
         b2.fx('charge', { x: e2.x, y: e2.y, id: e2.id, tx: t.x, ty: t.y, kind: 'finalPenance' });
+        // ([CUSTOM 2026-12-18] its S1 mode's achunt_s_1[speed] wears enemy_achunt_skill_1 while it runs)
+        if (dur > 0) ofxOn(b2, e2, 'enemy_achunt_skill_1', { dur, key: `achunt:run:${e2.id}` });
       },
     },
   ];
@@ -827,7 +835,8 @@ function kitGun(ab, e, b) {
         for (const sp of b2.enemies) {
           if (!sp.alive || !isSpring(sp)) continue;
           b2.fx('link', { x: e2.x, y: e2.y, from: e2.id, to: sp.id, kind: 'faithLink', dur: s3.bb.interval ?? 1 });
-          for (const u of b2.allies()) if (segDist(u.x, u.y, e2.x, e2.y, sp.x, sp.y) <= LINK_WIDTH) hurt(b2, e2, u, s3.bb.value ?? 0, 'phys', { ignoreSelect: true, tags: ['faithLink'] });
+          // ([CUSTOM 2026-12-18] achunt_line_damage: its CreateEffect enemy_achunt_chain_hit on each unit the line hurts)
+          for (const u of b2.allies()) if (segDist(u.x, u.y, e2.x, e2.y, sp.x, sp.y) <= LINK_WIDTH) { hurt(b2, e2, u, s3.bb.value ?? 0, 'phys', { ignoreSelect: true, tags: ['faithLink'] }); ofxOn(b2, e2, 'enemy_achunt_chain_hit', { on: u }); }
         }
       },
     });
@@ -842,6 +851,8 @@ function kitGun(ab, e, b) {
         const hold = s2.bb.dog_duration ?? 0;
         if (hold > 0) {
           P.preachUntil = b2.time + hold;
+          // ([CUSTOM 2026-12-18] its Skills/2 _effect enemy_achunt_skill_2, from the cast to its end)
+          ofxOn(b2, e2, 'enemy_achunt_skill_2', { dur: hold });
           b2.addBuff(e2, { key: 'boss:preach', duration: hold, flags: { disarm: true, skillAnim: true } });
         }
         // PRTS “碎铳之簧” 追逐模式 "不进行普通攻击": `disarm` for the dash (until 0.1.3 it kept shooting while it ran).
@@ -861,6 +872,8 @@ function kitGun(ab, e, b) {
   return list;
 }
 
+/** [CUSTOM 2026-12-18] Each 碎铳之簧's shield buff key (its Talents/1: the effect it wears while it holds). */
+const SPRING_SHIELD_FX = Object.freeze({ arts: 'actrpa_t_1', element: 'actrpb_t_1', hits: 'actrpc_t_1' });
 function kitSpring(ab, e) {
   const kind = /9018/.test(e.defId) ? 'arts' : /9019/.test(e.defId) ? 'element' : 'hits';
   const scale = T(ab, '1.damage_scale') ?? 1, regen = T(ab, '1.regenerate_duration') ?? 0;
@@ -872,7 +885,10 @@ function kitSpring(ab, e) {
     // Prefer the pinned native flag until client evidence settles the discrepancy (research 12, S86).
     const pool = kind === 'arts' ? { shield: e.s.maxHp * (T(ab, '1.shield_ratio') ?? 0), shieldType: 'arts' }
       : kind === 'hits' ? { shieldHits: T(ab, '1.block_damage_max_times') ?? 0 } : {};
-    b.addBuff(e, { key: 'boss:springShield', persist: true, visible: true, keepEmptyShield: true, ...pool,
+    // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") the game's shield buff of each spring (Talents/1
+    // actrpa_t_1 / actrpb_t_1 / actrpc_t_1: enemy_actrpa_shield / _actrpb_ / _actrpc_), worn while it holds — no generic
+    // raise / break marks (the game draws none)
+    b.addBuff(e, { key: 'boss:springShield', persist: true, visible: true, keepEmptyShield: true, ...pool, official: SPRING_SHIELD_FX[kind],
       injury(c) {
         if (!P.up) return;
         if (kind === 'arts' && c.type === 'phys' && damageAttackType(c.dmg) === 'NORMAL'
@@ -887,6 +903,8 @@ function kitSpring(ab, e) {
         // actrpa_t_1: NORMAL physical filter, even after prior cancellation; child is source-less ADDITION.
         const source = c.source;
         if (kind !== 'arts' || c.type !== 'phys' || damageAttackType(c.dmg) !== 'NORMAL' || !source?.alive) return;
+        // (actrpa_t_1's counter: CreateEffect enemy_actrpa_shield_hit on its attacker)
+        ofxOn(b, e, 'enemy_actrpa_shield_hit', { on: source });
         b.dealDamage({ source: null, credit: e, target: source, amount: e.s.atk * (T(ab, '1.atk_scale') ?? 0),
           type: 'phys', attackType: 'ADDITION', applyWay: 'NONE', calculation: 'precomputed',
           ignoreSelect: true, origin: c.dmg, tags: ['springCounter'], onApplied() {
@@ -894,9 +912,8 @@ function kitSpring(ab, e) {
           } });
       },
     });
-    b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: `spring_${kind}` });
   };
-  const drop = (b) => { P.up = false; P.downAt = b.time; b.removeBuff(e, 'boss:springShield'); b.fx('shieldBreak', { x: e.x, y: e.y, id: e.id }); };
+  const drop = (b) => { P.up = false; P.downAt = b.time; b.removeBuff(e, 'boss:springShield'); };
   const transfer = (b, c) => {
     if (!(c.amount > 0) || c.cancelled || isHpLoss(c.dmg) || c.dmg?.tags?.includes(SPRING_SHARE_TAG)) return;
     const credited = c.source || c.credit;
@@ -940,7 +957,10 @@ function kitSpring(ab, e) {
         // [CUSTOM] along the ground paths (achunt_dog_move TraceEnemy), not straight through the walls
         if (g) chaseStep(b, e2, d, g, e2.s.moveSpeed * d.mul * MOVE_SCALE * dt);
         // 追逐模式 "对进入自身0.35半径范围内的我方单位（包括飞行单位）造成一次攻击力100%的物理普通伤害" (until 0.1.3: radius 0.5)
-        for (const u of areaAllies(b, e2, e2.x, e2.y, CHARGE_RADIUS)) if (!d.hit.has(u)) { d.hit.add(u); hurt(b, e2, u, e2.s.atk, 'phys'); }
+        // ([CUSTOM 2026-12-18] its MoveToHunter mode: achunt_dog_silence wears enemy_actrpa_skill_a while it runs, and each unit it
+        // tramples wears actrpa_s_1[damage]'s enemy_actrpa_skill_a_hit — 碎铳之簧·a's only; the others' carry no effect)
+        if (kind === 'arts' && !d.fx) { d.fx = true; ofxOn(b, e2, 'enemy_actrpa_skill_a', { dur: Math.max(0.1, d.until - b.time), key: `spring:run:${e2.id}` }); }
+        for (const u of areaAllies(b, e2, e2.x, e2.y, CHARGE_RADIUS)) if (!d.hit.has(u)) { d.hit.add(u); hurt(b, e2, u, e2.s.atk, 'phys'); if (kind === 'arts') ofxOn(b, e2, 'enemy_actrpa_skill_a_hit', { on: u }); }
         if (b.time >= d.until) { e2.mem.ab.dash = null; b.removeBuff(e2, 'boss:dash'); if (e2.route) e2.route.pts = null; }
       },
     },
@@ -987,7 +1007,11 @@ export function setEchoForm(b, echo, form) {
   ab.form = form;
   ab.strikes = 0;
   const mods = form === 'gold' ? { aspd: T(ab, '1.attack_speed') ?? 0 } : { atkPct: T(ab, '2.atk') ?? 0, moveMul: 1 - (T(ab, '2.move_speed') ?? 0) };
+  const was = echo.findBuff?.('boss:echoForm');
   b.addBuff(echo, { key: 'boss:echoForm', persist: true, visible: true, mods });
+  // ([CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") a switch, not its first form: acdums_t_1's CreateEffect
+  // enemy_acdums_switch on it)
+  if (was) ofxOn(b, echo, 'enemy_acdums_switch');
   // [CUSTOM] (owner's report 2026-11-04) `form`: the client's clip set — dark = the prefab's Depression mode (A-B, then the
   // _B clips), gold = its base Passion mode (the _A clips, the manifest's) [ASSUMED: dark = Depression]
   b.fx('phase', { x: echo.x, y: echo.y, id: echo.id, kind: `echo_${form}`, form: form === 'dark' ? 'depression' : null });
@@ -1008,6 +1032,8 @@ export function echoHit(b, echo, exclude = null) {
     for (let i = 0; i < ab.pulses.length; i++) {
       const [atk, ex] = ab.pulses[i];
       b.fx('explode', { x: echo.x, y: echo.y, r: ECHO_PULSE_RADIUS, kind: 'echoPulse' });
+      // ([CUSTOM 2026-12-18] its CommonAbilities AOE: cast enemy_acdums_A_skill_start_2 — render: 'explode:echoPulse' none)
+      ofxOn(b, echo, 'enemy_acdums_a_skill_start_2');
       for (const u of areaAllies(b, echo, echo.x, echo.y, ECHO_PULSE_RADIUS)) {
         if (u === ex) continue;
         hurt(b, echo, u, atk * (T(ab, '3.atk_scale') ?? 0), 'arts');
@@ -1072,6 +1098,9 @@ function ensemble(b, e2, ab, s) {
   e2.skillAnimUntil = b.time + 0.5;
   castSlot(b, e2, s);
   b.fx('explode', { x: e2.x, y: e2.y, r, kind: gold ? 'ensembleGold' : 'ensembleDark' });
+  // ([CUSTOM 2026-12-18] its PassionSkill / DepassionSkill casts: enemy_acdums_A_skill_start / _B_skill_start — render:
+  // 'explode:ensembleGold' / 'ensembleDark' none)
+  ofxOn(b, e2, gold ? 'enemy_acdums_a_skill_start' : 'enemy_acdums_b_skill_start');
   for (const u of areaAllies(b, e2, e2.x, e2.y, r)) { hurt(b, e2, u, e2.s.atk, 'arts'); elem(b, e2, u, 'apoptosis', e2.s.atk * ratio); }
 }
 
@@ -1284,16 +1313,19 @@ const QUINTUS_ATTACK_SKILLS = new Set(['Tidewater', 'Rockfall']);
 export const QUINTUS_CLIP = Object.freeze({ Tidewater: 1.667, Rockfall: 3, SummonTentac: 2, Doom: 4.467 });
 
 const QUINTUS = {
+  // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") drawn by its own effects (battle/enm_pfb_18.ab): each
+  // skill's casts (render enemyCast — Tidewater's enemy_dslily_skill_02_start_l / _r / _range, its hit _02_hit on every unit
+  // struck; Rockfall's _01_start / _02 / _02_1 / _range; SummonTentac's _03_start_l / _r; Doom's _04_start_l / _r / _02), no
+  // generic tide / rockfall marks
   Tidewater(b, e, s) { // 【大潮】 "对场上所有我方单位…": every operator it can select (fieldAllies): arts + neural
-    b.fx('tide', { x: e.x, y: e.y, id: e.id });
     for (const u of fieldAllies(b, e)) { hurt(b, e, u, e.s.atk * (s.bb.atk_scale ?? 0), 'arts'); elem(b, e, u, 'neural', e.s.atk * (s.bb.ep_damage_ratio ?? 0)); }
   },
   Rockfall(b, e, s, P) { // 【崩坍】 delayed strikes on the N highest-DEF units
     const n = ROCKFALL_TARGETS[Math.min(P.stage, ROCKFALL_TARGETS.length - 1)];
     const ts = allTargets(b, e).sort((p, q) => q.s.def - p.s.def || aggroCmp(p, q)).slice(0, n);
     for (const t of ts) {
-      b.fx('rockfall', { x: t.x, y: t.y, id: t.id, dur: ROCKFALL_DELAY });
-      b.after(ROCKFALL_DELAY, () => { if (e.alive && t.alive) hurt(b, e, t, e.s.atk * (s.bb.atk_scale ?? 0), 'phys'); }, { owner: e });
+      // (dslily_rockfall[damage] on each: its AdvancedApplyDamage a second on, the ability's hit enemy_dslily_skill_01_hit)
+      b.after(ROCKFALL_DELAY, () => { if (e.alive && t.alive) { hurt(b, e, t, e.s.atk * (s.bb.atk_scale ?? 0), 'phys'); ofxOn(b, e, 'enemy_dslily_skill_01_hit', { on: t }); } }, { owner: e });
     }
   },
   SummonTentac(b, e, s, P, tpl) { // 【断裂生殖】 tentacles at the template devices (phase i on the i-th cast)
@@ -1317,6 +1349,9 @@ const QUINTUS = {
   },
   Doom(b, e, s) { // 【物种爆发】
     b.fx('telegraph', { x: e.x, y: e.y, r: 99, dur: DOOM_DELAY, kind: 'speciesBurst', id: e.id });
+    // (its dslily_doom[effect]: CreateEffect enemy_dslily_skill_04_range three times a second apart — triggerCnt 3,
+    // triggerInterval 1 —, [ASSUMED] on 昆图斯 itself: the skill selects no target)
+    for (let i = 0; i < 3; i++) b.after(i, () => { if (e.alive) ofxOn(b, e, 'enemy_dslily_skill_04_range'); }, { owner: e });
     b.after(DOOM_DELAY, () => { if (e.alive) lpLoss(b, Math.abs(s.bb.value ?? 0), 'speciesBurst', e); }, { owner: e });
   },
 };
@@ -1334,7 +1369,9 @@ function lucienCore(ab, e) {
         const on = !e2.blockedBy && prob > 0;
         if (on === a.on) return;
         a.on = on;
-        if (on) b.addBuff(e2, { key: 'boss:evade', persist: true, mods: { dodgePhys: prob, dodgeArts: prob } });
+        // ([CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") its talent buff csphtm_evade / csphts_evade wears
+        // enemy_csphtm_buff_01_start while it holds)
+        if (on) b.addBuff(e2, { key: 'boss:evade', persist: true, official: /2017_csphts/.test(e2.defId) ? 'csphts_evade' : 'csphtm_evade', mods: { dodgePhys: prob, dodgeArts: prob } });
         else b.removeBuff(e2, 'boss:evade');
       },
       dealt(c, b, e2) { elem(b, e2, c.target, 'neural', e2.s.atk * epr); },

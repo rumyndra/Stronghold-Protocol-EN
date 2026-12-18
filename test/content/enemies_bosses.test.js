@@ -3843,9 +3843,11 @@ test('盐风主教昆图斯: 2 highest-DEF targets + neural; 崩坍 / 大潮 / �
   assert.ok(h.unit('t_wall').elem.neural > 0);
   // 崩坍 / 大潮 take the place of a normal attack (§35.19): the first swing after their initial cooldown
   h.run(skb('enemy_1521_dslily', 'Rockfall').initCooldown - h.b.time + e.s.interval + ROCK);
-  assert.ok(h.eventsOf('fx').some((f) => f[1] === 'rockfall'));
+  // ([CUSTOM 2026-12-18] drawn by its own effects: the Rockfall cast — slot 1 / 4 / 7 — and its hit on each target)
+  assert.ok(h.eventsOf('cast').some((c) => [1, 4, 7].includes(c[2])));
+  assert.ok(h.eventsOf('fx').some((f) => f[1] === 'ofx' && f[4]?.name === 'enemy_dslily_skill_01_hit'));
   h.run(skb('enemy_1521_dslily', 'Tidewater').initCooldown - h.b.time + e.s.interval + 0.2);
-  assert.ok(h.eventsOf('fx').some((f) => f[1] === 'tide') && h.unit('t_wall3').stats.taken > 0, 'global tide');
+  assert.ok(h.eventsOf('cast').some((c) => [0, 3, 6].includes(c[2])) && h.unit('t_wall3').stats.taken > 0, 'global tide');
   // 断裂生殖 takes a turn too (§35.55): the first turn after its initial cooldown
   h.run(skb('enemy_1521_dslily', 'SummonTentac').initCooldown - h.b.time + e.s.interval + 0.2);
   assert.ok(castsOf(e, 'SummonTentac') > 0, '断裂生殖 cast');

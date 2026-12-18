@@ -233,6 +233,9 @@ function kitFlameVine(ab) {
         for (const u of targetAndArea(t, areaAlliesInTiles(b, e, t.tileR, t.tileC, 'box', 1))) { if (u !== t) hurt(b, e, u, e.s.atk, 'arts'); elem(b, e, u, 'burn', e.s.atk * first); }
         b.removeBuff(e, 'ab:pow');
         rampFx(b, e, a, null);
+        // ([CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") enemy_ftsjc[first_attack_finish]: the buff
+        // enemy_ftsjc[common] it keeps from then on wears enemy_ftsjc_buff_01)
+        b.fx('ofx', { x: e.x, y: e.y, id: e.id, src: e.id, on: e.id, name: FTSJC_RAMP_FX[0], dur: 9999, key: `ftsjc:common:${e.id}` });
       } else elem(b, e, t, 'burn', e.s.atk * normal);
     },
     death(c, b, e, a) { rampFx(b, e, a, null); },

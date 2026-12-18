@@ -1,7 +1,7 @@
 // server/sim/content/enemies/times.js — TIMES 频次 kits (hit-count units and the enemies that create them) and their part
 // of KITS (split from content/enemies.js).
 
-import { TEA_SPLASH_RADIUS, grantHitShield, T, hurt, areaAllies, auraBuff } from './helpers.js';
+import { TEA_SPLASH_RADIUS, grantHitShield, T, hurt, areaAllies, auraBuff, setForm } from './helpers.js';
 import { splashAttack, husk, skill, kitTimes, kitDeathSpawn, kitEmber, kitEmberGuard, spawnLater, SUI_SPAWN_RANDOM_DELAY } from './archetypes.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -28,18 +28,28 @@ const TEA_BOOM_RADIUS = 1.25;
  * SummonEnemiesFollowMyRoute _useRandomDelay / _randomDelayRange 0.7; the 0.5 random offset is not modelled). Until 0.2.0 each attack stacked one more layer
  * and none was ever removed (GitHub #107: 新硎 1350 → 3510 ATK after two hits).
  */
+/** [CUSTOM 2026-12-18] The blade effects its prefab gives 沉沙 / 新硎 (enemy_sfji_atkup[effect1…4]). */
+const SFJI_BLADE_FX = 4;
 function kitBlades(ab) {
   const cnt = T(ab, 'DeadSpawn.cnt') ?? 0, add = T(ab, 'DeadSpawn.cnt_add') ?? 0, atk = T(ab, 'Atkup.atk', 'AtkUp.atk') ?? 0;
   const key = ab.tS['DeadSpawn.enemy_key'];
   return [{
+    // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") its battle prefab (Talent/AtkUp, enemy_dead_spawn[sfji]):
+    // the blades it holds are enemy_sfji_atkup[effect1…4] (enemy_sfji_buff_01…04; 新硎's enemy_sfji_02_buff_01…04), one ends with
+    // each attack, and the last one takes it from its PowerUp mode (its _modes' first: attack_02) to Default (attack_01)
     spawn(b, e, a) {
       a.used = 0;
       if (cnt > 0 && atk) b.addBuff(e, { key: 'ab:blade', mods: { atkPct: atk }, persist: true, visible: true });
+      for (let i = 1; i <= SFJI_BLADE_FX; i++) b.addBuff(e, { key: `ab:bladeFx${i}`, persist: true, official: `enemy_sfji_atkup[effect${i}]` });
     },
     attack(c, b, e, a) {
       if (a.used >= cnt) return;
-      if (++a.used < cnt) return;
+      ++a.used;
+      b.removeBuff(e, `ab:bladeFx${a.used}`);
+      if (a.used < cnt) return;
       b.removeBuff(e, 'ab:blade'); // 无断刃模式
+      for (let i = a.used + 1; i <= SFJI_BLADE_FX; i++) b.removeBuff(e, `ab:bladeFx${i}`);
+      setForm(b, e, 'Default');
       a.clearCd = true;
     },
     tick(b, e, a) { if (a.clearCd) { a.clearCd = false; e.atkCd = 0; } },

@@ -2239,7 +2239,9 @@ export async function createFieldView(host, options = {}) {
         // (attack/health.js: 5th 'r' the official red number, 6th the hitter, 7th 1 a splash victim / 2 no ability hit —
         // a periodic tick, a ground zone, an enemy's non-attack damage: no hit effect at all —, 8th 'd' a drone's hit)
         const hitter = e[5] != null ? views.get(e[5]) || null : src;
-        const noHit = Number(e[6]) === 2;
+        // ([CUSTOM 2026-12-18] an enemy skill's damage — no attack of its — wears that skill's own hit effects while it acts:
+        // ofx castHitOn)
+        const noHit = Number(e[6]) === 2 && !ofx.castHitOn?.(hitter);
         // [CUSTOM] (user report 2026-10-25) a drone's hit: its drone's own official strike
         const official = !noHit && (pluginFx.hit(hitter, v) || (e[7] === 'd' && Number(e[6]) !== 1 && ofx.droneHit?.(v, hitter)) || ofx.damage(v, hitter, { splash: Number(e[6]) === 1 }));
         if (official && src) fx._slashAt = null;
@@ -2272,7 +2274,7 @@ export async function createFieldView(host, options = {}) {
           const pk = ctx.lookupDef?.(v.info)?.skills?.[e[2] | 0]?.prefabKey;
           const r = battleMeta?.rect;
           // (`strike`: a cast with an attack clip comes on that clip's strike — ofx advances its clip-start effects)
-          if (pk != null) ofx.enemyCast?.(v, String(pk), r ? { x: (r.c0 + r.c1) / 2, y: (r.r0 + r.r1) / 2 } : null, { strike: e.length > 4 && Number(e[4]) > 0 });
+          if (pk != null) ofx.enemyCast?.(v, String(pk), r ? { x: (r.c0 + r.c1) / 2, y: (r.r0 + r.r1) / 2 } : null, { strike: e.length > 4 && Number(e[4]) > 0, dur: Number(e[3]) || 0 });
         }
         break;
       }
@@ -2367,6 +2369,9 @@ export async function createFieldView(host, options = {}) {
           // ('ember', form husk) and its revival ('revive', form revived) drawn by their official modes (ofx FORM_MODE): the
           // model's Reborn / revival clips and the Prop mode's ember effect — no generic aura or arrival ring on top
           if (official && (e[1] === 'ember' || (e[1] === 'revive' && form === 'revived')) && !(late > 0)) break;
+          // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") a 'phase' into one of its prefab's modes (泥岩巨像's
+          // Tier 1…5, 鼠王's NoShield) is drawn by that mode's own effects — no generic sparkle on top
+          if (official && e[1] === 'phase' && !(late > 0)) break;
         }
         // a plugin's own effect for this kit fx (shared/plugins fx) stands for the procedural one
         if (!(late > 0) && pluginFx.simFx(e[1], Number(e[2]), Number(e[3]), e[4])) break;
@@ -2428,7 +2433,8 @@ export async function createFieldView(host, options = {}) {
         // [CUSTOM 2026-12-05] (owner: "check where else has this generic ring …") an enemy telegraph the game draws its own
         // way or not at all (ofx ENEMY_TELEGRAPH_FX), and 深溟巢涌者's aura pulses (its talent effect: PULSE_OFFICIAL)
         if (e[1] === 'telegraph' && e[4]?.kind && !(late > 0) && ofx.enemyTelegraph?.(e[4].id != null ? views.get(e[4].id) || battleView(e[4].id) : null, e[4], Number(e[2]), Number(e[3]))) break;
-        if (e[1] === 'explode' && e[4]?.kind === 'c4' && !(late > 0) && ofx.enemyTelegraph?.(e[4].id != null ? views.get(e[4].id) || battleView(e[4].id) : null, e[4], Number(e[2]), Number(e[3]), 'explode')) break;
+        // ([CUSTOM 2026-12-18] and any enemy blast the table lists as 'explode:<kind>' — a skill whose own effects stand for it)
+        if (e[1] === 'explode' && e[4]?.kind && !(late > 0) && ofx.enemyTelegraph?.(e[4].id != null ? views.get(e[4].id) || battleView(e[4].id) : null, e[4], Number(e[2]), Number(e[3]), 'explode')) break;
         // (an enemy's death spawns — sim spawnChildren 'summon' { key }: SummonEnemiesFollowMyRoute creates no effect; the
         // fallen one's death effect and the spawned enemies' own arrival are the game's)
         if (e[1] === 'summon' && String(e[4]?.key ?? '').startsWith('enemy_') && ofx.enabled) break;
@@ -2447,7 +2453,7 @@ export async function createFieldView(host, options = {}) {
         if (e[1] === 'palsy' && e[4]?.id != null && !(late > 0)) views.get(e[4].id)?.palsy?.(Number(e[4].dur) || 0);
         if (e[1] === 'palsy' && e[4]?.id != null && ofx.palsyHit?.(views.get(e[4].id) || battleView(e[4].id))) break;
         // [CUSTOM 2026-12-02] (owner: "audit hateful avenger bounty enemy") an enemy's 重生 with official effects of its own
-        // (ofx enemyReborn: bindings modes.Reborn — “复仇者”, 黑骑士): those, not the generic telegraph; its 'revive' then
+        // (ofx enemyReborn: bindings talentAbilities Reborn — “复仇者”, 黑骑士): those, not the generic telegraph; its 'revive' then
         // ends their loops and draws no generic burst either
         if (e[1] === 'telegraph' && e[4]?.kind === 'reborn' && e[4]?.form === 'reborn' && e[4].id != null && !(late > 0)
           && ofx.enemyReborn?.(views.get(e[4].id) || battleView(e[4].id), Number(e[4].dur) || 0)) break;

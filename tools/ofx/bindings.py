@@ -954,6 +954,10 @@ def enemypack(env, eid):
             res['birth'] = lo(tt['_startEffect'])
         if tt.get('_deadEffect'):
             res['dead'] = lo(tt['_deadEffect'])
+        # [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") the effects it always wears (the root's
+        # _basicEffects: the 岁 mirrors' enemy_msfyin_idle_01 …) — looped on it like a talent's aura (render _always)
+        if isinstance(tt.get('_basicEffects'), list) and tt['_basicEffects']:
+            res['aura'] = list(dict.fromkeys(res.get('aura', []) + [lo(x) for x in tt['_basicEffects'] if x]))
     skills, common, dproj = {}, [], []
 
     def scan_mode(m, mname):
@@ -1011,6 +1015,14 @@ def enemypack(env, eid):
         elif name in ENEMY_COMMON:
             abil, _, ex = ability_scan(top)
             common += abil
+            # [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") the effects its common abilities' buffs wear
+            # where they are put (扎罗's FearAura: enemy_wlfmster_fear → enemy_wlfmster_B_buff_02_02 on the units in it) —
+            # talent pairs, shown while the sim reports that buff (render talent() / _talentHit)
+            for n in walk(top):
+                for tt in mbs(n.m_GameObject.read()):
+                    for bb in tt.get('_buffs') or [] if isinstance(tt.get('_buffs'), list) else []:
+                        if isinstance(bb, dict) and bb.get('buffKey') and bb.get('overrideEffectKey'):
+                            res.setdefault('talentFx', []).append([bb['buffKey'], lo(bb['overrideEffectKey']), None])
         elif name in order or name in ('Default', 'Mode'):
             scan_mode(top, name)
     if not order:

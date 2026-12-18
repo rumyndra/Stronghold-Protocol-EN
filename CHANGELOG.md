@@ -39,6 +39,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - The "Life Points depleted" banner after a round now fits its number: the English words are set slightly smaller so the lost-LP count is no longer cut off.
 - Enemies: 171 effects the game gives them that were never extracted (shields, buff auras, revive and death effects, skill hits) are now built from your install. The effects rebuild once on the next start; wiring them to play comes next.
 - “Xi” (自在) now shows its official effects: its barrier is the game's three layers, each with its own glow, a flash on every blocked hit and its own break effect; its cross attack's mark sits on the operator it will strike; its skill casts play their wind-up effects.
+- Enemies, part two: about 60 more enemies now play the game's own effects instead of generic ones or none: their skill wind-ups and hits, shield layers and breaks (泥岩巨像, 鼠王), passive buff glows from the start, revive and second-form effects (锏, 扎罗, 杰克, 雷德), statue and ember forms, marks on the operators they target, boss effects (昆图斯, 猎手, 回声, 泉) and more. The effects rebuild once on the next start.
 
 ## EN 1.3 — 2026-12-13
 

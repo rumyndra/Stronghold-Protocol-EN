@@ -1,5 +1,5 @@
 // [CUSTOM 2026-12-02] (owner: "audit hateful avenger bounty enemy") “复仇者”'s official looks on the client: its 重生 plays
-// its Reborn mode's effects (the looped one until the rebirth ends), not the generic telegraph; its charge's mode buff
+// its rebirth's effects (the looped one until the rebirth ends), not the generic telegraph; its charge's mode buff
 // (named only by skills.Rush.buffs) loops its effect.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,13 +23,16 @@ function battle() {
 }
 const view = { id: 7, isEnemy: true, info: { defId: 'enemy_1539_reid', spine: 'enemy_1539_reid' }, alive: true };
 
-test('its 重生: enemy_reid_revive_01 looped and _02 once; the loop stops when it stands up', () => {
+// ([CUSTOM 2026-12-18] its Talents/Reborn ability — bindings talentAbilities — and _02 at the ability's end, event 3: as it
+// stands up)
+test('its 重生: enemy_reid_revive_01 looped, then _02 once as it stands up; the loop stops then', () => {
   const { o, played } = battle();
   const v = view;
   assert.equal(o.enemyReborn(v, 5), true);
-  assert.deepEqual(played.map((g) => [g.name, !!g.opt.loop]).sort(), [['enemy_reid_revive_01', true], ['enemy_reid_revive_02', false]]);
+  assert.deepEqual(played.map((g) => [g.name, !!g.opt.loop]), [['enemy_reid_revive_01', true]]);
   assert.equal(o.rebornEnd(v), true);
   assert.ok(played.find((g) => g.name === 'enemy_reid_revive_01').stopped);
+  assert.deepEqual(played.map((g) => [g.name, !!g.opt.loop]), [['enemy_reid_revive_01', true], ['enemy_reid_revive_02', false]]);
   assert.equal(o.rebornEnd(v), false, 'once');
 });
 

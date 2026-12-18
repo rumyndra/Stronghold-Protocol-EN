@@ -7,6 +7,7 @@ import { periodicDamage } from '../../attack.js';
 import {
   nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
   stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, castSlot, grantHitShield, attackSkillOf, setForm,
+  ofxOn, ofxOff, addFxBuff, passiveFx,
 } from './helpers.js';
 import {
   unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, nthAttackPower, lowHpBuff, deathBoom, setFloat, float,
@@ -25,6 +26,8 @@ const MNCRER_HEAL_DELAY = 0.7;
  *  enemy rangeRadius 1.75). 高能源石虫's projectile_bslime is 1.25 = BOOM_RADIUS. */
 const SNSLIME_BOOM_RADIUS = 1.65;
 
+/** [CUSTOM 2026-12-18] s: its entrance lock mark (Appear/effect enemy_vtsk_skillRange lifeTime, battle/enm_pfb). */
+const VTSK_MARK_LIFE = 5.8;
 /** “帝国的甲胄” entrance barrage timing (projectile_enemy_vtsk_s `_delayToStart`, `_interval`). */
 const VTSK_BARRAGE_DELAY = 0.8, VTSK_BARRAGE_GAP = 0.5333;
 
@@ -219,6 +222,12 @@ function kitFirstAoe(ab) {
   return [blockWeight(3), {
     // the splashing first attack is its AOEAttack: the skill slot for the client (castSlot, display only)
     before(c, b, e, a) { if (!a.done && !a.cast) { a.cast = true; castSlot(b, e, ab.sk.AOEAttack); } },
+    // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") Talents/AOEAttack: enemy_wdrrl[first_attack_flag] (its
+    // weapon's enemy_wdrrl_skill_start_weapon_01, until that first attack) and enemy_wdrrl[fx] (enemy_wdrrl_buff_01, for good)
+    spawn(b, e) {
+      b.addBuff(e, { key: 'ab:wdrrlFirst', persist: true, official: 'enemy_wdrrl[first_attack_flag]' });
+      b.addBuff(e, { key: 'ab:wdrrlFx', persist: true, official: 'enemy_wdrrl[fx]' });
+    },
     // enemy_wdrrl[AOE_attack] (ON_BEFORE_DEAL_DAMAGE, while enemy_wdrrl[first_attack_flag]): the first attack's own damage is
     // cancelled (CancelModifier) and an AOEDamage of ATK × atk_scale, physical, range x-5 (its target's tile and the 4
     // beside it), ground units, hits instead — the target too (until r278: the target took a plain hit and the others
@@ -228,12 +237,15 @@ function kitFirstAoe(ab) {
       a.done = true;
       c.dmg.cancel = true;
       const t = c.target;
-      b.fx('explode', { x: t.x, y: t.y, r: 1, kind: 'aoeAttack' });
+      b.removeBuff(e, 'ab:wdrrlFirst');
+      // (its AOEDamage's _hitEffectKey enemy_wdrrl_skill_hit_01 on each unit hit, and the CreateEffect
+      // enemy_wdrrl_skill_hit_rangre_01 on the target — no generic blast)
+      ofxOn(b, e, 'enemy_wdrrl_skill_hit_rangre_01', { on: t });
       // PRTS 暴击 "对目标和周围4格…（无视无法选择，无视迷彩）": no selection rules (an airborne 起飞 or 隐匿 unit is hit); the
       // AOEDamage's WALK_ONLY leaves out flying units (the 炎佑 dragon)
       const inCross = (u) => Math.abs(u.tileR - t.tileR) + Math.abs(u.tileC - t.tileC) <= 1;
       const hit = [t, ...b.allies().filter((u) => u !== t && u.deployed && !u.hidden && u.kind !== 'device' && inCross(u))];
-      for (const u of hit) if (!u.isFlying && u.alive) hurt(b, e, u, e.s.atk * scale, 'phys', { ignoreSelect: true, tags: ['aoeAttack'] });
+      for (const u of hit) if (!u.isFlying && u.alive) { hurt(b, e, u, e.s.atk * scale, 'phys', { ignoreSelect: true, tags: ['aoeAttack'] }); ofxOn(b, e, 'enemy_wdrrl_skill_hit_01', { on: u }); }
     },
   }];
 }
@@ -369,10 +381,10 @@ export const SPECIAL_KITS = Object.freeze({
   enemy_1121_lifbos_2: kitPrisoner(true),                            // 传奇重犯 · same
   enemy_1072_dlancer: kitRush,                                       // 萨卡兹穿刺手 · accelerates while walking; first hit after block ×speed
   enemy_1320_wdrrl_2: kitFirstAoe,                                   // 萨卡兹悖谬暴虐兵长 · block ≥3 only; first attack splashes
-  enemy_1302_ymtro_2: (ab) => [blockWeight(4), passengerBus(ab)],    // “越长尘” · block ≥4, carries up to Bus.max_cnt
+  enemy_1302_ymtro_2: (ab) => [blockWeight(4), passengerBus(ab, false, ['enemy_ymtro_buff_01', 'enemy_ymtro_buff_02', 'enemy_ymtro_buff_03', 'enemy_ymtro_buff_04'])],    // “越长尘” · block ≥4, carries up to Bus.max_cnt
   enemy_1329_cbshld: kitDefDecay,                                    // 弧光镜卫 · DEF/RES drop with every damage instance
   enemy_1329_cbshld_2: kitDefDecay,                                  // 弧光镜卫长 · same
-  enemy_1249_lysdb_2: (ab) => [{ spawn(b, e) { grantHitShield(b, e, T(ab, 'Shield.max_block_damage_cnt') ?? 0); } }], // 莱茵生命防卫科高级成员 · blocks one phys/arts hit
+  enemy_1249_lysdb_2: (ab) => [{ spawn(b, e) { grantHitShield(b, e, T(ab, 'Shield.max_block_damage_cnt') ?? 0, 'lysdb[damage_block_once]'); } }], // 莱茵生命防卫科高级成员 · blocks one phys/arts hit
   enemy_1402_tgshd_2: kitExposeOnHit,                                // 重装侦察兵 · exposes its attackers 5 s
   // 访问团持盾者 · mode Default's ColdShield (enemy_winshd_t[cold], every ColdShield.interval s): one more
   // enemy_winshd_t[stack_shield] layer, DEF ×(1 + ColdShield.def) (MULTIPLIER) and RES +ColdShield.magic_resistance, up to
@@ -400,14 +412,14 @@ export const SPECIAL_KITS = Object.freeze({
     spawn(b, e, a) { a.r = T(ab, 'takeDmg.range_radius') ?? 1.7; a.share = T(ab, 'takeDmg.damage_scale') ?? 0; stOf(b).chalices = (stOf(b).chalices ?? 0) + 1; },
     death(c, b) { stOf(b).chalices = Math.max(0, (stOf(b).chalices ?? 1) - 1); },
   }],
-  enemy_1025_reveng: (ab) => [lowHpBuff(0.5, { atkPct: T(ab, 'atkup.atk') ?? 0 })],     // 寻仇者 · ATK up below half HP
+  enemy_1025_reveng: (ab) => [lowHpBuff(0.5, { atkPct: T(ab, 'atkup.atk') ?? 0 }, 'ab:lowhp', 'reveng_t_atkup')],   // ([CUSTOM 2026-12-18] its reveng_buff_01_self)     // 寻仇者 · ATK up below half HP
   enemy_1021_bslime: (ab) => [deathBoom({ scale: T(ab, 'boom.atk_scale') ?? 0 })],       // 高能源石虫 · death: phys blast
   enemy_1067_snslime: (ab) => [deathBoom({ scale: T(ab, 'boom.atk_scale') ?? 0, r: SNSLIME_BOOM_RADIUS, status: { key: 'cold', dur: T(ab, 'boom.freeze') ?? 0 } })], // 冰爆源石虫 · death: phys blast + cold
   enemy_1069_icebrk_2: (ab) => [{ hitOut(c, b, e) { if (c.dmg.isAttack && c.target.s.flags.freeze) c.dmg.amount *= T(ab, 'atkup.atk_scale') ?? 1; } }], // 雪怪小队破冰者 · ×3 vs frozen
   enemy_1026_aghost: () => [unblockable()],                          // 幽灵组长 · unblockable
   enemy_1062_rager_2: (ab) => [{ iv: 1, tick(b, e) { const v = T(ab, 'periodic_damage.damage') ?? 0; if (v > 0) b.dealDamage(null, e, periodicDamage(v)); } }], // 狂暴宿主组长 · "自身每秒受到500无来源真实伤害" (damage, not 流失)
   enemy_1183_mlasrt: (ab) => [ep('erosion', T(ab, 'EpDamage.attack@ep_damage_ratio') ?? 0), nthAttackPower(nthOf(ab.sk.PowerAttack), (ab.sk.PowerAttack && ab.sk.PowerAttack.bb.atk_scale) || 1, null, 0, ab.sk.PowerAttack)], // 无胄盟清扫小队 · erosion; every 4th attack ×1.5
-  enemy_1273_stmgun_2: (ab) => {                                     // 高准度伦蒂尼姆城防自行炮 · locks the highest max-HP unit in range, bombards the highest HP% on its 9 tiles
+  enemy_1273_stmgun_2: (ab, e0) => {                                   // 高准度伦蒂尼姆城防自行炮 · locks the highest max-HP unit in range, bombards the highest HP% on its 9 tiles
     // the allies in its range (the engine's ranged reach: radius + the ally collider)
     const inRange = (b, e) => allTargets(b, e).filter((a) => hypot(a.x - e.x, a.y - e.y) <= (e.base.rangeRadius || 0) + ALLY_COLLIDER_RADIUS + 1e-9);
     return [skill(ab.sk.Cannon, (b, e) => {
@@ -447,7 +459,10 @@ export const SPECIAL_KITS = Object.freeze({
       const u = c.unit;
       if (!u || u === e || c.reason !== 'killed' || hypot(u.x - e.x, u.y - e.y) > (T(ab, 'Attack.range_radius') ?? TORTURER_RADIUS) + 1e-9) return;
       b.heal(e, e, e.s.maxHp * (T(ab, 'Attack.hp_ratio') ?? 0), { self: true });
-      b.addBuff(e, { key: 'ab:torture', refresh: 'stack', stacks: 1, maxStacks: T(ab, 'Attack.max_stack_cnt') ?? 1, persist: true, mods: { atkPct: T(ab, 'Attack.atk') ?? 0 } });
+      // ([CUSTOM 2026-12-18] enemy_spnaxe_buffs2[mark]: its CreateEffect enemy_spnaxe_heal on it, and the stack buff
+      // enemy_spnaxe_atk[stack] wearing enemy_spnaxe_2_buff_1)
+      ofxOn(b, e, 'enemy_spnaxe_heal');
+      b.addBuff(e, { key: 'ab:torture', refresh: 'stack', stacks: 1, maxStacks: T(ab, 'Attack.max_stack_cnt') ?? 1, persist: true, official: 'enemy_spnaxe_atk[stack]', mods: { atkPct: T(ab, 'Attack.atk') ?? 0 } });
     },
     hitOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'Attack.attack@ranged_atk_scale') ?? 1; },
   }],
@@ -505,6 +520,9 @@ export const SPECIAL_KITS = Object.freeze({
           if (!lock) return;
           castSlot(b, e, ap);   // the entrance barrage is its Appear skill (display only)
           b.fx('telegraph', { x: lock.x, y: lock.y, r: 1, kind: 'barrage', id: e.id });
+          // ([CUSTOM 2026-12-18] its Appear/effect _activeBuffs enemy_vtsk_skillRange on the locked unit: overrideEffectKey
+          // enemy_vtsk_skill_01_marker_01 for its lifeTime)
+          ofxOn(b, e, 'enemy_vtsk_skill_01_marker_01', { on: lock, dur: VTSK_MARK_LIFE });
           // projectile_enemy_vtsk_s (prefab): `_delayToStart` 0.8 s, then one strike every `_interval` 0.5333 s (Skill_1's
           // MultiRangedAttack: 1 + `_additionalTimes` 7) — until r274 all the strikes landed at once
           for (let i = 0; i < n; i++) b.after(VTSK_BARRAGE_DELAY + i * VTSK_BARRAGE_GAP, () => {
@@ -523,6 +541,8 @@ export const SPECIAL_KITS = Object.freeze({
         const m = e.mem.ab.multi;
         if (!(m > 1)) return;
         e.mem.ab.multi = 0;
+        // ([CUSTOM 2026-12-18] MultiCombat's _hitEffects enemy_vtsk_skill_02_hit_01, _onlyOnce: one on its target)
+        ofxOn(b, e, 'enemy_vtsk_skill_02_hit_01', { on: c.target });
         for (let i = 1; i < m; i++) hurt(b, e, c.target, e.s.atk, 'phys');
       },
     } : null];
@@ -576,10 +596,15 @@ export const SPECIAL_KITS = Object.freeze({
   enemy_10097_crshd: (ab) => [                                       // 心虚设计师 · neural to its blocker every s; front damage −80 % (faces the blocker, else the walk)
     { iv: 1, tick(b, e) { if (e.blockedBy) elem(b, e, e.blockedBy, 'neural', e.s.atk * (T(ab, 'block.ep_damage_ratio') ?? 0)); } },
     frontGuard(T(ab, 'weakness.damage_resistance') ?? 0, faceCrshd), // 减少来自正面的物理/法术伤害 (#869)
+    passiveFx('enemy_crshd_t[shield]'),   // ([CUSTOM 2026-12-18] its Talents/weakness buff wears enemy_crshd_shield_01 for good)
   ],
+  // ([CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") their Talents/inside buffs for good: 主角阵营角色's
+  // enemy_crhro[inside] / [mark] (enemy_crhro_buff_01 / _02), 反派阵营角色's enemy_crvln[inside] (enemy_crvln_buff_01) — their
+  // Shooting mode needs the act43side stage's env_act43side[shooting], never here)
   enemy_10098_crhro: (ab) => [ep('neural', T(ab, 'inside.attack@ep_damage_ratio') ?? 0), // 主角阵营角色 · neural on hit; 重生 once (reborn.duration s, full HP)
+    passiveFx('enemy_crhro[inside]', 'enemy_crhro[mark]'),
     reborn({ dur: T(ab, 'reborn.duration') ?? 0, invincible: T(ab, 'reborn.invincible') ?? 0 })],
-  enemy_10099_crvln: kitEp('neural', 'inside.attack@ep_damage_ratio'), // 反派阵营角色 · neural on hit
+  enemy_10099_crvln: (ab) => [...kitEp('neural', 'inside.attack@ep_damage_ratio')(ab), passiveFx('enemy_crvln[inside]')], // 反派阵营角色 · neural on hit
   enemy_10116_ymgtop: (ab) => {                                     // 水遁忍者 · spinning phase (SILENCE): phys AoE every s; 失衡 stops it
     const spin = {
       sil: true, cd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.cd : 60, icd: ab.sk.SwitchModeTrigger ? ab.sk.SwitchModeTrigger.icd : 10,

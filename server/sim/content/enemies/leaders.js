@@ -6,7 +6,7 @@ import { aggroCmp, areaSelectable } from '../../targeting.js';
 import { periodicDamage } from '../../attack.js';
 import {
   nthOf, T, hurt, alliesInTiles, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
-  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, castSlot, attackSkillOf,
+  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, castSlot, attackSkillOf, ofxOn, ofxOff, addFxBuff, passiveFx,
 } from './helpers.js';
 import {
   unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, nthAttackStatus, lowHpBuff,
@@ -113,7 +113,8 @@ function kitLeaderMisc(key, ab, e) {
   switch (key) {
     case 'enemy_1050_lslime': {
       const dot = { dmg: T(ab, 'dot.damage') ?? 0, iv: T(ab, 'dot.interval') ?? 1, dur: T(ab, 'dot.duration') ?? 0 };
-      return [maxTargets(4), lowHpBuff(T(ab, 'selfbuff.hp_ratio') ?? 0.5, { aspd: T(ab, 'selfbuff.attack_speed') ?? 0 }), {
+      // ([CUSTOM 2026-12-18] its lslime_t_buff wears skulsr_buff_01_start — battle prefab Talents/SelfBuff)
+      return [maxTargets(4), lowHpBuff(T(ab, 'selfbuff.hp_ratio') ?? 0.5, { aspd: T(ab, 'selfbuff.attack_speed') ?? 0 }, 'ab:lowhp', 'lslime_t_buff'), {
         dealt(c, b, e2) {
           if (!(dot.dur > 0)) return;
           b.addBuff(c.target, { key: 'ab:burnDot', duration: dot.dur, refresh: 'replace', interval: dot.iv, visible: true,
@@ -142,7 +143,8 @@ function kitLeaderMisc(key, ab, e) {
       // splash is an area selection: a 隐匿 operator is spared, the one blocking this enemy included (GitHub #97; #32
       // item 6, DESIGN §22.12). Community report #14 (0.1.2): the grenade used to be a full attack + 100 % on 4 neighbours.
       const dd = -(T(ab, 'defdown.def') ?? 0);
-      return [lowHpBuff(T(ab, 'atkup.hp_ratio') ?? 0.5, { atkPct: T(ab, 'atkup.atk') ?? 0 }), noAirTargets(),
+      // ([CUSTOM 2026-12-18] its skulsr_t_1 wears skulsr_buff_01_start — battle prefab Talent/AtkUp)
+      return [lowHpBuff(T(ab, 'atkup.hp_ratio') ?? 0.5, { atkPct: T(ab, 'atkup.atk') ?? 0 }, 'ab:lowhp', 'skulsr_t_1'), noAirTargets(),
         splashAttack({ scale: SKULSR_GRENADE_SCALE, tiles: 1, fxKind: 'grenade',
           onEach: (b, e2, u) => { if (dd) b.applyStatus(u, 'defDown', { duration: SKULSR_DEFDOWN_DUR, source: e2, value: dd }); } })];
     }
@@ -152,7 +154,8 @@ function kitLeaderMisc(key, ab, e) {
     }
     case 'enemy_1504_cqbw': {
       const s = ab.sk.C4;
-      return [skill(s, (b, e2) => {
+      // ([CUSTOM 2026-12-18] its Talents/AtkUp cqbw_t_1 below half HP — _maxHpRatio 0.5 — wears skulsr_buff_01_start)
+      return [lowHpBuff(0.5, null, 'ab:lowhp', 'cqbw_t_1'), skill(s, (b, e2) => {
         const l = byPriority(e2, targetsNear(b, e2, s.bb.range_radius ?? e2.base.rangeRadius));
         const n = e2.hpRatio < 0.5 ? 2 : 1; // 生命值降至一半以下时炸药包的使用数量增加
         for (const t of l.slice(0, n)) {
@@ -165,14 +168,22 @@ function kitLeaderMisc(key, ab, e) {
     }
     case 'enemy_1509_mousek': {
       // 出场时拥有能够吸收大量法术伤害的屏障，屏障存在时防御力大幅增加 (arts-only barrier + DEF while it holds)
-      const bar = artsBarrier(T(ab, 'shield.dynamic') ?? 0, { key: 'ab:sandDef', whileUp: { defFlat: T(ab, 'defup.def') ?? 0 } });
+      // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") the game's barrier (battle prefab Talents/shield):
+      // mousek_shield[a] / [b] / [c] wearing mousek_buff_01_start / _02 / _03, the last one's break switching it to its
+      // NoShield mode (mousek_shield_end SwitchMode: its mousek_t[effect] mousek_buff_01_end — render enemyForm)
+      const bar = artsBarrier(T(ab, 'shield.dynamic') ?? 0, { key: 'ab:sandDef', whileUp: { defFlat: T(ab, 'defup.def') ?? 0 },
+        layers: [{ official: 'mousek_shield[a]' }, { official: 'mousek_shield[b]' }, { official: 'mousek_shield[c]' }],
+        onBroken: (b, e2) => setForm(b, e2, 'NoShield') });
       const ds = ab.sk.DriftSand, ss = ab.sk.SandStorm;
-      return [bar, lowHpBuff(T(ab, 'enrage.hp_ratio') ?? 0.5, { dmgDealtMul: T(ab, 'enrage.damage_scale') ?? 1 }),
+      // ([CUSTOM 2026-12-18] its mousek_t wears skulsr_buff_01_start — Talents/enrage)
+      return [bar, lowHpBuff(T(ab, 'enrage.hp_ratio') ?? 0.5, { dmgDealtMul: T(ab, 'enrage.damage_scale') ?? 1 }, 'ab:lowhp', 'mousek_t'),
         // 【唱沙】 the highest-max-HP unit on the field and everything in its cross: physical `damage`
         skill(ds, (b, e2) => {
           const t = allTargets(b, e2).sort((p, q) => q.s.maxHp - p.s.maxHp || aggroCmp(p, q))[0];
           if (!t) return;
           b.fx('telegraph', { x: t.tileC, y: t.tileR, r: DRIFT_REACH, kind: 'driftSand', tiles: 'plus', id: e2.id });
+          // ([CUSTOM 2026-12-18] DriftSand's _castTargetEffects on the unit it picked: mousek_skill_01_range_02 and _range)
+          ofxOn(b, e2, ['mousek_skill_01_range_02', 'mousek_skill_01_range'], { on: t });
           // the cross ("伤害无视迷彩", no 无视无法选择): an area selection
           for (const u of areaAlliesInTiles(b, e2, t.tileR, t.tileC, 'plus', DRIFT_REACH)) hurt(b, e2, u, ds.bb.damage ?? 0, 'phys');
         }, { cond: (b, e2) => allTargets(b, e2).length > 0, turn: attackSkillOf(key, 'DriftSand') }),
@@ -197,11 +208,32 @@ function kitLeaderMisc(key, ab, e) {
     case 'enemy_1511_mdrock': {
       // 拥有屏障吸收法术伤害，屏障存在时大幅提升生命上限与攻击速度; 周期性刷新屏障
       const s = ab.sk.RefreshShield;
+      // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") the game's barrier (enemy_mdrock_s_2[shield][refresh]):
+      // [shield_a] / [shield_b] / [shield_c] wearing enemy_mdrock_skill_buff_01 / _02 / _03, each blocked hit
+      // enemy_mdrock_skill_01_buff_hit (BlockDamage _specifyBlockEffect), the last one's break enemy_mdrock_skill_buff_05
       const bar = artsBarrier(s ? s.bb.dynamic ?? 0 : T(ab, 'shield.dynamic') ?? 0, { key: 'ab:rockPower',
-        whileUp: { hpPct: (s ? s.bb.max_hp : null) ?? T(ab, 'shield.max_hp') ?? 0, aspd: (s ? s.bb.attack_speed : null) ?? T(ab, 'shield.attack_speed') ?? 0 } });
+        whileUp: { hpPct: (s ? s.bb.max_hp : null) ?? T(ab, 'shield.max_hp') ?? 0, aspd: (s ? s.bb.attack_speed : null) ?? T(ab, 'shield.attack_speed') ?? 0 },
+        layers: [
+          { official: 'enemy_mdrock_s_2[shield_a]', hit: 'enemy_mdrock_skill_01_buff_hit' },
+          { official: 'enemy_mdrock_s_2[shield_b]', hit: 'enemy_mdrock_skill_01_buff_hit' },
+          { official: 'enemy_mdrock_s_2[shield_c]', hit: 'enemy_mdrock_skill_01_buff_hit', brk: 'enemy_mdrock_skill_buff_05' },
+        ] });
+      // [CUSTOM 2026-12-18] its attacks' charge (enemy_mdrock_s_1[persistent], ON_ATTACK_FINISH): at 1 / 2 / 3 / 5 / 6 stacks it
+      // switches to its Tier 1 / 2 / 3 / 4 / 5 mode — their attacks' own effects (render enemyForm: attack_02_* from Tier 2,
+      // attack_03_* from Tier 4) —, and the Combat of Default / Tier 2 / Tier 4 lays its effect_a / _b / _c creator: the glow
+      // enemy_mdrock_buff_01_start / _02 / _03, each replacing the last
+      const TIER = [null, 'Tier 1', 'Tier 2', 'Tier 3', 'Tier 3', 'Tier 4', 'Tier 5'];
+      const GLOW = { Default: 'enemy_mdrock_buff_01_start', 'Tier 2': 'enemy_mdrock_buff_02_start', 'Tier 4': 'enemy_mdrock_buff_03_start' };
       return [bar, {
         // 攻击时攻击力永久提升，最多六层 (the blackboard ATK is the 6-stack total [ASSUMED split])
-        attack(c, b, e2) { b.addBuff(e2, { key: 'ab:rockCharge', refresh: 'stack', stacks: 1, maxStacks: 6, persist: true, mods: { atkPct: (T(ab, 'charge.attack@enemy_mdrock_s_1[charge].atk') ?? 0) / 6 } }); },
+        attack(c, b, e2) {
+          const was = e2.form || 'Default';
+          const buf = b.addBuff(e2, { key: 'ab:rockCharge', refresh: 'stack', stacks: 1, maxStacks: 6, persist: true, mods: { atkPct: (T(ab, 'charge.attack@enemy_mdrock_s_1[charge].atk') ?? 0) / 6 } });
+          const n = (buf && buf.stacks) || e2.findBuff?.('ab:rockCharge')?.stacks || 0;
+          if (GLOW[was]) { const k = `mdrock:glow:${e2.id}`; ofxOff(b, e2, k); ofxOn(b, e2, GLOW[was], { key: k }); }
+          const t = TIER[Math.min(6, n)];
+          if (t && t !== was) setForm(b, e2, t);
+        },
       }, skill(s, (b, e2) => bar.refresh(b, e2, bar))];
     }
     case 'enemy_1513_dekght': {
@@ -286,7 +318,14 @@ function kitLeaderMisc(key, ab, e) {
           b.addBuff(e2, { key: 'ab:rush', duration: rush.bb.duration ?? 0, refresh: 'replace', visible: true, official: 'enemy_reid_switch_mode', mods: { moveMul: 1 + (rush.bb.move_speed ?? 0) } });
           runAnim(b, e2);
         }, { cond: (b, e2) => !e2.blockedBy && prey(b, e2).length > 0 }),
-        { tick(b, e2) { if (!e2.blockedBy && e2.moving && e2.hasBuff('ab:rush')) runAnim(b, e2); } }];
+        { tick(b, e2) { if (!e2.blockedBy && e2.moving && e2.hasBuff('ab:rush')) runAnim(b, e2); } },
+        // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") its attacks' looks (templates enemy_reid_cast_effect /
+        // enemy_reid_hit_effect): enemy_reid_attack_01 on it and enemy_reid_attack_01_hit on the target — the _02 pair while
+        // its enemy_reid_atkup holds (below half HP)
+        {
+          before(c, b, e2) { ofxOn(b, e2, e2.hasBuff('ab:lowhp') ? 'enemy_reid_attack_02' : 'enemy_reid_attack_01'); },
+          dealt(c, b, e2) { if (c.dmg && c.dmg.isAttack && c.target) ofxOn(b, e2, e2.hasBuff('ab:lowhp') ? 'enemy_reid_attack_02_hit' : 'enemy_reid_attack_01_hit', { on: c.target }); },
+        }];
     }
     case 'enemy_2003_rockman': {
       const s = ab.sk.StunAttack;
@@ -343,7 +382,12 @@ function kitLeaderMisc(key, ab, e) {
       // its attack — PRTS “墓碑” 天赋: "自身造成的远程途径伤害的攻击倍率降低至40%" (the blackboard's atkdown.atk_scale), "未被阻挡时会
       // 进行远程攻击，对目标及其周围八格内的所有我方单位造成物理伤害，不会攻击飞行单位" ("可溅射飞行单位"); blocked, a melee hit at
       // 100 %. Until 0.1.3: a single-target hit at 100 % either way.
-      return [noAirTargets(), splashAttack({ scale: T(ab, 'atkdown.atk_scale') ?? 1, tiles: 1 }), {
+      // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") its battle prefab: PassiveEffect's flking_effect[a…d]
+      // (flking_buff_01_start / _02 / _03 / _04) for good, Talents/Ignite's flking_t_1 below 90 % HP (_maxHpRatio 0.9:
+      // skulsr_buff_01_start, its Ignite mode — the same attacks), the refreshed barrier's flking_shield[core] wearing
+      // enemy_mdrock_skill_buff_01 (its cast enemy_mdrock_skill_buff_04: render enemyCast)
+      return [passiveFx('flking_effect[a]', 'flking_effect[b]', 'flking_effect[c]', 'flking_effect[d]'),
+        lowHpBuff(0.9, null, 'ab:ignite', 'flking_t_1'), noAirTargets(), splashAttack({ scale: T(ab, 'atkdown.atk_scale') ?? 1, tiles: 1 }), {
         iv: 0.5,
         tick(b) {
           for (const u of b.allies()) {
@@ -355,7 +399,7 @@ function kitLeaderMisc(key, ab, e) {
       }, {
         tick(b, e2, a, dt) { for (const p of b.players) b.addDp(p.playerId, -0.5 * b.flags.dpPerSec * dt); },
       // flking_shield[core] (template shield_all): BlockDamage _damageMask PHYSICAL — arts and true pass it (until r278 it took all)
-      }, skill(s, (b, e2) => b.addBuff(e2, { key: 'ab:tombShield', shield: e2.s.maxHp * (s.bb.hp_ratio ?? 0), shieldType: 'phys', persist: true }))];
+      }, skill(s, (b, e2) => addFxBuff(b, e2, { key: 'ab:tombShield', shield: e2.s.maxHp * (s.bb.hp_ratio ?? 0), shieldType: 'phys', persist: true }, 'enemy_mdrock_skill_buff_01'))];
     }
     case 'enemy_2048_smgrd':
       // 持续在自身周围8格生成【国度】 (the 3×3 around its tile), 大幅降低其中我方单位的攻击速度; 对【国度】中的我方单位造成高额物理伤害.
@@ -398,7 +442,8 @@ function kitLeaderMisc(key, ab, e) {
         while (cur && seen.size < max) { // loop-cap: units
           seen.add(cur);
           b.fx('beam', { x: prev.x, y: prev.y, from: prev.id, to: cur.id, kind: 'chainBuff' });
-          b.addBuff(cur, { key: 'ab:chainBuff', duration: bb.duration ?? 0, refresh: 'replace', visible: true, mods: { moveMul: 1 + (bb.move_speed ?? 0), aspd: bb.attack_speed ?? 0 } });
+          // ([CUSTOM 2026-12-18] its _activeBuffs enemy_smsha_buffs wears enemy_smsha_buff on each enemy it reaches)
+          addFxBuff(b, e2, { key: 'ab:chainBuff', duration: bb.duration ?? 0, refresh: 'replace', visible: true, mods: { moveMul: 1 + (bb.move_speed ?? 0), aspd: bb.attack_speed ?? 0 } }, 'enemy_smsha_buff', { on: cur });
           prev = cur;
           cur = near(cur.x, cur.y, jump, seen);
         }
@@ -410,7 +455,8 @@ function kitLeaderMisc(key, ab, e) {
       return [nthAttackStatus(nthOf(ab.sk.StunAttack), 'stun', (ab.sk.StunAttack && ab.sk.StunAttack.bb.stun) || 0, false, ab.sk.StunAttack), {
         taken(c, b, e2) {
           if (!(lim > 0) || !(c.amount > 0) || !(c.dmg.tags && c.dmg.tags.includes('terrain'))) return;
-          b.addBuff(e2, { key: 'ab:natureWeak', duration: lim, refresh: 'replace', visible: true, mods: { dmgTakenMul: scale } });
+          // ([CUSTOM 2026-12-18] enemy_smgia_weak[effect] wears enemy_smgia_debuff for that time)
+          b.addBuff(e2, { key: 'ab:natureWeak', duration: lim, refresh: 'replace', visible: true, official: 'enemy_smgia_weak[effect]', mods: { dmgTakenMul: scale } });
         },
       }];
     }
@@ -498,9 +544,15 @@ function kitWarden(ab) {
     hitOut(c) { if (P.killer && P.power && c.dmg.isAttack) c.dmg.defIgnorePct = Math.min(1, (c.dmg.defIgnorePct || 0) + pen()); },
     dealt(c, b, e) {
       if (!P.killer || !P.power || !pierce) return;
+      // ([CUSTOM 2026-12-18] each ArmorPiercing hit's jakill_skill_1_reborn_hit[eff]: CreateEffect
+      // enemy_jakill_skill_01_hit_reborn on the target)
+      ofxOn(b, e, 'enemy_jakill_skill_01_hit_reborn', { on: c.target });
       // [ASSUMED] DESIGN §32.5: extra pierce hits share the `times` cap. Official values stay at or below 12.
       const pierceTimes = Math.min(bbCap('times'), typeof pierce.bb.times === 'number' && Number.isFinite(pierce.bb.times) ? pierce.bb.times : 1);
-      for (let i = 1; i < pierceTimes && c.target.alive; i++) b.dealDamage(e, c.target, { amount: e.s.atk, type: 'phys', defIgnorePct: pen(), canDodge: true, isSkill: true, tags: ['enemyAbility', 'armorPiercing'] });
+      for (let i = 1; i < pierceTimes && c.target.alive; i++) {
+        b.dealDamage(e, c.target, { amount: e.s.atk, type: 'phys', defIgnorePct: pen(), canDodge: true, isSkill: true, tags: ['enemyAbility', 'armorPiercing'] });
+        ofxOn(b, e, 'enemy_jakill_skill_01_hit_reborn', { on: c.target });
+      }
     },
     attack(c, b, e) {
       P.n++;
@@ -512,7 +564,14 @@ function kitWarden(ab) {
     },
   }, reborn({
     dur: T(ab, 'reborn.duration') ?? 0,
-    onKo(b) { freeAllPrisoners(b); },                         // 进入杀手形态时解放全场敌人
+    // ([CUSTOM 2026-12-18] its Talents/Reborn _effects enemy_jakill_reborn_01_start / _02 / _03 through the rebirth, and its
+    // R mode's LibertyOthersAbility cast enemy_lifbos_open_start as it frees them)
+    onKo(b, e) {
+      freeAllPrisoners(b);                                     // 进入杀手形态时解放全场敌人
+      const d = T(ab, 'reborn.duration') ?? 0;
+      if (d > 0) ofxOn(b, e, ['enemy_jakill_reborn_01_start', 'enemy_jakill_reborn_02_start', 'enemy_jakill_reborn_03_start'], { dur: d });
+      ofxOn(b, e, 'enemy_lifbos_open_start');
+    },
     onReborn(b, e) {
       P.killer = true; P.n = 0;
       e.mem.ab.atkType = null;                                 // 攻击造成近战物理伤害
@@ -624,13 +683,17 @@ function kitMace(ab) {
   const P = { form2: false, next: 1 };
   const penOn = (c, e) => (c.target === e.blockedBy ? (P.form2 ? pen2 : pen1) : 0);
   // its blocker is hit (PRTS 技能 "对之前阻挡自身的单位造成…"); the others on the way are an area selection (areaSelectable)
+  // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") its official look (battle/enm_pfb_18.ab): the Blink
+  // skill's cast enemy_blkswb_skill_01_start_01 (render enemyCast) in place of the generic blink, and each unit struck
+  // wears enemy_blkswb_s[blink_damage]'s CreateEffect enemy_blkswb_skill_01_hit_01
   const blink = (s) => (b, e) => {
     const bl = e.blockedBy;
-    const from = blinkForward(b, e, s.bb.dist ?? 1.5);
+    const from = blinkForward(b, e, s.bb.dist ?? 1.5, { nofx: true });
     if (!from) return;
     for (const u of b.allies()) {
       if (u !== bl && (segDist(u.x, u.y, from.x, from.y, e.x, e.y) > 0.5 || !areaSelectable(e, u))) continue;
       hurt(b, e, u, e.s.atk * (s.bb.atk_scale ?? 1), 'phys');
+      ofxOn(b, e, 'enemy_blkswb_skill_01_hit_01', { on: u });
     }
   };
   const circle = (s) => (b, e) => {
@@ -656,6 +719,9 @@ function kitMace(ab) {
           const sk = u.skill;
           if (sk && !sk.noSkill && sk.kind !== 'passive' && !sk.active && sk.spCost > 0) { sk.sp = 0; sk.charges = 0; }   // 清空技力 (stored charges too)
           if (cs.dur > 0) b.applyStatus(u, 'disarm', { duration: cs.dur, source: e });
+          // ([CUSTOM 2026-12-18] its ClearSpAction's _activeBuffs enemy_blkswb_s[effect]: overrideEffectKey
+          // enemy_blkswb_skill_03_start_02 on each unit caught, for the 无法攻击 time)
+          if (cs.dur > 0) ofxOn(b, e, 'enemy_blkswb_skill_03_start_02', { on: u, dur: cs.dur });
         }
       }
     },
@@ -708,12 +774,15 @@ function kitWolfLord(ab) {
   };
   const cure = (b) => { for (const u of b.allies()) { const d = u.findBuff('ab:fearCage'); if (d) b.removeBuff(u, d); } };
   // 【远古威慑】 (a buff aura, auraAllies): no 隐匿 operator, the blocker included, an airborne 起飞 one still — as 深池伙友卫队's
-  const awe = (b, e) => { for (const u of auraAllies(b, e, e.x, e.y, WOLF_AWE_RADIUS)) auraBuff(b, u, 'ab:ancientAwe', 0.2, { aspd: WOLF_AWE_ASPD }, null, true); };
+  // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") its look, from the battle prefab (enm_pfb_18.ab): the
+  // units in 【远古威慑】 wear FearAura's enemy_wlfmster_fear (enemy_wlfmster_B_buff_02_02 — 'tfx' with 扎罗 as its source)
+  const awe = (b, e) => { for (const u of auraAllies(b, e, e.x, e.y, WOLF_AWE_RADIUS)) auraBuff(b, u, 'ab:ancientAwe', 0.2, { aspd: WOLF_AWE_ASPD }, null, true, { official: 'enemy_wlfmster_fear', source: e }); };
   return [{
     spawn(b, e, a, ab2) {
       ab2.immune = new Set([...(ab2.immune || []), 'stun']);   // 第一形态: 不可被晕眩
       const keep = 1 - (T(ab, 'Passive.damage_resistance') ?? 0);   // PHYSICAL_AND_MAGICAL: true damage is not reduced
-      b.addBuff(e, { key: 'ab:wolfGuard', persist: true, visible: true, mods: { physTakenMul: keep, artsTakenMul: keep } });
+      // (M1 Talents/Passive enemy_wlfmster_reduce_damage wears enemy_wlfmster_A_buff_01)
+      b.addBuff(e, { key: 'ab:wolfGuard', persist: true, visible: true, official: 'enemy_wlfmster_reduce_damage', mods: { physTakenMul: keep, artsTakenMul: keep } });
       b.addBuff(e, { key: 'ab:wolfFooting', persist: true, flags: { noDisplace: true } });   // UNBALANCE_IMMUNE, both forms
     },
     iv: 0.1,
@@ -732,6 +801,8 @@ function kitWolfLord(ab) {
       if (P.cast) {
         if (n < P.caught) P.cast.left -= (fc.bb.sp ?? 0) * (P.caught - n);   // has_cage ON_BUFF_FINISH: +sp per ended cage
         if (cured) P.waitUntil = b.time + (fc.bb.duration_wait ?? 0);       // self_wait — the SP keeps rising meanwhile
+        // (enemy_wlfmster_self_wait wears enemy_wlfmster_A_Skill_End_start_03 while it holds)
+        if (cured && (fc.bb.duration_wait ?? 0) > 0) ofxOn(b, e, 'enemy_wlfmster_a_skill_end_start_03', { dur: fc.bb.duration_wait });
       }
       P.caught = n;
     },
@@ -741,8 +812,11 @@ function kitWolfLord(ab) {
     const l = b.allies().filter((u) => cageable(e, u)).sort(aggroCmp).slice(0, fc.bb.max_target ?? 3);   // HATRED_DES
     const ramp = Math.max(1, fc.bb.duration_bleed ?? 40), peak = fc.bb.hp_ratio ?? 0;
     for (const u of l) {
-      b.fx('beam', { x: e.x, y: e.y, from: e.id, to: u.id, kind: 'fearCage' });
-      b.addBuff(u, { key: 'ab:fearCage', refresh: 'replace', visible: true, interval: 1, data: { src: e, hp0: e.hpRatio, t0: b.time },
+      // (FearCage's cast: enemy_wlfmster_A_Skill_End_start / _02 — render enemyCast; each caught unit wears its _activeBuffs
+      // enemy_wlfmster_fearcage — overrideEffectKey enemy_wlfmster_A_Skill_End_buff — and as the cage ends, its template's
+      // CreateEffect enemy_wlfmster_A_Skill_End_buff_hit; no line: the game draws none)
+      addFxBuff(b, e, { key: 'ab:fearCage', refresh: 'replace', visible: true, interval: 1, data: { src: e, hp0: e.hpRatio, t0: b.time },
+        onRemove: ({ battle, unit }) => ofxOn(battle, e, 'enemy_wlfmster_a_skill_end_buff_hit', { on: unit }),
         mods: { aspd: fc.bb.attack_speed ?? 0 },
         onTick: ({ battle, unit, buff }) => {
           // its 扎罗 gone from the field without a 重生 (leaked, removed): the effect ends, no loss this tick [ASSUMED — no
@@ -753,7 +827,7 @@ function kitWolfLord(ab) {
           // BleedingDamagePerSec: PURE damage, _ignoreForSp (no 受击回复 SP), attack type BUFF ('dot')
           // (ignoreSelect: the buff's own damage, no selection — an airborne 起飞 unit it caught takes it too)
           if (k > 0) battle.dealDamage(e, unit, { amount: unit.s.maxHp * peak * k, type: 'true', canDodge: false, noSp: true, ignoreSelect: true, tags: ['enemyAbility', 'dot', 'fearCage'] });
-        } });
+        } }, 'enemy_wlfmster_a_skill_end_buff', { on: u });
     }
   }, { cd: fc ? fc.sp || fc.cd : null, icd: fc ? fc.sp || fc.icd : null, cond: (b, e) => !P.form2 && !caught(b) && b.time >= P.waitUntil && b.allies().some((u) => cageable(e, u)),
     turn: attackSkillOf('enemy_1535_wlfmster', 'FearCage') }),   // MeleeAttack: once ready, the attack's turn (DESIGN §35.52)
@@ -762,12 +836,18 @@ function kitWolfLord(ab) {
   skill(ab.sk.WildCalling, (b, e) => {
     const dur = ab.sk.WildCalling.bb.duration ?? 0;
     if (dur > 0) b.addBuff(e, { key: 'ab:wildCalling', duration: dur, visible: true, refresh: 'replace', flags: { disarm: true } });
+    // (its B_Skill_Loop clip's Graphic _spineEffectPresets enemy_wlfmster_B_Skill_Loop_start / _02 [ASSUMED: held through the
+    // loop — the presets play on the clip's spine events])
+    if (dur > 0) ofxOn(b, e, ['enemy_wlfmster_b_skill_loop_start', 'enemy_wlfmster_b_skill_loop_start_02'], { dur });
   }, { id: 'wildCalling', cond: () => P.form2 }),
   reborn({
     dur: T(ab, 'Reborn.duration') ?? 0, invincible: T(ab, 'Passive2.invincible_time') ?? 0,
     onKo(b, e) {
       cure(b);
       b.removeBuff(e, 'ab:wolfGuard');
+      // (its rebirth's enemy_wlfmster_trigger_fear starts FearAura: the aura's own _effects enemy_wlfmster_B_buff_02 on 扎罗
+      // from now on)
+      ofxOn(b, e, 'enemy_wlfmster_b_buff_02', { key: `wolf:aura:${e.id}` });
       if (e.mem.ab.immune) e.mem.ab.immune.delete('stun');
     },
     during(b, e, a, t) {                                         // 重生期间【远古威慑】生效; its HP refills slowly
@@ -777,6 +857,8 @@ function kitWolfLord(ab) {
     },
     onReborn(b, e) {
       P.form2 = true;
+      // (its Reborn ability's event-6 buff enemy_wlfmster_m2_eff: enemy_wlfmster_B_buff_01 for good)
+      b.addBuff(e, { key: 'ab:wolfM2', persist: true, official: 'enemy_wlfmster_m2_eff' });
       e.profile.melee = false;
       e.base.rangeRadius = Math.max(e.base.rangeRadius || 0, WOLF_RANGE);
       b.addBuff(e, { key: 'ab:wolfRage', persist: true, visible: true, mods: { atkPct: T(ab, 'Passive2.atk') ?? 0, batPct: (T(ab, 'Passive2.base_attack_time') ?? 0) / (e.base.bat || 1) } });
@@ -832,6 +914,9 @@ function kitTranslator(ab, e) {
     P.form = form;
     b.addBuff(e2, { key: 'ab:change', duration: TRANSLATOR_CHANGE, persist: true, flags: { noMove: true }, onExpire: ({ battle }) => finish(battle, e2) });
     setForm(b, e2, `translator_${form}`, 'phase', { dur: TRANSLATOR_CHANGE });
+    // ([CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") enemy_mpplai_passive_p0's CreateEffect
+    // enemy_mpplai_brith_01 as the change is set off [ASSUMED: on itself — its TARGET])
+    ofxOn(b, e2, 'enemy_mpplai_brith_01');
   };
   return [{
     spawn(b, e2) {
@@ -861,7 +946,8 @@ function kitTranslator(ab, e) {
       const on = e2.hpRatio < 0.5;
       if (on === P.anger) return;
       P.anger = on;
-      if (on) b.addBuff(e2, { key: 'ab:anger', persist: true, visible: true, mods: { atkPct: t('Mode_Fuchou_Anger.atk') } });
+      // ([CUSTOM 2026-12-18] ModeB's Mode_Fuchou_Anger buff enemy_mpplai_modeb[anger] wears enemy_mpplai_buff_01)
+      if (on) b.addBuff(e2, { key: 'ab:anger', persist: true, visible: true, official: 'enemy_mpplai_modeb[anger]', mods: { atkPct: t('Mode_Fuchou_Anger.atk') } });
       else b.removeBuff(e2, 'ab:anger');
     },
   }];
@@ -872,7 +958,11 @@ function kitTranslator(ab, e) {
 function kitElk(ab) {
   const s = ab.sk.skill;
   const P = { ch: null };
-  const stop = (b, e) => { P.ch = null; b.removeBuff(e, 'ab:elkCharge'); };
+  // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") its skill's effects (battle prefab Skills/skill): through
+  // the charge its held casts enemy_xdelk_buff_01 / _02 and, on its blocker, _castTargetEffects enemy_xdelk_buff_03; at the
+  // clash (its attack event) enemy_xdelk_skill_start_01 and the hit enemy_xdelk_skill_hit_01 — no generic marks
+  const fxOff = (b, e) => { ofxOff(b, e, `elk:${e.id}`); ofxOff(b, e, `elk:t:${e.id}`); };
+  const stop = (b, e) => { P.ch = null; b.removeBuff(e, 'ab:elkCharge'); fxOff(b, e); };
   // enemy_xdelk_s[end] (skill end without enemy_xdelk_s[on], i.e. the charge was broken): mode Fail_stun while 晕眩 / 沉睡,
   // else Fail — each a fail_duration2 (4) / fail_duration (5) s ability (_ignorePalsyInterrupt) before [to0]: it stands
   // there without attacking (until r277 it resumed at once)
@@ -891,6 +981,8 @@ function kitElk(ab) {
       if (b.time + 1e-9 < ch.until || unbalancedNow(b, e)) return;   // a 失衡 that did not move it holds the clash (no skill meanwhile)
       stop(b, e);
       b.fx('explode', { x: ch.t.x, y: ch.t.y, r: 0.5, kind: 'elkClash' });
+      ofxOn(b, e, 'enemy_xdelk_skill_start_01');
+      ofxOn(b, e, 'enemy_xdelk_skill_hit_01', { on: ch.t });
       hurt(b, e, ch.t, e.s.atk * ((s && s.bb.atk_scale_s) ?? 1) * ELK_FAIL_SCALE, 'phys');
       if (ch.t.alive) b.applyStatus(ch.t, 'stun', { duration: ELK_PUSH_STUN, source: e });
     },
@@ -900,6 +992,10 @@ function kitElk(ab) {
     P.ch = { t: e.blockedBy, until: b.time + dur };
     b.addBuff(e, { key: 'ab:elkCharge', duration: dur + 0.1, visible: true, flags: { disarm: true } });
     b.fx('telegraph', { x: e.blockedBy.x, y: e.blockedBy.y, r: 0.5, dur, kind: 'elkCharge', id: e.id });
+    if (dur > 0) {
+      ofxOn(b, e, ['enemy_xdelk_buff_01', 'enemy_xdelk_buff_02'], { dur, key: `elk:${e.id}` });
+      ofxOn(b, e, 'enemy_xdelk_buff_03', { on: e.blockedBy, dur, key: `elk:t:${e.id}` });
+    }
   }, { cond: (b, e) => !P.ch && !e.hasBuff('ab:elkFail') && !!(e.blockedBy && e.blockedBy.alive) })];
 }
 

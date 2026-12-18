@@ -124,12 +124,13 @@ import { FLY_KITS } from './enemies/fly.js';
 import { SPECIAL_KITS } from './enemies/special.js';
 import { LEADER_KITS } from './enemies/leaders.js';
 import { hypot } from '../detmath.js';
+import { PASSIVE_FX, passiveFx } from './enemies/helpers.js';
 
 export {
   EROSION, EROSION_BURST, HUSK_REBIRTH, nthOf, abOf, attach, T, silenced, canCast, unbalancedNow, elem, hurt, alliesInTiles,
   targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies, targetAndArea, byPriority, zone,
   remainingRoute, stayRoute, spawnChildren, stepToward, setHits, hitCount, isHitCount, setForm, lpLoss, expose,
-  castSlot,
+  castSlot, ofxOn, ofxOff, ofxAt, addFxBuff, passiveFx,
 } from './enemies/helpers.js';
 export { TRANSLATOR_CHANGE } from './enemies/leaders.js';
 export { BOMBD_RELEASE, BOMBD_POST_DELAY } from './enemies/fly.js';
@@ -178,9 +179,12 @@ export function registerMeta() {}
 
 function onSpawn(b, e) {
   const kit = KITS[e.def.raw?.effectRef ?? e.defId];
-  if (typeof kit !== 'function') return;
+  // ([CUSTOM 2026-12-18] its prefab's buffs for good, for their effects: PASSIVE_FX)
+  const pfx = PASSIVE_FX[e.defId];
+  if (typeof kit !== 'function' && !pfx) return;
   const ab = abOf(b, e);
-  const list = safe(b, e, () => kit(ab, e, b)) || [];
+  const list = typeof kit === 'function' ? safe(b, e, () => kit(ab, e, b)) || [] : [];
+  if (pfx) list.push(passiveFx(...pfx));
   attach(b, e, list);
 }
 

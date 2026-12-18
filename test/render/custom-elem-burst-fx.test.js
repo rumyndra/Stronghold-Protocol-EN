@@ -29,7 +29,7 @@ test('the burst / 麻痹 effects are installed where the client looks for them (
 test('the enemy telegraphs replaced by the game\'s own effects find them in the enemy documents', { skip: !has(OFX) && 'no extracted effects' }, async () => {
   const { ENEMY_TELEGRAPH_FX, STATUS_MODE_FX, DOC_STATUS_FX } = await import('../../public/js/render/ofx/battle.js');
   const owner = { takeoff: 'enemy_2004_balloon', songOfWar: 'enemy_2010_csdcr', spin: 'enemy_10116_ymgtop', barrage: 'enemy_10027_vtsk',
-    c4: 'enemy_1504_cqbw', 'explode:c4': 'enemy_1504_cqbw', royalDecree: 'enemy_9032_aclionk' };
+    c4: 'enemy_1504_cqbw', 'explode:c4': 'enemy_1504_cqbw', royalDecree: 'enemy_9032_aclionk', 'explode:clearSp': 'enemy_1525_blkswb' };
   for (const [kind, rule] of Object.entries(ENEMY_TELEGRAPH_FX)) {
     if (rule.none) continue;
     assert.ok(owner[kind], `${kind}: an owner in this test`);
@@ -51,7 +51,9 @@ test('rebirths: the Reborn mode\'s worn effects (not the ones FLAG_FX wears), a 
   const src = read('public/js/render/ofx/battle.js');
   assert.match(src, /const h = \{ view, stop: \(\) => \{ for \(const g of live\) g\.stop\?\.\(\); \} \};/, 'the rebirth loops survive the frame sweep');
   const b = JSON.parse(read('public/assets/ofx/_bindings.json')).enemies;
-  assert.deepEqual(b.enemy_1517_xi.modes.Reborn.buffs.map((x) => x[1]).filter(Boolean), ['skulsr_buff_01_start', 'common_invincible_01']);
+  // ([CUSTOM 2026-12-18] its rebirth's buffs are its Talents/Reborn's — talentFx —; its Reborn mode is its second form's attack)
+  assert.deepEqual(b.enemy_1517_xi.talentFx.filter((x) => /^reborn_/.test(x[0])).map((x) => x[1]), ['skulsr_buff_01_start', 'common_invincible_01']);
+  assert.ok(b.enemy_1517_xi.modes.Reborn.abilities.some((a) => a.anim === 'Attack_02'));
   assert.ok(b.enemy_9010_acpupp.modes.Prop.buffs.some((x) => x[1] === 'enemy_duskls_idle_2'));
 });
 
