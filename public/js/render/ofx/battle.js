@@ -1612,6 +1612,14 @@ export class OfxBattle {
   prepare(view) {
     // (an enemy's document is named by its bindings: once they are in)
     if (enemyModelView(view) && !this.bind) { Promise.resolve(this.bindReady).then(() => { if (this.bind && !view.destroyed) this.prepare(view); }); return; }
+    // [CUSTOM 2026-12-17] the effects' index first (lib.listed, _key): an operator whose own document the install has none
+    // of plays from another's (盟约·辅助干员 → csuppo) — prepared from that one, not from the one it would wait 404 for
+    if (!view._ofxListWait && this.lib.listed?.('') === undefined && this.lib.listReady) {
+      view._ofxListWait = true;
+      // (and the bindings: they name the projectile whose document it plays from)
+      Promise.all([this.lib.listReady(), this.bindReady]).then(() => { if (!view.destroyed) this.prepare(view); }, () => { if (!view.destroyed) this.prepare(view); });
+      return;
+    }
     const key = this._key(view);
     if (!key) return;
     // [CUSTOM 2026-11-30] (owner: "are outfits covered by the preloads? sometimes i see effects fallback on first use") the
@@ -1744,7 +1752,11 @@ export class OfxBattle {
     // [CUSTOM] (owner's audit 2026-11-20: 盟约·辅助干员 Pith, char_616_pithst, drew the generic effects) an operator with no
     // effect document of its own (a 404 — the game ships no pithst bundle) whose projectile plays another operator's
     // prefabs (_proj.json projectile_chr_pithst → csuppo_attack_01_trail / _hit: the reserve supporter's) reads that document
-    if (own && this.lib.docs?.get(own) === null && typeof info.spine === 'string') {
+    // [CUSTOM 2026-12-17] (owner: "Pith strategy gives an operator, this operator always plays a standin effect on his
+    // first attack … subsequent attacks are properly loaded") known missing from the start by the effects' index
+    // (lib.listed: the documents the install's effects were built into), not only once its own fetch has come back 404 —
+    // until then its first attack looked for its effects in a document that was never there and drew the stand-in
+    if (own && (this.lib.docs?.get(own) === null || this.lib.listed?.(own) === false) && typeof info.spine === 'string') {
       const ref = this.bind?.chars?.[info.spine]?.projRefs?.[0];
       const main = ref ? this._projOf(ref)?.main : null;
       const alt = typeof main === 'string' ? main.split('_')[0] : null;

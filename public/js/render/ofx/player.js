@@ -518,6 +518,20 @@ export class OfxLibrary {
 
   doc(key) { const d = this.docs.get(key); return d && !(d instanceof Promise) ? d : null; }
 
+  /**
+   * [CUSTOM 2026-12-17] (owner: "Pith strategy gives an operator, this operator always plays a standin effect on his first
+   * attack … subsequent attacks are properly loaded") whether the effects' content-hash index (/data/ofx-hashes.json, every
+   * document the install's effects were built into) lists document `key`: true / false; undefined until the index is in,
+   * for another folder than the default one, or an index without documents (an older server) — then only a fetch tells.
+   */
+  listed(key) {
+    if (this.base !== BASE || !HASHES || !HASHES.docs || !Object.keys(HASHES.docs).length) return undefined;
+    return Object.hasOwn(HASHES.docs, key);
+  }
+
+  /** [CUSTOM 2026-12-17] Resolves once listed() can answer (the index fetched, or not this library's to have one). */
+  listReady() { return this.base === BASE ? loadOfxHashes() : Promise.resolve(null); }
+
   texture(name) {
     let e = this.tex.get(name);
     if (e) return e;
