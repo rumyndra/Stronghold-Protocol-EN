@@ -10,6 +10,23 @@ import {
 /** Enemy leaders / elites (精英或领袖敌人). */
 const isEliteEnemy = (e) => !!e && (e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
 
+/**
+ * [CUSTOM 2026-12-17] (owner: "Find every gnosis vfx sfx that isn't wired, and audit against game") 殊途同归's mark on each
+ * 谢拉格 operator it reaches: the talent's buff gnosis_t_2[effect] (charpack char_206_gnosis.ab, gnosis_t_2_buff's wrapped
+ * ability) carries overrideEffectKey `common_ resistance_01`, held while the buff holds. One mark per operator however
+ * many 灵知 reach it (同名效果不叠加): battle → ally id → the ids of the 灵知 holding it.
+ */
+const RESIST_MARK = 'common_ resistance_01';
+
+/**
+ * [CUSTOM 2026-12-17] (owner: "Fix both") S3's FinalAttack strikes on the OnAttack of its End clip, Skill_4_End (his
+ * model: char_206_gnosis, hits Skill_4_End [0.433]; [uc]skills.ab skchr_gnosis_3: begin / loop / end Skill_4_Begin /
+ * _Loop / _End, FinalAttack _waitForAttackEvent, _maxAnimScale 1): game s after the skill ends.
+ */
+export const S3_FINAL_AT = 0.433;
+const resistHolders = new WeakMap();
+const markKey = (a) => `gnosis:resist:${a.id}`;
+
 export default withDefaults({
   // ===== 灵知 (underminer) S2 零度爆发 — charges: 130 % arts + cold to all in range, charged ⇒ 2nd cold; 坚冰 / 殊途同归
   //       S1 高速思考 (next attack: 2 × 135 %/150 % arts); S3 失温症 (ASPD up, 2 targets — unfrozen first; frozen enemies
@@ -46,18 +63,35 @@ export default withDefaults({
             // 技能结束时对所有冻结的敌人造成N%的法术伤害并结束冻结 (the frozen enemies of her range)
             const list = enemiesOnRange(battle, unit).filter(frozen);
             for (const id of H) { const e = battle.unitById(id); if (e && e.alive && frozen(e) && !list.includes(e)) list.push(e); }
-            for (const e of list) {
-              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's FinalAttack hit (skchr_gnosis_3 ability
-              // FinalAttack, bindings hit gnosis_skill_03_end_hit) on each frozen enemy it shatters
-              battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'gnosis_skill_03_end_hit' });
-              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 3), type: 'arts', isSkill: true, tags: ['skill', 'shatter'] });
-              if (e.alive) battle.removeStatus(e, 'freeze');
-            }
-            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the burst at her is the game's own: FinalAttack's cast
-            // gnosis_skill_03_end (bindings skchr_gnosis_3 cast, start event 4: as the skill ends) — the iceSpike fx stays,
-            // drawing nothing
-            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'gnosis_skill_03_end' });
-            battle.fx('iceSpike', { x: unit.x, y: unit.y, id: unit.id, n: list.length, nofx: true });
+            // [CUSTOM 2026-12-17] (owner: "Find every gnosis vfx sfx that isn't wired, and audit against game" → "Fix
+            // both") the game's FinalAttack (gnosis_s_3 ON_SKILL_FINISH: InterruptCharacterAttack, TriggerAbility) waits
+            // for its attack event (_waitForAttackEvent): the OnAttack of the skill's End clip Skill_4_End, S3_FINAL_AT in
+            // — so it strikes then, not as the skill ends. Meanwhile the enemies it will shatter stay frozen (the freeze
+            // holder c2e_freeze[holder] lasts until FinalAttack's gnosis_s_3[clear_freeze] ends it) and his own attack
+            // waits (the interrupted attack)
+            for (const e of list) { const f = e.findBuff('freeze'); if (f && f.timeLeft < S3_FINAL_AT + 0.05) { f.timeLeft = S3_FINAL_AT + 0.05; f.duration = Math.max(f.duration, f.timeLeft); } }
+            if (!(unit.atkCd >= S3_FINAL_AT)) { unit.atkCd = S3_FINAL_AT; unit.atkCdFixed = true; }   // (a fixed wait: no interval rescale)
+            battle.after(S3_FINAL_AT, () => {
+              if (!unit.alive) return;
+              const hit = list.filter((e) => e.alive && frozen(e));
+              for (const e of hit) {
+                // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's FinalAttack hit (skchr_gnosis_3 ability
+                // FinalAttack, bindings hit gnosis_skill_03_end_hit) on each frozen enemy it shatters
+                // [CUSTOM 2026-12-17] (owner: "Find every gnosis vfx sfx that isn't wired, and audit against game") with
+                // its sound: FinalAttack's active buff gnosis_s_3[clear_freeze] on each enemy it hits has the audioSignal
+                // gnosis_s_3_final_attack → battle.ON_BUFF_START.gnosis_s_3_final_attack (p_skill_iceprickexplo)
+                battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'gnosis_skill_03_end_hit', sfx: 'battle.ON_BUFF_START.gnosis_s_3_final_attack' });
+                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 3), type: 'arts', isSkill: true, tags: ['skill', 'shatter', 'noHitFx'] });   // (its hit is gnosis_skill_03_end_hit alone)
+                if (e.alive) battle.removeStatus(e, 'freeze');
+              }
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the burst at her is the game's own: FinalAttack's cast
+              // gnosis_skill_03_end (bindings skchr_gnosis_3 cast, start event 4: its attack event) — the iceSpike fx
+              // stays, drawing nothing
+              // ([CUSTOM 2026-12-17] and FinalAttack's own sound as it goes off — skchr_gnosis_3's extra ability 0:
+              // battle.ON_ABILITY_ON.skchr_gnosis_3.extra.0, p_skill_iceprickend)
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'gnosis_skill_03_end', sfx: 'battle.ON_ABILITY_ON.skchr_gnosis_3.extra.0' });
+              battle.fx('iceSpike', { x: unit.x, y: unit.y, id: unit.id, n: hit.length, nofx: true });
+            }, { owner: unit });
           },
         }),
       }),
@@ -103,7 +137,13 @@ export default withDefaults({
           skill.charges = 0;
           skill.sp = 0;
           for (const e of targetsInRange(battle, unit)) {
-            battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.3), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
+            // [CUSTOM 2026-12-17] (owner: "Find every gnosis vfx sfx that isn't wired, and audit against game") the burst is
+            // the ability skchr_gnosis_2 ([uc]skills.ab: an attack ability on every target in range) — its hit bank
+            // battle.ON_ABILITY_HIT.skchr_gnosis_2 (p_imp_iceprick_h, the bank's own 0.1 s delay) on each enemy it hits
+            // — and no hit effect: the ability lists none (its only effect is the cast gnosis_skill_02_start), so not his
+            // normal attack's ('noHitFx')
+            battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, sfx: 'battle.ON_ABILITY_HIT.skchr_gnosis_2' });
+            battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.3), type: 'arts', isSkill: true, tags: ['skill', 'burst', 'noHitFx'] });
             if (!e.alive) continue;
             battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });
             if (charged && e.alive) battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });
@@ -129,10 +169,46 @@ export default withDefaults({
           // engine `resist` status (applied before a new status lands, so a longer one already running is never
           // shortened; 同名效果不叠加: several 灵知 — or 流明's 抵抗 — never compound)
           const value = Math.min(1, Math.max(0, -num(t1.one_minus_status_resistance, -0.5)));
+          // [CUSTOM 2026-12-17] (owner: "Find every gnosis vfx sfx that isn't wired, and audit against game") the game's
+          // talent (charpack char_206_gnosis.ab): its buff gnosis_t_2 fires once after the interval and starts the infinite
+          // ability gnosis_t_2_buff — its ON_ABILITY_START bank battle.ON_ABILITY_START.char_206_gnosis.T.2
+          // (p_skill_iceprickbuff) as it starts, its cast effect gnosis_beidong_buff (events 2 → 3, not one-shot) held on
+          // him from then on, and on each 谢拉格 operator its buff's mark (RESIST_MARK)
+          let started = false;
+          const held = new Set();   // the operators this 灵知 marks
+          const holders = () => { let m = resistHolders.get(battle); if (!m) resistHolders.set(battle, (m = new Map())); return m; };
+          const release = (a) => {
+            const m = holders(), s = m.get(a.id);
+            held.delete(a.id);
+            if (!s) return;
+            s.delete(unit.id);
+            if (!s.size) { m.delete(a.id); battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, key: markKey(a), stop: true }); }
+          };
           whileDeployed(battle, unit, AURA, () => {
             if (battle.time - unit.deployedAt < num(t1.interval, 10) - 1e-9 || !(value > 0)) return;
-            for (const a of battle.allies(unit.ownerId)) if (a.kind === 'op' && nationOf(a) === 'kjerag') battle.applyStatus(a, 'resist', { duration: AURA_DUR, value, source: unit });
+            if (!started) {
+              started = true;
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'gnosis_beidong_buff', key: `gnosis:t2:${unit.id}`, sfx: 'battle.ON_ABILITY_START.char_206_gnosis.T.2' });
+            }
+            for (const a of battle.allies(unit.ownerId)) {
+              if (a.kind !== 'op' || nationOf(a) !== 'kjerag') continue;
+              battle.applyStatus(a, 'resist', { duration: AURA_DUR, value, source: unit });
+              if (held.has(a.id)) continue;
+              held.add(a.id);
+              const m = holders();
+              const s = m.get(a.id) || new Set();
+              if (!s.size) battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, on: a.id, name: RESIST_MARK, key: markKey(a) });
+              s.add(unit.id);
+              m.set(a.id, s);
+            }
+            // (an operator gone from the field: its view takes its mark with it)
+            for (const id of [...held]) { const a = battle.unitById(id); if (!a || !a.alive) release(a || { id, x: 0, y: 0 }); }
           });
+          battle.on('death', (ctx) => {
+            if (ctx.unit !== unit) return;
+            if (started) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `gnosis:t2:${unit.id}`, stop: true });
+            for (const id of [...held]) { const a = battle.unitById(id); release(a || { id, x: 0, y: 0 }); }
+          }, { owner: unit });
         } },
       ],
     };

@@ -477,6 +477,20 @@ const ROLE_FIX = [
       return { ...a, skills, skill: a.skill && a.skill.index === 2 ? skills['2'] : a.skill };
     },
   },
+  // [CUSTOM 2026-12-17] (owner: "Find every gnosis vfx sfx that isn't wired, and audit against game" → "Fix both") 灵知
+  // S3 失温症: the skill's own clips — [uc]skills.ab skchr_gnosis_3 (begin / loop / end Skill_4_Begin / Skill_4_Loop /
+  // Skill_4_End) —, its attacks none of their own (charpack mode S3's attack ability has no _animKey): the loop is a
+  // stance he fires from (withStances), and the End's OnAttack is FinalAttack's strike (sim kit S3_FINAL_AT). The
+  // manifest gave the slot Skill_3, his charged S2 cast (mode S2+: Skill_2 → Skill_3)
+  {
+    match: /char_206_gnosis/,
+    need: ['Skill_4_Begin', 'Skill_4_Loop', 'Skill_4_End'],
+    roles: (a) => {
+      const s3 = { begin: 'Skill_4_Begin', loop: 'Skill_4_Loop', end: 'Skill_4_End', index: 2, idle: null };
+      const skills = { ...(a.skills || {}), 2: s3 };
+      return { ...a, skills, skill: a.skill && a.skill.index === 2 ? s3 : a.skill };
+    },
+  },
   // [CUSTOM] (owner's report 2026-11-14) 灰毫 S1 attacks with her normal clips: only S2's mode (charpack S2(LR)/(U)/(D)
   // _replaceAnimPairs) swaps Idle / Attack for Skill_Idle / Skill_Loop — the manifest gave both slots the S2 stance
   {
@@ -1502,11 +1516,13 @@ export class SpineActor {
   }
 
   /** Skill active flag changed. */
-  setSkill(on) {
+  setSkill(on, { loop = null } = {}) {
     on = !!on;
     if (on === this.skillOn || this.dead) return;
     this.skillOn = on;
-    const sk = this.roles.skill;
+    // ([CUSTOM 2026-12-17] `loop`: this cast's clip in place of the slot's — 灵知's fully charged S2, render/units.js
+    // CHARGED_CAST)
+    const sk = on && loop && this.roles.skill && this.has(loop) ? { ...this.roles.skill, loop } : this.roles.skill;
     // [CUSTOM] (user report 2026-10-17) a skill that attacks with the normal attack (anims.skill via 'attack': 雷蛇 S1)
     // ends with no clip of its own — its End was the attack's (she lowered her shield, then raised it to attack again)
     if (!on && sk && sk.via === 'attack') {

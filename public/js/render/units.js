@@ -590,6 +590,16 @@ const dollRoles = (idle, die, attack = null) => Object.freeze({
 });
 /** [CUSTOM 2026-11-22] 乌尔比安's S3 clips in his S3_Respawn_A / S3_Restore forms: no Skill_3_End as the skill closes. */
 const ULPIA_S3_ROLES = Object.freeze({ skill: Object.freeze({ begin: null, loop: 'Skill_3_Loop', end: null, index: 2, idle: 'Skill_3_Idle' }) });
+/**
+ * [CUSTOM 2026-12-17] (owner: "Find every gnosis vfx sfx that isn't wired, and audit against game" → "Fix both") a charge
+ * skill whose cast with every charge stored is another clip: 灵知 S2 — gnosis_s_2_enhance_judge switches him to mode S2+
+ * when CompareCharSkillAvailableCnt GE 2 (else mode S2), and S2+ (charpack char_206_gnosis.ab) replaces Skill_2 with
+ * Skill_3. By model: the skill slot (0-based), the stored charges it needs, the clip.
+ */
+export const CHARGED_CAST = Object.freeze({
+  char_206_gnosis: Object.freeze({ index: 1, min: 2, clip: 'Skill_3' }),
+});
+
 export const FORMS = Object.freeze({
   // [CUSTOM 2026-12-04] (owner: "Not just server side, client vfx sfx timings") 斯卡蒂的海嗣 while 浊心斯卡蒂's skill N
   // runs (sim kit fx 'ofx' form 'S<N>'): its battle prefab's mode S<N> — no clip swap (its Skill clip plays once with the
@@ -1807,6 +1817,8 @@ export class UnitView {
     this.motes = s.motes && s.motes.n > 0 ? s.motes : null;
     this.coins = s.coins || null;
     this.energy = s.energy || null;
+    // ([CUSTOM 2026-12-17] the stored charges a cast this sync starts was made with: CHARGED_CAST)
+    this._chargesBefore = this.charges;
     this.layers = s.layers > 0 ? s.layers | 0 : 0; this.charges = s.charges || null;
     this.sfx = typeof s.sfx === 'string' ? s.sfx : null;   // [CUSTOM 2026-11-26] its 隐匿 / 迷彩's official effect (b.snap `sfx`)
     const prevFlags = this.flags;
@@ -2408,7 +2420,7 @@ export class UnitView {
 
   setSkill(on) {
     if (on) this.statuses.add('skill'); else this.statuses.delete('skill');
-    if (this.actor) this.actor.setSkill(on);
+    if (this.actor) this.actor.setSkill(on, on ? { loop: this._chargedClip() } : undefined);
     // a cast whose animation only the Front model has: turn that model round now, the Back one after the clip (or its
     // End) played out — _skillFacesFront / _faceHold
     if (this._skillFacesFront()) {
@@ -2416,6 +2428,17 @@ export class UnitView {
       if (d > 0) this._faceHold = Math.max(this._faceHold, d);
       this._modelDirty = true;
     }
+  }
+
+  /**
+   * [CUSTOM 2026-12-17] The clip of a charge skill cast with at least `min` charges stored (CHARGED_CAST: 灵知's fully
+   * charged S2 → Skill_3), else null — the slot's own.
+   */
+  _chargedClip() {
+    const c = CHARGED_CAST[String(this.info?.spine ?? '').split('@')[0]];
+    if (!c || this.skillIndex !== c.index) return null;
+    const n = Array.isArray(this._chargesBefore) ? this._chargesBefore[0] | 0 : 0;
+    return n >= c.min ? c.clip : null;
   }
 
   /**

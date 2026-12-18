@@ -632,6 +632,8 @@ test('灵知 S3 失温症: ASPD up, 2 targets (unfrozen first), freezes held unt
     approx(frozenOne.findBuff('freeze').timeLeft, u.skill.timeLeft, 0.1, 'until the skill ends');
     const atkEnd = u.s.atk;
     assert.ok(h.runUntil(() => !u.skill.active, 20));
+    // ([CUSTOM 2026-12-17] (owner: "Fix both") FinalAttack strikes on its End clip's attack event, S3_FINAL_AT after)
+    h.run(0.45);
     const shatter = dmgBy(h, u, tagged('shatter'));
     assert.ok(shatter.some((c) => c.target === frozenOne), 'end burst on the frozen enemy');
     for (const c of shatter) assert.ok(c.amount >= atkEnd * bb.atk_scale - 1e-6, 'atk_scale arts (× fragile)');
