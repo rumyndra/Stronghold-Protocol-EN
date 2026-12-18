@@ -400,13 +400,6 @@ export const ALIAS_TINT = Object.freeze({ enemy_1305_mhslim: 0xffc48a, enemy_130
  * RectTransform sizes / colours. Element order of `_elementDatas`: 神经 / 侵蚀 (water) / 灼燃 (fire) / 凋亡 (dark).
  * `color` = elementColor (char: the centre disc; enemy: the disc), `brk` = epBreakColor (rgb, alpha).
  */
-/**
- * [CUSTOM 2026-12-17] One of the game's HUD units in tiles. The battle HUD (battle/[pack]common.ab: hud_unit under
- * UI/orthogonal_root/panel_root_scaler/group_dynamic/panel_hud) lives on the screen canvas, its CanvasScaler 1920 × 1080
- * (scale with screen size, matching width): a HUD unit is a design pixel. On the 1920 × 1080 design screen the official
- * battle camera (projection.js presetCamera 'normal') shows a tile at the screen's centre 153.69 px wide.
- */
-export const GAME_HUD_TILES = 1 / 153.69;
 export const EP_RING = Object.freeze({
   scale: 1.2,
   char: Object.freeze({
@@ -3237,10 +3230,14 @@ export class UnitView {
     this._updateChargeBadge(badgeOn, x, badgeBottom, s, dt);
     {
       // the EP meter sits on the game's HUD under the feet. [CUSTOM 2026-12-17] (owner: "Make it Match with the game's
-      // size … But scaled up to our operator size … match operator's size for operator. But enemy for enemy") one HUD unit
-      // is the game's (GAME_HUD_TILES of a tile, at this unit's own px per tile) — no longer our plain bar width / 125;
+      // size … But scaled up to our operator size … match operator's size for operator. But enemy for enemy") was one game
+      // HUD unit of a tile (1 / 153.69: the design screen's pixel under the official camera) at this unit's px per tile;
       // _updateElementBar grows it by MODEL_VS_GAME, by which our operators and enemies alike stand larger than the game's
-      const k = s * GAME_HUD_TILES;
+      // [CUSTOM 2026-12-18] (owner: "elemental damage thing is too big after the change") back to one HUD unit = our HP
+      // bar's width / 125 (the game's bar 125 units), as before 2026-12-17: the game's meter is about half its HP bar, and
+      // a HUD unit of a tile made ours three quarters of our narrower bar, growing on past the bar's cap when zoomed in
+      // (the colour disc's packed size, the other 12-17 fix, stays)
+      const k = bw / 125;
       this._updateElementBar(showBars && !!this.el, x + sx, Number.isFinite(this._feetY) ? this._feetY : cy, k, dt);
     }
     this._updateDownRing(!prep && !!this.down && !this.alive, x, this.screen.y - DOWN_LOOK.height * s, s, t);
