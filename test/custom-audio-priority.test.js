@@ -86,7 +86,8 @@ test('attack / impact sounds skip the per-URL gap (user request 2026-10-15): 30 
 test('an enemy skill cast: the bank its data slot names, once; an operator\'s or a slot without one: nothing', async () => {
   const { readFileSync } = await import('node:fs');
   const table = JSON.parse(readFileSync(new URL('../tools/assets/tables/_unitsfx.json', import.meta.url), 'utf8'));
-  assert.equal(table.casts.enemy_2052_smgia[0], 'battle.ON_ABILITY_START.enemy_2052_smgia.StunAttack');
+  assert.equal(table.casts.enemy_2052_smgia[0].start, 'battle.ON_ABILITY_START.enemy_2052_smgia.StunAttack');
+  assert.equal(table.casts.enemy_2052_smgia[0].hit, 'battle.ON_ABILITY_HIT.enemy_2052_smgia.StunAttack');
   assert.ok(Array.isArray(table.named['battle.ON_ABILITY_START.enemy_2052_smgia.StunAttack']));
   const { AudioManager } = await import('../public/js/audio.js');
   const played = [];
@@ -106,8 +107,8 @@ test('an enemy skill cast: the bank its data slot names, once; an operator\'s or
 test('控潮术师 / 术师快艇: the splash (ON_PROJECTILE_HIT) as their shot lands', async () => {
   const { readFileSync } = await import('node:fs');
   const table = JSON.parse(readFileSync(new URL('../tools/assets/tables/_unitsfx.json', import.meta.url), 'utf8'));
-  assert.equal(table.projs.enemy_1161_tidmag, 'battle.ON_PROJECTILE_HIT.projectile_enemy_tidmag');
-  assert.equal(table.projs.enemy_1162_magmot, 'battle.ON_PROJECTILE_HIT.projectile_enemy_magmot');
+  assert.deepEqual(table.projs.enemy_1161_tidmag, ['battle.ON_PROJECTILE_HIT.projectile_enemy_tidmag']);
+  assert.deepEqual(table.projs.enemy_1162_magmot, ['battle.ON_PROJECTILE_HIT.projectile_enemy_magmot']);
   const { AudioManager } = await import('../public/js/audio.js');
   const played = [];
   const a = new AudioManager();
@@ -118,4 +119,29 @@ test('控潮术师 / 术师快艇: the splash (ON_PROJECTILE_HIT) as their shot 
   a.units.set(6, { def: 'char_102_texas', defId: 'char_102_texas', snd: 'char_102_texas', side: 'ally' });
   a.handleBattleEvents([['atk', 5, 6, 'enemy', 1], ['dmg', 6, 100, 'arts', 0, 5]]);
   assert.ok(played.some((u) => /e_imp/.test(u)), played.join());
+});
+
+// [CUSTOM 2026-12-18] (owner: "anything else that isn't wired properly?") a skill's strike rings the skill's hit bank,
+// not the normal attack's impact; the next normal attack its own again
+test('纠缠藤蔓\'s StunAttack: its START at the cast, its HIT on the strike\'s impact; the next attack\'s impact is not the skill\'s', async () => {
+  const { readFileSync } = await import('node:fs');
+  const table = JSON.parse(readFileSync(new URL('../tools/assets/tables/_unitsfx.json', import.meta.url), 'utf8'));
+  const { AudioManager } = await import('../public/js/audio.js');
+  const played = [];
+  const a = new AudioManager();
+  Object.assign(a, { ctx: {}, _warmTables() {}, official: table.chars, namedBanks: table.named, enemyCasts: table.casts, enemyProjs: table.projs,
+    _sound: () => null, random: () => 0, unit: () => { played.push('unit'); return true; }, battle: () => false, getManifest: () => ({}) });
+  a._playBank = (list) => { if (list) played.push(list[0][0]); return !!list; };
+  a.units.set(5, { def: 'enemy_2052_smgia', defId: 'enemy_2052_smgia', snd: 'enemy_2052_smgia', side: 'enemy' });
+  a.units.set(6, { def: 'char_102_texas', defId: 'char_102_texas', snd: 'char_102_texas', side: 'ally' });
+  const hitUrl = table.named[table.casts.enemy_2052_smgia[0].hit][0][0];
+  a.handleBattleEvents([['cast', 5, 0]]);
+  a.handleBattleEvents([['atk', 5, 6, 'none', 1]]);
+  a.handleBattleEvents([['dmg', 6, 10, 'phys', 0, 5]]);
+  assert.equal(played.filter((u) => u === hitUrl).length, 1);
+  played.length = 0;
+  await new Promise((r) => setTimeout(r, 5));
+  a.handleBattleEvents([['atk', 5, 6, 'none', 1]]);
+  a.handleBattleEvents([['dmg', 6, 10, 'phys', 0, 5]]);
+  assert.ok(!played.includes(hitUrl));
 });

@@ -333,6 +333,8 @@ const VOICE_XFADE_S = 0.1;
 const CHAIN_KINDS = new Set(['chain', 'chainHeal']);
 /** 'dmg' types that are an attack's impact (element gauge fills / 元素伤害 carry the element's name instead). */
 const IMPACT_TYPES = new Set(['phys', 'arts', 'true']);
+/** [CUSTOM 2026-12-18] An enemy's strike this soon (real ms) after its skill cast is that skill's (its `on` / `hit` / `proj` banks). */
+const CAST_STRIKE_MS = 4000;
 /** A 'dmg' later than this (real ms) after the attack aimed at the target is not that attack's impact. */
 const IMPACT_WINDOW_MS = 2500;
 /** Casts held for a unit that is not tracked yet (`pendingSkill`): a hold per unit of a field, never more than this. */
@@ -2278,11 +2280,20 @@ export class AudioManager {
         // ability's own sound (_unitsfx.json `casts`: battle.ON_ABILITY_START.<enemy>.<skill key> — 锏's Blink,
         // “萨米的意志”'s Lasso …), which no table read before — every enemy skill was cast in silence
         if (kind === 'cast') {
+          // ([CUSTOM 2026-12-18] (owner: "anything else that isn't wired properly?") a skill's four banks: `start` now;
+          // `on` with its next strike (or now, a skill with no start: 萨科塔昂首's Roar); `hit` / `proj` as that strike's
+          // hits land — in place of its normal attack's impact)
           const u = this.units.get(e[1]);
           if (u && u.side === 'enemy') {
+            const at = now;
             const play = () => {
-              const name = this.enemyCasts?.[u.defId || u.def]?.[e[2] | 0];
-              if (name) this._playBank(this._named(u.snd ?? null, name), null, 1, 0, true);
+              let c = this.enemyCasts?.[u.defId || u.def]?.[e[2] | 0];
+              if (typeof c === 'string') c = { start: c };
+              if (!c) return;
+              const nb = (n) => (n ? this._named(u.snd ?? null, n) : null);
+              if (c.start) this._playBank(nb(c.start), null, 1, 0, true);
+              else if (c.on) this._playBank(nb(c.on), null, 1, 0, true);
+              if ((c.start && c.on) || c.hit || c.proj) (this.castPending || (this.castPending = new Map())).set(e[1], { c: { ...c, on: c.start ? c.on : null }, at, nb });
             };
             if (!this.official) { this._officialOf('', 0); this.officialReq?.then(play, () => {}); } else play();
           }
@@ -2346,6 +2357,16 @@ export class AudioManager {
             if (bank) { const hh = this.healHit || (this.healHit = new Map()); hh.set(e[2], { bank, at: now }); if (hh.size > 200) hh.clear(); }
           }
           // [CUSTOM] per target AND attacker: two operators on one enemy (刺玫 + 角峰) no longer take each other's impact
+          // (the strike of an enemy skill just cast: its `on` once, its `hit` / `proj` for this strike's impacts)
+          let castHit = null;
+          const cp = src.side === 'enemy' ? this.castPending?.get(e[1]) : null;
+          if (cp && cp.used != null && cp.used !== now) this.castPending.delete(e[1]);   // (its strike was an earlier batch)
+          else if (cp && now - cp.at <= CAST_STRIKE_MS) {
+            if (cp.c.on && !cp.rang) { this._playBank(cp.nb(cp.c.on), null); cp.rang = true; }
+            castHit = [cp.c.hit, cp.c.proj].filter(Boolean).map((n) => cp.nb(n)).filter(Boolean);
+            if (!castHit.length) castHit = null;
+            cp.used = now;
+          } else if (cp && now - cp.at > CAST_STRIKE_MS) this.castPending.delete(e[1]);
           if (tgt && tgt.side !== src.side) {
             let per = this.lastAttacker.get(e[2]);
             if (!per) { per = new Map(); this.lastAttacker.set(e[2], per); }
@@ -2353,7 +2374,7 @@ export class AudioManager {
             // last projectile landed (安洁莉娜 S2) gave an impact for only every other hit
             const prev = per.get(e[1]);
             per.delete(e[1]);   // re-insert: the newest attacker last
-            per.set(e[1], { def: src.def, defId: src.defId ?? null, side: src.side, snd: sndOf(src), at: now, skillIndex: src.skillIndex ?? null, skillActive: !!src.skillActive, melee: this._meleeStrike(e, now), n: Math.min(16, (prev && now - prev.at <= IMPACT_WINDOW_MS ? prev.n : 0) + (Number(e[4]) > 1 ? Math.floor(Number(e[4])) : 1)) });
+            per.set(e[1], { def: src.def, defId: src.defId ?? null, side: src.side, castHit, snd: sndOf(src), at: now, skillIndex: src.skillIndex ?? null, skillActive: !!src.skillActive, melee: this._meleeStrike(e, now), n: Math.min(16, (prev && now - prev.at <= IMPACT_WINDOW_MS ? prev.n : 0) + (Number(e[4]) > 1 ? Math.floor(Number(e[4])) : 1)) });
           }
           // one attack sound per attack: an attack on several targets is one 'atk' per target in the same batch, but the
           // game casts the ability once (its ON_ABILITY_* bank plays once; 空弦 S3 on 2 targets rang twice, stacked)
@@ -2431,8 +2452,16 @@ export class AudioManager {
           // the water aoe crab") an enemy's projectile lands with its own bank (_unitsfx.json `projs`:
           // battle.ON_PROJECTILE_HIT.projectile_enemy_tidmag — 控潮术师's / 术师快艇's splash), as an operator's does
           // above; its ability's own hit bank, if it has one, as before
-          const pj = by.side === 'enemy' ? this.enemyProjs?.[by.defId || by.def] : null;
-          if (pj && this._playBank(this._named(sndOf(by), pj), null)) continue;
+          if (by.castHit) { for (const b of by.castHit) this._playBank(b, null); continue; }
+          // (its projectile's landing banks — HIT and REACH both when it has both, once per distinct sound)
+          let pj = by.side === 'enemy' ? this.enemyProjs?.[by.defId || by.def] : null;
+          if (typeof pj === 'string') pj = [pj];
+          if (pj && pj.length) {
+            const seen = new Set();
+            let rang = false;
+            for (const n of pj) { const b = this._named(sndOf(by), n); const k = b?.[0]?.[0]; if (!b || seen.has(k)) continue; seen.add(k); rang = this._playBank(b, null) || rang; }
+            if (rang) continue;
+          }
           this.unit(sndOf(by), 'hit', `h${srcId}:${e[1]}`, by.skillIndex ?? undefined, by.skillActive);
         } else if (kind === 'heal') {
           const hh = this.healHit?.get(e[1]);

@@ -381,7 +381,8 @@ function kitLeaderMisc(key, ab, e) {
             battle.addBuff(e2, { key: 'ab:landing', duration: LANDING, flags: { unblockable: true }, mods: BRAKE });
             // [CUSTOM 2026-12-17] back to the prefab's Default mode: the model lands (render/units.js FORMS: its Land clip);
             // the landing's own effects are the client's (ofx STATUS_MODE_FX 'ab:takeoff' end), nothing drawn for this fx
-            setForm(battle, e2, null, 'telegraph', { r: 0.5, kind: 'land' });
+            // (its balloon_s[land]'s sound)
+            setForm(battle, e2, null, 'telegraph', { r: 0.5, kind: 'land', sfx: 'battle.ON_BUFF_START.balloon_s[land]' });
           },
         });
         b.addBuff(e2, { key: 'ab:takeoffBrake', duration: BRAKE_UP, mods: BRAKE });
@@ -444,9 +445,15 @@ function kitLeaderMisc(key, ab, e) {
       return [{
         iv: 0.5,
         tick(b, e2) { for (const u of alliesInTiles(b, Math.round(e2.y), Math.round(e2.x), 'box', 1)) auraBuff(b, u, 'ab:blackFog', 0.5, { aspd: T(ab, 'BlackFog.attack_speed') ?? 0 }, null, true); },
+        // ([CUSTOM 2026-12-18] (owner: "anything else that isn't wired properly?") its enemy_smgrd_t_blackfog's PlayAudio as
+        // the 国度 comes up, and enemy_smgrd_damage_up's on each attack: smgrd_damage_up on a unit in 国度, smgrd_damage else)
+        spawn(b, e2) { b.fx('ofx', { x: e2.x, y: e2.y, id: e2.id, sfx: 'battle.ON_CUSTOM_TRIGGER.smgrd_t_blackfog' }); },
         hitOut(c, b, e2) {
           const t = c.target;
-          if (c.dmg.isAttack && t.side === 'ally' && Math.max(Math.abs(t.tileR - Math.round(e2.y)), Math.abs(t.tileC - Math.round(e2.x))) <= 1) c.dmg.amount *= T(ab, 'DamageUp.atk_scale') ?? 1;
+          if (!c.dmg.isAttack) return;
+          const fog = t.side === 'ally' && Math.max(Math.abs(t.tileR - Math.round(e2.y)), Math.abs(t.tileC - Math.round(e2.x))) <= 1;
+          if (fog) c.dmg.amount *= T(ab, 'DamageUp.atk_scale') ?? 1;
+          b.fx('ofx', { x: t.x, y: t.y, id: e2.id, sfx: fog ? 'battle.ON_CUSTOM_TRIGGER.smgrd_damage_up' : 'battle.ON_CUSTOM_TRIGGER.smgrd_damage' });
         },
       }];
     case 'enemy_2050_smsha': {
@@ -1114,7 +1121,7 @@ export const LEADER_KITS = Object.freeze({
     a.done = true;
     castSlot(b, e, ab.sk.switch);   // losing the egg is its `switch` skill (display only)
     // ([CUSTOM 2026-12-18] (owner: "do them all") that skill's hit effect, the egg breaking: enemy_xdpeng_die_01)
-    ofxOn(b, e, 'enemy_xdpeng_die_01');
+    ofxOn(b, e, 'enemy_xdpeng_die_01', { sfx: 'battle.ON_ABILITY_END.enemy_10141_xdpeng_2.switch' });
     e.profile.noAttack = true;
     // enemy_xdpeng_t[speed]: move speed FINAL_SCALER (formulaItem 3) ×speed.move_speed — ×2, not ×3 (until r276)
     b.addBuff(e, { key: 'ab:noEgg', persist: true, visible: true, flags: { unblockable: true }, mods: { moveMul: T(ab, 'speed.move_speed') ?? 1 } });

@@ -629,7 +629,8 @@ function kitBlade(ab, e, b, tpl) {
     b2.applyStatus(e2, 'stun', { duration: stun, source: null, force: true });
     b2.addBuff(e2, { key: 'boss:downed', duration: Math.min(bb.special_stun_duration ?? stun, stun), visible: true,
       mods: { dmgTakenMul: bb.damage_scale ?? 1 }, onExpire: () => { if (e2.alive && P.state === 'down') replace(b2, e2); } });
-    b2.fx('phase', { x: e2.x, y: e2.y, id: e2.id, kind: 'shotDown' });
+    // ([CUSTOM 2026-12-18] its *_s_1[special_stun]'s sound, acstma_s_1[special_stun] / acstmb_s_1[special_stun])
+    b2.fx('phase', { x: e2.x, y: e2.y, id: e2.id, kind: 'shotDown', sfx: `battle.ON_BUFF_START.${String(e2.defId).split('_')[2]}_s_1[special_stun]` });
   };
   return [
     {
@@ -1101,7 +1102,7 @@ function ensemble(b, e2, ab, s) {
   b.fx('explode', { x: e2.x, y: e2.y, r, kind: gold ? 'ensembleGold' : 'ensembleDark' });
   // ([CUSTOM 2026-12-18] its PassionSkill / DepassionSkill casts: enemy_acdums_A_skill_start / _B_skill_start — render:
   // 'explode:ensembleGold' / 'ensembleDark' none)
-  ofxOn(b, e2, gold ? 'enemy_acdums_a_skill_start' : 'enemy_acdums_b_skill_start', { sfx: gold ? 'battle.ON_CUSTOM_TRIGGER.acdums_audio[passion]' : 'battle.ON_CUSTOM_TRIGGER.acdums_audio[depassion]' });
+  ofxOn(b, e2, gold ? 'enemy_acdums_a_skill_start' : 'enemy_acdums_b_skill_start', { sfx: gold ? ['battle.ON_CUSTOM_TRIGGER.acdums_audio[passion]', 'battle.ON_CUSTOM_TRIGGER.acdums_audio[passion][delay]'] : ['battle.ON_CUSTOM_TRIGGER.acdums_audio[depassion]', 'battle.ON_CUSTOM_TRIGGER.acdums_audio[depassion][delay]'] });
   for (const u of areaAllies(b, e2, e2.x, e2.y, r)) { hurt(b, e2, u, e2.s.atk, 'arts'); elem(b, e2, u, 'apoptosis', e2.s.atk * ratio); }
 }
 

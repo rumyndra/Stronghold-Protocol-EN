@@ -294,8 +294,8 @@
         "enemy_9006_actoxi": [1,1,0,3128,12000]
       },
       "hooks": [1,103,4052,583,583,2623,2618,2918,62,90,33,32,0,25576,293,56,84,22,1,62,0,0,6],
-      "events": {"atk":752,"bounty":3,"cast":11,"deploy":19,"die":68,"dmg":2604,"engage":8,"fx":128,"heal":55,"leak":22,"rate":137,"skill":65,"spawn":97,"status":357,"swing":531,"tfx":38},
-      "fx": {"aoe":3,"displace":45,"dodge":6,"duckRun":1,"ofx":29,"phase":1,"shieldBreak":13,"shot":13,"sleep":10,"summon":6,"telegraph":1},
+      "events": {"atk":752,"bounty":3,"cast":11,"deploy":19,"die":68,"dmg":2604,"engage":8,"fx":402,"heal":55,"leak":22,"rate":137,"skill":65,"spawn":97,"status":357,"swing":531,"tfx":38},
+      "fx": {"aoe":3,"displace":45,"dodge":6,"duckRun":1,"ofx":303,"phase":1,"shieldBreak":13,"shot":13,"sleep":10,"summon":6,"telegraph":1},
       "snaps": "aec4babc 6d11a292 758dda3d d76a5ed3 72934086 22579d13 d0d35936 a4f4d3e9 d085f912 a5379c81 77050cd9 a6f33a21 92bb6f91 b433894b"
     },
     "roster-006": {
@@ -1276,8 +1276,8 @@
         "enemy_2048_smgrd": [1,0,1,17431,40581]
       },
       "hooks": [1,184,6201,899,899,3130,3333,6180,116,174,145,145,51,23925,4936,98,161,56,1,128,4,21,0],
-      "events": {"atk":1884,"bounty":4,"cast":2,"deploy":21,"die":118,"dmg":3276,"engage":9,"fx":757,"heal":545,"layer":4,"leak":56,"rate":221,"skill":290,"spawn":175,"status":647,"swing":917,"tfx":124},
-      "fx": {"anchor":29,"burst":21,"displace":108,"downed":1,"extraAttack":23,"garrison":3,"garrisonGrant":1,"mote":76,"ofx":378,"phase":1,"revive":2,"shieldBreak":55,"shot":29,"slash":29,"telegraph":1},
+      "events": {"atk":1884,"bounty":4,"cast":2,"deploy":21,"die":118,"dmg":3276,"engage":9,"fx":772,"heal":545,"layer":4,"leak":56,"rate":221,"skill":290,"spawn":175,"status":647,"swing":917,"tfx":124},
+      "fx": {"anchor":29,"burst":21,"displace":108,"downed":1,"extraAttack":23,"garrison":3,"garrisonGrant":1,"mote":76,"ofx":393,"phase":1,"revive":2,"shieldBreak":55,"shot":29,"slash":29,"telegraph":1},
       "snaps": "fa2e8b1f e52d0ac9 31b6039b 35bf38f8 babfb598 1382a753 87422abd 060e70f6 19be5d94 005c15e2 ae107b32 ffdfe6d4 23b8345d 3b76d1f1 534fb464 1a8596db ee3a6e00 45750cc0 0219b67b d4449f4a eeca8933"
     },
     "roster-021": {
@@ -1979,8 +1979,8 @@
         "enemy_2010_csdcr": [1,1,0,1762,12960]
       },
       "hooks": [1,90,5447,674,674,1169,1197,1645,77,79,65,64,15,26929,1057,61,71,0,1,113,6,1,2],
-      "events": {"atk":715,"bounty":4,"cast":1,"deploy":17,"die":79,"dmg":1165,"engage":10,"fx":117,"heal":152,"layer":6,"rate":60,"skill":129,"spawn":85,"status":158,"swing":693,"tfx":13},
-      "fx": {"anchor":5,"block":3,"burst":1,"displace":25,"dodge":2,"downed":2,"dp":9,"extraAttack":10,"garrison":6,"garrisonGrant":1,"ofx":46,"palsy":2,"shot":5},
+      "events": {"atk":715,"bounty":4,"cast":1,"deploy":17,"die":79,"dmg":1165,"engage":10,"fx":227,"heal":152,"layer":6,"rate":60,"skill":129,"spawn":85,"status":158,"swing":693,"tfx":13},
+      "fx": {"anchor":5,"block":3,"burst":1,"displace":25,"dodge":2,"downed":2,"dp":9,"extraAttack":10,"garrison":6,"garrisonGrant":1,"ofx":156,"palsy":2,"shot":5},
       "snaps": "fa4e0d0d bc8f79f4 015657f9 418bab5b 839234ae 523bae0a 92e92cec aad700f9 4dcd5556 2af66221 d56129c9 a80885db eda51044 d06618ce 59fb32c2 4705134a 57267394 3118e1d8 6dcc29f8"
     },
     "roster-034": {
@@ -2767,8 +2767,8 @@
         "enemy_2048_smgrd": [1,0,1,2157,0]
       },
       "hooks": [1,217,6678,210,210,346,380,18,69,213,7,6,0,5979,223,12,179,140,1,32,0,0,0],
-      "events": {"atk":188,"cast":15,"deploy":38,"die":73,"dmg":353,"engage":10,"fx":313,"heal":18,"leak":140,"rate":79,"skill":13,"spawn":197,"status":240,"swing":216,"tfx":19},
-      "fx": {"anchor":1,"blink":3,"camouflage":2,"copy":2,"displace":3,"explode":120,"garrisonGrant":1,"link":1,"ofx":80,"phase":38,"snow":5,"snowTiles":7,"talent":1,"zone":49},
+      "events": {"atk":188,"cast":15,"deploy":38,"die":73,"dmg":353,"engage":10,"fx":316,"heal":18,"leak":140,"rate":79,"skill":13,"spawn":197,"status":240,"swing":216,"tfx":19},
+      "fx": {"anchor":1,"blink":3,"camouflage":2,"copy":2,"displace":3,"explode":120,"garrisonGrant":1,"link":1,"ofx":83,"phase":38,"snow":5,"snowTiles":7,"talent":1,"zone":49},
       "snaps": "98082968 52181963 e0e265c9 1535b295 c55462a3 d70b2357 fa159d87 6c7ab100 510b132d 71203c12 d091a09e d09a50be acc4b3a6 248fca55 cd091257 29c773a4 e656847e bd02b601 2bc0ae21 7b7a6dcf 91f29085 5bab34f0 a41be541"
     },
     "roster-047": {

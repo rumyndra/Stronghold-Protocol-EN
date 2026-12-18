@@ -1018,8 +1018,8 @@
         "enemy_9010_acpupp": [36,9,23,48311,906687]
       },
       "hooks": [1,276,6900,1858,1856,3441,3668,2098,142,255,117,115,155,46313,728,102,239,96,1,215,31,0,0],
-      "events": {"atk":2425,"bounty":6,"cast":8,"deploy":35,"die":159,"dmg":1849,"engage":29,"fx":2205,"heal":324,"layer":31,"leak":96,"rate":21,"skill":232,"spawn":276,"status":1197,"swing":1739,"tfx":4},
-      "fx": {"aoe":20,"blink":3,"bombard":9,"bombardShell":9,"copy":3,"displace":46,"dp":4,"drone":216,"droneLock":132,"drones":3,"ember":74,"explode":6,"garrison":31,"ofx":1289,"phase":3,"revive":46,"rockslide":16,"shieldBreak":202,"summon":19,"telegraph":74},
+      "events": {"atk":2425,"bounty":6,"cast":8,"deploy":35,"die":159,"dmg":1849,"engage":29,"fx":2240,"heal":324,"layer":31,"leak":96,"rate":21,"skill":232,"spawn":276,"status":1197,"swing":1739,"tfx":4},
+      "fx": {"aoe":20,"blink":3,"bombard":9,"bombardShell":9,"copy":3,"displace":46,"dp":4,"drone":216,"droneLock":132,"drones":3,"ember":74,"explode":6,"garrison":31,"ofx":1324,"phase":3,"revive":46,"rockslide":16,"shieldBreak":202,"summon":19,"telegraph":74},
       "snaps": "b0fb986b ceda4cfc b9048710 24209909 d3ba9208 a144f7d3 8225d776 ace5540c d5840477 fc981eda 0358cfb2 074b75a5 fe47d191 b4879c7d cc4f7d88 792d0395 c6ceed1d a79eb652 0c7ae030 cf281462 71e73567 d56350ce 22d2c14b"
     },
     "roster-017": {
@@ -1124,8 +1124,8 @@
         "enemy_2008_flking": [1,0,1,3793,1470]
       },
       "hooks": [1,76,3300,360,358,1154,1205,5901,38,67,23,23,28,7703,101,30,56,29,1,51,0,0,0],
-      "events": {"atk":417,"bounty":2,"cast":5,"deploy":17,"die":38,"dmg":1205,"engage":12,"fx":50,"leak":29,"rate":60,"skill":46,"spawn":71,"status":230,"swing":326,"tfx":14},
-      "fx": {"beam":12,"crit":7,"displace":9,"dp":1,"explode":14,"ofx":4,"phase":1,"summon":1,"undying":1},
+      "events": {"atk":417,"bounty":2,"cast":5,"deploy":17,"die":38,"dmg":1205,"engage":12,"fx":186,"leak":29,"rate":60,"skill":46,"spawn":71,"status":230,"swing":326,"tfx":14},
+      "fx": {"beam":12,"crit":7,"displace":9,"dp":1,"explode":14,"ofx":140,"phase":1,"summon":1,"undying":1},
       "snaps": "9c5e770f 5e47c896 fe992851 86562c4c 00ea2bcd f3e0d043 f29c302f a0bd77a2 5b54ddb6 e941b691 8a55b22d"
     },
     "roster-019": {

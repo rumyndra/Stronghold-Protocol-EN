@@ -241,8 +241,8 @@
       ],
       "enemies": {"enemy_1249_lysdb_2":[5,5,0,110,22500],"enemy_1430_lrrook":[2,2,0,0,90000],"enemy_9017_achunt":[1,0,0,4321,538977]},
       "hooks": [1,28,6000,461,461,888,1112,1708,7,13,25,21,40,28656,304,2,8,0,1,7,0,2,1],
-      "events": {"atk":465,"cast":7,"deploy":16,"die":13,"dmg":1045,"engage":8,"fx":555,"heal":19,"rate":77,"skill":46,"spawn":28,"status":319,"swing":472,"tfx":12},
-      "fx": {"aoe":15,"bombard":39,"bombardShell":39,"burst":2,"charge":7,"displace":1,"dodge":1,"drone":234,"droneLock":44,"drones":3,"firewall":2,"lock":39,"ofx":114,"shieldBreak":5,"slash":2,"summon":2,"talent":1,"tide":4,"wanted":1},
+      "events": {"atk":465,"cast":7,"deploy":16,"die":13,"dmg":1045,"engage":8,"fx":568,"heal":19,"rate":77,"skill":46,"spawn":28,"status":319,"swing":472,"tfx":12},
+      "fx": {"aoe":15,"bombard":39,"bombardShell":39,"burst":2,"charge":7,"displace":1,"dodge":1,"drone":234,"droneLock":44,"drones":3,"firewall":2,"lock":39,"ofx":127,"shieldBreak":5,"slash":2,"summon":2,"talent":1,"tide":4,"wanted":1},
       "snaps": "dd3b530a 27278ed8 f285a5e6 aed67119 9a73de1c 2d0bc319 d57f1691 6e20f36c d6c50ac5 ba9b4ec8 eac81ffc a47af146 0c12c144 a5e0f40d fa16b45c c601c03a d2ec0c3b b39f42d0 d728e018 38d7cb81"
     },
     "boss-boss_3-pair": {

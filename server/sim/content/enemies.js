@@ -422,6 +422,9 @@ function chaliceShare(b, c) {
     c.dmg.amount -= part;
     // a 无来源 burst's share stays 无来源, credited like the burst (attack/element.js)
     b.dealDamage(c.dmg.sourceless ? c.credit : c.source, o, { amount: part, type: 'true', canDodge: false, sourceless: c.dmg.sourceless, tags: [...(c.dmg.tags || []), 'chalice'] });
+    // ([CUSTOM 2026-12-18] (owner: "anything else that isn't wired properly?") its dmgCore's CreateEffect enemy_irrook_hit_01
+    // on the chalice and the PlayAudio enemy_lrrook_take_dmg, each share)
+    b.fx('ofx', { x: o.x, y: o.y, id: o.id, name: 'enemy_irrook_hit_01', sfx: 'battle.ON_BUFF_START.enemy_lrrook_take_dmg' });
     break;
   }
 }

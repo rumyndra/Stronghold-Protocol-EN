@@ -426,6 +426,11 @@ ENEMY_NAMED_2 = (
     'battle.ON_CUSTOM_TRIGGER.enemy_9023_acdums.switch_a', 'battle.ON_CUSTOM_TRIGGER.enemy_9023_acdums.switch_b',
     'battle.ON_CUSTOM_TRIGGER.achunt_line_damage.chain_hit', 'battle.ON_CUSTOM_TRIGGER.enemy_vtsk_skillRange',
     'battle.ON_BUFF_START.csdcr_skill[audio]', 'battle.ON_CUSTOM_TRIGGER.ymgtop_hit_audio',
+    'battle.ON_BUFF_START.balloon_s[land]', 'battle.ON_CUSTOM_TRIGGER.smgrd_t_blackfog', 'battle.ON_CUSTOM_TRIGGER.smgrd_damage',
+    'battle.ON_CUSTOM_TRIGGER.smgrd_damage_up', 'battle.ON_BUFF_START.enemy_lrrook_take_dmg',
+    'battle.ON_BUFF_START.acstma_s_1[special_stun]', 'battle.ON_BUFF_START.acstmb_s_1[special_stun]',
+    'battle.ON_CUSTOM_TRIGGER.acdums_audio[passion][delay]', 'battle.ON_CUSTOM_TRIGGER.acdums_audio[depassion][delay]',
+    'battle.ON_ABILITY_END.enemy_10141_xdpeng_2.switch',
 )
 
 
@@ -467,25 +472,36 @@ def add_enemy(src, table_path=None):
     named = table.setdefault('named', {})
     casts = {}
     roster = json.load(open(os.path.join(ROOT, 'data', 'enemies.json'), encoding='utf-8'))
+    bind = json.load(open(os.path.join(ROOT, 'tools', 'ofx', 'tables', '_bindings.json'), encoding='utf-8'))['enemies']
     lower = {n.lower(): n for n in banks}
+
+    def first(*cands):
+        for c in cands:
+            n = lower.get(c.lower())
+            if n and bank(n):
+                named[n] = bank(n)
+                return n
+        return None
+    # [CUSTOM 2026-12-18] (owner: "anything else that isn't wired properly?") a skill's sounds are four banks, as the
+    # game rings them: `start` as it is cast (ON_ABILITY_START), `on` as its shot / blow goes off (ON_ABILITY_ON),
+    # `hit` as it hits (ON_ABILITY_HIT), `proj` as its projectile lands (ON_PROJECTILE_HIT / _REACH of the skill's own
+    # projectile: 鼠王's SandStorm projectile_mousek_s2, “萨米的意志”'s Lasso) — each the plain bank, else its first round's
     for eid, e in sorted(roster.items()):
+        r = bind.get(eid) or bind.get('_'.join(eid.split('_')[:3])) or {}
         row, any_ = [], False
         for sk in e.get('skills') or []:
             pk = sk.get('prefabKey') if isinstance(sk, dict) else None
-            hit = None
+            ent = None
             if pk:
-                for ev in ('ON_ABILITY_START', 'ON_ABILITY_ON'):
-                    for suf in ('', '.1'):
-                        n = lower.get(f'battle.{ev}.{eid}.{pk}{suf}'.lower())
-                        if n and bank(n):
-                            hit = n
-                            break
-                    if hit:
-                        break
-            if hit:
-                named[hit] = bank(hit)
+                ab = lambda ev: first(f'battle.{ev}.{eid}.{pk}', f'battle.{ev}.{eid}.{pk}.1')
+                sks = {k.lower(): v for k, v in (r.get('skills') or {}).items()}   # (暴鸰's data key 'boomb', its prefab's Boomb)
+                pj = next((a.get('proj') for a in (sks.get(pk.lower()) or {}).get('abilities') or [] if a.get('proj')), None)
+                ent = {'start': ab('ON_ABILITY_START'), 'on': ab('ON_ABILITY_ON'), 'hit': ab('ON_ABILITY_HIT'),
+                       'proj': first(f'battle.ON_PROJECTILE_HIT.{pj}', f'battle.ON_PROJECTILE_REACH.{pj}') if pj else None}
+                ent = {k: v for k, v in ent.items() if v} or None
+            if ent:
                 any_ = True
-            row.append(hit)
+            row.append(ent)
         if any_:
             casts[eid] = row
     table['casts'] = casts
@@ -493,24 +509,23 @@ def add_enemy(src, table_path=None):
     # aoe crab") an enemy's attack projectile lands with its own bank (battle.ON_PROJECTILE_HIT.projectile_enemy_tidmag:
     # 控潮术师's splash), which no table read — no enemy projectile made its landing sound. `projs` { enemy id: the
     # ON_PROJECTILE_HIT (else _REACH) bank of its base mode's attack projectile } — audio.js rings it at the impact
-    bind = json.load(open(os.path.join(ROOT, 'tools', 'ofx', 'tables', '_bindings.json'), encoding='utf-8'))['enemies']
     projs = {}
     for eid in sorted(roster):
         r = bind.get(eid) or bind.get('_'.join(eid.split('_')[:3]))
         if not r:
             continue
-        md = (r.get('modes') or {}).get(r.get('baseMode') or 'Default') or next(iter((r.get('modes') or {}).values()), {})
-        for a in md.get('abilities') or []:
-            pj = a.get('proj')
-            if not pj:
-                continue
-            hit = next((n for n in (f'battle.ON_PROJECTILE_HIT.{pj}', f'battle.ON_PROJECTILE_REACH.{pj}') if bank(n)), None)
-            if hit in ENEMY_NAMED:   # (the sim already rings these by name: 帝国炮火中枢先兆者's shell …)
-                break
-            if hit:
-                named[hit] = bank(hit)
-                projs[eid] = hit
-                break
+        modes = r.get('modes') or {}
+        base = r.get('baseMode') or 'Default'
+        order = ([modes[base]] if base in modes else []) + [m for k, m in modes.items() if k != base]
+        # (the attack projectile of its base mode, else of its first mode that has one — 暴鸰's S1 bomb …)
+        pj = next((a.get('proj') for m in order for a in m.get('abilities') or [] if a.get('proj')), None)
+        if not pj:
+            continue
+        got = [n for n in (f'battle.ON_PROJECTILE_HIT.{pj}', f'battle.ON_PROJECTILE_REACH.{pj}') if bank(n) and n not in ENEMY_NAMED]
+        for n in got:
+            named[n] = bank(n)
+        if got:
+            projs[eid] = got
     table['projs'] = projs
     print(len(projs), 'enemies with a projectile landing sound')
     for n in ENEMY_NAMED_2:

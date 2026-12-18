@@ -693,8 +693,8 @@
         "enemy_9011_acrefr": [12,9,0,13115,318967]
       },
       "hooks": [1,98,5700,1051,1046,2341,2941,2992,81,81,60,56,5,32080,442,31,82,0,1,81,3,0,0],
-      "events": {"atk":1726,"bounty":6,"cast":5,"deploy":14,"die":81,"dmg":2683,"engage":9,"fx":438,"heal":104,"layer":3,"rate":288,"skill":116,"spawn":96,"status":964,"swing":1078,"tfx":95},
-      "fx": {"camouflage":2,"charge":26,"counter":5,"dilemma":6,"displace":24,"explode":2,"garrison":3,"healField":2,"jungleSoul":4,"ofx":252,"phase":1,"redistribute":30,"revive":1,"reweave":2,"ripple":18,"sandChains":5,"sermon":1,"shield":1,"slash":34,"stealth":6,"summon":4,"telegraph":7,"truesilver":2},
+      "events": {"atk":1726,"bounty":6,"cast":5,"deploy":14,"die":81,"dmg":2683,"engage":9,"fx":455,"heal":104,"layer":3,"rate":288,"skill":116,"spawn":96,"status":964,"swing":1078,"tfx":95},
+      "fx": {"camouflage":2,"charge":26,"counter":5,"dilemma":6,"displace":24,"explode":2,"garrison":3,"healField":2,"jungleSoul":4,"ofx":269,"phase":1,"redistribute":30,"revive":1,"reweave":2,"ripple":18,"sandChains":5,"sermon":1,"shield":1,"slash":34,"stealth":6,"summon":4,"telegraph":7,"truesilver":2},
       "snaps": "a3030e32 52baae35 6185f330 ce9914fc c7946fb6 bc51f91f e9649e4e faf0c961 17fd3535 3d5ff642 6bab7213 9e4558f2 5bf57268 b2532ff0 84eecc42 7037c12a 0c292da9 94da03cb f1ca7b5b"
     },
     "roster-012": {
@@ -900,8 +900,8 @@
         "enemy_2085_skzjxd": [1,0,1,0,3522]
       },
       "hooks": [1,218,5692,833,879,4306,4423,6028,62,210,79,77,10,23420,489,81,183,147,1,76,1,5,15],
-      "events": {"atk":1110,"bounty":1,"cast":4,"deploy":32,"die":63,"dmg":4361,"engage":12,"fx":1946,"heal":60,"layer":1,"leak":147,"rate":788,"skill":156,"spawn":199,"status":1062,"swing":862,"tfx":256},
-      "fx": {"aoe":29,"burst":5,"crit":25,"displace":47,"dodge":15,"dollEnd":1,"extraAttack":9,"garrison":1,"iceSpike":53,"lob":11,"ofx":1500,"phase":1,"shieldBreak":60,"sp":25,"substitute":5,"summon":1,"swap":3,"weightless":1,"zone":154},
+      "events": {"atk":1110,"bounty":1,"cast":4,"deploy":32,"die":63,"dmg":4361,"engage":12,"fx":2442,"heal":60,"layer":1,"leak":147,"rate":788,"skill":156,"spawn":199,"status":1062,"swing":862,"tfx":256},
+      "fx": {"aoe":29,"burst":5,"crit":25,"displace":47,"dodge":15,"dollEnd":1,"extraAttack":9,"garrison":1,"iceSpike":53,"lob":11,"ofx":1996,"phase":1,"shieldBreak":60,"sp":25,"substitute":5,"summon":1,"swap":3,"weightless":1,"zone":154},
       "snaps": "41273d59 3f6b5868 cbeb4316 318620e9 de606ad0 1d9b61ab 869f1b88 fc5b72fa 468db753 563b487c 56e59155 a5c59f7c b175cfdb be6c01ff 4a83bec2 a8d85671 724336df ce9cdce3 37bc8fef"
     },
     "roster-015": {
@@ -1491,8 +1491,8 @@
         "enemy_2048_smgrd": [1,0,0,9039,12972]
       },
       "hooks": [1,52,3300,349,347,836,874,2776,36,36,20,20,0,9854,67,41,35,0,1,36,0,1,0],
-      "events": {"atk":519,"bounty":2,"cast":9,"deploy":14,"die":36,"dmg":803,"engage":7,"fx":386,"heal":113,"rate":23,"skill":40,"spawn":50,"status":153,"swing":361,"tfx":5},
-      "fx": {"beam":42,"buff":1,"burst":1,"displace":19,"explode":1,"nucleusCombat":1,"ofx":315,"telegraph":6},
+      "events": {"atk":519,"bounty":2,"cast":9,"deploy":14,"die":36,"dmg":803,"engage":7,"fx":402,"heal":113,"rate":23,"skill":40,"spawn":50,"status":153,"swing":361,"tfx":5},
+      "fx": {"beam":42,"buff":1,"burst":1,"displace":19,"explode":1,"nucleusCombat":1,"ofx":331,"telegraph":6},
       "snaps": "2351b79f 2d0f3a69 0189af87 2ad1e568 1e009397 da89f4ae 528da3c6 ecf80b7a bd7d3c6e 7acd53ec 47090b92"
     },
     "roster-024": {
@@ -2974,8 +2974,8 @@
         "enemy_2017_csphts": [1,0,1,764,4337]
       },
       "hooks": [1,103,6095,276,276,2679,2683,27867,46,94,81,79,0,11149,359,28,87,48,1,75,8,0,3],
-      "events": {"atk":507,"bounty":1,"cast":8,"deploy":13,"die":46,"dmg":2683,"engage":6,"fx":189,"heal":46,"layer":8,"leak":48,"rate":113,"skill":160,"spawn":97,"status":904,"swing":297,"tfx":33},
-      "fx": {"displace":12,"dodge":3,"dollEnd":1,"explode":2,"garrison":8,"lightning":46,"ofx":62,"revive":1,"slash":7,"sp":29,"storm":3,"substitute":3,"summon":2,"swap":2,"telegraph":2,"weightless":6},
+      "events": {"atk":507,"bounty":1,"cast":8,"deploy":13,"die":46,"dmg":2683,"engage":6,"fx":448,"heal":46,"layer":8,"leak":48,"rate":113,"skill":160,"spawn":97,"status":904,"swing":297,"tfx":33},
+      "fx": {"displace":12,"dodge":3,"dollEnd":1,"explode":2,"garrison":8,"lightning":46,"ofx":321,"revive":1,"slash":7,"sp":29,"storm":3,"substitute":3,"summon":2,"swap":2,"telegraph":2,"weightless":6},
       "snaps": "d3b42c50 8af01f9a 784f664e 9896ddd1 320861f0 e9b9758a 13e05e7d 0993774f 7c705253 403c22c0 1c15ed13 f5b9b525 30de3378 2f01b323 41dad7b3 859be385 e20b8f90 c9040251 5097dadf a40c1b30 149ba7e8"
     },
     "roster-049": {
