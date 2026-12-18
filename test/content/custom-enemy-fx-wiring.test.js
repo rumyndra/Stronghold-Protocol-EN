@@ -97,3 +97,70 @@ test('守墓石像: its statue wears its reborn buff, it wakes with its CreateEf
   assert.ok(ofx(h).includes('enemy_dugago _2_start_01'));
   assert.deepEqual(forms(h).slice(0, 2), ['stone', 'fly']);
 });
+
+// [CUSTOM 2026-12-18] (owner: "do them all, then notify me") the rest of the enemies' own effects
+test('吉兆飞鳞: its sprint wears enemy_parrot_move_1; stunned it lands (Stun mode, enemy_parrot_land), up again its takeoff', () => {
+  const { h, e } = run('enemy_10045_parrot');
+  h.b.dealDamage(null, e, { type: 'true', amount: 1 }); h.step();
+  assert.ok(ofx(h).includes('enemy_parrot_move_1'));
+  h.b.applyStatus(e, 'stun', { duration: 0.5, source: null }); h.step();
+  assert.ok(ofx(h).includes('enemy_parrot_land') && forms(h).includes('Stun'));
+  h.run(10);
+  assert.ok(ofx(h).includes('enemy_parrot_takeoff') && forms(h).at(-1) === 'Fly');
+});
+
+test('弧光镜卫: its shield effect from the start, worn more at change1 / change2 hits', () => {
+  const { h, e } = run('enemy_1329_cbshld');
+  assert.ok(ofx(h).includes('enemy_cbshld_shield_01'));
+  for (let i = 0; i < 50; i++) h.b.dealDamage(null, e, { type: 'true', amount: 1 });
+  h.step();
+  assert.deepEqual(ofx(h).filter((n) => /cbshld_shield/.test(n)), ['enemy_cbshld_shield_01', 'enemy_cbshld_shield_02', 'enemy_cbshld_shield_03']);
+});
+
+test('“萨科塔之眼”: below half its fear run wears enemy_hlegle_buff_02', () => {
+  const { h, e } = run('enemy_10084_hlegle');
+  h.b.dealDamage(null, e, { type: 'true', amount: e.s.maxHp * 0.6 }); h.step();
+  assert.ok(ofx(h).includes('enemy_hlegle_buff_02'));
+});
+
+test('the Nth-attack enemies: the ready glow before the Nth attack (无胄盟清扫小队), 码头水手长\'s stun effect on the unit', () => {
+  const { h } = run('enemy_1183_mlasrt');
+  h.run(20);
+  assert.ok(ofx(h).includes('enemy_mlasrt_buff_01'));
+  const { h: h2 } = run('enemy_1160_hvyslr_2');
+  h2.run(30);
+  assert.ok(ofx(h2).includes('enemy_hvyslr_2_attack_01_buff') && ofx(h2).includes('enemy_hvyslr_2_buff'));
+});
+
+test('萨卡兹枯朽战车: its ready glow while its SP is full, gone with 秽蚀轰击', () => {
+  const { h, e } = run('enemy_1272_nhtank');
+  h.run(15);
+  const on = h.events.filter((ev) => ev[0] === 'fx' && ev[1] === 'ofx' && ev[4]?.key === `nhtank:${e.id}`);
+  assert.ok(on.some((ev) => !ev[4].stop) && on.some((ev) => ev[4].stop));
+});
+
+test('鼎沸: each unit it burns wears its enemy_cjhot_t[aoe] from it', () => {
+  const { h, e } = run('enemy_10054_cjhot', [{ chessId: 'tank', row: 10, col: 6 }]);
+  h.run(3);
+  assert.ok(h.events.some((ev) => ev[0] === 'tfx' && ev[2] === 'enemy_cjhot_t[aoe]' && ev[3] > 0 && ev[5] === e.id));
+});
+
+test('“遗弃者”: axetro_buff_01_start from its 3rd stack', () => {
+  const { h } = run('enemy_2005_axetro');
+  h.run(30);
+  assert.ok(ofx(h).includes('axetro_buff_01_start'));
+});
+
+test('自制投石机: the lock on its aim (enemy_mnctpt_lockon_1)', () => {
+  const { h } = run('enemy_10162_mnctpt', [{ chessId: 'tank', row: 10, col: 4 }]);
+  h.run(10);
+  assert.ok(h.events.some((ev) => ev[0] === 'fx' && ev[1] === 'ofx' && ev[4]?.name === 'enemy_mnctpt_lockon_1' && ev[4]?.at === 'spot'));
+});
+
+test('访问团持盾者: its shield effect by its layers', () => {
+  const { h } = run('enemy_1387_winshd');
+  h.run(60);
+  const n = ofx(h).filter((x) => /winshd_buff/.test(x));
+  assert.equal(n[0], 'enemy_winshd_buff_01');
+  assert.equal(n.at(-1), 'enemy_winshd_buff_02');
+});

@@ -29,7 +29,8 @@ test('the burst / 麻痹 effects are installed where the client looks for them (
 test('the enemy telegraphs replaced by the game\'s own effects find them in the enemy documents', { skip: !has(OFX) && 'no extracted effects' }, async () => {
   const { ENEMY_TELEGRAPH_FX, STATUS_MODE_FX, DOC_STATUS_FX } = await import('../../public/js/render/ofx/battle.js');
   const owner = { takeoff: 'enemy_2004_balloon', songOfWar: 'enemy_2010_csdcr', spin: 'enemy_10116_ymgtop', barrage: 'enemy_10027_vtsk',
-    c4: 'enemy_1504_cqbw', 'explode:c4': 'enemy_1504_cqbw', royalDecree: 'enemy_9032_aclionk', 'explode:clearSp': 'enemy_1525_blkswb' };
+    c4: 'enemy_1504_cqbw', 'explode:c4': 'enemy_1504_cqbw', royalDecree: 'enemy_9032_aclionk', 'explode:clearSp': 'enemy_1525_blkswb',
+    'explode:selfBlast': 'enemy_1050_lslime', 'explode:wallHit': 'enemy_10138_xdsnow', 'explode:expose': 'enemy_1407_hummbd' };
   for (const [kind, rule] of Object.entries(ENEMY_TELEGRAPH_FX)) {
     if (rule.none) continue;
     assert.ok(owner[kind], `${kind}: an owner in this test`);

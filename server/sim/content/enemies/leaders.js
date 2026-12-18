@@ -6,7 +6,7 @@ import { aggroCmp, areaSelectable } from '../../targeting.js';
 import { periodicDamage } from '../../attack.js';
 import {
   nthOf, T, hurt, alliesInTiles, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
-  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, castSlot, attackSkillOf, ofxOn, ofxOff, addFxBuff, passiveFx,
+  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, castSlot, attackSkillOf, ofxOn, ofxOff, addFxBuff, passiveFx, talentSfx,
 } from './helpers.js';
 import {
   unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, nthAttackStatus, lowHpBuff,
@@ -109,6 +109,26 @@ function kitDekght(ab, key) {
   return partnerRage;
 }
 
+/**
+ * [CUSTOM 2026-12-18] (owner: "do them all") 圆仔's two modes (battle prefab): its skzjxd_a[face_listener] /
+ * [back_listener] (CheckEnemyFaceAndMoveDir) switch it to Shield_Back while it faces away from where it walks (its shield
+ * turned to the crowd behind it) and back to Shield when it faces its way again — each mode's skzjxd_t[box_effect]
+ * (enemy_skzjxd_buff_02 / _01: render/ofx enemyForm)
+ */
+const skzjxdModes = () => ({
+  iv: 0.1,
+  spawn(b, e, a) { a.px = e.x; a.back = false; },
+  tick(b, e, a) {
+    const dx = e.x - a.px;
+    a.px = e.x;
+    if (Math.abs(dx) < 1e-6) return;
+    const back = Math.sign(dx) !== e.facing;
+    if (back === a.back) return;
+    a.back = back;
+    setForm(b, e, back ? 'Shield_Back' : null);
+  },
+});
+
 function kitLeaderMisc(key, ab, e) {
   switch (key) {
     case 'enemy_1050_lslime': {
@@ -126,14 +146,20 @@ function kitLeaderMisc(key, ab, e) {
         // act, and restarts at 0 on every new block (until 0.1.3: a fixed 10 s clock from its spawn, radius 1, flyers hit)
         iv: 0,
         tick(b, e2, a, dt) {
+          // ([CUSTOM 2026-12-18] (owner: "do them all") its lslime_t_damage[self] counting down while it is blocked:
+          // lslime_skill_01_buff on it; the blast is its RangeDamageAbility's cast lslime_skill_01_range — render/ofx
+          // battle.js ENEMY_TELEGRAPH_FX 'explode:selfBlast')
+          const on = !!e2.blockedBy;
+          if (on !== !!a.fx) { a.fx = on; if (on) ofxOn(b, e2, 'lslime_skill_01_buff', { key: `lslime:${e2.id}` }); else ofxOff(b, e2, `lslime:${e2.id}`); }
           if (!e2.blockedBy) { a.held = 0; return; }
           if (!e2.canAct) return;
           a.held = (a.held || 0) + dt;
           if (a.held + 1e-9 < (T(ab, 'rangedamage.interval') ?? 10)) return;
           a.held = 0;
-          b.fx('explode', { x: e2.x, y: e2.y, r: POMPEII_BLAST_RADIUS, kind: 'selfBlast' });
+          b.fx('explode', { x: e2.x, y: e2.y, r: POMPEII_BLAST_RADIUS, kind: 'selfBlast', id: e2.id });
           for (const u of areaAllies(b, e2, e2.x, e2.y, POMPEII_BLAST_RADIUS)) if (!u.isFlying) hurt(b, e2, u, T(ab, 'rangedamage.attack@damage') ?? 0, 'arts', { tags: ['splash'] });
         },
+        death(c, b, e2) { ofxOff(b, e2, `lslime:${e2.id}`); },
       }];
     }
     case 'enemy_1500_skulsr': {
@@ -369,10 +395,21 @@ function kitLeaderMisc(key, ab, e) {
       return [{
         attack(c, b, e2, a) {
           a.last = b.time;
-          b.addBuff(e2, { key: 'ab:axeStack', refresh: 'stack', stacks: 1, maxStacks: T(ab, 'atkup.max_stack_cnt') ?? 1, persist: true, mods: { atkPct: T(ab, 'atkup.atk') ?? 0, aspd: T(ab, 'atkup.attack_speed') ?? 0 } });
+          const st = b.addBuff(e2, { key: 'ab:axeStack', refresh: 'stack', stacks: 1, maxStacks: T(ab, 'atkup.max_stack_cnt') ?? 1, persist: true, mods: { atkPct: T(ab, 'atkup.atk') ?? 0, aspd: T(ab, 'atkup.attack_speed') ?? 0 } });
+          // ([CUSTOM 2026-12-18] (owner: "do them all") its enemy_axetro_t: axetro_t[effect] (axetro_buff_01_start) from the
+          // 3rd stack (FilterByBuffStackCount GE 3) until the stacks drop)
+          a.n = (a.n || 0) + 1;
+          if (!a.fx && Math.max(a.n, st?.stacks ?? 0) >= 3) { a.fx = true; ofxOn(b, e2, 'axetro_buff_01_start', { key: `axetro:${e2.id}` }); }
         },
         iv: 0.5,
-        tick(b, e2, a) { if (a.last != null && b.time - a.last >= (T(ab, 'checker.delay') ?? 4)) { a.last = null; b.removeBuff(e2, 'ab:axeStack'); } },
+        tick(b, e2, a) {
+          if (a.last != null && b.time - a.last >= (T(ab, 'checker.delay') ?? 4)) {
+            a.last = null; a.n = 0;
+            b.removeBuff(e2, 'ab:axeStack');
+            if (a.fx) { a.fx = false; ofxOff(b, e2, `axetro:${e2.id}`); }
+          }
+        },
+        death(c, b, e2) { ofxOff(b, e2, `axetro:${e2.id}`); },
       }];
     case 'enemy_2008_flking': {
       // 使全战场我方所有单位攻击力、防御力减半 (text; the blackboard's atkdown.atk_scale is not the halving),
@@ -714,7 +751,7 @@ function kitMace(ab) {
         const prev = P.next;
         P.next -= cs.ratio;
         if (P.next === prev) break;
-        b.fx('explode', { x: e.x, y: e.y, r: cs.r, kind: 'clearSp', id: e.id });
+        b.fx('explode', { x: e.x, y: e.y, r: cs.r, kind: 'clearSp', id: e.id, ...talentSfx(e, 'clearSp') });
         for (const u of areaAllies(b, e, e.x, e.y, cs.r)) {
           const sk = u.skill;
           if (sk && !sk.noSkill && sk.kind !== 'passive' && !sk.active && sk.spCost > 0) { sk.sp = 0; sk.charges = 0; }   // 清空技力 (stored charges too)
@@ -1031,8 +1068,8 @@ export const LEADER_KITS = Object.freeze({
   enemy_10144_xdelk_2: kitElk,                                       // 乌顶巨角卢鲁 · 角力对决 charge on its blocker (push fails ⇒ damage + stun)
   // 圆仔 · PRTS 天赋 "无法攻击/被阻挡；受到来源于正面的物理和法术伤害-80%；自身始终朝向我方干员数量最多的方向" (no attack: applyWay
   // NONE; its 倒走 / 【炫耀】 is "仅用于演出，无额外效果"): unblockable, faces the bigger crowd, front damage −80 %
-  enemy_2085_skzjxd: (ab) => [unblockable(), frontGuard(T(ab, 'Weakness.damage_resistance') ?? 0, faceCrowd)],
-  enemy_2085_skzjxd_2: (ab) => [unblockable(), frontGuard(T(ab, 'Weakness.damage_resistance') ?? 0, faceCrowd)], // (鸭爵 strategy) same
+  enemy_2085_skzjxd: (ab) => [unblockable(), frontGuard(T(ab, 'Weakness.damage_resistance') ?? 0, faceCrowd), skzjxdModes()],
+  enemy_2085_skzjxd_2: (ab) => [unblockable(), frontGuard(T(ab, 'Weakness.damage_resistance') ?? 0, faceCrowd), skzjxdModes()], // (鸭爵 strategy) same
   // 失衡 (pushed / pulled by operators)
   enemy_1328_cbjedi: (ab) => {                                       // 弧光锋卫 · bleeds while in its 失衡 state
     // PRTS 修正 "失衡移动时持续受到真实伤害", 天赋 "处于失衡状态时，每0.066s受到400点无来源真实持续伤害" (data unbalanced_bleed.damage /
@@ -1066,6 +1103,7 @@ export const LEADER_KITS = Object.freeze({
     if (b.grid.isLow(r, c)) return;
     if (a.wallCd > b.time) return;
     a.wallCd = b.time + (T(ab, 'hitWall.wall_cd') ?? 5);
+    // ([CUSTOM 2026-12-18] its [wall]'s CreateEffect enemy_xdsnow_die_01: ENEMY_TELEGRAPH_FX 'explode:wallHit')
     b.fx('explode', { x: e.x, y: e.y, r: 0.4, kind: 'wallHit', id: e.id });
     hurt(b, null, e, T(ab, 'hitWall.value') ?? 0, 'true', { tags: ['wallHit'] });
   })],
@@ -1075,6 +1113,8 @@ export const LEADER_KITS = Object.freeze({
     if (a.done) return;
     a.done = true;
     castSlot(b, e, ab.sk.switch);   // losing the egg is its `switch` skill (display only)
+    // ([CUSTOM 2026-12-18] (owner: "do them all") that skill's hit effect, the egg breaking: enemy_xdpeng_die_01)
+    ofxOn(b, e, 'enemy_xdpeng_die_01');
     e.profile.noAttack = true;
     // enemy_xdpeng_t[speed]: move speed FINAL_SCALER (formulaItem 3) ×speed.move_speed — ×2, not ×3 (until r276)
     b.addBuff(e, { key: 'ab:noEgg', persist: true, visible: true, flags: { unblockable: true }, mods: { moveMul: T(ab, 'speed.move_speed') ?? 1 } });

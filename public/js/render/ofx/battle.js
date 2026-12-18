@@ -291,6 +291,8 @@ export const FORM_MODE = Object.freeze({ husk: 'Prop', revived: 'Default' });
 /** [CUSTOM 2026-12-05] …and by enemy: a reborn() rebirth's second form (sim form 'form2') is that prefab's mode — 杰斯顿's R
  *  (its jakill_enhance effects), 扎罗's M2, “巨大的丑东西”'s Bird (大祭司 fleeing). */
 export const FORM_MODE_BY_ENEMY = Object.freeze({
+  // [CUSTOM 2026-12-18] (owner: "do them all") 鸭爵's run (sim form 'run') is its Run mode: duckmi_speed_up's duckmi_buff_01_start
+  enemy_2001_duckmi: Object.freeze({ run: 'Run' }), enemy_2001_duckmi_2: Object.freeze({ run: 'Run' }),
   enemy_1516_jakill: Object.freeze({ form2: 'R' }), enemy_1535_wlfmster: Object.freeze({ form2: 'M2' }), enemy_1512_mcmstr: Object.freeze({ form2: 'Bird' }),
   // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") their prefab's Reborn mode — its own attacks (“自在”'s
   // Attack_02 with enemy_xi_attack_01_start_02, 锏's B_Attack with enemy_blkswb_attack_B_*, “复仇者”'s Combat) and buffs;
@@ -373,7 +375,7 @@ const COLUMN_STRIKE = Object.freeze({
 // 碎铳之簧·b's every-nth bouncing shot (its skill 1, anim Skill_b: enemy_actrpb_skill_b_start)
 // 假想敌：胄's 灭顶之灾 launch (its skill 1, anim Skill_1: enemy_acstmk_skill_01_start)
 // 陷落雪祀's ChainBuff (anim Skill: enemy_smsha_skill_start_01)
-const ENEMY_CAST_FX = new Set(['enemy_2050_smsha', 'enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_9019_actrpb', 'enemy_2003_rockman', 'enemy_2052_smgia', 'enemy_10118_ymgprc', 'enemy_10087_hlchgr', 'enemy_1045_hammer', 'enemy_1045_hammer_2', 'enemy_1160_hvyslr', 'enemy_1160_hvyslr_2', 'enemy_1299_ymkilr', 'enemy_1299_ymkilr_2', 'enemy_10001_trslim', 'enemy_1183_mlasrt', 'enemy_1404_msnip', 'enemy_10027_vtsk', 'enemy_1320_wdrrl_2', 'enemy_1516_jakill', 'enemy_1535_wlfmster', 'enemy_1521_dslily', 'enemy_1511_mdrock', 'enemy_2008_flking', 'enemy_1525_blkswb', 'enemy_1517_xi', 'enemy_9033_acdeer', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_1321_wdarft',
+const ENEMY_CAST_FX = new Set(['enemy_9022_acdumm', 'enemy_2050_smsha', 'enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_9019_actrpb', 'enemy_2003_rockman', 'enemy_2052_smgia', 'enemy_10118_ymgprc', 'enemy_10087_hlchgr', 'enemy_1045_hammer', 'enemy_1045_hammer_2', 'enemy_1160_hvyslr', 'enemy_1160_hvyslr_2', 'enemy_1299_ymkilr', 'enemy_1299_ymkilr_2', 'enemy_10001_trslim', 'enemy_1183_mlasrt', 'enemy_1404_msnip', 'enemy_10027_vtsk', 'enemy_1320_wdrrl_2', 'enemy_1516_jakill', 'enemy_1535_wlfmster', 'enemy_1521_dslily', 'enemy_1511_mdrock', 'enemy_2008_flking', 'enemy_1525_blkswb', 'enemy_1517_xi', 'enemy_9033_acdeer', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_1321_wdarft',
   'enemy_1513_dekght', 'enemy_1509_mousek', 'enemy_1273_stmgun_2', 'enemy_1425_lrcmra', 'enemy_1425_lrcmra_2', 'enemy_9032_aclionk']);
 // [CUSTOM 2026-11-20] (owner: "Pride of the Sankta missing his effects") enemies whose skill ability has a clip of its own
 // but no attack turn to draw its casts: “萨科塔昂首”'s Roar (anim Skill, cast enemy_hllevi_skill_01_range) — enemyCast plays them
@@ -381,7 +383,7 @@ const ENEMY_CAST_FX = new Set(['enemy_2050_smsha', 'enemy_9013_acstmk', 'enemy_9
 // [CUSTOM 2026-12-01] (owner: "the icicle guy … has a map wide attack … missing the screen wide effect … white or light blue")
 // “萨米的意志”'s Doom (anim Skill_02, cast enemy_smdeer_die_hit: the field-wide white-blue flash at its feet — its burst
 // billboards 15 / 20 / 30 wide) — its turn draws no cast of its own, so it was never played
-const ENEMY_CAST_ANIM = new Set(['enemy_2050_smsha', 'enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_9019_actrpb', 'enemy_2003_rockman', 'enemy_2052_smgia', 'enemy_10118_ymgprc', 'enemy_10087_hlchgr', 'enemy_1045_hammer', 'enemy_1045_hammer_2', 'enemy_1160_hvyslr', 'enemy_1160_hvyslr_2', 'enemy_1299_ymkilr', 'enemy_1299_ymkilr_2', 'enemy_10001_trslim', 'enemy_1183_mlasrt', 'enemy_10027_vtsk', 'enemy_1320_wdrrl_2', 'enemy_1516_jakill', 'enemy_1521_dslily', 'enemy_1511_mdrock', 'enemy_2008_flking', 'enemy_1525_blkswb', 'enemy_1517_xi', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_9033_acdeer', 'enemy_1321_wdarft',
+const ENEMY_CAST_ANIM = new Set(['enemy_9022_acdumm', 'enemy_2050_smsha', 'enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_9019_actrpb', 'enemy_2003_rockman', 'enemy_2052_smgia', 'enemy_10118_ymgprc', 'enemy_10087_hlchgr', 'enemy_1045_hammer', 'enemy_1045_hammer_2', 'enemy_1160_hvyslr', 'enemy_1160_hvyslr_2', 'enemy_1299_ymkilr', 'enemy_1299_ymkilr_2', 'enemy_10001_trslim', 'enemy_1183_mlasrt', 'enemy_10027_vtsk', 'enemy_1320_wdrrl_2', 'enemy_1516_jakill', 'enemy_1521_dslily', 'enemy_1511_mdrock', 'enemy_2008_flking', 'enemy_1525_blkswb', 'enemy_1517_xi', 'enemy_10085_hllevi_2', 'enemy_2016_csphtm', 'enemy_2017_csphts', 'enemy_1513_dekght_2', 'enemy_9033_acdeer', 'enemy_1321_wdarft',
   'enemy_1509_mousek', 'enemy_1273_stmgun_2', 'enemy_1425_lrcmra', 'enemy_1425_lrcmra_2', 'enemy_9032_aclionk']);   // (+ 枯朽萃聚使徒's BornBugs, anim Skill — 2026-12-02)   // (+ 凋零骑士's TripleAttack, anim Skill — 2026-11-27)
 // [CUSTOM] (owner's report 2026-11-15) enemies whose Default mode's buff effects loop from their spawn (ofx enemyMode):
 // 卷心籽's enemy_ftsjc[can_burn] (enemy_ftzlc_buff_01) until it is lit
@@ -402,7 +404,10 @@ const CAST_HITS_BY_KIT = new Set(['enemy_10027_vtsk']);
 // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") 杰斯顿's Default jakill_enhance (enemy_jakill_buff_01_start),
 // until its killer form's R takes over (enemyForm)
 // “巨大的丑东西”'s Default MachineFX / MachineMoveFX (mcmstr_buff_01_start, _02_start, _02_start_02, _03_start) until 大祭司's Bird
-const ENEMY_MODE_FX = new Set(['enemy_2025_syufo', 'enemy_1512_mcmstr', 'enemy_1516_jakill', 'enemy_10065_ftzlc', 'enemy_10065_ftzlc_2', 'enemy_10085_hllevi_2', 'enemy_10044_wintun', 'enemy_10044_wintun_2']);
+// (+ [CUSTOM 2026-12-18] (owner: "do them all") 自制投石机's enemy_mnctpt_fx (enemy_mnctpt_buff); 深池逐火 warriors' / guards'
+// Talents/aura enemy_duskls_ep_damage / enemy_duskld_ep_damage (enemy_duskls_weapon_buff / enemy_duskld_shield) in their
+// Default mode; 圆仔's Shield mode skzjxd_t[box_effect] (enemy_skzjxd_buff_02) until it walks backwards (Shield_Back))
+const ENEMY_MODE_FX = new Set(['enemy_10162_mnctpt', 'enemy_10127_rkmbst_2', 'enemy_1288_duskls', 'enemy_1288_duskls_2', 'enemy_1292_duskld', 'enemy_2085_skzjxd', 'enemy_2085_skzjxd_2', 'enemy_2025_syufo', 'enemy_1512_mcmstr', 'enemy_1516_jakill', 'enemy_10065_ftzlc', 'enemy_10065_ftzlc_2', 'enemy_10085_hllevi_2', 'enemy_10044_wintun', 'enemy_10044_wintun_2']);
 // [CUSTOM 2026-12-03] (owner: "Audit lappland alter s2", the owner's clip of the game) skill buffs the game puts on the
 // skill's TARGETS, not on the caster: 荒芜拉普兰德 S2's whitw2_s_2[effect_1] (whitw2_skill_02_buff_01 — the outfit's dark
 // cross — over each enemy a drone has locked; sim: 'tfx' with her as source → _talentHit). Left out of her skill loops
@@ -684,6 +689,14 @@ export const ENEMY_CAST_EXTRA = Object.freeze({ enemy_10044_wintun: Object.freez
   // bomb[reborning]: mcmstr_buff_04_start, mcmstr_die_01_range, mcmstr_die_01_start — their own delays to the blast)
   enemy_1512_mcmstr: Object.freeze({ 'bomb[reborning]': Object.freeze(['mcmstr_buff_04_start', 'mcmstr_die_01_range', 'mcmstr_die_01_start']) }),
 });
+/**
+ * [CUSTOM 2026-12-18] (owner: "do them all") A skill cast's effects that differ in one of the enemy's modes — the
+ * prefab's mode keeps a skill of the same key with its own casts (the bindings keep the base one): “自在” in its Reborn
+ * mode casts CrossAttack with enemy_xi_skill_01_start_02 too. document → mode → prefabKey → effects.
+ */
+export const ENEMY_CAST_MODE_EXTRA = Object.freeze({
+  enemy_1517_xi: Object.freeze({ Reborn: Object.freeze({ CrossAttack: Object.freeze(['enemy_xi_skill_01_start_02']) }) }),
+});
 /** [CUSTOM 2026-11-22] Statuses whose effect lives in an enemy's document: key → [document, effect]. */
 export const DOC_STATUS_FX = Object.freeze({
   'ab:barrelZone': Object.freeze(['enemy_10044_wintun', 'enemy_wintun_range_buff']),
@@ -748,6 +761,12 @@ export const ENEMY_TELEGRAPH_FX = Object.freeze({
   // “余音”'s pulse and 合奏: its AOE / PassionSkill / DepassionSkill casts (the sim's ofx)
   'explode:echoPulse': Object.freeze({ none: true }), 'explode:ensembleGold': Object.freeze({ none: true }), 'explode:ensembleDark': Object.freeze({ none: true }),
   'explode:clearSp': Object.freeze({ fx: Object.freeze(['enemy_blkswb_skill_03_start_01']) }),
+  // “庞贝”'s blast while blocked: its RangeDamageAbility's cast lslime_skill_01_range
+  'explode:selfBlast': Object.freeze({ fx: Object.freeze(['lslime_skill_01_range']) }),
+  // 雪孩子 knocked into high ground: its enemy_xdsnow_t[wall]'s enemy_xdsnow_die_01
+  'explode:wallHit': Object.freeze({ fx: Object.freeze(['enemy_xdsnow_die_01']) }),
+  // 远眺 falling: its enemy_hummbd_t's enemy_hummbd_die_02
+  'explode:expose': Object.freeze({ fx: Object.freeze(['enemy_hummbd_die_02']) }),
 });
 /**
  * [CUSTOM 2026-12-05] Sim statuses that are one of the enemy's prefab modes while they hold: 喷气人's 飞行模式 (sim
@@ -2696,6 +2715,35 @@ export class OfxBattle {
   }
 
   /** [CUSTOM] (owner's report 2026-11-07) 胄's attack ray: its line effect from 胄's muzzle to the target. → true when drawn. */
+  /**
+   * [CUSTOM 2026-12-18] (owner: "do them all") A CreateLineEffect of an enemy kit (sim fx 'ofx' with `line`): the effect
+   * `name` of `src`'s document drawn from `src`'s muzzle to `tgt`, both followed while it lasts (`dur` s: looped and
+   * ended then; else once) — 炎佑's 祛恶之焰 enemy_acloon_skill_loop_1_line. → true when it plays.
+   */
+  lineFx(src, tgt, name, dur = 0) {
+    if (!this.enabled || !src || !tgt || src === tgt || !name) return false;
+    const doc = this._doc(src);
+    if (!doc || !doc.prefabs[name]) return false;
+    if (!this.lib.ready(doc.key, name)) {
+      this.lib.prepare(doc.key, name);
+      this.pending.push({ t: 0.25, fn: () => { if (!src.destroyed && !tgt.destroyed && this.lib.ready(doc.key, name)) this.lineFx(src, tgt, name, dur); } });
+      return true;
+    }
+    const mz = this._boneFn(src, 'muzzle');
+    const a = [0, 0, 0], b = [0, 0, 0];
+    const line = () => {
+      const m = mz(this._mz);
+      if (m) { a[0] = m.x; a[1] = m.y; a[2] = -m.z; } else { a[0] = (src.x + (src.hoverX || 0)); a[1] = (src.y + (src.hoverY || 0)); a[2] = -this._bodyZ(src, 0.6); }
+      b[0] = (tgt.x + (tgt.hoverX || 0)); b[1] = (tgt.y + (tgt.hoverY || 0)); b[2] = -this._bodyZ(tgt, 0.5);
+      return [a, b];
+    };
+    const loop = dur > 0;
+    const o = this._placeFx(src, doc, name, { def: 'muzzle', loop });
+    const g = this.player.play(doc.key, name, { ...o, loop, line });
+    if (g && loop) this.pending.push({ t: dur, fn: () => g.stop() });
+    return g || false;
+  }
+
   helmLine(src, tgt) {
     if (!this.enabled || !src || !tgt || src === tgt) return false;
     const doc = this._doc(src);
@@ -4264,6 +4312,8 @@ export class OfxBattle {
     // [CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") the skill's own hit effects (its _hitEffects: 锏's
     // enemy_blkswb_skill_02_hit_01 on each unit 【肆虐风雪】 strikes) on what it hits — the 'dmg' of this enemy while the
     // skill acts (`opt.dur`, else its strike: the sim's damage comes with the cast) — not its normal attack's
+    const mx = ENEMY_CAST_MODE_EXTRA[this._key(view)]?.[this.modeFx?.get(view.id)?.form]?.[prefabKey];
+    for (const name of mx || []) { const d = this._docFor(name, doc); if (d && this.playFx(view, d, name, { def: 'foot', loop: false })) n++; }
     const hits = CAST_HITS_BY_KIT.has(String(view.info?.defId ?? '')) ? [] : abs.flatMap((ab) => (ab.anim && !anims ? [] : ab.hit || []));
     if (hits.length) (this.castHits || (this.castHits = new Map())).set(view.id, { hit: hits, until: this.time + Math.max(CAST_HIT_HOLD, Number(opt.dur) || 0) });
     else this.castHits?.delete(view.id);
@@ -5104,12 +5154,19 @@ export class OfxBattle {
     if (!m || !doc) return false;
     const names = (m.buffs || []).map((x) => x[1]).filter(Boolean);
     if (d.opener) for (const a of m.abilities || []) if (/LibertyOthers/i.test(a.name || '')) for (const e of a.cast || []) names.push(...e[1]);
+    // [CUSTOM 2026-12-18] (owner: "do them all") freed, it is in its L mode: its attacks are that mode's (精英囚犯's
+    // enemy_lidbox_attack_01_start, _modeKey) and its looping buff effects are that mode's — the base mode's end
+    this.modeFx ||= new Map();
+    for (const g of this.modeFx.get(view.id)?.gs || []) g.stop();
+    const st = { mode: 'L', form: 'L', gs: [] };
+    this.modeFx.set(view.id, st);
     let n = 0;
     for (const name of names) {
       const nd = this._docFor(name, doc);
       if (!nd) continue;
       const loop = !!nd.prefabs[name]?.fx?.loop;
-      if (this.playFx(view, nd, name, loop ? { def: 'foot', loop: true, track: true } : { def: 'foot', loop: false })) n++;
+      const g = this.playFx(view, nd, name, loop ? { def: 'foot', loop: true, track: true } : { def: 'foot', loop: false });
+      if (g) { n++; if (loop) st.gs.push(g); }
     }
     return n > 0;
   }
@@ -5384,6 +5441,11 @@ export class OfxBattle {
     const src = viewOf(d.src ?? d.id);
     const doc = src && this._doc(src);
     if (!doc) return false;
+    if (d.line && d.on != null) {
+      const g = this.lineFx(src, viewOf(d.on), [].concat(d.name || [])[0], Number(d.dur) || 0);
+      if (key && g && g !== true) this.placed.set(key, { x, y, gs: [g] });
+      return !!g;
+    }
     const spot = d.at === 'spot' || (d.on == null && d.id == null);
     const on = spot ? null : viewOf(d.on ?? d.id);
     if (!spot && (!on || on.destroyed)) return false;

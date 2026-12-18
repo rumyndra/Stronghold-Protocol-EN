@@ -7,7 +7,7 @@ import { periodicDamage } from '../../attack.js';
 import {
   nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
   stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, castSlot, grantHitShield, attackSkillOf, setForm,
-  ofxOn, ofxOff, addFxBuff, passiveFx,
+  ofxOn, ofxOff, ofxAt, addFxBuff, passiveFx,
 } from './helpers.js';
 import {
   unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, nthAttackPower, lowHpBuff, deathBoom, setFloat, float,
@@ -66,6 +66,26 @@ function infectionArts() {
   return { hitOut(c, b, e) { if (c.dmg.isAttack && inOriginium(b, e)) c.dmg.type = 'arts'; } };
 }
 
+/**
+ * [CUSTOM 2026-12-18] (owner: "do them all") The 枯朽 enemies' two modes (battle prefab): their *[switchMode][toOrig]
+ * switches them to Originium on a 源石污染区 tile and [toDefault] back off it — the model's mode for the client (render
+ * enemyForm) — and 萨卡兹枯朽前锋's toOrig puts enemy_lrsldr[mode_fx] (enemy_lrsldr_buff_01) on it while it is there.
+ */
+function originiumMode(fx = null) {
+  const key = (e) => `orig:${e.id}`;
+  return {
+    iv: 0.25,
+    tick(b, e, a) {
+      const on = inOriginium(b, e);
+      if (on === !!a.orig) return;
+      a.orig = on;
+      setForm(b, e, on ? 'Originium' : null);
+      if (fx) { if (on) ofxOn(b, e, fx, { key: key(e) }); else ofxOff(b, e, key(e)); }
+    },
+    death(c, b, e) { if (fx) ofxOff(b, e, key(e)); },
+  };
+}
+
 function kitChimera(ab) {
   const dmg = T(ab, 'OrigAura.damage') ?? 0, spr = T(ab, 'OrigAura.sp_recover_ratio') ?? 0;
   const activate = (b, e, a) => {
@@ -111,7 +131,9 @@ function kitChimera(ab) {
 
 function kitNazg(ab, e) {
   const r = (e.def.raw && e.def.raw.stats && e.def.raw.stats.rawRangeRadius) || e.base.rangeRadius || 1.3;
-  return [{
+  return [originiumMode(), {
+    // ([CUSTOM 2026-12-18] its attack's enemy_lrnazg[AOE] — the hit enemy_lrnazg_attack_hit_01 on each unit it strikes)
+    dealt(c, b, e2) { if (c.dmg.isAttack && c.target) ofxOn(b, e2, 'enemy_lrnazg_attack_hit_01', { on: c.target }); },
     before(c, b, e2) {
       const l = targetsNear(b, e2, r);
       if (inOriginium(b, e2)) for (const u of b.allies()) if (!l.includes(u) && inOriginium(b, u) && canTargetAlly(e2, u, true)) l.push(u);
@@ -136,7 +158,8 @@ function kitParrot(ab) {
     taken(c, b, e, a) {
       if (a.ran || a.down) return;
       a.ran = true;
-      b.addBuff(e, { key: 'ab:parrotRun', duration: T(ab, 'M0SpeedUp.duration') ?? 0, mods: { moveMul: T(ab, 'M0SpeedUp.move_speed') ?? 1 } });
+      // ([CUSTOM 2026-12-18] its parrot_m0_t[speed_up_core] wears enemy_parrot_move_1 while it lasts)
+      addFxBuff(b, e, { key: 'ab:parrotRun', duration: T(ab, 'M0SpeedUp.duration') ?? 0, mods: { moveMul: T(ab, 'M0SpeedUp.move_speed') ?? 1 } }, 'enemy_parrot_move_1');
     },
     status(c, b, e, a) {
       if (c.status === 'freeze') { a.chill = true; return; }
@@ -146,7 +169,10 @@ function kitParrot(ab) {
       b.removeBuff(e, 'ab:parrotRun');
       b.addBuff(e, { key: 'ab:parrotDown', flags: { unblockable: true }, persist: true });
       if (down > 0) b.applyStatus(e, 'stun', { duration: down, source: null });
-      b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'grounded' });
+      // [CUSTOM 2026-12-18] (owner: "do them all") its parrot_a[fly] landing: its Stun mode and enemy_parrot_land; floating
+      // again its takeoff (enemy_parrot_takeoff) back in its Fly mode — no generic phase effect
+      ofxOn(b, e, 'enemy_parrot_land');
+      setForm(b, e, 'Stun');
     },
     tick(b, e, a) {
       if (a.chill && !e.s.flags.freeze) { a.chill = false; b.applyStatus(e, 'stun', { duration: PARROT_CHILL_STUN, source: null }); }
@@ -157,7 +183,8 @@ function kitParrot(ab) {
         b.removeBuff(e, 'ab:parrotDown');
         b.removeBuff(e, 'ab:parrotRun');
         setFloat(b, e, true);
-        b.fx('phase', { x: e.x, y: e.y, id: e.id, kind: 'float' });
+        ofxOn(b, e, 'enemy_parrot_takeoff', { sfx: 'battle.ON_CUSTOM_TRIGGER.parrot_fly' });
+        setForm(b, e, 'Fly');
       }
     },
   }];
@@ -200,7 +227,8 @@ function kitRush(ab) {
       let grew = false;
       let guard = 0;
       while (a.acc >= iv - 1e-9 && a.tries < max && guard++ < STEP_PER_TICK) { a.acc -= iv; a.tries++; a.n++; grew = true; } // loop-cap: stepOf interval
-      if (grew) b.addBuff(e, { key: 'ab:rush', mods: { moveMul: 1 + ms * a.n }, persist: true });
+      // ([CUSTOM 2026-12-18] each layer is its dlancer_t[core], wearing dlancer_buff_01_start while it accelerates)
+      if (grew) b.addBuff(e, { key: 'ab:rush', mods: { moveMul: 1 + ms * a.n }, persist: true, official: 'dlancer_t[core]' });
     },
     dealt(c, b, e, a) {
       if (!a.on) return;
@@ -250,13 +278,29 @@ function kitFirstAoe(ab) {
   }];
 }
 
+// [CUSTOM 2026-12-18] (owner: "do them all") its enemy_cbshld_t shows how worn its shield is: enemy_cbshld_t[effect_1]
+// (enemy_cbshld_shield_01) from the start, [effect_2] (_02) from `change1_stack_cnt` hits, [effect_3] (_03) from
+// `change2_stack_cnt` — one at a time (FinishDerivedBuffById)
+const CBSHLD_FX = Object.freeze(['enemy_cbshld_shield_01', 'enemy_cbshld_shield_02', 'enemy_cbshld_shield_03']);
 function kitDefDecay(ab) {
   const max = T(ab, 'def_reduce.max_stack_cnt') ?? 0, def = T(ab, 'def_reduce.def') ?? 0, res = T(ab, 'def_reduce.magic_resistance') ?? 0;
+  const c1 = T(ab, 'def_reduce.change1_stack_cnt') ?? Infinity, c2 = T(ab, 'def_reduce.change2_stack_cnt') ?? Infinity;
+  const stage = (n) => (n < c1 ? 0 : n < c2 ? 1 : 2);
+  const show = (b, e, a, i) => {
+    if (a.fx === i) return;
+    if (a.fx != null) ofxOff(b, e, `cbshld:${e.id}`);
+    a.fx = i;
+    ofxOn(b, e, CBSHLD_FX[i], { key: `cbshld:${e.id}` });
+  };
   return [{
-    taken(c, b, e) {
+    spawn(b, e, a) { show(b, e, a, 0); },
+    taken(c, b, e, a) {
       if (!(max > 0)) return;
-      b.addBuff(e, { key: 'ab:defDecay', refresh: 'stack', stacks: 1, maxStacks: max, persist: true, mods: { defFlat: def / max, resFlat: res / max } });
+      const buff = b.addBuff(e, { key: 'ab:defDecay', refresh: 'stack', stacks: 1, maxStacks: max, persist: true, mods: { defFlat: def / max, resFlat: res / max } });
+      a.n = Math.min(max, (a.n || 0) + 1);
+      show(b, e, a, stage(buff?.stacks ?? a.n));
     },
+    death(c, b, e) { ofxOff(b, e, `cbshld:${e.id}`); },
   }];
 }
 
@@ -338,6 +382,10 @@ function catapultVolley(ab, b, e, aim) {
   const inPlay = catapultInPlay(e);
   const radius = inPlay ? (T(ab, 'Attack.attack@projectile_range') ?? 0.5) : CATAPULT_SPLASH;
   const bound = T(ab, 'Attack.attack@offset_bound') ?? 3;
+  // ([CUSTOM 2026-12-18] (owner: "do them all") its ability's _castTargetEffects on the aim: Normal's enemy_mnctpt_lockon_1,
+  // 入戏's Special enemy_mnctpt_lockon_2)
+  const at = aim && aim.target && aim.target.alive ? aim.target : aim;
+  if (at && aim.target && Number.isFinite(at.x) && Number.isFinite(at.y)) ofxAt(b, e, inPlay ? 'enemy_mnctpt_lockon_2' : 'enemy_mnctpt_lockon_1', at.x, at.y);
   for (let i = 0; i < n; i++) {
     const fire = () => catapultStone(b, e, aim, radius, true, inPlay, bound);
     if (i === 0 || !(interval > 0)) fire();
@@ -399,13 +447,18 @@ export const SPECIAL_KITS = Object.freeze({
         if (!(max > 0) || (a.n ?? 0) >= max) return;
         a.n = (a.n ?? 0) + 1;
         b.addBuff(e, { key: 'ab:coldShield', persist: true, visible: true, refresh: 'replace', mods: { defPct: def * a.n, resFlat: res * a.n } });
+        // ([CUSTOM 2026-12-18] (owner: "do them all") its enemy_winshd_shield_effect: [broken] (enemy_winshd_buff_01) while
+        // the layers are short of the cap, [full] (enemy_winshd_buff_02) at it)
+        const fx = a.n >= max ? 'enemy_winshd_buff_02' : 'enemy_winshd_buff_01';
+        if (fx !== a.fx) { if (a.fx) ofxOff(b, e, `winshd:${e.id}`); a.fx = fx; ofxOn(b, e, fx, { key: `winshd:${e.id}` }); }
       },
+      death(c, b, e) { ofxOff(b, e, `winshd:${e.id}`); },
     }];
   },
   enemy_1081_sotisd: (ab) => [taunt(T(ab, 'taunt.taunt_level') ?? 0)], // 游击队盾卫 · taunt +1
   enemy_1427_lrnazg: kitNazg,                                        // “灵幛” · attack hits everyone around it (+ on infection tiles)
-  enemy_1422_lrsldr: () => [infectionArts()],                        // 萨卡兹枯朽前锋 · arts attacks on 源石污染区 (infection tiles)
-  enemy_1422_lrsldr_2: () => [infectionArts()],                      // 萨卡兹枯朽辟路前锋 · same
+  enemy_1422_lrsldr: () => [infectionArts(), originiumMode('enemy_lrsldr_buff_01')],                        // 萨卡兹枯朽前锋 · arts attacks on 源石污染区 (infection tiles)
+  enemy_1422_lrsldr_2: () => [infectionArts(), originiumMode('enemy_lrsldr_buff_01')],                      // 萨卡兹枯朽辟路前锋 · same
   enemy_1425_lrcmra: kitChimera,                                     // 孽罪奇美拉 · activated on infection: arts attacks + pollution aura
   enemy_1425_lrcmra_2: kitChimera,                                   // 渎罪奇美拉 · same
   enemy_1430_lrrook: (ab) => [{                                      // 愧悔魂灵圣杯 · shares damage taken by nearby ground enemies
@@ -487,6 +540,10 @@ export const SPECIAL_KITS = Object.freeze({
   enemy_1005_yokai_2: () => [{ spawn(b, e) { e.profile.noProjectile = true; } }],
   enemy_1005_yokai_3: () => [{ spawn(b, e) { e.profile.noProjectile = true; } }],
   enemy_10018_sgrobh: () => [maxTargets(2)],                         // “独轮车玩具” · attacks 2 targets
+  // ([CUSTOM 2026-12-18] (owner: "do them all") 高普尼克: no ability of its own but its Talent bearmi_t_1 for good — its
+  // effect bearmi_buff_01_start, display only)
+  enemy_2002_bearmi: () => [passiveFx('bearmi_t_1')],
+  enemy_2002_bearmi_2: () => [passiveFx('bearmi_t_1')],
   enemy_2001_duckmi: (ab) => [unblockable(), runWhenHit(T(ab, 'run.attack@move_speed') ?? 0)],   // 鸭爵 · unblockable, no attack; runs +400 % once hurt
   enemy_2001_duckmi_2: (ab) => [unblockable(), runWhenHit(T(ab, 'run.attack@move_speed') ?? 0)], // 鸭爵 (鸭爵 strategy) · same, +300 %
   enemy_10159_mntrjn: (ab) => [unblockable(), passengerBus(ab, true)], // 伊利昂的木驮兽 · unblockable; bus.max_cnt / bus.move_speed
@@ -498,7 +555,8 @@ export const SPECIAL_KITS = Object.freeze({
       a.n = (a.n ?? 0) + 1;
       if (a.n < (T(ab, 'AttackSpeedUp.stack_cnt') ?? Infinity)) return;
       a.n = 0;
-      b.fx('telegraph', { x: e.x, y: e.y, r: 99, kind: 'songOfWar', id: e.id });
+      // ([CUSTOM 2026-12-18] its song's csdcr_skill[audio])
+      b.fx('telegraph', { x: e.x, y: e.y, r: 99, kind: 'songOfWar', id: e.id, sfx: 'battle.ON_BUFF_START.csdcr_skill[audio]' });
       for (const o of b.aliveEnemies()) b.addBuff(o, { key: 'ab:songOfWar', duration: T(ab, 'AttackSpeedUp.duration') ?? 0, refresh: 'extend', mods: { aspd: T(ab, 'AttackSpeedUp.attack_speed') ?? 0 }, visible: true });
     },
   }],
@@ -507,7 +565,8 @@ export const SPECIAL_KITS = Object.freeze({
     // prefab: trslim_t[skill] switches it to its run mode for good with move speed FINAL_SCALER (formulaItem 3) ×move_speed
     // (1.5, not +150 %), and trslim_t[block_free] makes it unblockable only for block_free_time (until r276: ×2.5 for 3 s)
     b.addBuff(e, { key: 'ab:run', persist: true, mods: { moveMul: s.move_speed ?? 1 }, visible: true });
-    b.addBuff(e, { key: 'ab:runFree', duration: s.block_free_time ?? 0, flags: { unblockable: true } });
+    // ([CUSTOM 2026-12-18] its StartRun buff trslim_t[block_free] by key: enemy_trslim_skill_buff_01 while it lasts)
+    b.addBuff(e, { key: 'ab:runFree', duration: s.block_free_time ?? 0, flags: { unblockable: true }, official: 'trslim_t[block_free]' });
   }, { sil: true, cond: (b, e) => e.hpRatio < 0.5 })],
   enemy_10027_vtsk: (ab) => {                                        // “帝国的甲胄” · entrance barrage on the highest-HP unit; ranged ×0.8; 3-hit charge attack
     const ap = ab.sk.Appear, mc = ab.sk.MultiCombat;
@@ -522,7 +581,7 @@ export const SPECIAL_KITS = Object.freeze({
           b.fx('telegraph', { x: lock.x, y: lock.y, r: 1, kind: 'barrage', id: e.id });
           // ([CUSTOM 2026-12-18] its Appear/effect _activeBuffs enemy_vtsk_skillRange on the locked unit: overrideEffectKey
           // enemy_vtsk_skill_01_marker_01 for its lifeTime)
-          ofxOn(b, e, 'enemy_vtsk_skill_01_marker_01', { on: lock, dur: VTSK_MARK_LIFE });
+          ofxOn(b, e, 'enemy_vtsk_skill_01_marker_01', { on: lock, dur: VTSK_MARK_LIFE, sfx: 'battle.ON_CUSTOM_TRIGGER.enemy_vtsk_skillRange' });
           // projectile_enemy_vtsk_s (prefab): `_delayToStart` 0.8 s, then one strike every `_interval` 0.5333 s (Skill_1's
           // MultiRangedAttack: 1 + `_additionalTimes` 7) — until r274 all the strikes landed at once
           for (let i = 0; i < n; i++) b.after(VTSK_BARRAGE_DELAY + i * VTSK_BARRAGE_GAP, () => {
@@ -590,7 +649,10 @@ export const SPECIAL_KITS = Object.freeze({
       // atk (AttributeStorage.atk 0) += atk_add → ATK MULTIPLIER
       const mv = (T(ab, 'AttributeStorage.move_speed') ?? 1) + (s.move_speed_add ?? 0) * a.n, atk = (T(ab, 'AttributeStorage.atk') ?? 0) + (s.atk_add ?? 0) * a.n;
       b.addBuff(e, { key: 'ab:enhance', refresh: 'replace', persist: true, visible: true, mods: { moveMul: mv, atkPct: atk } });
+      // ([CUSTOM 2026-12-18] its hlchgr_t[stack_mark], from the first enhancement on for good: enemy_hlchgr_buff_01)
+      if (a.n === 1) ofxOn(b, e, 'enemy_hlchgr_buff_01', { key: `hlchgr:${e.id}` });
     },
+    death(c, b, e) { ofxOff(b, e, `hlchgr:${e.id}`); },
   }],
   enemy_10094_crstf: kitEp('neural', 'ep.ep_damage_ratio'),          // 临时收音师 · neural on hit (filming zones n/a → always)
   enemy_10097_crshd: (ab) => [                                       // 心虚设计师 · neural to its blocker every s; front damage −80 % (faces the blocker, else the walk)
@@ -615,7 +677,10 @@ export const SPECIAL_KITS = Object.freeze({
       // 不可对空: never a flying ally (the 炎佑 dragon — until 0.2.1 it was hit)
       tick(b, e, a) {
         if (!(a.until > b.time) || e.s.flags.stun || e.s.flags.sleep || e.s.flags.disarm) return;
-        for (const u of areaAllies(b, e, e.x, e.y, T(ab, 'RotateDamage.attack@range_radius') ?? 1)) if (!u.isFlying) hurt(b, e, u, e.s.atk * (T(ab, 'RotateDamage.attack@atk_scale') ?? 1), 'phys');
+        let n = 0;
+        for (const u of areaAllies(b, e, e.x, e.y, T(ab, 'RotateDamage.attack@range_radius') ?? 1)) if (!u.isFlying) { hurt(b, e, u, e.s.atk * (T(ab, 'RotateDamage.attack@atk_scale') ?? 1), 'phys'); n++; }
+        // ([CUSTOM 2026-12-18] (owner: "do them all") each spin hit's PlayAudio ymgtop_hit_audio)
+        if (n) b.fx('ofx', { x: e.x, y: e.y, id: e.id, sfx: 'battle.ON_CUSTOM_TRIGGER.ymgtop_hit_audio' });
       },
     };
     // 漩涡形态 "不进行普通攻击" (PRTS 天赋): no blocked attack while it spins (until 0.1.3 its blocker took both)
@@ -646,6 +711,8 @@ export const SPECIAL_KITS = Object.freeze({
     // enemy_mncrer_heal emits projectile_enemy_mncrer_heal (enemy side, ground and air; collider r 1.0 × projectile_range, scaleble),
     // which lands when its _lifeTime 0.7 s ends (_onlyCheckHitWhenStop) — until r277 the heal was instant
     const r = T(ab, 'Boom.projectile_range') ?? 1, amt = e.s.atk * (T(ab, 'Boom.heal_scale') ?? 0), x = e.x, y = e.y;
+    // ([CUSTOM 2026-12-18] (owner: "do them all") its enemy_mncrer_heal_water's CreateEffect enemy_mncrer_die_start where it fell)
+    ofxAt(b, e, 'enemy_mncrer_die_start', x, y);
     b.after(MNCRER_HEAL_DELAY, () => {
       b.fx('explode', { x, y, r, kind: 'heal' });
       for (const o of b.enemiesInRadius(x, y, r)) if (o !== e && o.alive) b.heal(e, o, amt);

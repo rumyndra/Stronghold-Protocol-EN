@@ -7,7 +7,7 @@ import { MOVE_SCALE, COLS, STEALTH_RESTORE } from '../../constants.js';
 import {
   HUSK_REBIRTH, BOOM_RADIUS, POLLUTION_INTERVAL, STEALTH_RESTORE_BY_KEY, DUCK_STEALTH_RESTORE, nthOf, stOf, safe, num, T, elem, hurt,
   areaAllies, areaAlliesInTiles, zone, spawnChildren, standableSpread, remainingRoute, stepToward, setHits, hitCount, setForm, auraBuff,
-  unbalancedNow, castSlot, ofxOn,
+  unbalancedNow, castSlot, ofxOn, ofxOff, addFxBuff, talentSfx,
 } from './helpers.js';
 import { hypot } from '../../detmath.js';
 
@@ -40,7 +40,8 @@ const runWhenHit = (v) => ({ taken(c, b, e, a) {
   if (a.on || !(v > 0)) return;
   a.on = true;
   b.addBuff(e, { key: 'ab:duckRun', persist: true, mods: { moveMul: 1 + v } });
-  setForm(b, e, 'run', 'duckRun');
+  // ([CUSTOM 2026-12-18] its duckmi_speed_up's ON_BUFF_START sound)
+  setForm(b, e, 'run', 'duckRun', { sfx: 'battle.ON_BUFF_START.duckmi_speed_up' });
 } });
 
 /**
@@ -150,28 +151,49 @@ const resist = (immune = []) => ({
 const immuneTo = (...keys) => ({ spawn(b, e, a, ab) { ab.immune = new Set([...(ab.immune || []), ...keys]); } });
 
 /** Every Nth attack: status on the targets ("攻击2次后，下一次攻击会晕眩目标"). */
+// [CUSTOM 2026-12-18] (owner: "do them all") NTH_FX[defId]: the Nth attack's ability's own effects — `ready`, its `_effect`
+// (on the enemy while the next attack is that one: 码头水手长's StunCombat enemy_hvyslr_2_attack_01_buff, 无胄盟清扫小队's
+// PowerAttack enemy_mlasrt_buff_01) and `status`, the effect its _activeBuffs status wears on the unit it hits for as
+// long (StunCombat's stun: enemy_hvyslr_2_buff)
+export const NTH_FX = Object.freeze({
+  enemy_1160_hvyslr_2: Object.freeze({ ready: 'enemy_hvyslr_2_attack_01_buff', status: 'enemy_hvyslr_2_buff' }),
+  enemy_1183_mlasrt: Object.freeze({ ready: 'enemy_mlasrt_buff_01' }),
+});
+const nthReady = (b, e, a, n) => {
+  const f = NTH_FX[e.defId];
+  if (!f || !f.ready) return;
+  const on = (a.n + 1) % n === 0;
+  if (on === !!a.ready) return;
+  a.ready = on;
+  if (on) ofxOn(b, e, f.ready, { key: `nth:${e.id}` }); else ofxOff(b, e, `nth:${e.id}`);
+};
 const nthAttackStatus = (n, key, dur, sil = true, s = null) => ({
   sil,
-  spawn(b, e, a) { a.n = 0; },
+  spawn(b, e, a) { a.n = 0; nthReady(b, e, a, n); },
   // the Nth attack is the skill's (display only: its slot for the client, castSlot)
   before(c, b, e, a) { if (s && (a.n + 1) % n === 0) castSlot(b, e, s); },
   attack(c, b, e, a) {
     a.n++;
+    nthReady(b, e, a, n);
     if (a.n % n) return;
+    const sfx = NTH_FX[e.defId]?.status;
     for (const t of c.targets) {
       if (!t.alive || !(dur > 0) || (c.targetDeployments && c.targetDeployments.get(t) !== t.deploySeq)) continue;
       b.applyStatus(t, key, { duration: dur, source: e });
+      if (sfx) ofxOn(b, e, sfx, { on: t, dur });
     }
   },
+  death(c, b, e) { ofxOff(b, e, `nth:${e.id}`); },
 });
 
 /** Every Nth attack deals ×scale (+ optional element). */
 const nthAttackPower = (n, scale, el = null, ratio = 0, s = null) => ({
-  spawn(b, e, a) { a.n = 0; a.power = false; },
+  spawn(b, e, a) { a.n = 0; a.power = false; nthReady(b, e, a, n); },
   before(c, b, e, a) { a.power = (a.n + 1) % n === 0; if (a.power && s) castSlot(b, e, s); },
   hitOut(c, b, e, a) { if (a.power && c.dmg.isAttack) c.dmg.amount *= scale; },
   dealt(c, b, e, a) { if (a.power && el && ratio > 0) elem(b, e, c.target, el, e.s.atk * ratio); },
-  attack(c, b, e, a) { a.n++; },
+  attack(c, b, e, a) { a.n++; nthReady(b, e, a, n); },
+  death(c, b, e) { ofxOff(b, e, `nth:${e.id}`); },
 });
 
 /** Aura on other enemies within r: timed buff refreshed every iv s. */
@@ -303,7 +325,9 @@ export const HOVER_KEYS = Object.freeze(['enemy_2025_syufo', 'enemy_10045_parrot
  * flies to random points of its own tile (±0.25) at ×move_speed — the engine's 恐惧 movement (fear.js; user playtest #6
  * item 13, "小范围乱飞") — then flies on along its route.
  */
-const selfFear = (ab) => ({
+// ([CUSTOM 2026-12-18] (owner: "do them all") `runFx`: the effect its *_t[self_speed_up] wears while the speed lasts —
+// enemy_hlbird_buff_01 / enemy_hlegle_buff_02 / enemy_hllevi_buff_03)
+const selfFear = (ab, runFx = null) => ({
   taken(c, b, e, a) {
     if (a.done || !(e.hpRatio < 0.5)) return;
     a.done = true;
@@ -311,7 +335,8 @@ const selfFear = (ab) => ({
     if (fear > 0) b.applyStatus(e, 'fear', { duration: fear, source: e });
     // PRTS “萨科塔之翼/之眼”: "在5s内移动速度最终提升至150%" — move_speed 1.5 is the final multiplier
     const ms = T(ab, 'SelfFear.move_speed') ?? 0, sd = T(ab, 'SelfFear.speed_duration') ?? 0;
-    if (ms > 0 && sd > 0) b.addBuff(e, { key: 'ab:fearRun', duration: sd, mods: { moveMul: ms }, flags: { unblockable: true } });
+    const run = { key: 'ab:fearRun', duration: sd, mods: { moveMul: ms }, flags: { unblockable: true } };
+    if (ms > 0 && sd > 0) { if (runFx) addFxBuff(b, e, run, runFx); else b.addBuff(e, run); }
   },
 });
 
@@ -431,7 +456,7 @@ function reborn({ dur = 0, hpRatio = 1, invincible = 0, invincibleUntargetable =
     if (e.route) e.route.pts = null;
     e.atkCd = 0;
     rebirthCooldowns(e);
-    setForm(b, e, 'form2', 'revive', { kind: 'reborn' });
+    setForm(b, e, 'form2', 'revive', { kind: 'reborn', ...talentSfx(e, 'up') });
   };
   return {
     killed(c, b, e, a) {
@@ -456,7 +481,7 @@ function reborn({ dur = 0, hpRatio = 1, invincible = 0, invincibleUntargetable =
         onTick: during ? ({ battle }) => during(battle, e, a, battle.time - a.t0) : null,
         onExpire: ({ battle }) => finish(battle, e, a),
       });
-      setForm(b, e, 'reborn', 'telegraph', { r: 1, dur, kind: 'reborn' });
+      setForm(b, e, 'reborn', 'telegraph', { r: 1, dur, kind: 'reborn', ...talentSfx(e, 'ko') });
       return true;
     },
   };
@@ -648,7 +673,7 @@ function husk({ hits, delay, stealthy = true, unblock = false, onHusk = null, ke
       b._unblock(e);
       if (e.route) e.route.pts = null;
       // (the form's `dur` runs to its standing up: the client's Revive clip ends with the 重生 back)
-      setForm(b, e, 'husk', 'ember', { hits, dur: HUSK_REBIRTH + delay + rise });
+      setForm(b, e, 'husk', 'ember', { hits, dur: HUSK_REBIRTH + delay + rise, ...talentSfx(e, 'ko') });
       b.after(HUSK_REBIRTH, () => {
         if (!e.alive || a.state !== 'husk') return;
         rebirthCooldowns(e);
@@ -687,7 +712,7 @@ function statue(ab, { stoneFx = null, wakeFx = null } = {}) {
       e.profile.noAttack = true;
       e.hp = e.s.maxHp;
       ab2.immune = new Set([...(ab2.immune || []), 'levitate']);
-      setForm(b, e, 'stone', 'stone', { dur });
+      setForm(b, e, 'stone', 'stone', { dur, ...talentSfx(e, 'ko') });
       if (stoneFx) ofxOn(b, e, stoneFx, { dur });
       b.addBuff(e, {
         key: 'ab:stone', duration: dur, visible: true, flags: { noMove: true, selfBound: true, unblockable: true, noDisplace: true },
@@ -711,12 +736,14 @@ function statue(ab, { stoneFx = null, wakeFx = null } = {}) {
  * Bleeding on hit (逐腐兽): arts damage per second, removed by healing. A tick selects nobody (`ignoreSelect`): it keeps
  * hurting an ally that took off (起飞) after the bleed landed; so do the other enemy debuff DoTs (沙狱, burnDot, 淤困).
  */
-function bleed(ab) {
+// ([CUSTOM 2026-12-18] (owner: "do them all") `fx`: the effect its Combat's _activeBuffs enemy_nhstlk_talent wears on the
+// bleeding unit — 逐腐兽's enemy_nhstlk_attack_buff_01)
+function bleed(ab, fx = null) {
   const dmg = T(ab, 'Bleeding.attack@bleeding_damage') ?? 0, dur = T(ab, 'Bleeding.attack@duration') ?? 0;
   return {
     dealt(c, b, e) {
       if (!(dmg > 0 && dur > 0)) return;
-      b.addBuff(c.target, {
+      (fx ? (u, d) => addFxBuff(b, e, d, fx, { on: u }) : (u, d) => b.addBuff(u, d))(c.target, {
         key: 'ab:bleed', duration: dur, refresh: 'replace', interval: 1, visible: true,
         // enemy_nhstlk_t[bleeding]: NoSourceDamage MAGICAL, _isUndeadable — it never knocks the unit out (until r278 it could)
         onTick: ({ battle, unit }) => battle.dealDamage(e, unit, { amount: dmg, type: 'arts', canDodge: false, ignoreSelect: true, undeadable: true, tags: ['enemyAbility', 'bleed'] }),
@@ -817,7 +844,9 @@ const kitDeathSpawn = (extra = []) => (ab) => [deathSpawn(ab.tS['DeadSpawn.enemy
 
 const kitStun3 = (ab) => [nthAttackStatus(nthOf(ab.sk.stuncombat), 'stun', (ab.sk.stuncombat && ab.sk.stuncombat.bb.stun) || 0, true, ab.sk.stuncombat)];
 
-const kitSelfFear = (ab) => [selfFear(ab)];
+const kitSelfFear = (ab, e) => [selfFear(ab, e && SELF_FEAR_FX[e.defId])];
+// ([CUSTOM 2026-12-18] the speed-up's effect of the self-fear enemies: selfFear `runFx`)
+export const SELF_FEAR_FX = Object.freeze({ enemy_10083_hlbird: 'enemy_hlbird_buff_01', enemy_10084_hlegle: 'enemy_hlegle_buff_02', enemy_10085_hllevi_2: 'enemy_hllevi_buff_03' });
 
 /** 深池逐火战士 / 精锐战士 / 护卫: knock-out ⇒ 1 s 重生 ⇒ a walking, 隐匿, disarmed 余烬 / 火灰 of prop_max_hp hits for `interval` s
  *  (PRTS 深池逐火战士 天赋: "基础最大生命值临时变为5…具有特殊生命值机制，不进行攻击，获得隐匿、缴械，10s后若未被击倒则变回战士形态并恢复所有

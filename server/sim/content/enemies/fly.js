@@ -4,9 +4,9 @@
 import { TICK, PROJECTILE_SPEEDS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import {
   num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren, remainingRoute,
-  setForm, expose, unbalancedNow, attackSkillOf,
+  setForm, expose, unbalancedNow, attackSkillOf, ofxOn, ofxAt, addFxBuff,
 } from './helpers.js';
-import { enemyAura, allyAura, selfFear, skill, kitSelfFear } from './archetypes.js';
+import { enemyAura, allyAura, selfFear, skill, kitSelfFear, SELF_FEAR_FX } from './archetypes.js';
 import { hypot } from '../../detmath.js';
 import { bbCap, fieldCap } from '../../../../shared/plugins/officialBounds.js';
 
@@ -58,7 +58,9 @@ const SEED_PROJECTILE_SPEED = 10;
 /** 远眺: knocked out ⇒ 暴露 on every ally within r — PRTS 天赋 "（可被沉默；无视其可选性）": 隐匿 / untargetable ones too. */
 function kitExposeOnDeath(ab) {
   const dur = T(ab, 'Expose.weak[limit]') ?? 0, scale = T(ab, 'Expose.damage_scale') ?? 1, r = T(ab, 'Expose.range_radius') ?? 1;
-  return [{ sil: true, death(c, b, e) { if (c.reason !== 'killed') return; b.fx('explode', { x: e.x, y: e.y, r, kind: 'expose' }); for (const u of b.alliesInRadius(e.x, e.y, r)) if (u.kind !== 'device') expose(b, u, dur, scale); } }];   // CreateBuffInCircleRange targetCategory DEFAULT: no device (as 重装侦察兵's; until r278 devices too)
+  // ([CUSTOM 2026-12-18] (owner: "do them all") its enemy_hummbd_t's CreateEffect enemy_hummbd_die_02 as it falls:
+  // ENEMY_TELEGRAPH_FX 'explode:expose')
+  return [{ sil: true, death(c, b, e) { if (c.reason !== 'killed') return; b.fx('explode', { x: e.x, y: e.y, r, kind: 'expose', id: e.id }); for (const u of b.alliesInRadius(e.x, e.y, r)) if (u.kind !== 'device') expose(b, u, dur, scale); } }];   // CreateBuffInCircleRange targetCategory DEFAULT: no device (as 重装侦察兵's; until r278 devices too)
 }
 
 /**
@@ -133,7 +135,7 @@ function kitBlackCloud(ab, e) {
 
 function kitSteal(ab) {
   const n = T(ab, 'DamageOrBullet.attack@minus_bullet') ?? 1;
-  return [selfFear(ab), {
+  return [selfFear(ab, SELF_FEAR_FX.enemy_10084_hlegle), {
     // PRTS “萨科塔之眼” 天赋: "不会攻击飞行单位" (the 炎佑 dragon is one) — a candidate filter (ai.js enemyAttack): its next
     // ground target in range instead
     spawn(b, e) { e.profile.canTarget = (u) => !u.isFlying; },
@@ -149,6 +151,8 @@ function kitSteal(ab) {
       } else return;
       c.dmg.cancel = true;
       b.fx('steal', { x: t.x, y: t.y, id: t.id, from: e.id });
+      // ([CUSTOM 2026-12-18] its hlegle_a[steal] hlegle_t[steal_effect]: enemy_hlegle_buff_03 on it for its 2 s)
+      ofxOn(b, e, 'enemy_hlegle_buff_03', { dur: 2, sfx: 'battle.ON_CUSTOM_TRIGGER.hlegle_steal_bullet_audio' });
     },
   }];
 }
@@ -158,9 +162,10 @@ function kitSteal(ab) {
  *  flying one (the 炎佑 dragon; until 0.2.1 it was slowed too). */
 function kitRoar(ab) {
   const s = ab.sk.Roar;
-  return [selfFear(ab), skill(s, (b, e) => {
+  // ([CUSTOM 2026-12-18] its skill's hllevi_s[speed_down] on each unit it slows wears enemy_hllevi_buff_03 while it lasts)
+  return [selfFear(ab, SELF_FEAR_FX.enemy_10085_hllevi_2), skill(s, (b, e) => {
     b.fx('telegraph', { x: e.x, y: e.y, r: 99, kind: 'roar', id: e.id });
-    for (const u of fieldAllies(b, e)) if (!u.isFlying) b.addBuff(u, { key: 'ab:roar', duration: s.bb.duration ?? 0, refresh: 'extend', mods: { aspd: s.bb.attack_speed ?? 0 }, visible: true });
+    for (const u of fieldAllies(b, e)) if (!u.isFlying) addFxBuff(b, e, { key: 'ab:roar', duration: s.bb.duration ?? 0, refresh: 'extend', mods: { aspd: s.bb.attack_speed ?? 0 }, visible: true }, 'enemy_hllevi_buff_03', { on: u });
   }, { sil: true })];
 }
 
@@ -304,7 +309,8 @@ export const FLY_KITS = Object.freeze({
   enemy_1321_wdarft: (ab) => [skill(ab.sk.BornBugs, (b, e) => {
     const route = remainingRoute(e), x = e.x, y = e.y;
     e.skillAnimUntil = b.time + WDARFT_SKILL_CLIP;
-    b.after(BUGS_DELAY, () => { for (const dx of BUG_OFFSETS) spawnChildren(b, e, 'enemy_1269_nhfly', 1, { pos: [y, x + dx], route, quiet: true }); }, { holdsBattle: true });
+    // ([CUSTOM 2026-12-18] (owner: "do them all") each summon's own effect enemy_wdarft_skill_summon where a 种 appears)
+    b.after(BUGS_DELAY, () => { for (const dx of BUG_OFFSETS) { ofxAt(b, e, 'enemy_wdarft_skill_summon', x + dx, y); spawnChildren(b, e, 'enemy_1269_nhfly', 1, { pos: [y, x + dx], route, quiet: true }); } }, { holdsBattle: true });
   })], // 枯朽萃聚使徒 · spawns 枯朽之种
   enemy_1269_nhfly: () => [{                                         // 枯朽之种 · becomes a projectile when self-destructing
     spawn(b, e) { e.profile.noAttack = true; },

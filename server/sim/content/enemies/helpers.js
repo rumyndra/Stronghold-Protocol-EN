@@ -104,7 +104,9 @@ export function abOf(b, e) {
 /** Native ordinary-priority phys/arts count shield; repeated grants keep the held instance and stronger count. */
 // ([CUSTOM 2026-12-18] `official`: the game's key of that shield buff, for its effect — 莱茵生命防卫科高级成员's
 // lysdb[damage_block_once] wearing enemy_lysdb_attack_buff)
-export function grantHitShield(battle, enemy, count, official = null) {
+// ([CUSTOM 2026-12-18] `fx` { src, name }: an official effect of enemy `src` worn by the shield while it holds —
+// 假想敌：再生's enemy_acpupp_shield on the enemies its aura shields)
+export function grantHitShield(battle, enemy, count, official = null, fx = null) {
   if (!Number.isFinite(count) || !(count > 0)) return null;
   const key = 'ab:hitShield';
   const held = enemy.findBuff(key);
@@ -113,10 +115,14 @@ export function grantHitShield(battle, enemy, count, official = null) {
     enemy.markDirty();
     return held;
   }
-  return battle.addBuff(enemy, { key, shieldHits: count, shieldType: ['phys', 'arts'], ...(official ? { official } : {}),
+  const fk = fx && fx.src && fx.name ? `hitShield:${enemy.id}` : null;
+  const buff = battle.addBuff(enemy, { key, shieldHits: count, shieldType: ['phys', 'arts'], ...(official ? { official } : {}),
     onRemove({ buff }) {
+      if (fk) ofxOff(battle, fx.src, fk);
       if (!(buff.shieldHits > 0)) battle.fx('shieldBreak', { x: enemy.x, y: enemy.y, id: enemy.id });
     } });
+  if (buff && fk) ofxOn(battle, fx.src, fx.name, { on: enemy, key: fk });
+  return buff;
 }
 
 /**
@@ -511,6 +517,24 @@ export function ofxOn(b, e, name, { on = e, dur = 0, key = null, sfx = null } = 
   if (!b || !e || !name || !on) return;
   b.fx('ofx', { x: on.x, y: on.y, id: e.id, on: on.id, name, ...(dur > 0 ? { dur } : {}), ...(key != null ? { key } : {}), ...(sfx ? { sfx } : {}) });
 }
+/**
+ * [CUSTOM 2026-12-18] (owner: "do them all") The sound banks of the enemies' talent abilities (audio_data
+ * battle.ON_ABILITY_<event>.<enemy>.T.<ability>), rung by the sim's fx `sfx` (render: audio.js, tools/assets/unitsfx.py
+ * add_enemy): `ko` as the 重生 / ember / statue starts, `up` as it stands up again, `clearSp` 锏's 【瞬息杀机】.
+ */
+export const TALENT_SFX = Object.freeze({
+  enemy_1525_blkswb: Object.freeze({ ko: 'battle.ON_ABILITY_START.enemy_1525_blkswb.T.Reborn', clearSp: 'battle.ON_ABILITY_START.enemy_1525_blkswb.T.ClearSp' }),
+  enemy_1535_wlfmster: Object.freeze({ ko: 'battle.ON_ABILITY_START.enemy_1535_wlfmster.T.Reborn', up: 'battle.ON_ABILITY_CHECK_POINT.enemy_1535_wlfmster.T.Reborn' }),
+  enemy_1539_reid: Object.freeze({ ko: 'battle.ON_ABILITY_START.enemy_1539_reid.T.Reborn', up: 'battle.ON_ABILITY_ON.enemy_1539_reid.T.Reborn' }),
+  enemy_10098_crhro: Object.freeze({ ko: 'battle.ON_ABILITY_START.enemy_10098_crhro.T.reborn', up: 'battle.ON_ABILITY_ON.enemy_10098_crhro.T.reborn' }),
+  enemy_1172_dugago: Object.freeze({ ko: 'battle.ON_ABILITY_START.enemy_1172_dugago.T.reborn' }),
+  enemy_1172_dugago_2: Object.freeze({ ko: 'battle.ON_ABILITY_START.enemy_1172_dugago_2.T.reborn' }),
+  enemy_1288_duskls: Object.freeze({ ko: 'battle.ON_ABILITY_START.enemy_1288_duskls.T.Born' }),
+  enemy_1288_duskls_2: Object.freeze({ ko: 'battle.ON_ABILITY_START.enemy_1288_duskls_2.T.Born' }),
+  enemy_1292_duskld: Object.freeze({ ko: 'battle.ON_ABILITY_START.enemy_1292_duskld.T.Born' }),
+});
+/** The `sfx` field of an fx for enemy `e`'s talent sound `k` (TALENT_SFX), or none. */
+export const talentSfx = (e, k) => { const n = e && TALENT_SFX[e.defId]?.[k]; return n ? { sfx: n } : null; };
 /** [CUSTOM 2026-12-18] The official effect of enemy `e` keyed `key` (ofxOn) ends. */
 export function ofxOff(b, e, key) {
   if (!b || !e || key == null) return;
@@ -530,9 +554,11 @@ export function addFxBuff(b, e, def, name, { on = e } = {}) {
   if (!b || !e || !on || !def) return null;
   const key = `fxb:${on.id}:${def.key}`;
   const prev = def.onRemove;
-  ofxOff(b, e, key);
+  // (a refresh of the buff it already wears — replaced, extended, stacked — keeps its effect running, not restarted)
+  const had = def.refresh !== 'independent' && on.buffs?.some((x) => x.key === def.key);
+  if (!had) ofxOff(b, e, key);
   const buff = b.addBuff(on, { ...def, onRemove: (ctx) => { ofxOff(b, e, key); if (prev) prev(ctx); } });
-  if (buff) ofxOn(b, e, name, { on, key });
+  if (buff && !had) ofxOn(b, e, name, { on, key });
   return buff;
 }
 /**
@@ -566,6 +592,9 @@ export const PASSIVE_FX = Object.freeze({
   enemy_2048_smgrd: ['enemy_smgrd_t_blackfog'],
   enemy_2050_smsha: ['enemy_smsha_effects'],
   enemy_2052_smgia: ['enemy_smgia_t_weak'],
+  // ([CUSTOM 2026-12-18] 腐败骑士 / 凋零骑士's Common/EffectBuff dekght[effect] / dekght_2[effect])
+  enemy_1513_dekght: ['dekght[effect]'],
+  enemy_1513_dekght_2: ['dekght_2[effect]'],
   enemy_2085_skzjxd: ['skzjxd_t[shield]'],
   enemy_2085_skzjxd_2: ['skzjxd_t[shield]'],
   enemy_9013_acstmk: ['acstmk_passive'],

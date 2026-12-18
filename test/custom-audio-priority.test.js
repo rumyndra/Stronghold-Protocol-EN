@@ -80,3 +80,23 @@ test('attack / impact sounds skip the per-URL gap (user request 2026-10-15): 30 
   assert.equal(started, 30);
   assert.equal(l.tryAcquire(905, null, 'imp.mp3'), false, 'without noGap the 45 ms gap still applies (other sounds)');
 });
+
+// [CUSTOM 2026-12-18] (owner: "do them all, then notify me") an enemy's skill cast rings that skill's own bank (the
+// tables' `casts`, tools/assets/unitsfx.py add_enemy); the table names one for the skills that have one
+test('an enemy skill cast: the bank its data slot names, once; an operator\'s or a slot without one: nothing', async () => {
+  const { readFileSync } = await import('node:fs');
+  const table = JSON.parse(readFileSync(new URL('../tools/assets/tables/_unitsfx.json', import.meta.url), 'utf8'));
+  assert.equal(table.casts.enemy_2052_smgia[0], 'battle.ON_ABILITY_START.enemy_2052_smgia.StunAttack');
+  assert.ok(Array.isArray(table.named['battle.ON_ABILITY_START.enemy_2052_smgia.StunAttack']));
+  const { AudioManager } = await import('../public/js/audio.js');
+  const played = [];
+  const a = Object.create(AudioManager.prototype);
+  Object.assign(a, { ctx: {}, units: new Map(), official: table.chars, namedBanks: table.named, enemyCasts: table.casts,
+    _warmTables() {}, _sound: () => null, random: () => 0 });
+  a._playBank = (list) => { played.push(list?.[0]?.[0]); return true; };
+  a.units.set(5, { def: 'enemy_2052_smgia', defId: 'enemy_2052_smgia', snd: 'enemy_2052_smgia', side: 'enemy' });
+  a.units.set(6, { def: 'char_102_texas', defId: 'char_102_texas', snd: 'char_102_texas', side: 'ally' });
+  a.handleBattleEvents([['cast', 5, 0], ['cast', 6, 0], ['cast', 5, 3]]);
+  assert.equal(played.length, 1);
+  assert.match(played[0], /\/assets\/audio\/sfx\/enemy\//);
+});

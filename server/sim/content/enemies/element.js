@@ -5,7 +5,7 @@ import { periodicDamage, isHpLoss } from '../../attack.js';
 import { hypot } from '../../detmath.js';
 import {
   stOf, T, elem, hurt, targetsNear, areaAllies, areaAlliesInTiles, targetAndArea, byPriority, setForm, onTerrain, stepToward,
-  attackSkillOf,
+  attackSkillOf, ofxOn, ofxOff, addFxBuff,
 } from './helpers.js';
 import { taunt, ep, deathSpawn, deathBoom, setFloat, float, skill, kitEp, kitStun3 } from './archetypes.js';
 
@@ -30,8 +30,14 @@ function kitDeepsea(ab, { swim = false, drown = false }) {
     tick(b, e, a, dt) {
       const wet = onTerrain(b, e, 'deepsea');
       if (swim) {
-        if (wet && !a.wet) b.addBuff(e, { key: 'ab:swim', mods: { atkPct: T(ab, 'Swim.atk') ?? 0 }, flags: { stealth: true }, visible: true });
-        if (!wet && a.wet) b.removeBuff(e, 'ab:swim');
+        // ([CUSTOM 2026-12-18] (owner: "do them all") in the water it is in its Swim mode — its enemy_divman_swim's
+        // enemy_divman_switch_mode wearing enemy_divman_2_buff, its attack's enemy_divman_2_attack_01_start_02 — and back
+        // in its Default one out of it)
+        if (wet && !a.wet) {
+          addFxBuff(b, e, { key: 'ab:swim', mods: { atkPct: T(ab, 'Swim.atk') ?? 0 }, flags: { stealth: true }, visible: true }, 'enemy_divman_2_buff');
+          setForm(b, e, 'Swim');
+        }
+        if (!wet && a.wet) { b.removeBuff(e, 'ab:swim'); setForm(b, e, null); }
         if (wet) b.removeBuff(e, 'terrain:deepsea');   // 免疫水蚀: drop devices.js' deep-water debuff
       }
       // PRTS 码头水手 "水蚀状态下或处于清澈水域时，每秒受到1000点无来源真实伤害" (伤害分类: 深水区/涨潮水蚀 is BUFF damage):
@@ -169,11 +175,13 @@ function kitParasite(ab) {
       b.addBuff(e, { key: 'ab:parasiteAttached', flags: { noMove: true, selfBound: true } });
       b.fx('teleport', { x: e.x, y: e.y, fromX, fromY, id: e.id, kind: 'parasite' });
       b.fx('beam', { x: e.x, y: e.y, from: e.id, to: host.id, kind: 'parasite' });
-      b.addBuff(host, {
+      // ([CUSTOM 2026-12-18] (owner: "do them all") its enemy_acelem[to_parasitic]'s enemy_acelem[parasitic] on the host
+      // wears enemy_acelem_buff while it holds)
+      addFxBuff(b, e, {
         // "受到的元素损伤提高至130%": a 元素损伤 multiplier on the element hit (ensureParasiteHook), not 元素伤害
         key: 'ab:parasite', visible: true, interval: 1, data: { src: e, spread: PARASITE_SPREAD, epMul: elMul },
         onTick: ({ battle, unit }) => { if (e.alive) battle.dealDamage(e, unit, { amount: e.s.atk * scale, type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'parasite'] }); },
-      });
+      }, 'enemy_acelem_buff', { on: host });
     },
     death(c, b, e, a) { if (a.host) b.removeBuff(a.host, 'ab:parasite'); b.removeBuff(e, 'ab:parasiteAttached'); },
   }];
@@ -218,7 +226,8 @@ function kitFlameVine(ab) {
     tick(b, e, a) {
       if (!a.first || !(time > 0)) return;
       const k = Math.min(1, (b.time - a.t0) / time);
-      b.addBuff(e, { key: 'ab:pow', mods: { atkPct: add * k }, persist: true });
+      // ([CUSTOM 2026-12-18] the ramp is its Talents/pow buff enemy_ftsjc[first_attack]: by key, enemy_ftsjc_buff until the first attack)
+      b.addBuff(e, { key: 'ab:pow', mods: { atkPct: add * k }, persist: true, official: 'enemy_ftsjc[first_attack]' });
       rampFx(b, e, a, k < 0.5 ? 0 : k < 0.99 ? 1 : 2);
     },
     dealt(c, b, e, a) {
@@ -301,7 +310,18 @@ export const ELEMENT_KITS = Object.freeze({
   enemy_1160_hvyslr_2: (ab) => [...kitStun3(ab), ...kitDeepsea(ab, { drown: true })], // 码头水手长 · same
   enemy_1161_tidmag: kitTidmag,                                      // 控潮术师 · attack hits target + 4 neighbours, erosion
   enemy_1161_tidmag_2: kitTidmag,                                    // 领潮员 · same
-  enemy_1162_magmot: (ab) => [...kitTidmag(ab), deathSpawn(ab.tS['DeathRattle.enemy_key'], 1, {}, { delay: MAGMOT_SUMMON_DELAY })], // 术师快艇 · same + 控潮术师 on death
+  // ([CUSTOM 2026-12-18] (owner: "do them all") its enemy_magmot_effect on water (under_sea[tile]: this game's deep water):
+  // magmot_swim[effect] / [effect_2] — enemy_magmot_idle_01 and enemy_magmot_move_01 — while it is on it)
+  enemy_1162_magmot: (ab) => [...kitTidmag(ab), deathSpawn(ab.tS['DeathRattle.enemy_key'], 1, {}, { delay: MAGMOT_SUMMON_DELAY }), {
+    iv: 0.25,
+    tick(b, e, a) {
+      const wet = onTerrain(b, e, 'deepsea');
+      if (wet === !!a.wet) return;
+      a.wet = wet;
+      if (wet) { ofxOn(b, e, 'enemy_magmot_idle_01', { key: `magmot:a:${e.id}` }); ofxOn(b, e, 'enemy_magmot_move_01', { key: `magmot:b:${e.id}` }); } else { ofxOff(b, e, `magmot:a:${e.id}`); ofxOff(b, e, `magmot:b:${e.id}`); }
+    },
+    death(c, b, e) { ofxOff(b, e, `magmot:a:${e.id}`); ofxOff(b, e, `magmot:b:${e.id}`); },
+  }], // 术师快艇 · same + 控潮术师 on death
   enemy_1305_mhslim: kitEp('burn', 'EpDamage.attack@ep_damage_ratio'),        // 灼热源石虫 · burn on hit
   enemy_1305_mhslim_2: kitEp('burn', 'EpDamage.attack@ep_damage_ratio'),      // 炽焰源石虫 · burn on hit
   enemy_2021_syfish: kitEp('erosion', 'EpDamage.attack@ep_damage_ratio'),     // 骨海漂流体 · erosion on hit

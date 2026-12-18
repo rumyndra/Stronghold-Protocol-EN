@@ -407,9 +407,109 @@ def add_skcom(src):
         print(' ', x)
 
 
+# [CUSTOM 2026-12-18] (owner: "do them all, then notify me") the enemies' own sounds the sim rings by name (fx `sfx`):
+# their talent abilities (enemies/helpers.js TALENT_SFX), the PlayAudio signals / ON_BUFF_START banks of the buffs and
+# effects wired to them (enemies/*.js, bosses.js) — each checked against audio_data
+ENEMY_NAMED_2 = (
+    'battle.ON_ABILITY_START.enemy_1525_blkswb.T.Reborn', 'battle.ON_ABILITY_START.enemy_1525_blkswb.T.ClearSp',
+    'battle.ON_ABILITY_START.enemy_1535_wlfmster.T.Reborn', 'battle.ON_ABILITY_CHECK_POINT.enemy_1535_wlfmster.T.Reborn',
+    'battle.ON_ABILITY_START.enemy_1539_reid.T.Reborn', 'battle.ON_ABILITY_ON.enemy_1539_reid.T.Reborn',
+    'battle.ON_ABILITY_START.enemy_10098_crhro.T.reborn', 'battle.ON_ABILITY_ON.enemy_10098_crhro.T.reborn',
+    'battle.ON_ABILITY_START.enemy_1172_dugago.T.reborn', 'battle.ON_ABILITY_START.enemy_1172_dugago_2.T.reborn',
+    'battle.ON_ABILITY_START.enemy_1288_duskls.T.Born', 'battle.ON_ABILITY_START.enemy_1288_duskls_2.T.Born',
+    'battle.ON_ABILITY_START.enemy_1292_duskld.T.Born',
+    'battle.ON_CUSTOM_TRIGGER.parrot_fly', 'battle.ON_CUSTOM_TRIGGER.hlegle_steal_bullet_audio',
+    'battle.ON_CUSTOM_TRIGGER.enemy_cjhot_hit[audio]', 'battle.ON_CUSTOM_TRIGGER.acpupp_revive_1',
+    'battle.ON_BUFF_START.enemy_acbunn[cute]', 'battle.ON_BUFF_START.enemy_acbunn[horror]', 'battle.ON_BUFF_START.duckmi_speed_up',
+    'battle.ON_CUSTOM_TRIGGER.actrpa_t_1.shield_hit', 'battle.ON_CUSTOM_TRIGGER.acdums_audio[aoe]',
+    'battle.ON_CUSTOM_TRIGGER.acdums_audio[passion]', 'battle.ON_CUSTOM_TRIGGER.acdums_audio[depassion]',
+    'battle.ON_CUSTOM_TRIGGER.enemy_9023_acdums.switch_a', 'battle.ON_CUSTOM_TRIGGER.enemy_9023_acdums.switch_b',
+    'battle.ON_CUSTOM_TRIGGER.achunt_line_damage.chain_hit', 'battle.ON_CUSTOM_TRIGGER.enemy_vtsk_skillRange',
+    'battle.ON_BUFF_START.csdcr_skill[audio]', 'battle.ON_CUSTOM_TRIGGER.ymgtop_hit_audio',
+)
+
+
+def add_enemy(src, table_path=None):
+    """[CUSTOM 2026-12-18] (owner: "do them all, then notify me") The enemies' skill sounds: an enemy skill's ability signs
+    its banks by the enemy and the skill's key (battle.ON_ABILITY_START.enemy_2052_smgia.StunAttack), which no table
+    read — every enemy skill was cast in silence. Adds to the existing _unitsfx.json, the rest of the file as it is:
+      `casts` { enemy id: [the bank its skill in data slot i rings as it is cast (START, else ON, else a numbered
+                round's .1), or null] } — audio.js plays it on the sim's ['cast', id, slot]
+      `named` the banks of ENEMY_NAMED_2 (the sim rings them by name)
+    and prints the sound files they use that the asset plan (tools/assets/client-plan.json) does not list yet.
+
+      python3 tools/assets/unitsfx.py <excel/audio_data.json> --enemy [<table>]
+    """
+    d = json.load(open(src, encoding='utf-8'))
+    banks = {b['name']: b for b in d.get('soundFXBanks') or []}
+    used = set()
+
+    def bank(name):
+        b = banks.get(name)
+        if not b or not b.get('sounds'):
+            return None
+        out = []
+        for x in b['sounds']:
+            p = rel(x.get('asset'))
+            w = float(x.get('weight') or 0)
+            if w <= 0:
+                continue
+            if p:
+                used.add(p)
+            lo, hi = float(x.get('minVolume', 1) or 0), float(x.get('maxVolume', 1) or 0)
+            out.append(['/assets/audio/sfx/' + p if p else None, round(w, 3), round((lo + hi) / 2, 3),
+                        round(float(x.get('delay', 0) or 0), 3), round(float(x.get('minPitch', 1) or 1), 3),
+                        round(float(x.get('maxPitch', 1) or 1), 3), mix_gain(b.get('customMixerGroup'))])
+        return out if any(y[0] for y in out) else None
+
+    path = table_path or os.path.join(ROOT, 'tools', 'assets', 'tables', '_unitsfx.json')
+    table = json.load(open(path, encoding='utf-8'))
+    named = table.setdefault('named', {})
+    casts = {}
+    roster = json.load(open(os.path.join(ROOT, 'data', 'enemies.json'), encoding='utf-8'))
+    lower = {n.lower(): n for n in banks}
+    for eid, e in sorted(roster.items()):
+        row, any_ = [], False
+        for sk in e.get('skills') or []:
+            pk = sk.get('prefabKey') if isinstance(sk, dict) else None
+            hit = None
+            if pk:
+                for ev in ('ON_ABILITY_START', 'ON_ABILITY_ON'):
+                    for suf in ('', '.1'):
+                        n = lower.get(f'battle.{ev}.{eid}.{pk}{suf}'.lower())
+                        if n and bank(n):
+                            hit = n
+                            break
+                    if hit:
+                        break
+            if hit:
+                named[hit] = bank(hit)
+                any_ = True
+            row.append(hit)
+        if any_:
+            casts[eid] = row
+    table['casts'] = casts
+    for n in ENEMY_NAMED_2:
+        b = bank(n)
+        if b:
+            named[n] = b
+        else:
+            print('  (no bank)', n)
+    json.dump(table, open(path, 'w'), separators=(',', ':'), sort_keys=True)
+    plan = json.load(open(os.path.join(ROOT, 'tools', 'assets', 'client-plan.json'), encoding='utf-8'))
+    have = {f.get('rel') for f in plan.get('files') or []}
+    print(sum(1 for r in casts.values() for x in r if x), 'enemy skill casts with a sound,', len(casts), 'enemies')
+    for p in sorted(used):
+        if 'audio/sfx/' + p not in have:
+            print('NEW', p)
+
+
 if __name__ == '__main__':
     a = sys.argv
-    if '--skcom' in a:
+    if '--enemy' in a:
+        i = a.index('--enemy')
+        add_enemy(a[1], a[i + 1] if len(a) > i + 1 else None)
+    elif '--skcom' in a:
         add_skcom(a[1])
     else:
         main(a[1], '--list' in a, a[a.index('--signals') + 1] if '--signals' in a else None)

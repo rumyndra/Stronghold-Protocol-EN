@@ -1,7 +1,7 @@
 // server/sim/content/enemies/dot.js — DOT 持续 kits (pulses, 污染秽蚀 / burning zones, bleeding) and their part of KITS
 // (split from content/enemies.js).
 
-import { SHELL_SPLASH_RADIUS, num, T, elem, hurt, areaAllies, castSlot, ofxOn } from './helpers.js';
+import { SHELL_SPLASH_RADIUS, num, T, elem, hurt, areaAllies, castSlot, ofxOn, ofxOff, ofxAt, auraBuff } from './helpers.js';
 import { splashAttack, noAirTargets, resist, immuneTo, bleed, pollution, dmgZone, kitPolluted } from './archetypes.js';
 
 /** projectile_enemy_actoxi ([uc]projectiles.ab): CircleRange collider radius (scaled by projectile_range) and _speed. */
@@ -88,7 +88,10 @@ function kitTank(ab, e) {
     before(c, b, e2, a) { a.skill = a.sp >= max; if (a.skill) castSlot(b, e2, sk); },
     hitOut(c, b, e2, a) { if (c.dmg.isAttack && !a.skill && c.target === e2.blockedBy) c.dmg.amount *= melee; },
     attack(c, b, e2, a) {
-      if (!a.skill) { a.sp = Math.min(max, a.sp + 1); return; }
+      // ([CUSTOM 2026-12-18] (owner: "do them all") its enemy_nhtank_s_effect[buff]: nhtank_s_effect (enemy_nhtank_attack_buff_01)
+      // on it while its SP is full — the next attack is 秽蚀轰击 — until that attack spends it)
+      if (!a.skill) { a.sp = Math.min(max, a.sp + 1); if (a.sp >= max && !a.fx) { a.fx = true; ofxOn(b, e2, 'enemy_nhtank_attack_buff_01', { key: `nhtank:${e2.id}` }); } return; }
+      if (a.fx) { a.fx = false; ofxOff(b, e2, `nhtank:${e2.id}`); }
       a.skill = false;
       a.sp = 0;
       const t = c.targets[0];
@@ -106,8 +109,8 @@ export const DOT_KITS = Object.freeze({
   enemy_1234_dsubrl_2: kitDsubrl,                                    // 富营养的巢涌者 · same
   enemy_1267_nhpbr: kitPolluted,                                     // 萨卡兹枯朽战士 · death: 污染秽蚀 zone (50 / 25 true per second)
   enemy_1267_nhpbr_2: kitPolluted,                                   // 萨卡兹枯朽战士组长 · same
-  enemy_1270_nhstlk: (ab) => [bleed(ab)],                            // 逐腐兽 · bleeding (arts/s, cleared by healing)
-  enemy_1270_nhstlk_2: (ab) => [bleed(ab)],                          // 疯狂的逐腐兽 · same
+  enemy_1270_nhstlk: (ab) => [bleed(ab, 'enemy_nhstlk_attack_buff_01')],                            // 逐腐兽 · bleeding (arts/s, cleared by healing)
+  enemy_1270_nhstlk_2: (ab) => [bleed(ab, 'enemy_nhstlk_attack_buff_01')],                          // 疯狂的逐腐兽 · same
   enemy_1272_nhtank: kitTank,                                        // 萨卡兹枯朽战车 · ground targets only, melee ×2, 秽蚀轰击 on attacks 1, 4, 7 …
   enemy_1272_nhtank_2: kitTank,                                      // 尖端萨卡兹枯朽战车 · same
   enemy_9006_actoxi: (ab) => [{                                      // 假想敌：蚀裂 · death: poison cloud on its killer
@@ -124,7 +127,11 @@ export const DOT_KITS = Object.freeze({
       const atk = e.s.atk;
       // a sourceless zone (`src` null): its ticks skip a 隐匿 / untargetable / sleeping operator (PRTS 假想敌：蚀裂: no 无视
       // 可选性 note — PRTS 作战机制's "无来源的毒雾" that reaches 隐匿 units is the stage hazard), not an airborne 起飞 one
-      const cloud = (x, y) => dmgZone(b, null, x, y, ACTOXI_CLOUD_COLLIDER * (T(ab, '1.projectile_range') ?? 0.8), T(ab, '1.projectile_life_time') ?? 0, T(ab, '1.interval') ?? 1, atk * (T(ab, '1.damage_atk_scale') ?? 0), 'arts', 'poison');
+      const life = T(ab, '1.projectile_life_time') ?? 0;
+      // ([CUSTOM 2026-12-18] (owner: "do them all") its enemy_actoxi_deadrattle: enemy_actoxi_die_2_start where it falls, and
+      // [projectile]'s enemy_actoxi_idle_hit where the cloud lies while it lasts)
+      ofxAt(b, e, 'enemy_actoxi_die_2_start', e.x, e.y);
+      const cloud = (x, y) => { ofxAt(b, e, 'enemy_actoxi_idle_hit', x, y, { dur: life }); dmgZone(b, null, x, y, ACTOXI_CLOUD_COLLIDER * (T(ab, '1.projectile_range') ?? 0.8), life, T(ab, '1.interval') ?? 1, atk * (T(ab, '1.damage_atk_scale') ?? 0), 'arts', 'poison'); };
       if (k) b.addProjectile({ from: e, target: k, speed: ACTOXI_SPEED, visual: 'lob', source: null, hitDead: true, onHit: (h) => cloud(h.x ?? k.x, h.y ?? k.y) });
       else cloud(e.x, e.y);
     },
@@ -142,11 +149,15 @@ export const DOT_KITS = Object.freeze({
     iv: e.base.bat || 1,
     tick(b, e2) {
       const r = (e2.def.raw.stats && e2.def.raw.stats.rawRangeRadius) || 1.6;
-      b.fx('explode', { x: e2.x, y: e2.y, r, kind: 'boil' });
+      // ([CUSTOM 2026-12-18] each pulse's PlayAudio enemy_cjhot_hit[audio])
+      b.fx('explode', { x: e2.x, y: e2.y, r, kind: 'boil', sfx: 'battle.ON_CUSTOM_TRIGGER.enemy_cjhot_hit[audio]' });
       // PRTS 鼎沸 "攻击范围内的所有我方单位每秒受到…法术持续伤害与…灼燃损伤（不可对空）": never a flying ally (the 炎佑 dragon;
       // until 0.2.1 it burned)
       for (const u of areaAllies(b, e2, e2.x, e2.y, r)) {
         if (u.isFlying) continue;
+        // ([CUSTOM 2026-12-18] (owner: "do them all") its Talents/aoe buff enemy_cjhot_t[aoe] on each unit it burns: by key,
+        // from it — enemy_cjhot_debuff while the unit stays in reach)
+        auraBuff(b, u, 'ab:boil', e2.base.bat || 1, null, null, false, { official: 'enemy_cjhot_t[aoe]', source: e2 });
         hurt(b, e2, u, e2.s.atk * (T(ab, 'aoe.atk_scale') ?? 1), 'arts');
         elem(b, e2, u, 'burn', e2.s.atk * (T(ab, 'aoe.ep_damage_ratio') ?? 0));
       }

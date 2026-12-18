@@ -2,7 +2,7 @@
 // content/enemies.js).
 
 import { canTargetAlly, enemyStealthed } from '../../targeting.js';
-import { T, elem, hurt, targetsNear, byPriority, auraBuff, castSlot, attackSkillOf } from './helpers.js';
+import { T, elem, hurt, targetsNear, byPriority, auraBuff, castSlot, attackSkillOf, ofxOn, setForm } from './helpers.js';
 import { stealth, onHitStatus, skill, kitStealth } from './archetypes.js';
 import { hypot } from '../../detmath.js';
 
@@ -39,6 +39,9 @@ function kitCrossbow(ab) {
     // [CUSTOM] (owner's report 2026-11-06: no attack, no bolt) the model's skill state while it charges (UF.SKILL:
     // Skill_Begin → Skill_Loop; Skill_End, 1.1 s, as the bolt leaves — 1.4 + 1.1 = PRTS's 2.5 s); a stun ends it
     b.addBuff(e, { key: 'ab:crossCharge', duration: CROSS_CHARGE, flags: { skillAnim: true } });
+    // ([CUSTOM 2026-12-18] (owner: "do them all") its CrossAttack's _inputTargetEffects enemy_hummbd_buff_01 on the aimed
+    // unit until the release — end event 4, the strike)
+    ofxOn(b, e, 'enemy_hummbd_buff_01', { on: t, dur: CROSS_CHARGE });
     b.after(CROSS_CHARGE, () => {
       if (!e.alive || e.hidden || e.s.flags.stun || e.s.flags.silence) return;
       const tt = nearest(b, e, aligned(b, e).filter((u) => Math.sign(Math.round(u.x - e.x)) === dx && Math.sign(Math.round(u.y - e.y)) === dy));
@@ -62,15 +65,18 @@ function kitCrossbow(ab) {
  * one: blocked) spends it at InvisibleCombat.atk_scale. A new block inside the 3 s gives no new mark (until 0.1.2 every
  * block did).
  */
+// ([CUSTOM 2026-12-18] (owner: "do them all") its 强击标记 is ymkilr_atk_up[mark]: a buff by key, enemy_ymkilr_buff_02,
+// while it holds)
+const markOn = (b, e, on) => { if (on) b.addBuff(e, { key: 'ab:shadowMark', persist: true, refresh: 'keep', official: 'ymkilr_atk_up[mark]' }); else b.removeBuff(e, 'ab:shadowMark'); };
 function kitShadowKiller(ab) {
   const scale = (ab.sk.InvisibleCombat && ab.sk.InvisibleCombat.bb.atk_scale) || 1;
   return [stealth(), {
-    spawn(b, e, a) { a.power = true; a.on = true; },
-    tick(b, e, a) { const on = enemyStealthed(e); if (on && !a.on) a.power = true; a.on = on; },
+    spawn(b, e, a) { a.power = true; a.on = true; markOn(b, e, true); },
+    tick(b, e, a) { const on = enemyStealthed(e); if (on && !a.on) { a.power = true; markOn(b, e, true); } a.on = on; },
     // the marked attack is 破隐一击: its skill slot for the client (castSlot, display only)
     before(c, b, e, a) { if (a.power) castSlot(b, e, ab.sk.InvisibleCombat); },
     hitOut(c, b, e, a) { if (a.power && c.dmg.isAttack) c.dmg.amount *= scale; },
-    attack(c, b, e, a) { a.power = false; },
+    attack(c, b, e, a) { if (a.power) markOn(b, e, false); a.power = false; },
   }];
 }
 
@@ -154,9 +160,21 @@ function kitShadowBlade(ab) {
  */
 function kitBoneSpike() {
   return [stealth(), {
-    spawn(b, e) {
+    spawn(b, e, a) {
       e.profile.blockFree = true;
       e.profile.canTarget = (u) => !u.isFlying;
+      a.hid = true;
+    },
+    // [CUSTOM 2026-12-18] (owner: "do them all") its enemy_acbunn[cute] / [horror]: revealed it is in its Cute mode
+    // (enemy_acbunn_attack_2_start), hidden in its Horror one — each switch with enemy_acbunn_switch. (Its clips follow the
+    // snapshot's stealth bit: render/units.js STEALTH_FORMS — these forms are its modes only, render/ofx enemyForm.)
+    iv: 0.1,
+    tick(b, e, a) {
+      const hid = enemyStealthed(e);
+      if (hid === a.hid) return;
+      a.hid = hid;
+      ofxOn(b, e, 'enemy_acbunn_switch', { sfx: hid ? 'battle.ON_BUFF_START.enemy_acbunn[horror]' : 'battle.ON_BUFF_START.enemy_acbunn[cute]' });
+      setForm(b, e, hid ? 'Horror' : 'Cute');
     },
     before(c, b, e) {
       if (!enemyStealthed(e)) return;

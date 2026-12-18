@@ -1557,7 +1557,7 @@ export class AudioManager {
   _officialOf(id, n) {
     if (!this.official && !this.officialReq && typeof fetch === 'function') {
       this.officialReq = fetch('/assets/audio/_unitsfx.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-        .then((j) => { this.official = (j && j.chars) || {}; this.namedBanks = (j && j.named) || {}; });
+        .then((j) => { this.official = (j && j.chars) || {}; this.namedBanks = (j && j.named) || {}; this.enemyCasts = (j && j.casts) || {}; });
     }
     // [CUSTOM 2026-11-28] `id` is a sound id: an outfit's (`<charId>@…`) lays its patch over the operator's table
     const defId = soundChar(id);
@@ -2274,6 +2274,20 @@ export class AudioManager {
         if (!Array.isArray(e)) continue;
         const kind = e[0];
         if (kind === 'spawn') { this._track(e[1]); continue; }
+        // [CUSTOM 2026-12-18] (owner: "do them all, then notify me") an enemy casts the skill in data slot e[2]: that
+        // ability's own sound (_unitsfx.json `casts`: battle.ON_ABILITY_START.<enemy>.<skill key> — 锏's Blink,
+        // “萨米的意志”'s Lasso …), which no table read before — every enemy skill was cast in silence
+        if (kind === 'cast') {
+          const u = this.units.get(e[1]);
+          if (u && u.side === 'enemy') {
+            const play = () => {
+              const name = this.enemyCasts?.[u.defId || u.def]?.[e[2] | 0];
+              if (name) this._playBank(this._named(u.snd ?? null, name), null, 1, 0, true);
+            };
+            if (!this.official) { this._officialOf('', 0); this.officialReq?.then(play, () => {}); } else play();
+          }
+          continue;
+        }
         if (kind === 'swing') {
           // [CUSTOM] a committed attack starts (sim 'swing'): the ability's ON_ABILITY_START bank (the wind-up)
           const src = this.units.get(e[1]);

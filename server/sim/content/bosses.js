@@ -77,7 +77,7 @@ import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, lpLoss, blinkForward, canCast, unbalancedNow, nthOf,
-  castSlot, attackTurnSkill, ofxOn, ofxOff,
+  castSlot, attackTurnSkill, ofxOn, ofxOff, ofxAt, addFxBuff,
 } from './enemies.js';
 import { hypot, powi } from '../detmath.js';
 import { damageAttackType, isHpLoss } from '../attack.js';
@@ -836,7 +836,7 @@ function kitGun(ab, e, b) {
           if (!sp.alive || !isSpring(sp)) continue;
           b2.fx('link', { x: e2.x, y: e2.y, from: e2.id, to: sp.id, kind: 'faithLink', dur: s3.bb.interval ?? 1 });
           // ([CUSTOM 2026-12-18] achunt_line_damage: its CreateEffect enemy_achunt_chain_hit on each unit the line hurts)
-          for (const u of b2.allies()) if (segDist(u.x, u.y, e2.x, e2.y, sp.x, sp.y) <= LINK_WIDTH) { hurt(b2, e2, u, s3.bb.value ?? 0, 'phys', { ignoreSelect: true, tags: ['faithLink'] }); ofxOn(b2, e2, 'enemy_achunt_chain_hit', { on: u }); }
+          for (const u of b2.allies()) if (segDist(u.x, u.y, e2.x, e2.y, sp.x, sp.y) <= LINK_WIDTH) { hurt(b2, e2, u, s3.bb.value ?? 0, 'phys', { ignoreSelect: true, tags: ['faithLink'] }); ofxOn(b2, e2, 'enemy_achunt_chain_hit', { on: u, sfx: 'battle.ON_CUSTOM_TRIGGER.achunt_line_damage.chain_hit' }); }
         }
       },
     });
@@ -904,7 +904,7 @@ function kitSpring(ab, e) {
         const source = c.source;
         if (kind !== 'arts' || c.type !== 'phys' || damageAttackType(c.dmg) !== 'NORMAL' || !source?.alive) return;
         // (actrpa_t_1's counter: CreateEffect enemy_actrpa_shield_hit on its attacker)
-        ofxOn(b, e, 'enemy_actrpa_shield_hit', { on: source });
+        ofxOn(b, e, 'enemy_actrpa_shield_hit', { on: source, sfx: 'battle.ON_CUSTOM_TRIGGER.actrpa_t_1.shield_hit' });
         b.dealDamage({ source: null, credit: e, target: source, amount: e.s.atk * (T(ab, '1.atk_scale') ?? 0),
           type: 'phys', attackType: 'ADDITION', applyWay: 'NONE', calculation: 'precomputed',
           ignoreSelect: true, origin: c.dmg, tags: ['springCounter'], onApplied() {
@@ -1011,7 +1011,8 @@ export function setEchoForm(b, echo, form) {
   b.addBuff(echo, { key: 'boss:echoForm', persist: true, visible: true, mods });
   // ([CUSTOM 2026-12-18] (owner: "alright extract and wire enemies") a switch, not its first form: acdums_t_1's CreateEffect
   // enemy_acdums_switch on it)
-  if (was) ofxOn(b, echo, 'enemy_acdums_switch');
+  // (its sound: acdums' switch_a into gold, switch_b into dark [ASSUMED: a = its A (Passion) clips])
+  if (was) ofxOn(b, echo, 'enemy_acdums_switch', { sfx: form === 'gold' ? 'battle.ON_CUSTOM_TRIGGER.enemy_9023_acdums.switch_a' : 'battle.ON_CUSTOM_TRIGGER.enemy_9023_acdums.switch_b' });
   // [CUSTOM] (owner's report 2026-11-04) `form`: the client's clip set — dark = the prefab's Depression mode (A-B, then the
   // _B clips), gold = its base Passion mode (the _A clips, the manifest's) [ASSUMED: dark = Depression]
   b.fx('phase', { x: echo.x, y: echo.y, id: echo.id, kind: `echo_${form}`, form: form === 'dark' ? 'depression' : null });
@@ -1033,7 +1034,7 @@ export function echoHit(b, echo, exclude = null) {
       const [atk, ex] = ab.pulses[i];
       b.fx('explode', { x: echo.x, y: echo.y, r: ECHO_PULSE_RADIUS, kind: 'echoPulse' });
       // ([CUSTOM 2026-12-18] its CommonAbilities AOE: cast enemy_acdums_A_skill_start_2 — render: 'explode:echoPulse' none)
-      ofxOn(b, echo, 'enemy_acdums_a_skill_start_2');
+      ofxOn(b, echo, 'enemy_acdums_a_skill_start_2', { sfx: 'battle.ON_CUSTOM_TRIGGER.acdums_audio[aoe]' });
       for (const u of areaAllies(b, echo, echo.x, echo.y, ECHO_PULSE_RADIUS)) {
         if (u === ex) continue;
         hurt(b, echo, u, atk * (T(ab, '3.atk_scale') ?? 0), 'arts');
@@ -1100,7 +1101,7 @@ function ensemble(b, e2, ab, s) {
   b.fx('explode', { x: e2.x, y: e2.y, r, kind: gold ? 'ensembleGold' : 'ensembleDark' });
   // ([CUSTOM 2026-12-18] its PassionSkill / DepassionSkill casts: enemy_acdums_A_skill_start / _B_skill_start — render:
   // 'explode:ensembleGold' / 'ensembleDark' none)
-  ofxOn(b, e2, gold ? 'enemy_acdums_a_skill_start' : 'enemy_acdums_b_skill_start');
+  ofxOn(b, e2, gold ? 'enemy_acdums_a_skill_start' : 'enemy_acdums_b_skill_start', { sfx: gold ? 'battle.ON_CUSTOM_TRIGGER.acdums_audio[passion]' : 'battle.ON_CUSTOM_TRIGGER.acdums_audio[depassion]' });
   for (const u of areaAllies(b, e2, e2.x, e2.y, r)) { hurt(b, e2, u, e2.s.atk, 'arts'); elem(b, e2, u, 'apoptosis', e2.s.atk * ratio); }
 }
 
@@ -1175,6 +1176,9 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
       // [CUSTOM] (owner's report 2026-11-04: its attack never animated) the attack event the client plays its Attack clip on
       // (a forced attack: no wind-up event before it)
       b2._ev(['atk', e2.id, to.id, 'none', 1, 0, 1]);
+      // ([CUSTOM 2026-12-18] (owner: "do them all") 管's attack on an echo is its AbilityName ability: its cast
+      // enemy_acduml_skill_start and the lock enemy_acduml_lockon on the echo — at an operator its AttackEnemy, the attack's own)
+      if (t && prefix === 'acduml') { ofxOn(b2, e2, 'enemy_acduml_skill_start'); ofxOn(b2, e2, 'enemy_acduml_lockon', { on: t, dur: PIPE_VOLLEY * PIPE_VOLLEY_GAP + 0.3 }); }
       // [CUSTOM] 管 fires 3 projectiles 0.25 s apart (prefab `_additionalTimes` 2, `_triggerDelta` 0.25); 弦 one
       const shots = prefix === 'acduml' ? PIPE_VOLLEY : 1;
       for (let k = 0; k < shots; k++) {
@@ -1454,7 +1458,8 @@ function kitLion(ab, e, b) {
     if (spot) {
       const key = b2.rng.pick(EQUIP_KEYS);
       const q = b2.spawnEnemy(key, { pos: spot, route: { motion: 'FLY', start: spot, end: spot, steps: [{ t: 'wait', s: 99999 }] }, tag: 'part', countInTotal: false, ownerPlayerId: e2.ownerId });
-      if (q) b2.fx('equip', { x: spot[1], y: spot[0], id: q.id, key });
+      // ([CUSTOM 2026-12-18] its equip skill's lock on the tile the piece is thrown at: enemy_vtlionk_skill_01_lock_01)
+      if (q) { ofxAt(b2, e2, 'enemy_vtlionk_skill_01_lock_01', spot[1], spot[0]); b2.fx('equip', { x: spot[1], y: spot[0], id: q.id, key }); }
     }
     return true;
   };
@@ -1468,7 +1473,12 @@ function kitLion(ab, e, b) {
         if (t) { b2.fx('sword', { x: q.x, y: q.y, from: q.id, to: t.id }); hurt(b2, e2, t, e2.s.atk * ((sk && sk.bb.atk_scale) || 0), 'phys'); }
       } else if (q.defId === 'enemy_10029_vtshld') {
         const side = Math.sign(q.x - e2.x) || -1;
-        b2.addBuff(e2, { key: 'boss:vest', shield: (sk && sk.bb.dynamic) || 0, persist: true, visible: true, data: { side, cut: (sk && sk.bb.damage_resistance) || 0 } });
+        const vest = { key: 'boss:vest', shield: (sk && sk.bb.dynamic) || 0, persist: true, visible: true, data: { side, cut: (sk && sk.bb.damage_resistance) || 0 } };
+        // [CUSTOM 2026-12-18] (owner: "do them all") the vest's own effect on 亚历斯泰尔 while it holds: its
+        // enemy_vtmstr_equip_damage_res puts enemy_vtmstr_shld[fx][front] (enemy_vtshld_shield_01) when the vest's side is the
+        // one it faces, else [back] (enemy_vtshld_shield_02) — the effect of the piece's own document
+        const front = side === e2.facing;
+        addFxBuff(b2, q, vest, front ? 'enemy_vtshld_shield_01' : 'enemy_vtshld_shield_02', { on: e2 });
         b2.fx('vest', { x: e2.x, y: e2.y, id: e2.id, side });
       } else if (q.defId === 'enemy_10030_vtwand') {
         // [CUSTOM] (owner's request 2026-11-05) 黄金回响 (the golden lion) on its tile (GOLDEN_ECHO_DEF)
@@ -1567,6 +1577,7 @@ function kitGoldenEcho() {
  * this fight spawns.
  */
 const EQUIP_PICKED = 'boss:equipHeld';
+const EQUIP_CHAR_FX = Object.freeze({ enemy_10028_vtswd: 'enemy_vtswd_buff_01', enemy_10029_vtshld: 'enemy_vtshld_buff_01', enemy_10030_vtwand: 'enemy_vtwand_buff_01' });
 const WAND_DISARM = 3; // [ASSUMED] disarmed_combat's duration for the operator's wand: the enemy-side talent's `1.disarmed_duration`
 function kitEquip(ab, e) {
   const kind = e.defId === 'enemy_10028_vtswd' ? 'sword' : e.defId === 'enemy_10029_vtshld' ? 'vest' : 'wand';
@@ -1578,6 +1589,9 @@ function kitEquip(ab, e) {
       const op = b.allies().find((u) => u.alive && u.deployed && !u.hidden && u.kind === 'op' && u.tileR === r && u.tileC === c && !u.findBuff?.(EQUIP_PICKED));
       if (!op) return;
       equipOperator(b, op, kind, ab);
+      // [CUSTOM 2026-12-18] (owner: "do them all") the piece's enemy_vtmstr_equip_char[A|B|C] on the operator who holds it:
+      // its own effect (enemy_vtswd_buff_01 / enemy_vtshld_buff_01 / enemy_vtwand_buff_01) for the rest of the battle
+      ofxOn(b, e2, EQUIP_CHAR_FX[e2.defId], { on: op, key: `equip:${op.id}` });
       b.fx('equipPick', { x: c, y: r, id: op.id, key: e2.defId });
       b.kill(e2, null);
     },
@@ -1614,8 +1628,9 @@ function kitDeer(ab, e) {
       tick(b, e2, a, dt) {
         if (!P.low && e2.hpRatio < 0.5) { // <50 %: damage taken reduced, extra targets
           P.low = true;
-          b.addBuff(e2, { key: 'boss:madness', persist: true, visible: true, mods: { physTakenMul: 1 - dr, artsTakenMul: 1 - dr } }); // 物理和法术伤害降低
-          b.fx('phase', { x: e2.x, y: e2.y, id: e2.id, kind: 'deerMadness' });
+          // ([CUSTOM 2026-12-18] its Madness buff enemy_smdeer_mad[attack] by key: enemy_smdeer_buff_02, its own glow, in
+          // place of the generic phase effect)
+          b.addBuff(e2, { key: 'boss:madness', persist: true, visible: true, official: 'enemy_smdeer_mad[attack]', mods: { physTakenMul: 1 - dr, artsTakenMul: 1 - dr } }); // 物理和法术伤害降低
         }
         if (!canCast(e2, false, b)) return;
         P.acc += dt;
