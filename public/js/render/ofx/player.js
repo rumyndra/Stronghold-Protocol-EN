@@ -1629,7 +1629,14 @@ class Instance {
       // were (the head itself is always drawn: _drawTrail). [CUSTOM] (user report 2026-10-17) the last point used to be
       // dragged along with the head while it moved less than that a frame: at 1× speed or slower 空弦's S3 arrow — a
       // trail renderer and nothing else — never grew a streak and showed as a blob
-      if (!last || Math.hypot(x - last.x, y - last.y, z - last.z) >= md) pts.push({ x, y, z, age: 0 });
+      // [CUSTOM 2026-12-19] (owner: "skadi non alter: has weird red streaks during s3 attack swings" — "it being straight
+      // and out under her like that is obviously wrong") the distance is from the last point PLACED, whether or not it
+      // has expired since (Unity's): a trail that stands still is left with no points. An empty list used to place a
+      // new one at once, so a still head always kept a fresh point — her S3 shark's red trail, invisible while the shark
+      // rests at the end of its path, kept one there, and when the loop moved the shark back (and the trail showed
+      // again) it was joined to that point by a straight red streak under her
+      const lp = st.trail.lp || last;
+      if (!lp || Math.hypot(x - lp.x, y - lp.y, z - lp.z) >= md) { const p = { x, y, z, age: 0 }; pts.push(p); st.trail.lp = p; }
     }
   }
 
