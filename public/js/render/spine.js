@@ -1064,6 +1064,12 @@ export class SpineActor {
   windUp(interval, lead, once = false) {
     if (this._continuousSkill()) return true;   // [CUSTOM] nothing to wind up: the skill's loop keeps running
     if (this._swingDriven()) return false;   // [CUSTOM] its 'swing' events start the clip
+    // [CUSTOM 2026-12-19] (owner: "gummy's normal attack sometimes gets eclipsed by s1 … her s1 throw animation plays
+    // instead, and the next attack is the real heal, so she throws again") the strike of a swing still playing — its
+    // 'atk' seen ahead in the snapshot buffer — is that swing's own: no new wind-up, even when a skill turned on since
+    // changes the attack clip (古米 S1 cast while her pan swing is in the air: the throw was wound up over it). As attack()
+    // keeps that swing's clip at the strike (ownSwing)
+    if (this.swingDriven && this.mode === 'attack' && this.wound && this.current === this.swingClip && this.clock < this.attackUntil) return false;
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || !(lead >= 0)) return false;
     if (this._inSkillEnd()) return true;   // [CUSTOM] the skill's End clip plays out (attack())
     const clip = this._attackClip();

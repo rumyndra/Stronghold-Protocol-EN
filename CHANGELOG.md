@@ -59,6 +59,9 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Gnosis's S2 now has the game's wind-up: he plays his skill swing and the freezing burst lands on its strike (about
   0.6 s in at his normal attack speed) instead of the moment the skill starts. The cast takes the place of one of his
   normal attacks rather than coming on top of them, and its swing and impact sounds now play at the strike.
+- Gummy's S1 no longer throws twice. When the skill came on while she was already mid-swing with her pan, that swing was
+  shown as the ration throw, and then the real heal threw again. The pan swing now stays a pan swing, and only the heal
+  throws. The same fix applies to any operator whose skill turns on partway through a normal attack.
 
 ## EN 1.3 — 2026-12-13
 

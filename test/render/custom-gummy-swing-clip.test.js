@@ -69,3 +69,35 @@ test('a heal swing that arrives before the skill flag plays the throw, not the p
     assert.deepEqual(played.filter((n) => n !== 'Idle'), ['Skill', 'Attack']);
   } finally { fake.restore(); }
 });
+
+// [CUSTOM 2026-12-19] (owner: "gummy's normal attack sometimes gets eclipsed by s1, meaning she does damage like normal,
+// but her s1 throw animation plays instead, and the next attack is the real heal, so she throws again") the look-ahead
+// wind-up (render/app/windup.js → windUp) of that pan swing's own strike, seen in the snapshot buffer after S1 turned on:
+// it took the attack clip with S1 on (Skill) for a new wind-up — the throw over the pan swing still in the air
+test('the look-ahead wind-up of a swing\'s own strike leaves that swing\'s clip alone when the skill turns on', async () => {
+  const fake = installFakePixi();
+  try {
+    const { SpineActor } = await import('../../public/js/render/spine.js');
+    const e = assets.chars.char_196_sunbr.spine.front;
+    const a = new SpineActor({ animations: Object.keys(e.animations).map((name) => ({ name })) }, e);
+    a.skillOnAttack = true;
+    a.setSkillIndex(0);
+    a.setBase('idle');
+    a.update(0.1);
+    const played = [];
+    const play = a._play.bind(a);
+    a._play = (name, loop, o) => { played.push(name); return play(name, loop, o); };
+    a.swing(0.48);                        // the pan
+    a.update(0.2);
+    a.setSkill(true);                     // S1 cast while the pan is in the air
+    assert.equal(a.windUp(1.2, 0.2), false, 'its strike is the swing\'s own: no new wind-up');
+    assert.equal(a.current, 'Attack');
+    a.update(0.28);
+    a.attack(1.2);                        // the pan's strike
+    assert.equal(a.current, 'Attack', 'the pan lands as the pan');
+    a.update(1);
+    a.swing(0.39);                        // the heal: the one throw
+    assert.equal(a.current, 'Skill');
+    assert.deepEqual(played.filter((n) => n !== 'Idle'), ['Attack', 'Skill']);
+  } finally { fake.restore(); }
+});
