@@ -143,6 +143,23 @@ def run_part(job):
     return part, n, log
 
 
+def tex_digest(path):
+    """export.py's digest of a texture (md5 of its RGBA pixels, 8 hex): the suffix it gives a second picture's name."""
+    from PIL import Image
+    return hashlib.md5(Image.open(path).convert('RGBA').tobytes()).hexdigest()[:8]
+
+
+def rename_tex(doc, names):
+    """A document's materials' textures renamed ({old: new}) → whether any changed."""
+    hit = False
+    for m in (doc.get('mats') or {}).values():
+        for v in ((m or {}).get('tex') or {}).values():
+            if isinstance(v, dict) and v.get('t') in names:
+                v['t'] = names[v['t']]
+                hit = True
+    return hit
+
+
 def to_webp(job):
     src, dst = job
     from PIL import Image
@@ -203,24 +220,46 @@ def main():
 
     out = args.out
     os.makedirs(os.path.join(out, 'tex'), exist_ok=True)
-    tex, clash = {}, []
-    for w in work:
+    # [CUSTOM 2026-12-19] (owner: "wings of the sankta: death effect has weird square effects") two workers can give one
+    # name to two different pictures (the game has several smoke_38 / trail_89: the 萨科塔之翼's 4×4 smoke sheet and a
+    # cloud texture; each worker names its first one plainly). The first file met used to win and the clash was only
+    # logged, so every document of the other workers drew the wrong picture (a cloud cut into 16 cells: translucent
+    # squares). Now the plain name goes to the picture whose digest sorts first — whatever the split over the workers —
+    # every other one takes `<name>_<digest>` (export.py's own name for a second picture), and the documents of the
+    # workers that exported it are rewritten to that name.
+    pics = {}
+    for wi, w in enumerate(work):
         d = os.path.join(w[3], 'tex')
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-            if not f.endswith('.png'):
-                continue
-            if f in tex:
-                if os.path.getsize(tex[f]) != os.path.getsize(os.path.join(d, f)):
-                    clash.append(f)
-                continue
-            tex[f] = os.path.join(d, f)
+            if f.endswith('.png'):
+                pics.setdefault(f, []).append((wi, os.path.join(d, f)))
+    tex, clash, renames = {}, [], {}
+    for f in sorted(pics):
+        byDig = {}
+        for wi, src in pics[f]:
+            byDig.setdefault(tex_digest(src), []).append((wi, src))
+        digs = sorted(byDig)
+        tex.setdefault(f, byDig[digs[0]][0][1])
+        if len(digs) > 1:
+            clash.append(f)
+        for dg in digs[1:]:
+            alt = f[:-4] + '_' + dg + '.png'
+            tex.setdefault(alt, byDig[dg][0][1])
+            for wi, _ in byDig[dg]:
+                renames.setdefault(wi, {})[f[:-4]] = alt[:-4]
     with ProcessPoolExecutor(jobs) as ex:
         n_tex = sum(ex.map(to_webp, [(src, os.path.join(out, 'tex', f[:-4] + '.webp')) for f, src in sorted(tex.items())], chunksize=16))
     n_doc = 0
-    for w in work:
+    for wi, w in enumerate(work):
         for key in w[1]:
             p = os.path.join(w[3], key + '.json')
             if os.path.exists(p):
+                if renames.get(wi):
+                    doc = json.load(open(p, encoding='utf-8'))
+                    if rename_tex(doc, renames[wi]):
+                        json.dump(doc, open(os.path.join(out, key + '.json'), 'w', encoding='utf-8'), separators=(',', ':'))
+                        n_doc += 1
+                        continue
                 shutil.copy(p, os.path.join(out, key + '.json'))
                 n_doc += 1
     for t in sorted(os.listdir(TABLES)) if os.path.isdir(TABLES) else []:

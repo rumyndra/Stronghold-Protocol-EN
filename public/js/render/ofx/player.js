@@ -469,7 +469,10 @@ export class OfxLibrary {
   get lod() { const l = this._shared && this._shared.lod; return l && !(l instanceof Promise) ? l : null; }
 
   _wrapOf(name, e) {
-    const w = this.wrap && this.wrap[name];
+    // [CUSTOM 2026-12-19] (owner: "wings of the sankta: death effect has weird square effects") a second picture of one
+    // game name is exported as `<name>_<digest>` (export.py, build.py's clash renaming): without an entry of its own it
+    // takes its game name's mode
+    const w = this.wrap && (this.wrap[name] ?? (/_[0-9a-f]{8}$/.test(name) ? this.wrap[name.slice(0, -9)] : undefined));
     const bt = e && e.tex && e.tex.baseTexture;
     if (!w || !bt || w[0] !== w[1]) return;   // (a texture clamped on one axis only keeps Repeat)
     const W = this.P.WRAP_MODES || {};

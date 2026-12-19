@@ -13,6 +13,8 @@ test('server: plain /assets/ (and /media/) files and the asset lists are stale-w
   assert.match(files, /export const SWR_ASSET_CACHE = 'public, max-age=0, stale-while-revalidate=2592000';/);
   assert.match(files, /export const SWR_LIST_CACHE = 'public, max-age=0, stale-while-revalidate=604800';/);
   assert.match(files, /if \(mountName === 'public' && segments\.length > 1 && segments\[0\] === 'assets'\) return SWR_ASSET_CACHE;\n\s+return 'no-cache';/);
+  // [CUSTOM 2026-12-19] (owner: "tidal caster: missing splash sound effect on attack hit") the generated tables the code reads stay no-cache
+  assert.match(files, /segments\[segments\.length - 1\]\.startsWith\('_'\)\) return 'no-cache';\n\s+if \(mountName === 'public' && segments\.length > 1 && segments\[0\] === 'assets'\) return SWR_ASSET_CACHE;/);
   const st = read('server/http/static.js');
   assert.equal((st.match(/cacheControl: SWR_LIST_CACHE/g) || []).length, 2, 'ofx-hashes and the three manifest views');
 });

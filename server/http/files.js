@@ -284,6 +284,10 @@ function cacheControlFor(ext, mountName, segments, query) {
   if (ext === '.html' || ext === '.htm') return 'no-cache';
   if (/(^|&)v=/.test(query)) return IMMUTABLE_CACHE;
   if (mountName === 'public' && segments.length > 1 && LONG_CACHE_DIRS.includes(segments[0])) return LONG_CACHE;
+  // [CUSTOM 2026-12-19] (owner: "tidal caster: missing splash sound effect on attack hit") a generated table under assets/
+  // (`_*.json`: audio/_unitsfx.json, audio/_banks.json, ofx/_bindings.json …) is read by the code, so it is game data that
+  // must match the code: no-cache like it — stale-while-revalidate served the old table with the new code for one load
+  if (mountName === 'public' && segments[0] === 'assets' && ext === '.json' && segments[segments.length - 1].startsWith('_')) return 'no-cache';
   if (mountName === 'public' && segments.length > 1 && segments[0] === 'assets') return SWR_ASSET_CACHE;
   return 'no-cache';
 }
