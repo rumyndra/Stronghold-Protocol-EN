@@ -56,6 +56,9 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Hunter operators' ammo battery (Snow Hunter and the rest) is now as large beside the model as in the game, and keeps
   growing when you zoom in. The lines between its cells are thicker, and on small screens like phones the battery stays
   big enough that every cell remains visible.
+- Gnosis's S2 now has the game's wind-up: he plays his skill swing and the freezing burst lands on its strike (about
+  0.6 s in at his normal attack speed) instead of the moment the skill starts. The cast takes the place of one of his
+  normal attacks rather than coming on top of them, and its swing and impact sounds now play at the strike.
 
 ## EN 1.3 — 2026-12-13
 

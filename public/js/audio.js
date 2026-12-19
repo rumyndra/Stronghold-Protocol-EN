@@ -197,6 +197,11 @@ const OFFICIAL_SKILL_ATTACK = Object.freeze({
   // battle.ON_ABILITY_HIT.skchr_pinecn_1, p_atk_staplegun_h 0.2 s after the strike, alone: the table rang it at the press
   // (`act`) and the normal attack's p_atk_staplegun_n at the strike
   char_440_pinecn: Object.freeze({ 1: Object.freeze({ act: null, hit: 'battle.ON_ABILITY_HIT.skchr_pinecn_1' }) }),
+  // [CUSTOM 2026-12-19] (owner: "does gnosis s2 have a wind up?" → "yes") 灵知 S2 零度爆发: the burst is the skill's own
+  // attack (sim kit: its pending attack, Skill_2's strike) — its swing battle.ON_ABILITY_ON.skchr_gnosis_2
+  // (p_atk_iceprick_h) on the strike, not at the press (the table's `act`), and its hit bank ON_ABILITY_HIT.skchr_gnosis_2
+  // (p_imp_iceprick_h, 0.1 s after) on each enemy, which the kit rang itself at the press
+  char_206_gnosis: Object.freeze({ 2: Object.freeze({ act: null, on: 'battle.ON_ABILITY_ON.skchr_gnosis_2', hit: 'battle.ON_ABILITY_HIT.skchr_gnosis_2' }) }),
   // [CUSTOM 2026-11-22] (owner: "ulpianus s3 assets gfx sfx audit") 乌尔比安 S3: after the anchor he fights in his
   // S3_Respawn_A mode (skchr_ulpia_3's RespawnEnd: RespawnCharacter — in place when the anchor took his own tile), the
   // 4th of his modes: battle.ON_ABILITY_START / _HIT.char_4145_ulpia.attack.3 (p_atk_wtrbatnchr / p_imp_wtrbatnchr), not

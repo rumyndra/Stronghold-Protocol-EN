@@ -13,18 +13,25 @@ const ID = 'chess_char_4_13_a', KJ = 'chess_char_1_02_a';
 const dummy = () => enemyRec({ key: 'enemy_dummy', hp: 1e8, speed: 0 });
 const ofx = (h, pred, from = 0) => h.events.slice(from).filter((ev) => ev[0] === 'fx' && ev[1] === 'ofx' && pred(ev[4] || {}));
 
-test('灵知 S2: the burst rings battle.ON_ABILITY_HIT.skchr_gnosis_2 on each enemy it hits', () => {
+// ([CUSTOM 2026-12-19] (owner: "does gnosis s2 have a wind up?" → "yes") the burst is now the skill's own attack: its hit
+// sound rings from the attack — public/js/audio.js OFFICIAL_SKILL_ATTACK char_206_gnosis 2 `hit`, on each 'atk' — not
+// from a kit fx at the press)
+test('灵知 S2: the burst is an attack on each enemy in range, rung with battle.ON_ABILITY_HIT.skchr_gnosis_2', async () => {
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: ID, row: 10, col: 3 }], timeLimit: 120, hooks: ['damaged'], captureNoisy: true });
   h.step();
   const u = h.unit(ID);
   h.spawn('enemy_dummy', { pos: [10, 4] }); h.spawn('enemy_dummy', { pos: [11, 4] });
   assert.ok(h.runUntil(() => u.skill.activations >= 1, 40));
-  const hits = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.tags?.includes('burst'));
-  const snd = ofx(h, (x) => x.sfx === 'battle.ON_ABILITY_HIT.skchr_gnosis_2');
+  const burst = () => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.tags?.includes('burst'));
+  assert.ok(h.runUntil(() => burst().length >= 2, 3));
+  const hits = burst();
   assert.equal(hits.length, 2);
-  assert.ok(hits.every((c) => c.dmg.tags.includes('noHitFx')), 'no hit effect: the ability has none (not his normal attack\'s)');
-  assert.equal(snd.length, hits.length, 'one hit sound per enemy hit');
-  assert.deepEqual(snd.map((e) => e[4].id), [u.id, u.id]);
+  assert.ok(hits.every((c) => c.dmg.tags.includes('noHitFx') && c.dmg.isAttack), 'an attack, with no hit effect: the ability has none (not his normal attack\'s)');
+  const atk = h.events.filter((e) => e[0] === 'atk' && e[1] === u.id && e[3] === 'none');
+  assert.deepEqual(new Set(atk.map((e) => e[2])), new Set(hits.map((c) => c.target.id)), 'one shot-less attack per enemy');
+  assert.equal(ofx(h, (x) => x.sfx === 'battle.ON_ABILITY_HIT.skchr_gnosis_2').length, 0, 'no kit sound at the press');
+  const src = (await import('node:fs')).readFileSync(new URL('../../public/js/audio.js', import.meta.url), 'utf8');
+  assert.match(src, /char_206_gnosis: Object\.freeze\(\{ 2: Object\.freeze\(\{ act: null, on: 'battle\.ON_ABILITY_ON\.skchr_gnosis_2', hit: 'battle\.ON_ABILITY_HIT\.skchr_gnosis_2' \}\) \}\)/);
   checkInvariants(h.b);
 });
 

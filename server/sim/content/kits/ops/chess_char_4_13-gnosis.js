@@ -136,25 +136,31 @@ export default withDefaults({
           // Modifier.NewSp(−Entity.sp)); the engine's own CastSkill.DoCast only takes ReduceSp(SkillData.spCost)
           skill.charges = 0;
           skill.sp = 0;
-          for (const e of targetsInRange(battle, unit)) {
-            // [CUSTOM 2026-12-17] (owner: "Find every gnosis vfx sfx that isn't wired, and audit against game") the burst is
-            // the ability skchr_gnosis_2 ([uc]skills.ab: an attack ability on every target in range) — its hit bank
-            // battle.ON_ABILITY_HIT.skchr_gnosis_2 (p_imp_iceprick_h, the bank's own 0.1 s delay) on each enemy it hits
-            // — and no hit effect: the ability lists none (its only effect is the cast gnosis_skill_02_start), so not his
-            // normal attack's ('noHitFx')
-            battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, sfx: 'battle.ON_ABILITY_HIT.skchr_gnosis_2' });
-            battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.3), type: 'arts', isSkill: true, tags: ['skill', 'burst', 'noHitFx'] });
-            if (!e.alive) continue;
-            battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });
-            if (charged && e.alive) battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });
-          }
+          unit.mem.gnosisCharged = charged;
           battle.fx('frostNova', { x: unit.x, y: unit.y, id: unit.id, charged });
+        },
+        // [CUSTOM 2026-12-19] (owner: "does gnosis s2 have a wind up? and does it work as intended?" → "yes") the burst is
+        // the skill's own attack ability (skchr_gnosis_2, [uc]skills.ab: an attack on every target in range — the skill
+        // moves him to its mode for the one cast, shared/skillAttackModes.js [2, 0, 1]): his Skill_2 (1.167 s, its
+        // OnAttack at 0.433 — shared/allyAttackClips.js s[1]) played to his attack interval (FROM_ATTACK_SPEED, [0.1, −1]),
+        // the burst on its strike (≈ 0.6 s at his 1.6 s), in place of an attack (skills.js activate: a SKILL-state cast
+        // goes off now, the attack cooldown given back after). It landed at the press, beside his normal attacks. No
+        // projectile (the ability fires none); the hit's sound is the ability's (public/js/audio.js OFFICIAL_SKILL_ATTACK)
+        attack: {
+          dmgType: 'arts', atkScale: num(bb.atk_scale, 1.3), allInRange: true, projectile: 'none', tags: ['skill', 'burst', 'noHitFx'],
+          onEachHit({ battle, unit, target }) {
+            if (!target.alive) return;
+            battle.applyStatus(target, 'cold', { duration: num(bb.cold, 2.5), source: unit });
+            if (unit.mem.gnosisCharged && target.alive) battle.applyStatus(target, 'cold', { duration: num(bb.cold, 2.5), source: unit });
+          },
         },
       },
       talents: [
         { install(battle, unit) { // 坚冰: attacks chill 1 s; cold enemies in range fragile 25 %, frozen 50 %
           battle.on('damaged', (c) => {
-            if (c.source === unit && c.dmg?.isAttack && !c.dmg.isSplash && c.target.side === 'enemy' && c.target.alive) battle.applyStatus(c.target, 'cold', { duration: num(t0.cold, 1), source: unit });
+            // ([CUSTOM 2026-12-19] not S2's burst, now an attack of its own: its cold is the skill's — one layer, two charged —
+            // as before; the talent's on top would freeze every enemy it hits [ASSUMED: the game's 坚冰 leaves it too])
+            if (c.source === unit && c.dmg?.isAttack && !c.dmg.isSplash && !c.dmg.tags?.includes('burst') && c.target.side === 'enemy' && c.target.alive) battle.applyStatus(c.target, 'cold', { duration: num(t0.cold, 1), source: unit });
           }, { owner: unit });
           whileDeployed(battle, unit, 0.1, () => {
             for (const e of enemiesOnRange(battle, unit)) {

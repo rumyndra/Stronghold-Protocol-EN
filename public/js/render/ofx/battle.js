@@ -39,7 +39,9 @@ export const NO_PROJECTILE = new Set(['splashcaster', 'blastcaster', 'bombarder'
 const KEY_ALIAS = { angel: 'angle' };
 /** [CUSTOM] Instant skills whose shot is the skill's own ability (no mode, no abilities in the bindings): the shot plays
  *  no normal-attack cast — 松果 S1 RMA长钉 (skchr_pinecn_1: Skill_1 with pinecn_skill_01_start(_01), not pinecn_attack_01_start). */
-const SKILL_SHOT_OWN_CAST = new Set(['skchr_pinecn_1']);
+// ([CUSTOM 2026-12-19] (owner: "does gnosis s2 have a wind up?" → "yes") 灵知 S2 零度爆发 too: its burst is the skill's
+// own attack (sim kit chess_char_4_13-gnosis.js), cast with Skill_2 and gnosis_skill_02_start — not his Attack flash)
+const SKILL_SHOT_OWN_CAST = new Set(['skchr_pinecn_1', 'skchr_gnosis_2']);
 /**
  * [CUSTOM 2026-12-07] (owner: "Audit operator mint fully") Skill abilities the game fires as the skill FINISHES, not as it
  * is cast: the buff templates whose ON_SKILL_FINISH runs TriggerAbility (gamedata battle/buff_template_data.json — the
