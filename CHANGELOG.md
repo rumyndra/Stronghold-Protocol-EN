@@ -49,6 +49,8 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Blaze's S3 now shows the game's own finishing effects: the 3×3 area mark and the end burst play when her skill
   explodes, instead of a generic blast; one more looping glow from the same skill plays throughout. (The game's effect
   list for that skill had extra entries the exporter wasn't reading.)
+- Skadi's S3 shark now fades out after its leap, as in the game, and has its proper blue tint. It used to stay visible,
+  parked about two and a half tiles away from her, for most of every loop.
 
 ## EN 1.3 — 2026-12-13
 

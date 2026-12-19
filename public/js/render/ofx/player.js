@@ -601,7 +601,11 @@ export function matAttr(attr) {
 function prepareDoc(doc) {
   for (const c of Object.values(doc.clips || {})) {
     if (!c) continue;
-    for (const tr of c.tracks) if (tr.kind === 'f' && (tr.type === 'MeshRenderer' || tr.type === 'ParticleSystemRenderer' || tr.type === 'TrailRenderer' || tr.type === 'LineRenderer')) tr.attr = matAttr(tr.attr);
+    // ([CUSTOM 2026-12-19] (owner: "skadi's sharks are swimming extremely far away from her") a SkinnedMeshRenderer's
+    // too: 斯卡蒂 S3's shark (skadi_skill_03_buff Plane001) takes its tint from the clip and fades out 2.2 s into each
+    // 7 s loop, after its leap — unread, it stayed, untinted, where the leap ends 2.6 tiles from her until the loop
+    // came round)
+    for (const tr of c.tracks) if (tr.kind === 'f' && (tr.type === 'MeshRenderer' || tr.type === 'SkinnedMeshRenderer' || tr.type === 'ParticleSystemRenderer' || tr.type === 'TrailRenderer' || tr.type === 'LineRenderer')) tr.attr = matAttr(tr.attr);
   }
   for (const [name, pf] of Object.entries(doc.prefabs || {})) {
     const tex = new Set();
