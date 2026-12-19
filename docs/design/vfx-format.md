@@ -2006,3 +2006,12 @@ replace with games effect")
 - **断崖 S2's blades.** `skchr_ayer_2`'s `HitBlockee` ability (`battle/prefabs/[uc]skills.ab`; triggered by `ayer_s_2` on
   every attack's spell) plays `ayer_skill_02_hit_02` on each enemy it strikes: the kit sends it as `'ofx'` (from her
   effect file, on the enemy, mount `hit`) instead of the generic `'strike'`.
+- **A skill's extra play-on-event effects (2026-12-19).** [CUSTOM 2026-12-19] (owner: "then wire up the 6 effects?") a
+  skill prefab's PlayEffectOnEvent component may list more effects in `_extraEventGroup` (each with its own
+  `playOnEvent` / `stopOnEvent` / `stopOnAttackFinished`): `bindings.py` adds them to the skill's `play` rows
+  (`bindings.py --play <[uc]skills.ab>` refreshes those rows alone; only `skchr_huang_3` has any — 煌 S3's
+  `huang_skill_03_start_02`, `_range`, `_end`). A `play` row whose prefab loops runs for the whole skill as before; a
+  one-shot (`fx.loop` 0: `OfxBattle._playOnce`) is not looped — her kit places `huang_skill_03_range` and
+  `huang_skill_03_end` at the finish burst (sim fx `'ofx'`; the range with `now`, which `named()` / `playFx` play at
+  once, its 2.2 s delay being what led to that moment) in place of the generic `'aoe'`, and the skill's end effect is
+  not played again when a `play` row names it.

@@ -2507,7 +2507,7 @@ export async function createFieldView(host, options = {}) {
           if (!(late > 0)) {
             const d = e[4] || {};
             if (d.at === 'spot' || d.on != null || d.src != null || d.dur != null || d.key != null || Array.isArray(d.name)) ofx.place?.(Number(e[2]), Number(e[3]), d, (id) => views.get(id) || null);
-            else ofx.named?.(views.get(d.id), d.name);
+            else ofx.named?.(views.get(d.id), d.name, { now: !!d.now });
           }
           break;
         }

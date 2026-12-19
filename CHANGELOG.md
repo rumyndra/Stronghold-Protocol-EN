@@ -46,6 +46,9 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Fixes: “萨科塔之翼” (Wings of the Sankta) no longer shows translucent squares while it flees and dies — two different game textures share the name smoke_38 (its smoke sheet and a cloud texture) and the effects build kept whichever came first; the build now gives each picture its own name and points every effect at its own (the same fix for trail_89, which a deep-sea enemy's trail shares with ~20 operator effects). The sound table and the other generated effect tables are now always checked against the server, so a new sound wiring (控潮术师's splash) works on the first load after an update instead of the second.
 - Fixes: Skadi's S3 no longer leaves a straight red streak under her every few seconds. Her shark's red trail kept a point where the shark rested at the end of its path, and when the aura looped and moved the shark back, the two were joined by a straight line; a trail now places points the way the game does (only once it has moved far enough from the last one), so a still trail empties and a jump starts a new trail.
 - Bending effect shapes now show: 40 skill effects across 25 operators and outfits had parts bent by bones ("skinned" shapes) that were never drawn — Skadi's S3 shark, Suzuran's S3 ribbons, Gladiia's S2, Mizuki's S2, Skadi the Corrupting Heart's S3, Shining's and Skadi's summer outfits and more. The effects exporter now saves them with their bones, and the game bends them as the original does.
+- Blaze's S3 now shows the game's own finishing effects: the 3×3 area mark and the end burst play when her skill
+  explodes, instead of a generic blast; one more looping glow from the same skill plays throughout. (The game's effect
+  list for that skill had extra entries the exporter wasn't reading.)
 
 ## EN 1.3 — 2026-12-13
 

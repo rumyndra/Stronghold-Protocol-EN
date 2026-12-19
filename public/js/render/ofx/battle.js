@@ -1430,7 +1430,7 @@ export class OfxBattle {
     if (fx.back && view.isBackModel?.() && doc.prefabs[fx.back]) { name = fx.back; fx = doc.prefabs[name].fx || {}; }
     const g = { view, insts: [], stopped: false, stop() { this.stopped = true; for (const i of this.insts) i.stop(); } };
     const rate = c.rate > 0 ? c.rate : 1;
-    const wait = ((fx.delay || 0) + (fx.delayPlay || 0)) * rate - (c.lead || 0);
+    const wait = c.now ? 0 : ((fx.delay || 0) + (fx.delayPlay || 0)) * rate - (c.lead || 0);
     const go = (late) => {
       if (g.stopped || view.destroyed) return;
       for (const n of [name, ...(fx.sub || [])]) {
@@ -1593,6 +1593,14 @@ export class OfxBattle {
     // that ability's cast effects are the skill's (played at the cast), not the normal attack's muzzle flash
     if (sr && SKILL_SHOT_OWN_CAST.has(src?.info?.skillPrefab || `skchr_${String(src?.info?.spine || '').split('_').slice(2).join('_')}_${skill}`)) return { ...base, cast: [] };
     return base;
+  }
+
+  /** [CUSTOM 2026-12-19] (owner: "then wire up the 6 effects?") Is a skill's play-on-event entry ([event, effect, …]) a
+   *  one-shot (its prefab does not loop)? Such a one is not looped for the whole skill: its kit places it at its moment
+   *  (煌 S3's huang_skill_03_range / _end, ON_ATTACK_CHECK_POINT, at her finish burst — op-huang.js). */
+  _playOnce(doc, e) {
+    const d = e && e[1] ? this._docFor(e[1], doc) : null;
+    return d?.prefabs?.[e[1]]?.fx?.loop === 0;
   }
 
   /** Play the cast effects of the operator's current ability that start at `phase` ('swing': cast start, 'strike':
@@ -5516,11 +5524,13 @@ export class OfxBattle {
     return true;
   }
 
-  named(view, name) {
+  // [CUSTOM 2026-12-19] (owner: "then wire up the 6 effects?") `now`: the sim places it at the moment its own delay
+  // leads to (煌 S3's huang_skill_03_range, 2.2 s after the Loop_End's check point, at her finish burst): played at once
+  named(view, name, opts) {
     if (!this.enabled || !view || !name) return false;
     const doc = this._doc(view);
     const d = doc && this._docFor(name, doc);
-    return !!(d && this.playFx(view, d, name, { def: 'foot', loop: false }));
+    return !!(d && this.playFx(view, d, name, { def: 'foot', loop: false, now: !!opts?.now }));
   }
 
   skill(view, on, opts) {
@@ -5560,7 +5570,10 @@ export class OfxBattle {
         // not at all when it is one of the skill's finish-ability casts: her kit places those as the skill ends
         const fin = end && finishCastNames(this._skillKey(view, cur.num), this._skillRec(view, cur.num));
         const base = end && String(end.name).replace(/_[a-z0-9]+#\d+$/i, '');
-        if (end && end.grp === 'sk' && !noEndFx(end.name) && !fin.has(end.name) && !fin.has(base)) this.playFx(view, doc, end.name, { def: 'foot', loop: false });
+        // ([CUSTOM 2026-12-19] nor when the skill's bindings place it themselves — a play-on-event effect: 煌 S3's
+        // huang_skill_03_end at its finish burst, which her kit places, not when the skill stops a second later)
+        const placed = end && (this._skillRec(view, cur.num)?.play || []).some((e) => e[1] === end.name || e[1] === base);
+        if (end && end.grp === 'sk' && !noEndFx(end.name) && !fin.has(end.name) && !fin.has(base) && !placed) this.playFx(view, doc, end.name, { def: 'foot', loop: false });
       }
       return { burst: !!cur, aura: !!cur?.buff };
     }
@@ -5653,7 +5666,7 @@ export class OfxBattle {
       const own = (list) => (list || []).filter((b) => !STATUS_FX[b[0]] && !TARGET_BUFF_FX.has(b[0])).map((b) => b[1]);
       const loops = [...own(sr?.buffs), ...own(sm?.buffs),
         ...(sr?.attach || []).map((e) => castSlot(e[1], e[0], face)), ...(sr?.aura || []), ...(sm?.aura || []),
-        ...(sr?.play || []).map((e) => e[1])];
+        ...(sr?.play || []).filter((e) => !this._playOnce(doc, e)).map((e) => e[1])];
       state.names = new Set(loops.filter(Boolean));   // (_updateLooks: a form's mode loops none of these twice)
       for (const n of new Set(loops.filter(Boolean))) {
         // [CUSTOM 2026-12-03] (owner: "Can you audit her entire kit? Her s3 feels like it's missing some stuff vfx") a

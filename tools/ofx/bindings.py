@@ -213,6 +213,14 @@ def ability_scan(t, skip=()):
             if '_playOnEvent' in tt and tt.get('_effect'):
                 extra['play'].append([int(tt['_playOnEvent']), lo(tt['_effect']), int(tt.get('_stopOnEvent', 3)),
                                       int(tt.get('_stopOnAttackFinished', 0)), lo(tt.get('_hitEffect'))])
+            # [CUSTOM 2026-12-19] (owner: "then wire up the 6 effects?") the same component's further effects
+            # (_extraEventGroup: 煌 S3's huang_skill_03_start_02 on the same event as its _effect, huang_skill_03_range /
+            # huang_skill_03_end on event 7) — each a `play` entry of its own, without a hit effect
+            if '_playOnEvent' in tt:
+                for g in tt.get('_extraEventGroup') or []:
+                    if isinstance(g, dict) and g.get('effect'):
+                        extra['play'].append([int(g.get('playOnEvent', 0)), lo(g['effect']), int(g.get('stopOnEvent', 3)),
+                                              int(g.get('stopOnAttackFinished', 0)), ''])
         if a and tb:
             a['tbuffs'] = tb
         if a and len(a) > 1:
@@ -1181,6 +1189,22 @@ if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--inf':
             v['inf'] = s; print(k, json.dumps(s))
         else:
             v.pop('inf', None)
+    json.dump(doc, open(OUT, 'w'), separators=(',', ':'), sort_keys=True)
+    sys.exit(0)
+
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--play':
+    # [CUSTOM 2026-12-19] bindings.py --play <[uc]skills.ab>: (re)set each installed skill's `play` (its play-on-event
+    # effects, with their _extraEventGroup ones)
+    doc = json.load(open(OUT))
+    fresh = ucskills(sys.argv[2])
+    for k, v in doc['skills'].items():
+        s = (fresh.get(k) or {}).get('play')
+        if s:
+            if s != v.get('play'):
+                print(k, json.dumps(v.get('play')), '->', json.dumps(s))
+            v['play'] = s
+        else:
+            v.pop('play', None)
     json.dump(doc, open(OUT, 'w'), separators=(',', ':'), sort_keys=True)
     sys.exit(0)
 

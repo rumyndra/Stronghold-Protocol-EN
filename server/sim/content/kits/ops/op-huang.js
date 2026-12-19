@@ -88,7 +88,11 @@ export default {
       if (!up(unit)) return;
       const atk = unit.s.atk;
       const keys = absoluteRangeKeys(GRID_3_6, unit.tileR, unit.tileC, unit.dir, 0);
-      battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1.5, id: unit.id, skill: 'huang:burst' });
+      // [CUSTOM 2026-12-19] (owner: "then wire up the 6 effects?") the burst is the skill's ON_ATTACK_CHECK_POINT, where
+      // the game plays skchr_huang_3's _extraEventGroup huang_skill_03_range (the 3 × 3 area ahead) and huang_skill_03_end
+      // (bindings skills.play, event 7; the range's own 2.2 s delay leads to this moment: `now`) — the game's own, not the generic 'aoe' blast it drew
+      battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'huang_skill_03_range', now: true });
+      battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'huang_skill_03_end' });
       for (const e of battle.enemiesInKeys(keys, unit, { canHitFly: true })) {
         if (e.alive) battle.dealDamage(unit, e, { amount: atk * num(b3.damage_by_atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
       }
