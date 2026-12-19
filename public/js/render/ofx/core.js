@@ -444,7 +444,12 @@ export class Emitter {
       if (ov && ov.startColorMul) { for (let i = 0; i < 4; i++) p.c[i] *= ov.startColorMul[i]; }
       p.rnd = R(); p.rnd2 = R(); p.rnd3 = R();
       p.frame0 = prep.uv ? evalCurve(prep.uv.startFrame, 0, R()) : 0;
-      p.sv[0] = p.sv[1] = p.sv[2] = 0;
+      // [CUSTOM 2026-12-19] (owner: "civilight eterna s3 … looks like the swords on the border of her skill turning 90
+      // degrees for like one or two frames, then quickly fixes upright") a particle is born moving at its start
+      // velocity: drawn before its first update with none, a stretched one had no direction and lay along the screen's
+      // x — her outfit's (epoque#50) eight range swords (one particle each, reborn together every 5 s) turned 90° for
+      // a frame
+      p.sv[0] = p.v[0]; p.sv[1] = p.v[1]; p.sv[2] = p.v[2];
       this.parts.push(p);
       if (this.subs) for (const s2 of this.subs) if (s2.type === 0) s2.pending.push([p, 0]);
     }

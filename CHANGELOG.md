@@ -51,6 +51,8 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
   list for that skill had extra entries the exporter wasn't reading.)
 - Skadi's S3 shark now fades out after its leap, as in the game, and has its proper blue tint. It used to stay visible,
   parked about two and a half tiles away from her, for most of every loop.
+- Civilight Eterna's outfit S3: the swords around the edge of her range no longer flick sideways for a frame every few
+  seconds. Any particle that points along its motion now has its direction from the moment it appears.
 
 ## EN 1.3 — 2026-12-13
 
