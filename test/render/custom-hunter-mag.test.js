@@ -65,3 +65,29 @@ test('reload off closes a Reload_Loop queued behind an attack end clip', async (
   a.setReload(false, true);
   assert.deepEqual(plays, [['play', 'Reload_End'], ['queue', 'Idle']]);
 });
+
+// [CUSTOM 2026-12-19] (owner: "increase the size of the meter to match operator drawn size, and make sure the cell bars
+// don't disappear on smaller screens like phones") the battery at the game's size beside the model; on a small screen
+// at least 2 CSS px a cell and 1.5 a gap, both whole drawn pixels, so the cells stay apart
+test('magBarLayout: the game\'s size beside the model; cells and gaps of whole drawn pixels, never under the minimums', async () => {
+  const { magBarLayout, MAG_BAR } = await import('../../public/js/render/units.js');
+  const { MODEL_VS_GAME } = await import('../../public/js/render/style.js');
+  const desk = magBarLayout(220, 8, 1);
+  assert.ok(Math.abs(desk.k - (220 * MODEL_VS_GAME) / MAG_BAR.hud) < 1e-9, 'zoomed in: the game\'s HUD unit grown by MODEL_VS_GAME, no cap');
+  for (const [s, dp, n] of [[110, 1, 8], [70, 1, 8], [50, 2.25, 8], [40, 1.5, 8], [30, 0.75, 8], [40, 1.5, 12]]) {
+    const L = magBarLayout(s, n, dp);
+    assert.equal(L.cells.length, n);
+    for (let i = 0; i < n; i++) {
+      const [b, h] = L.cells[i];
+      assert.ok(Number.isInteger(Math.round(b * dp * 1e6) / 1e6) && Number.isInteger(Math.round(h * dp * 1e6) / 1e6), `whole drawn px (s ${s}, dp ${dp})`);
+      assert.ok(Math.round(h * dp * 1e6) / 1e6 >= Math.round(MAG_BAR.minCell * dp) - 1, `cell ${i} visible (s ${s}, dp ${dp})`);
+      if (i > 0) {
+        const gap = Math.round((b - (L.cells[i - 1][0] + L.cells[i - 1][1])) * dp * 1e6) / 1e6;
+        assert.ok(gap >= Math.max(1, Math.round(MAG_BAR.minGap * dp)), `gap ${i} at least ${MAG_BAR.minGap} CSS px (s ${s}, dp ${dp}): ${gap}`);
+      }
+    }
+    const top = L.cells[n - 1];
+    assert.ok(Math.abs(top[0] + top[1] - L.ih) < 1e-6, 'the cells fill the column');
+  }
+  assert.ok(magBarLayout(40, 8, 1.5).k > (40 * MODEL_VS_GAME) / MAG_BAR.hud, 'a phone: grown past the game\'s size to stay legible');
+});

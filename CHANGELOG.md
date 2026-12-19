@@ -53,6 +53,9 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
   parked about two and a half tiles away from her, for most of every loop.
 - Civilight Eterna's outfit S3: the swords around the edge of her range no longer flick sideways for a frame every few
   seconds. Any particle that points along its motion now has its direction from the moment it appears.
+- Hunter operators' ammo battery (Snow Hunter and the rest) is now as large beside the model as in the game, and keeps
+  growing when you zoom in. The lines between its cells are thicker, and on small screens like phones the battery stays
+  big enough that every cell remains visible.
 
 ## EN 1.3 — 2026-12-13
 

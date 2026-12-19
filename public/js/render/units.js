@@ -870,6 +870,37 @@ function hunterBulletTexture(P) {
   return hunterBulletTex;
 }
 
+/**
+ * [CUSTOM 2026-12-19] (owner: "the bullet meter of … snow hunter … appears too small, and the lines are too thin between the
+ * battery cells. on phones, the cells disappear all together. increase the size of the meter to match operator drawn size,
+ * and make sure the cell bars don't disappear on smaller screens like phones") the 猎手 battery's size and cells
+ * (UnitView._updateMagBar) at `s` px per tile for `n` rounds, `dp` drawn px per CSS px (the renderer's resolution):
+ *  - k, the game's HUD unit in our px: one design-screen pixel under the official camera is 1 / 153.69 tile, grown by
+ *    MODEL_VS_GAME, by which our operators stand larger than the game's — so the battery keeps the game's size beside the
+ *    model at every zoom (was our HP bar's width / 125: 0.68 of that, and capped with the bar at 96 px);
+ *  - but never so small that a cell or a gap is under MAG_BAR.minCell / minGap CSS px: the column then grows (a phone);
+ *  - the cells and the gaps between them whole drawn pixels, a gap MAG_BAR.gapShare of a cell's pitch (the game's 0.09 —
+ *    its _gapFactor — is under a pixel at our size) — `cells[i]` = [offset of cell i's bottom above the column's bottom,
+ *    its height], CSS px, cell 0 at the bottom; `ih` the column's height.
+ */
+export const MAG_BAR = Object.freeze({ hud: 153.69, ih: 45.02, gapShare: 0.3, minCell: 2, minGap: 1.5 });
+export function magBarLayout(s, n, dp = 1) {
+  n = Math.max(1, n | 0);
+  dp = dp > 0 ? dp : 1;
+  const cellD = Math.max(1, Math.round(MAG_BAR.minCell * dp)), gapD0 = Math.max(1, Math.round(MAG_BAR.minGap * dp));
+  const kMin = (n * (cellD + gapD0)) / dp / MAG_BAR.ih;
+  const k = Math.max((s > 0 ? s : 0) * MODEL_VS_GAME / MAG_BAR.hud, kMin);
+  const ihD = Math.round(MAG_BAR.ih * k * dp);
+  const gapD = n > 1 ? Math.max(gapD0, Math.round((ihD / n) * MAG_BAR.gapShare)) : 0;
+  const cellH = (ihD - (n - 1) * gapD) / n, pitchD = cellH + gapD;   // n cells and n − 1 gaps fill the column
+  const cells = [];
+  for (let i = 0; i < n; i++) {
+    const b = Math.round(pitchD * i), t = Math.round(pitchD * i + cellH);
+    cells.push([b / dp, Math.max(1, t - b) / dp]);
+  }
+  return { k, dp, ih: ihD / dp, cells };
+}
+
 /** [CUSTOM] The textures of the battery's add flash (common_hunter_bullet_01's star_02 / UI_01 / bena_05), loaded once each. */
 const hunterFlashTex = new Map();
 function hunterFlashTexture(P, name) {
@@ -3215,7 +3246,7 @@ export class UnitView {
     let rowsTop = cy + bh / 2 + (showSp ? spH + 1.5 : 0);
     rowsTop += this._updateAmmoCount(showSp && !!ammo && this.ctx.settings?.ammoEnergyCount === true, x0 + bw / 2, rowsTop, s);
     // (the game's HUD sits at the unit's feet: the battery beside them, at the bottom right of the model)
-    this._updateMagBar(showBars && !this.isEnemy && !!this.mag, x + sx, Number.isFinite(this._feetY) ? this._feetY : cy, bw, dt);
+    this._updateMagBar(showBars && !this.isEnemy && !!this.mag, x + sx, Number.isFinite(this._feetY) ? this._feetY : cy, s, dt);
     // [CUSTOM 2026-12-02] (owner: "Remove the 3 dots on vigils wolf since the heads display lives already") no pips: the
     // wolf's heads (render/ofx wolfHeadsFx) show its 狼影 — the official effects are always on since 2026-12-06
     const wolfH = this._updateWolfPips(false, x0, rowsTop, s);
@@ -3351,7 +3382,7 @@ export class UnitView {
    * from the client); until it loads — or without it — a plain dark frame. `cx` / `cy`: where the game's HP bar centre is —
    * the unit's feet (ours sits over the head; the game's HUD is under the feet).
    */
-  _updateMagBar(show, cx, cy, bw, dt = 0) {
+  _updateMagBar(show, cx, cy, s, dt = 0) {
     let r = this._magBar;
     if (!show) { if (r) r.root.visible = false; this._magFlash = null; return; }
     const P = this.P;
@@ -3366,22 +3397,23 @@ export class UnitView {
     const tex = hunterBulletTexture(P);
     if (tex && !r.official) { r.frame.texture = tex; r.frame.tint = 0xffffff; r.frame.alpha = 1; r.official = true; }
     const [left, max] = this.mag;
-    const k = bw / 125;
+    const n = Math.max(1, max | 0);
+    const L = magBarLayout(s, n, this.ctx.renderer?.resolution || 1);
+    const k = L.k;
     const x = cx + 52.9 * k, y = cy + 2.2 * k;
     r.root.visible = true;
     r.frame.position.set(x, y); r.frame.width = 22.1 * k; r.frame.height = 52.38 * k;
-    const iw = 14.73 * k, ih = 45.02 * k, n = Math.max(1, max | 0);
-    // [CUSTOM] (owner's report 2026-11-05: 雪猎's 8 cells ran together) the game's 0.09 gap is a fraction of a pixel at
-    // our HUD size: at least one whole pixel between cells, the cells on whole pixels, so each round reads as its own
-    const pitch = ih / n, gap = Math.max(1, Math.round(pitch * 0.09)), ch = Math.max(1, Math.round(pitch - gap));
-    while (r.cells.length < n) { const c = new P.Sprite(white()); c.anchor.set(0.5); r.root.addChild(c); r.cells.push(c); }
+    const iw = 14.73 * k;
+    while (r.cells.length < n) { const c = new P.Sprite(white()); c.anchor.set(0, 0); r.root.addChild(c); r.cells.push(c); }
+    // (the column's bottom on a drawn pixel; cell 0 at the bottom, each cell and gap whole drawn pixels — L.cells)
+    const bottom = Math.round((y + L.ih / 2) * L.dp) / L.dp;
     for (let i = 0; i < r.cells.length; i++) {
       const c = r.cells[i];
       c.visible = i < n;
       if (!c.visible) continue;
-      // (cell 0 at the bottom)
-      c.position.set(x, Math.round(y + ih / 2 - pitch * i - pitch / 2 - (ch % 2) / 2) + (ch % 2) / 2);
-      c.width = iw; c.height = ch;
+      const [top, h] = L.cells[i];
+      c.position.set(x - iw / 2, bottom - top - h);
+      c.width = iw; c.height = h;
       const lit = i < left;
       c.tint = lit ? 0xffffff : 0x000000;
       c.alpha = lit ? 0.6 : 0.58;
