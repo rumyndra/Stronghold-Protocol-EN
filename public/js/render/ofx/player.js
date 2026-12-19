@@ -1025,6 +1025,22 @@ class Batch {
 }
 
 // ---------------------------------------------------------------- instance
+/** [CUSTOM 2026-12-19] Vertex k of a skinned mesh in the world: Σ weight × (bone matrix × vertex) over its four bones. */
+export function skinPoint(M, mesh, k, x, y, z, out) {
+  const bi = mesh.bi, bw = mesh.bw;
+  let ox = 0, oy = 0, oz = 0;
+  for (let j = 0; j < 4; j++) {
+    const w = bw[k * 4 + j];
+    if (!w) continue;
+    const m = M[bi[k * 4 + j]];
+    if (!m) continue;
+    ox += w * (m[0] * x + m[4] * y + m[8] * z + m[12]);
+    oy += w * (m[1] * x + m[5] * y + m[9] * z + m[13]);
+    oz += w * (m[2] * x + m[6] * y + m[10] * z + m[14]);
+  }
+  out[0] = ox; out[1] = oy; out[2] = oz;
+  return out;
+}
 const _v = [0, 0, 0], _v2 = [0, 0, 0], _c = [0, 0, 0, 0], _c2 = [0, 0, 0, 0], _s = [0, 0, 0], _cd = new Float32Array(8), _row = [0, 0, 0, 0];
 const _pa = { x: 0, y: 0, s: 1 }, _pb = { x: 0, y: 0, s: 1 }, _pc = { x: 0, y: 0, s: 1 };
 
@@ -2063,6 +2079,23 @@ class Instance {
     return this.opts.frame === 'map' && typeof this.player.groundAt === 'function' && zt !== 0 && zt !== 8 && !(b.uniforms.uMode[1] > 0.5);
   }
 
+  /**
+   * [CUSTOM 2026-12-19] A skinned mesh's bone matrices for this frame: bone i's world matrix × its bind pose (a bone
+   * outside the prefab, -1: the renderer's own node). Kept on the node, refilled each draw.
+   */
+  _skinMats(st, mesh) {
+    const bones = st.src.skb, bp = mesh.bp, nb = bp.length / 16;
+    const out = st._skin && st._skin.length === nb ? st._skin : (st._skin = Array.from({ length: nb }, () => new Float32Array(16)));
+    const pose = new Float32Array(16);
+    for (let i = 0; i < nb; i++) {
+      const j = bones[i];
+      const BW = j != null && j >= 0 && this.nodes[j] ? this.nodes[j].W : st.W;
+      for (let e = 0; e < 16; e++) pose[e] = bp[i * 16 + e];
+      mul(out[i], BW, pose);
+    }
+    return out;
+  }
+
   _drawMesh(cam, st, b) {
     const mesh = this.doc.meshes[st.src.mf];
     if (!mesh) return;
@@ -2075,7 +2108,11 @@ class Instance {
     // [CUSTOM 2026-11-29] a plain mesh (no rim, not clipped by the ground, no trail in its batch) is one instance of
     // itself (Batch.toInstanced, VS_INST): its world matrix times the camera's rows, no per-vertex work here. The
     // choice is made on the batch's first draw and kept.
-    if (b.instG === undefined && (rim || st.trail || !camRows(cam, _cam) || this._meshClips(st, b))) b.instG = null;
+    // [CUSTOM 2026-12-19] (owner: "what sharks? can i see?" — "yes") a skinned mesh (exporter: `skb`, the mesh's bones
+    // bi / bw / bp) is bent by its bones: each vertex is the weighted sum of (bone's world matrix × its bind pose) × the
+    // vertex, as Unity's SkinnedMeshRenderer — its own node's matrix does not count. 斯卡蒂 S3's shark, 伊芙利特 S3's …
+    const skin = st.src.skb && mesh.bi && mesh.bp ? this._skinMats(st, mesh) : null;
+    if (b.instG === undefined && (rim || st.trail || skin || !camRows(cam, _cam) || this._meshClips(st, b))) b.instG = null;
     if (b.instG !== null && camRows(cam, _cam) && b.toInstanced(mesh)) {
       b.uniforms.uClip = 0;
       b.uniforms.uCenter[0] = cam.cx; b.uniforms.uCenter[1] = cam.cy;
@@ -2106,7 +2143,8 @@ class Instance {
     b.uniforms.uClip = clip ? 1 : 0;
     if (clip) { const gt = this.player.groundTexture(); if (gt) { b.uniforms.uGround = gt.tex; b.uniforms.uGroundN = gt.n; } else b.uniforms.uClip = 0; }
     for (let k = 0; k < nv; k++) {
-      xformPoint(W, V[k * 3], V[k * 3 + 1], V[k * 3 + 2], _v);
+      if (skin) skinPoint(skin, mesh, k, V[k * 3], V[k * 3 + 1], V[k * 3 + 2], _v);
+      else xformPoint(W, V[k * 3], V[k * 3 + 1], V[k * 3 + 2], _v);
       proj(cam, _v[0], _v[1], _v[2], _pa);
       const o = i0 + k;
       if (clip) { b.c2[o * 4] = _v[0]; b.c2[o * 4 + 1] = _v[1]; b.c2[o * 4 + 2] = -_v[2]; }
@@ -2115,7 +2153,7 @@ class Instance {
       const mc = mesh.c;
       let a = mc ? mc[k * 4 + 3] : 1;
       if (N) {
-        xformDir(W, N[k * 3], N[k * 3 + 1], N[k * 3 + 2], _v2);
+        xformDir(skin ? skin[mesh.bi[k * 4]] : W, N[k * 3], N[k * 3 + 1], N[k * 3 + 2], _v2);
         const l = Math.hypot(_v2[0], _v2[1], _v2[2]) || 1;
         // camera forward in the Unity battle frame (x, row, −height): (0, sin tilt, cos tilt)
         const d = Math.abs((_v2[1] * VIEW_Y + _v2[2] * VIEW_Z) / l);

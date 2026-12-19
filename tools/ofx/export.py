@@ -318,6 +318,29 @@ MESHES = {}
 BUILTIN_QUAD = {'n': 'Quad', 'v': [-.5, -.5, 0, .5, -.5, 0, -.5, .5, 0, .5, .5, 0], 'uv': [0, 0, 1, 0, 0, 1, 1, 1], 'i': [0, 3, 1, 3, 0, 2]}
 
 
+def skin_data(m, h):
+    """[CUSTOM 2026-12-19] (owner: "what sharks? can i see?" — "yes") a skinned mesh's bones: `bi` / `bw` four bone
+    indices / weights a vertex (a vertex listing one bone and no weight: that bone's whole), `bp` the bind poses
+    (16 floats each, column-major like the player's matrices). {} for a mesh without them."""
+    bis = h.m_BoneIndices or []
+    bps = list(getattr(m, 'm_BindPose', None) or [])
+    if not bis or not bps or len(bis) != len(h.m_Vertices or []):
+        return {}
+    bws = h.m_BoneWeights or []
+    bi, bw = [], []
+    for k, ids in enumerate(bis):
+        ids = list(ids)[:4]
+        ws = list(bws[k])[:len(ids)] if k < len(bws) and bws[k] else ([1.0] + [0.0] * (len(ids) - 1))
+        t = sum(ws) or 1.0
+        ws = [w / t for w in ws]
+        ids += [0] * (4 - len(ids)); ws += [0.0] * (4 - len(ws))
+        bi += [int(i) for i in ids]; bw += [num(w) for w in ws]
+    bp = []
+    for M in bps:
+        bp += [num(getattr(M, 'e%d%d' % (r, c))) for c in range(4) for r in range(4)]
+    return {'bi': bi, 'bw': bw, 'bp': bp}
+
+
 def mesh(pptr, table):
     try:
         if not pptr or not pptr.path_id:
@@ -342,7 +365,7 @@ def mesh(pptr, table):
             colr = [num(c) for p in (h.m_Colors or []) for c in p[:4]] if h.m_Colors else None
             if colr and max(colr) > 1.5:
                 colr = [round(c / 255, 4) for c in colr]
-            MESHES[key] = {'n': m.m_Name, 'v': v, 'uv': uv, 'i': tris, **({'c': colr} if colr else {})}
+            MESHES[key] = {'n': m.m_Name, 'v': v, 'uv': uv, 'i': tris, **({'c': colr} if colr else {}), **skin_data(m, h)}
         except Exception as e:
             print('  mesh fail', m.m_Name, e)
             MESHES[key] = None
@@ -421,6 +444,7 @@ def export_prefab(root_go, tables):
     nodes = []
     pid2node = {}
     pending_sub = []
+    tf2node = {}
 
     def walk(go, parent, path):
         trp = go.m_Transform
@@ -428,6 +452,7 @@ def export_prefab(root_go, tables):
             trp = next((pp for pp, tn in map(comp_type, go.m_Component) if tn in ('Transform', 'RectTransform')), None)
         tr = trp.read()
         idx = len(nodes)
+        tf2node[trp.path_id] = idx
         n = {'n': go.m_Name, 'p': parent,
              't': [num(tr.m_LocalPosition.x), num(tr.m_LocalPosition.y), num(tr.m_LocalPosition.z)],
              'q': [num(tr.m_LocalRotation.x), num(tr.m_LocalRotation.y), num(tr.m_LocalRotation.z), num(tr.m_LocalRotation.w)],
@@ -525,7 +550,18 @@ def export_prefab(root_go, tables):
                         if any(isinstance(x, float) and x for x in v):
                             n['uvs'] = v
                 elif tn == 'SkinnedMeshRenderer':
+                    # [CUSTOM 2026-12-19] (owner: "what sharks? can i see?" — "yes") drawn as a mesh bent by its bones
+                    # (render/ofx/player.js _drawMesh): its renderer as `mr`, its mesh as `mf`, its bones as `skb`
+                    # (the bone Transforms, made node indices once the prefab is walked)
                     n['skin'] = 1
+                    po = p.read()
+                    tt = p.read_typetree()
+                    mk = mesh(po.m_Mesh, tables['meshes'])
+                    if mk and (tables['meshes'].get(mk) or {}).get('bp'):
+                        n['mr'] = {'on': tt.get('m_Enabled', 1), 'mats': [material(m, tables['mats']) for m in po.m_Materials],
+                                   'so': tt.get('m_SortingOrder', 0)}
+                        n['mf'] = mk
+                        n['skb'] = [(b.path_id if b else 0) for b in po.m_Bones]
                 elif tn == 'SpriteRenderer':
                     n['spr'] = 1
             except Exception as e:
@@ -536,6 +572,9 @@ def export_prefab(root_go, tables):
             walk(cgo, idx, (path + '/' if path else '') + cgo.m_Name)
 
     walk(root_go, -1, '')
+    for n in nodes:
+        if 'skb' in n:   # (a bone outside the prefab: -1, the renderer's own node)
+            n['skb'] = [tf2node.get(pid, -1) for pid in n['skb']]
     for idx, subs in pending_sub:
         out = []
         for s in subs:

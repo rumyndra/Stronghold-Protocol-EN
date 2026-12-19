@@ -743,6 +743,22 @@ no main texture. On every other shader the behaviour turns nothing — the game 
 made. The behaviour is on 1,942 nodes in 112 client bundles (2026-12-04 scan); `uvrot.py --all` reads them all once
 and patched 1,120 nodes in 112 installed documents (the rest sit on shaders that do not read the turns).
 
+**Skinned meshes in the official-effects documents** ([CUSTOM 2026-12-19], owner: "what sharks? can i see?" — "yes"):
+`tools/ofx/export.py` wrote a SkinnedMeshRenderer as the flag `skin` only, so 40 effects of 25 documents drew none of
+their bent shapes (斯卡蒂 S3's shark, 铃兰 S3's ribbons, 伊芙利特 S3's, 凯尔希 S1's 20 pieces …). Such a node now also
+carries `mr` (its renderer, as a MeshRenderer's), `mf` (its mesh) and `skb` (its bones: node indices, −1 for a bone
+outside the prefab); the mesh carries `bi` / `bw` (four bone indices / weights a vertex, normalised; a vertex listing
+one bone and no weight is that bone's whole) and `bp` (the bind poses, 16 floats each, column-major).
+`render/ofx/player.js` `_drawMesh` draws it as Unity's SkinnedMeshRenderer: each vertex is Σ weight × (bone's world
+matrix × bind pose) × vertex (`_skinMats`, `skinPoint`), its own node's matrix not counting; never instanced.
+
+**Texture name clashes** ([CUSTOM 2026-12-19], owner: "wings of the sankta: death effect has weird square effects"):
+the game has a few textures that share a name (smoke_38: 萨科塔之翼's 4×4 smoke sheet and a cloud texture; trail_89;
+skadi_01). One export names the second picture it meets `<name>_<digest>`; `tools/ofx/build.py` does the same across
+its workers — the plain name to the picture whose digest sorts first, the others renamed and the documents that use
+them rewritten (it used to keep the first file met and only log the clash). `_wrap.json` is looked up by the game's
+name when a renamed texture has no entry of its own.
+
 **`FollowMountPoint`**: keeps the effect on a mount point of its owner (*metadata* MountPointType): 0 FOOT, 1 HIT,
 2 MUZZLE, 3 HEAD, 4 UI, 5 SPECIAL_0, 6 SPECIAL_1, 7 GROUND, 8 SPECIAL_2, 9 SPECIAL_3, 10 SPECIAL_4, 11–29
 SPECIAL_5–SPECIAL_23 — sample: `buff_frozen` 0, `common_root_01` 1, `enemy_tidmag_attack_01_start_01` 2, `buff_stun` /
