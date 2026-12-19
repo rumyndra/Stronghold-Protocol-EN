@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 test('GROUND_CENTER rides a flyer\'s hover; the other ground spawns stay on the ground', () => {
   const src = readFileSync(new URL('../../public/js/render/ofx/battle.js', import.meta.url), 'utf8');
   assert.match(src, /const atHeight = fx\.loc === 5;/);
-  assert.match(src, /z: \(view\.z \|\| 0\) \+ \(atHeight \? view\.hover \|\| 0 : 0\)/);
+  // ([CUSTOM 2026-12-19] the ground level, never the unit's tile height: a flyer's hover alone)
+  assert.match(src, /z: atHeight \? view\.hover \|\| 0 : 0, frame: 'map'.*groundLevel: true/);
   assert.match(src, /g\.follow = view; g\.ground = !atHeight;/);
   const doc = JSON.parse(readFileSync(new URL('../../public/assets/ofx/_bindings.json', import.meta.url), 'utf8'));
   assert.deepEqual(doc.enemies.enemy_1042_frostd.aura, ['frostd_buff_01_range']);

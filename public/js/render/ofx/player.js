@@ -190,9 +190,11 @@ void main() {
     // [CUSTOM] (owner's report 2026-11-17: Gnosis S2's range frame was cut by a slanted line where it crossed a raised tile)
     // the ground under each pixel, from the tile it lies on — a test per vertex, interpolated across the frame's long
     // border quads, cut them along a diagonal between a raised tile's corner and a low one's
-    vec4 gt = texture2D(uGround, (floor(vC2.xy + 0.5) + 0.5) / uGroundN);
-    float g = (gt.r * 255.0 + gt.g * 255.0 / 256.0) / GROUND_K - 1.0;
-    if (vC2.z - g < -0.01) discard;   // (1/100 tile: the decode's mediump error)
+    // [CUSTOM 2026-12-19] (owner: "never cut, stay flat … always visible over the tile") the ground level, not the tile's
+    // top: what lies under the floor (深靛's fence foot, 0.16 below it) is still hidden, but a raised tile, a planter or a
+    // wall no longer cuts an effect laid on the ground (铃兰 S3's range ring, 安洁莉娜's outfit S3 andi, 异客 S3's border)
+    float g = 0.0;
+    if (vC2.z - g < -0.01) discard;   // (1/100 tile)
   }
   if (uK.x > 1.5) {
     // [CUSTOM 2026-11-28] Torappu/Particles-L2D/Disturb/Disturb Anchor (…) as compiled: the raw UV is pushed by
@@ -1566,7 +1568,12 @@ class Instance {
       const mz = this._mz || (this._mz = { x: 0, y: 0, z: 0 });
       const m = typeof this.opts.bone === 'function' ? this.opts.bone(mz)
           : this.opts.muzzle && f.muzzlePoint ? f.muzzlePoint(mz, this.opts.muzzle === 'weapon') : null;
-      const z = this.opts.ground ? (f.z || 0) : (f.z || 0) + (f.hover || 0) + (typeof this.opts.lift === 'function' ? this.opts.lift() : this.opts.lift ?? 0);   // (ground: under it; a function: a lift that changes — the status-icon slot)
+      const lift = typeof this.opts.lift === 'function' ? this.opts.lift() : this.opts.lift ?? 0;
+      // (ground: under it; a function: a lift that changes — the status-icon slot)
+      // ([CUSTOM 2026-12-19] `groundLevel` (render/ofx/battle.js ground spawns): the ground level, z 0, never the unit's tile
+      // height — under it, or a flyer's hover)
+      const z = this.opts.groundLevel ? (this.opts.ground ? 0 : (f.hover || 0) + lift)
+        : this.opts.ground ? (f.z || 0) : (f.z || 0) + (f.hover || 0) + lift;
       if (m && this.opts.boneRoll && Number.isFinite(m.rot)) {
         this.opts.roll = m.rot + (this.opts.rollOffset || 0);
         // [CUSTOM] (user report 2026-10-15) mirrored with the model as it is now: an operator that turns to her target

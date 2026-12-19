@@ -62,6 +62,11 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Gummy's S1 no longer throws twice. When the skill came on while she was already mid-swing with her pan, that swing was
   shown as the ration throw, and then the real heal threw again. The pan swing now stays a pan swing, and only the heal
   throws. The same fix applies to any operator whose skill turns on partway through a normal attack.
+- Ground effects are no longer cut off by raised tiles. Effects laid on the ground under an operator, such as Suzuran's
+  S3 range outline and the blue glow from Angelina's outfit S3, are now always drawn whole at ground level. Before,
+  they were lifted to the operator's tile height and cut off with a straight edge wherever a nearby tile, planter or
+  wall was taller. The dashed range tiles also stay flat at ground level and show over raised tiles, instead of
+  sitting on each tile's top.
 
 ## EN 1.3 — 2026-12-13
 

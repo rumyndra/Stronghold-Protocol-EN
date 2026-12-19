@@ -1323,7 +1323,11 @@ export class OfxBattle {
       // GROUND_CENTER_WITH_ZERO_HEIGHT (7) / _WITH_TILE_HEIGHT (26) / TILE_CENTER (17) stay on the ground
       // (Effect.SpawnLocation, il2cpp dump)
       const atHeight = fx.loc === 5;
-      const g = { x: view.x + (atHeight ? view.hoverX || 0 : 0), y: view.y + (atHeight ? view.hoverY || 0 : 0), z: (view.z || 0) + (atHeight ? view.hover || 0 : 0), frame: 'map', rot, flip: mirror, loop: o.loop, rotY: o.rotY, dropRootZ: true };
+      // ([CUSTOM 2026-12-19] (owner: "never cut, stay flat. however, the effects should stay flat on ground level, never raised or lowered based on tile height. The dashed lines range tiles should operator similarly. Never raised by the tile's height, always stay flat on ground level, and always visible over the tile")
+      // on the ground level, z 0 — never the unit's tile height (an operator on a raised tile, 安洁莉娜's outfit S3 andi and
+      // 铃兰 S3's range were laid on the tile top and cut by the taller tiles round it); a flyer's hover is no tile height:
+      // GROUND_CENTER (5) keeps it. `groundLevel`: the player keeps it there as it follows)
+      const g = { x: view.x + (atHeight ? view.hoverX || 0 : 0), y: view.y + (atHeight ? view.hoverY || 0 : 0), z: atHeight ? view.hover || 0 : 0, frame: 'map', rot, flip: mirror, loop: o.loop, rotY: o.rotY, dropRootZ: true, groundLevel: true };
       // [CUSTOM] (owner's report 2026-10-31: 野鬃's S2 thrust lay 90° off her facing) one that points any way (ANY_DIR) is
       // aimed by its `rotation_z` child in the game, the child's own rest turn replaced — as an aimed 'dir' effect's (the
       // player's `aimed`); the aim here is the root's `rot`
@@ -5727,7 +5731,8 @@ export class OfxBattle {
     const rot = { RIGHT: 0, UP: Math.PI / 2, LEFT: Math.PI, DOWN: -Math.PI / 2 }[view.dir || view.info?.dir || 'RIGHT'] ?? 0;
     for (const p of pickAll(doc, 'range', num)) {
       if (resume && !p.loopy) continue;
-      const it = this.player.play(key, p.name, { x: view.x, y: view.y, z: view.z || 0, frame: 'map', rot, loop: p.loopy });
+      // ([CUSTOM 2026-12-19] on the ground level, not the operator's tile height — as the ground spawns, placeAt)
+      const it = this.player.play(key, p.name, { x: view.x, y: view.y, z: 0, frame: 'map', rot, loop: p.loopy });
       if (it && p.loopy) state.loops.push(it);
       if (it) res.burst = true;
     }

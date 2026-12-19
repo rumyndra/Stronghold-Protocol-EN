@@ -1172,7 +1172,11 @@ export class BoardScene {
       const st = g.style || {};
       const fill = [], line = [], stripe = [];
       for (const [r, c, h] of g.tiles || []) {
-        const z = this._surfaceZ(r, c, Number.isFinite(h) ? h : 0) + lift;
+        // [CUSTOM 2026-12-19] (owner: "The dashed lines range tiles should operator similarly. Never raised by the tile's
+        // height, always stay flat on ground level, and always visible over the tile") the striped range tiles lie on the
+        // ground level (z 0) whatever the tile's height, and draw over the board (no depth test: `flat` below); the other
+        // highlights (drop targets …) keep the tile's top
+        const z = (st.stripes ? 0 : this._surfaceZ(r, c, Number.isFinite(h) ? h : 0)) + lift;
         const x0 = c - 0.5 + inset, x1 = c + 0.5 - inset, y0 = r - 0.5 + inset, y1 = r + 0.5 - inset;
         fill.push([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]);
         const a = lw / 2;
@@ -1196,11 +1200,12 @@ export class BoardScene {
         geom.setAttribute('position', new T.BufferAttribute(pos, 3));
         geom.setAttribute('uv', new T.BufferAttribute(uv, 2));
         geom.setIndex(new T.BufferAttribute(idx, 1));
-        const mk = `${color}|${Math.min(1, opacity)}|${map ? map.id : 0}`;
+        const flat = !!st.stripes;
+        const mk = `${color}|${Math.min(1, opacity)}|${map ? map.id : 0}|${flat ? 1 : 0}`;
         let mat = this._hlMats.get(mk);
         if (!mat) {
           mat = new T.MeshBasicMaterial({
-            color, map, transparent: true, opacity: Math.min(1, opacity), depthTest: true, depthWrite: false,
+            color, map, transparent: true, opacity: Math.min(1, opacity), depthTest: !flat, depthWrite: false,
             side: T.DoubleSide, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
             // [CUSTOM 2026-12-16] (owner's phone, its frame meter: "board shaders chosen again: 2178/s", these materials'
             // version climbing every draw) one pass: three.js draws a transparent double-sided material twice — back faces,

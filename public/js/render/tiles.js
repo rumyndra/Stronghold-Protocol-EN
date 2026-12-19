@@ -589,7 +589,11 @@ export class TileField {
     for (const { style } of this.highlights.values()) if (style.stripes && !stripeColors.includes(style.stripeColor ?? 0xff9a2e)) stripeColors.push(style.stripeColor ?? 0xff9a2e);
     for (const { tiles, style } of this.highlights.values()) {
       for (const [r, c] of tiles) {
-        const h = this.highlightAt(r, c);
+        // [CUSTOM 2026-12-19] (owner: "The dashed lines range tiles … Never raised by the tile's height, always stay flat on
+        // ground level") the striped range tiles on the ground level, whatever the tile's height (as board3d/scene.js);
+        // the other highlights keep the top. (This 2D board sorts the raised blocks with the units, so they can still cover
+        // the stripes here; the 3D board draws them over everything on the board.)
+        const h = style.stripes ? 0 : this.highlightAt(r, c);
         let g = this.hlGfx;
         if (h > 1e-3) {
           // on a raised top: drawn with that block row (after the blocks, under the units standing there)
