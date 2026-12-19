@@ -8,6 +8,8 @@ import { hypot } from '../../../detmath.js';
 
 /** [CUSTOM 2026-12-17] One run of sbell2_skill_03_flow's clip (sbell2.json: 10.5 s, faded out from 10 s). */
 export const S3_FLOW_RUN = 10.5;
+/** [CUSTOM 2026-12-19] 圣山的祝福's sound as she thaws (config/buff_template_holder.ab sbell2_t2[heal] PlayAudio). */
+export const SBELL2_HEAL_SFX = 'battle.ON_CUSTOM_TRIGGER.sbell2_talent_heal_audio';
 
 // ------------------------------------------------------------------------------------------------------------------
 // 圣聆初雪 chess_char_6_02 (阵法术师) — S3 群山俯首; 无垠的雪景; 圣山的祝福; module 千分之一的心
@@ -185,9 +187,12 @@ function sbell2(bb, chess, def) {
         // sbell2_t2[heal], which plays sbell2_revive on her as it ends (CreateEffect with its heal; the e2c_freeze
         // between shows the game's frozen state): that effect, one run of its clip (1.5 s, sbell2.json), as she thaws —
         // instead of the generic blessing ring (the sim's heal stays immediate)
+        // [CUSTOM 2026-12-19] (owner: "her talent that trigger on death isn't playing the sounds") the same node list of
+        // sbell2_t2[heal] plays its sound with that effect — PlayAudio sbell2_talent_heal_audio on her
+        // (battle.ON_CUSTOM_TRIGGER.sbell2_talent_heal_audio, p_skill_swlprdbl); the talent's only sound
         const dep = unit.deploySeq;
         battle.after(Math.max(0, selfFreeze), () => {
-          if (unit.alive && unit.deploySeq === dep) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'sbell2_revive', dur: 1.5 });
+          if (unit.alive && unit.deploySeq === dep) battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: 'sbell2_revive', dur: 1.5, sfx: SBELL2_HEAL_SFX });
         }, { owner: unit });
       }, { owner: unit, priority: -50 });
     } },

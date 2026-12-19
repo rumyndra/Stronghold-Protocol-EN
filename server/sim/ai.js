@@ -1148,12 +1148,15 @@ function moveAttracted(b, e, dt) {
     if (e.motion !== 'FLY') { // (a hovering 近地悬浮 enemy is an air unit but walks the ground: motion decides the path)
       const path = b.grid.waypoints(sr, sc, A.r, A.c) || b.grid.waypoints(sr, sc, A.r, A.c, { ignoreObstacles: true });
       if (path) {
+        // [CUSTOM 2026-12-19] (owner: "the first enemy that gets hit by her s3 also walks backwards") the path starts
+        // at the enemy's own tile; walking to that tile's centre first sent an enemy past it (圣聆初雪 S3 lures the one
+        // stepping into her range) half a tile back along its route before it turned to her. As planLeg's route: from
+        // the next waypoint on, back to the centre only when the straight line to it would cut a tile it cannot walk
         pts = [];
-        for (let i = 0; i < path.length; i++) {
-          const [r, c] = path[i];
-          if (i === 0 && Math.abs(e.x - c) < 1e-6 && Math.abs(e.y - r) < 1e-6) continue;
-          pts.push({ x: c, y: r });
-        }
+        for (let i = 1; i < path.length; i++) pts.push({ x: path[i][1], y: path[i][0] });
+        const [r0, c0] = path[0];
+        const off = Math.abs(e.x - c0) > 1e-6 || Math.abs(e.y - r0) > 1e-6;
+        if (off && (!pts.length || !straightClear(b.grid, e.x, e.y, pts[0]))) pts.unshift({ x: c0, y: r0 });
       }
     }
     // [CUSTOM 2026-12-08] (owner: "Our standin must go") a ground enemy no path reaches the point from stands (no

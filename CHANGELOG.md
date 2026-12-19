@@ -68,6 +68,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
   wall was taller. The dashed range tiles also stay flat at ground level and show over raised tiles, instead of
   sitting on each tile's top.
 - Fixed large skill effects laid flat on the floor not lining up with the floor tiles inside their edges: Passenger's S3 frame (almost six tiles wide) had its inner lines about a fifth of a tile off the tile edges, because a big flat picture was stretched evenly across the screen instead of following the camera's perspective. Such effects are now drawn in small pieces (or with the perspective taken into account on the graphics card), so their lines sit where the floor grid is; large ground rings and glows benefit the same way.
+- Fixed three things with Pramanix Alter. At the end of her S3, the attack she was winding up still went off after the skill had ended, drawn as a burst of normal-attack shots; in the game, the end of the skill cancels it. The same rule, read from the game's data, applies to every skill that ends this way (about 350, so some battles play out slightly differently). Her talent that saves her from dying now plays its sound as she thaws. And an enemy lured by her S3 no longer first walks half a tile back along its path before heading to her.
 
 ## EN 1.3 — 2026-12-13
 

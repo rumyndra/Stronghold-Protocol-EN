@@ -57,6 +57,7 @@ import { AUTO_OP_COOLDOWN, COLS, ROWS } from './constants.js';
 import { ALLY_ATTACK_CLIPS } from '../../shared/allyAttackClips.js';
 import { FROM_ANIMATION_CASTS } from '../../shared/animScale.js';
 import { SKILL_ATTACK_MODES } from '../../shared/skillAttackModes.js';
+import { SKILL_END_CUTS } from '../../shared/skillEndCuts.js';
 import { boundedCount } from '../../shared/plugins/limits.js';
 import { fieldCap } from '../../shared/plugins/officialBounds.js';
 
@@ -490,6 +491,20 @@ export class SkillRuntime {
     if (rec && rec[2] && u.swing && this.battle.time + 1e-9 < u.swing.at) u.swing = null;
   }
 
+  /**
+   * [CUSTOM 2026-12-19] (owner: "pram alter fires a bunch of projectiles at the very end of her s3") A skill whose end
+   * switches the mode with a restart of the state machine (shared/skillEndCuts.js, from the client: ON_BUFF_FINISH
+   * SwitchMode _restartFSM) cuts the attack being cast, as _cutAttack does at a start: a swing short of its strike is
+   * lost, its cooldown left as it was; the client stops its clip ('swingCut'). 圣聆初雪's last S3 swing struck its whole
+   * volley after the skill had ended.
+   */
+  _cutAttackAtEnd() {
+    const u = this.unit;
+    if (!SKILL_END_CUTS.has(this.id) || !u.swing || this.battle.time + 1e-9 >= u.swing.at) return;
+    u.swing = null;
+    this.battle._ev(['swingCut', u.id]);
+  }
+
   /** The skill's start moves its operator to the mode of its own (an attack with its own cooldown), if it has one. */
   _enterMode() {
     // (a timed or passive skill: the mode lasts while it runs. An instant / charge skill here ends with its one cast,
@@ -753,6 +768,7 @@ export class SkillRuntime {
     const n = this.activations;
     // (back to the Default attack before the kit's end: a hold it puts on the attacks — 格拉蒂 S3's finish — stays)
     this._leaveMode();
+    this._cutAttackAtEnd();
     this._call('onEnd', { reason });
     // onEnd started the next cast (耀骑士临光 S2 retreats on its duration end and 不屈 redeploys her inside that call; the
     // deploy-timed skill starts again, PR #109): that cast owns the mods and its events — a trailing skillEnd would make

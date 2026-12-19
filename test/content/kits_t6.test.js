@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { applyModuleRange } from '../../server/sim/content/kits/shared/tier4.js';
+import { SBELL2_HEAL_SFX } from '../../server/sim/content/kits/ops/chess_char_6_02-sbell2.js';
+import { SKILL_END_CUTS } from '../../shared/skillEndCuts.js';
 
 const dummy = (o = {}) => enemyRec({ key: 'enemy_dummy', hp: 1e7, speed: 0, ...o });
 const DEFS = {
@@ -1416,5 +1418,72 @@ test('圣聆初雪: each S2 DoT tick plays sbell2_buff_01_hit_02 on the enemy it
   const sent = ofxSent(h, 'sbell2_buff_01_hit_02');
   assert.equal(sent.length, ticks.length, 'one effect per DoT hit');
   assert.deepEqual(sent.map((ev) => ev[4].on), ticks.map((d) => d.tgt));
+  checkInvariants(h.b);
+});
+
+// [CUSTOM 2026-12-19] (owner: "her talent that trigger on death isn't playing the sounds") 圣山的祝福's thaw plays its
+// sound with its effect: sbell2_t2[heal] (config/buff_template_holder.ab) — CreateEffect sbell2_revive and PlayAudio
+// sbell2_talent_heal_audio in one node list
+test('圣聆初雪: 圣山的祝福 rings sbell2_talent_heal_audio with sbell2_revive as she thaws', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 4 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 6] }],
+  });
+  const u = h.unit('chess_char_6_02_a');
+  h.run(1);
+  const from = h.events.length;
+  h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
+  assert.ok(u.alive);
+  h.run(Math.max(0, Number(u.def.talents[1].bb.freeze) || 0) + 0.5);
+  const rev = ofxSent(h, 'sbell2_revive', from);
+  assert.equal(rev.length, 1);
+  assert.equal(rev[0][4].sfx, SBELL2_HEAL_SFX);
+  assert.equal(SBELL2_HEAL_SFX, 'battle.ON_CUSTOM_TRIGGER.sbell2_talent_heal_audio');
+  checkInvariants(h.b);
+});
+
+// [CUSTOM 2026-12-19] (owner: "pram alter fires a bunch of projectiles at the very end of her s3") her S3's end restores
+// the Default mode with a restart of the state machine (sbell2_s3[switch_mode] ON_BUFF_FINISH SwitchMode _restartFSM:
+// shared/skillEndCuts.js): a swing wound up in the skill and not struck yet is cut — no volley after it ended
+test('圣聆初雪: a swing not struck when S3 ends is cut (swingCut), nothing struck after', () => {
+  assert.ok(SKILL_END_CUTS.has('skchr_sbell2_3'));
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 4, carryState: { sp: 55 } }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy2', pos: [11, 6] }],
+    flags: { allyWindup: true },
+  });
+  const u = h.unit('chess_char_6_02_a');
+  assert.ok(h.runUntil(() => u.skill.active, 10));
+  assert.ok(h.runUntil(() => u.swing && h.b.time + 0.05 < u.swing.at, 20), 'a swing being wound up');
+  const cuts = () => h.eventsOf('swingCut').filter((ev) => ev[1] === u.id).length;
+  const c0 = cuts(), n = h.dmg.length;
+  u.skill.end();
+  assert.equal(u.swing, null, 'cut');
+  assert.equal(cuts() - c0, 1, 'the client stops its clip');
+  h.step();
+  assert.equal(h.dmg.slice(n).filter((d) => d.src === u.id && d.attack).length, 0, 'nothing struck');
+  checkInvariants(h.b);
+});
+
+// [CUSTOM 2026-12-19] (owner: "the first enemy that gets hit by her s3 also walks backwards") a lured enemy heads for its
+// point from where it stands — not first back to the centre of its own tile, half a tile back along its route
+test('圣聆初雪: S3 诱导 — the enemy walking in heads for her straight away, never back along its route', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 4, carryState: { sp: 56 } }],
+    enemies: [{ key: 'enemy_walker', time: 0, pos: [10, 7], route: { motion: 'WALK', start: [10, 7], end: [10, 2], checkpoints: [] } }],
+  });
+  const u = h.unit('chess_char_6_02_a');
+  assert.ok(h.runUntil(() => u.skill.active, 30), 'S3 starts as it walks in');
+  const w = enemyAt(h, 'enemy_walker');
+  assert.ok(w.findBuff('attract'), 'lured');
+  assert.ok(Math.abs(w.x - Math.round(w.x)) > 1e-3, `off its tile centre (x ${w.x})`);
+  const x0 = w.x;
+  let x = x0;
+  for (let i = 0; i < 60; i++) {
+    h.step();
+    assert.ok(w.x <= x + 1e-9, `never back to the right: ${x} → ${w.x}`);
+    x = w.x;
+  }
+  assert.ok(w.x < x0 - 0.1, 'it walked on towards her');
   checkInvariants(h.b);
 });
