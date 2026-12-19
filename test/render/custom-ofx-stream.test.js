@@ -107,7 +107,11 @@ function vsPart(R, pp, cam, view, vid) {
   return [pos[0], pos[1], uv[0], uv[1], rec(2), ci];
 }
 
-/** A particle system's draw both ways: the quads _drawParticles writes, and its records through vsPart. */
+/**
+ * A particle system's draw both ways: the quads _drawParticles writes, and its records through vsPart. (The sizes stay
+ * under a tile: [CUSTOM 2026-12-19] a larger quad in 3D is drawn by _drawParticles as a grid of cells, _quadGrid — the
+ * owner's report on 异客 S3's border, "that definitely did not look like it lines up".)
+ */
 function both({ mode, align, world, pivot, freeform, flip, custom, sheet, W, n = 14, maxSize = 0.5, mirror = false }) {
   const cam = new Camera({ tx: 5, ty: 9.5, tz: 0, tilt: 30, dist: 13, scale: 107, cx: 640, cy: 420, sb: 0.2 });
   const ps = { lengthInSec: 1, moveWithTransform: world ? 1 : 0, scalingMode: 0, InitialModule: {}, UVModule: sheet ? { enabled: 1, tilesX: 4, tilesY: 2, frameOverTime: { m: 1, s: 1, a: [[0, 0, 1, 1], [1, 1, 1, 1]] }, startFrame: 0, cycles: 1 } : null,
@@ -116,7 +120,7 @@ function both({ mode, align, world, pivot, freeform, flip, custom, sheet, W, n =
   const parts = [];
   for (let i = 0; i < n; i++) {
     parts.push({ p: [rnd(-1.5, 1.5), rnd(-1.5, 1.5), rnd(-0.6, 0.6)], sv: i === 0 ? [0, 0, 0] : [rnd(-4, 4), rnd(-4, 4), rnd(-2, 2)], c: [rnd(), rnd(), rnd(), rnd(0.2, 1)],
-      sz: [rnd(0.2, 1.4), rnd(0.2, 1.4), 1], r: [align === 2 && i % 2 ? rnd(-3, 3) : 0, align === 2 && i % 3 === 0 ? rnd(-3, 3) : 0, rnd(-3, 3)], age: rnd(0, 0.9), life: 1, rnd: rnd(), rnd2: rnd(), rnd3: rnd(), frame0: 0 });
+      sz: [rnd(0.2, 0.7), rnd(0.2, 0.7), 1], r: [align === 2 && i % 2 ? rnd(-3, 3) : 0, align === 2 && i % 3 === 0 ? rnd(-3, 3) : 0, rnd(-3, 3)], age: rnd(0, 0.9), life: 1, rnd: rnd(), rnd2: rnd(), rnd3: rnd(), frame0: 0 });
   }
   const pr = { m_RenderMode: mode, m_RenderAlignment: align, m_MaxParticleSize: maxSize, m_Pivot: pivot || null, m_LengthScale: 1.7, m_VelocityScale: 0.12, m_FreeformStretching: freeform ? 1 : 0, m_Flip: flip ? [0.5, 0.5, 0] : null, m_SortMode: 0 };
   const Wm = W || compose(mat4(), [5, 9.4, -0.3], eulerToQuat(rnd(-1, 1), rnd(-1, 1), rnd(-3, 3)), [mirror ? -1.3 : 1.3, 0.8, 1.1]);

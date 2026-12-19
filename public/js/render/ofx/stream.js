@@ -157,7 +157,11 @@ void main() {
   vec4 v = vec4(aPos3, 1.0);
   float d = max(dot(iA2, v), ${CAM_MIN_DEPTH.toFixed(4)});
   vec2 s = uView.xy + vec2(dot(iA0, v), dot(iA1, v)) / d;
-  gl_Position = vec4((uPT * vec3(s, 1.0)).xy, 0.0, 1.0);
+  // [CUSTOM 2026-12-19] (owner: "that definitely did not look like it lines up" — 异客 S3's border, a 5.8-tile quad laid on the
+  // floor, drifted off the floor tiles inside its corners) perspective-correct: the corner's depth d as the clip-space w
+  // (xy × d), so the GPU interpolates the texture's UV — and the other varyings — across the quad as the camera sees it;
+  // with w 1 the UV ran evenly across each screen triangle and a large flat quad's inner lines slid off the grid
+  gl_Position = vec4((uPT * vec3(s, 1.0)).xy * d, 0.0, d);
   vUV = iUV.xy + iUV.zw * aMUV; vColor = rec(r + 3) * aMCol; vC1 = rec(r + 5); vC2 = rec(r + 6);
 }`;
 
@@ -199,6 +203,7 @@ void main() {
   vec2 piv = uP[1].xy;
   float sa = SA[ci], sb = SB[ci];
   vec2 pos;
+  float pw = 1.0;   // (the corner's depth for a quad in 3D: below)
   bool along = false;
   if (kind < 0.5) {
     vec3 a = prj(C);
@@ -275,9 +280,15 @@ void main() {
       }
       o = uP[2].xyz * v.x + uP[3].xyz * v.y + uP[4].xyz * v.z;
     } else o = vec3(lx, ly, 0.0);
-    pos = prj(C + o).xy;
+    vec3 pc = prj(C + o);
+    pos = pc.xy;
+    pw = uView.z / pc.z;   // (prj's z is uView.z / depth)
   }
-  gl_Position = vec4((uPT * vec3(pos, 1.0)).xy, 0.0, 1.0);
+  // [CUSTOM 2026-12-19] a quad in 3D (kind 2) — (owner: "that definitely did not look like it lines up" — 异客 S3's border, a 5.8-tile quad laid on the
+  // floor, drifted off the floor tiles inside its corners) perspective-correct: the corner's depth d as the clip-space w
+  // (xy × d), so the GPU interpolates the texture's UV — and the other varyings — across the quad as the camera sees it;
+  // with w 1 the UV ran evenly across each screen triangle and a large flat quad's inner lines slid off the grid
+  gl_Position = vec4((uPT * vec3(pos, 1.0)).xy * pw, 0.0, pw);
   // (_quad: u0 at the left corners, v0 at the bottom ones; a stretched quad runs u along the stretch, u0 at its head)
   vUV = along ? vec2(sa < 0.0 ? R3.z : R3.x, sb > 0.0 ? R3.w : R3.y) : vec2(sa < 0.0 ? R3.x : R3.z, sb > 0.0 ? R3.y : R3.w);
   vColor = rec(r + 2);

@@ -130,7 +130,11 @@ void main() {
   vec4 v = vec4(aPos3, 1.0);
   float d = max(dot(iA2, v), ${CAM_MIN_DEPTH.toFixed(4)});
   vec2 s = uCenter + vec2(dot(iA0, v), dot(iA1, v)) / d;
-  gl_Position = vec4((projectionMatrix * translationMatrix * vec3(s, 1.0)).xy, 0.0, 1.0);
+  // [CUSTOM 2026-12-19] (owner: "that definitely did not look like it lines up" — 异客 S3's border, a 5.8-tile quad laid on the
+  // floor, drifted off the floor tiles inside its corners) perspective-correct: the corner's depth d as the clip-space w
+  // (xy × d), so the GPU interpolates the texture's UV — and the other varyings — across the quad as the camera sees it;
+  // with w 1 the UV ran evenly across each screen triangle and a large flat quad's inner lines slid off the grid
+  gl_Position = vec4((projectionMatrix * translationMatrix * vec3(s, 1.0)).xy * d, 0.0, d);
   vUV = iUV.xy + iUV.zw * aMUV; vColor = iCol * aMCol; vC1 = iC1; vC2 = iC2;
 }`;
 /** Floats a mesh vertex (position 3, uv 2, colour 4) and an instance (three rows 12, colour 4, uv 4, custom 8). */
@@ -358,6 +362,23 @@ export function ownLiteShare(n) {
   if (em.enabled === 0) return 1;
   const busy = curveTop(em.rateOverTime) * curveTop((ps.InitialModule || {}).startLifetime);
   return busy >= LITE_BUSY ? LITE_SHARE : 1;
+}
+
+/**
+ * [CUSTOM 2026-12-19] (owner: "that definitely did not look like it lines up" — 异客 S3's border) The cells a side a quad in 3D is
+ * drawn in (Instance._quadGrid): one up to a tile a side, then one per half tile, at most 12 — so a large flat
+ * quad's texture follows the camera's perspective. `wc`: its four world corners (12 floats).
+ */
+export function triCells(MW, a, b, c) {
+  const d = (p, q) => Math.hypot(MW[p * 3] - MW[q * 3], MW[p * 3 + 1] - MW[q * 3 + 1], MW[p * 3 + 2] - MW[q * 3 + 2]);
+  const L = Math.max(d(a, b), d(b, c), d(c, a));
+  return L > 1 ? Math.min(8, Math.ceil(L / 0.5)) : 1;
+}
+/** (the same for a quad in 3D: `wc` its four world corners, 12 floats) */
+export function quadCells(wc) {
+  const d = (a, b) => Math.hypot(wc[a] - wc[b], wc[a + 1] - wc[b + 1], wc[a + 2] - wc[b + 2]);
+  const L = Math.max(d(0, 3), d(3, 6), d(6, 9), d(9, 0));
+  return L > 1 ? Math.min(12, Math.ceil(L / 0.5)) : 1;
 }
 
 /**
@@ -1942,9 +1963,14 @@ class Instance {
           }
           else { ox = lx; oy = ly; oz = 0; }
           proj(cam, _v[0] + ox, _v[1] + oy, _v[2] + oz, pts[q]);
-          if (clipQ) { _qw[q * 3] = _v[0] + ox; _qw[q * 3 + 1] = _v[1] + oy; _qw[q * 3 + 2] = -(_v[2] + oz); }
+          _qw[q * 3] = _v[0] + ox; _qw[q * 3 + 1] = _v[1] + oy; _qw[q * 3 + 2] = _v[2] + oz;
         }
         void out;
+        // ([CUSTOM 2026-12-19] (owner: "that definitely did not look like it lines up" — 异客 S3's border) a quad larger than
+        // a tile is drawn as a grid of small ones (quadGrid): its texture then follows the perspective — across two screen
+        // triangles it ran evenly, and her 5.8-tile frame's lines slid a fifth of a tile off the floor tiles)
+        if (quadCells(_qw) > 1) { this._quadGrid(b, cam, _qw, u0, v0, u1, v1, _c, useCustom, clipQ); continue; }
+        if (clipQ) for (let q = 0; q < 4; q++) _qw[q * 3 + 2] = -_qw[q * 3 + 2];
         const qi = this._quad(b, pts[0].x, pts[0].y, pts[1].x, pts[1].y, pts[2].x, pts[2].y, pts[3].x, pts[3].y, u0, v0, u1, v1, _c, useCustom, false);
         // (each corner's board point — col, row, height — for the ground test: FS uClip)
         if (clipQ && qi >= 0) for (let q = 0; q < 4; q++) { const o = (qi + q) * 4; b.c2[o] = _qw[q * 3]; b.c2[o + 1] = _qw[q * 3 + 1]; b.c2[o + 2] = _qw[q * 3 + 2]; b.c2[o + 3] = 0; }
@@ -1991,6 +2017,42 @@ class Instance {
     if (useCustom) for (let q = 0; q < 4; q++) { const o = (i + q) * 4; b.c1[o] = _cd[0]; b.c1[o + 1] = _cd[1]; b.c1[o + 2] = _cd[2]; b.c1[o + 3] = _cd[3]; b.c2[o] = _cd[4]; b.c2[o + 1] = _cd[5]; b.c2[o + 2] = _cd[6]; b.c2[o + 3] = _cd[7]; }
     b.tri(i, i + 1, i + 2); b.tri(i, i + 2, i + 3);
     return i;
+  }
+
+  /**
+   * [CUSTOM 2026-12-19] (owner: "that definitely did not look like it lines up" — 异客 S3's border) A quad in 3D (world corners `wc`:
+   * bottom-left, bottom-right, top-right, top-left, 12 floats in the Unity battle frame) drawn as a grid of
+   * quadCells(wc)² cells, each corner projected on its own and the UV / colour / custom data laid bilinearly over the
+   * grid: the texture follows the perspective (the batches interpolate in screen space, evenly across each triangle).
+   * `clip`: each vertex carries its board point for the ground test (vC2).
+   */
+  _quadGrid(b, cam, wc, u0, v0, u1, v1, c, useCustom, clip) {
+    const n = quadCells(wc), m = n + 1;
+    const i0 = b.verts(m * m);
+    if (i0 < 0) return -1;
+    const P = b.pos, U = b.uv, C = b.col;
+    for (let j = 0; j < m; j++) {
+      const t = j / n;
+      for (let i = 0; i < m; i++) {
+        const a = i / n;
+        const w0 = (1 - a) * (1 - t), w1 = a * (1 - t), w2 = a * t, w3 = (1 - a) * t;
+        const x = w0 * wc[0] + w1 * wc[3] + w2 * wc[6] + w3 * wc[9];
+        const y = w0 * wc[1] + w1 * wc[4] + w2 * wc[7] + w3 * wc[10];
+        const z = w0 * wc[2] + w1 * wc[5] + w2 * wc[8] + w3 * wc[11];
+        proj(cam, x, y, z, _pa);
+        const o = i0 + j * m + i;
+        P[o * 2] = _pa.x; P[o * 2 + 1] = _pa.y;
+        U[o * 2] = u0 + (u1 - u0) * a; U[o * 2 + 1] = v0 + (v1 - v0) * t;
+        C[o * 4] = c[0]; C[o * 4 + 1] = c[1]; C[o * 4 + 2] = c[2]; C[o * 4 + 3] = c[3];
+        if (useCustom) { b.c1[o * 4] = _cd[0]; b.c1[o * 4 + 1] = _cd[1]; b.c1[o * 4 + 2] = _cd[2]; b.c1[o * 4 + 3] = _cd[3]; b.c2[o * 4] = _cd[4]; b.c2[o * 4 + 1] = _cd[5]; b.c2[o * 4 + 2] = _cd[6]; b.c2[o * 4 + 3] = _cd[7]; }
+        else if (clip) { b.c2[o * 4] = x; b.c2[o * 4 + 1] = y; b.c2[o * 4 + 2] = -z; b.c2[o * 4 + 3] = 0; }
+      }
+    }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const q = i0 + j * m + i;
+      b.tri(q, q + 1, q + m + 1); b.tri(q, q + m + 1, q + m);
+    }
+    return i0;
   }
 
   /**
@@ -2153,9 +2215,11 @@ class Instance {
     const clip = this._meshClips(st, b);
     b.uniforms.uClip = clip ? 1 : 0;
     if (clip) { const gt = this.player.groundTexture(); if (gt) { b.uniforms.uGround = gt.tex; b.uniforms.uGroundN = gt.n; } else b.uniforms.uClip = 0; }
+    const MW = this._mw && this._mw.length >= nv * 3 ? this._mw : (this._mw = new Float64Array(Math.max(nv * 3, 192)));
     for (let k = 0; k < nv; k++) {
       if (skin) skinPoint(skin, mesh, k, V[k * 3], V[k * 3 + 1], V[k * 3 + 2], _v);
       else xformPoint(W, V[k * 3], V[k * 3 + 1], V[k * 3 + 2], _v);
+      MW[k * 3] = _v[0]; MW[k * 3 + 1] = _v[1]; MW[k * 3 + 2] = _v[2];
       proj(cam, _v[0], _v[1], _v[2], _pa);
       const o = i0 + k;
       if (clip) { b.c2[o * 4] = _v[0]; b.c2[o * 4 + 1] = _v[1]; b.c2[o * 4 + 2] = -_v[2]; }
@@ -2176,7 +2240,47 @@ class Instance {
     for (let k = 0; k + 2 < I.length; k += 3) {
       // a rim shield draws its front faces only (Cull Back): the far side of the bubble is not seen through it
       if (N && facing[I[k]] + facing[I[k + 1]] + facing[I[k + 2]] > 0) continue;
+      // ([CUSTOM 2026-12-19] (owner: "that definitely did not look like it lines up" — 异客 S3's border) a triangle more than a
+      // tile across is drawn as smaller ones (_triGrid): its texture then follows the perspective, as a big quad's — the
+      // ground glows and range meshes laid over several tiles)
+      if (!N && triCells(MW, I[k], I[k + 1], I[k + 2]) > 1) { this._triGrid(cam, b, MW, i0, I[k], I[k + 1], I[k + 2], clip); continue; }
       b.tri(i0 + I[k], i0 + I[k + 1], i0 + I[k + 2]);
+    }
+  }
+
+  /**
+   * [CUSTOM 2026-12-19] (owner: "that definitely did not look like it lines up" — 异客 S3's border) Triangle (a, b, c) of a mesh
+   * whose vertices were written from `i0` (their world points in MW) drawn as triCells² smaller ones: each new vertex
+   * projected on its own, its UV / colour (and board point, `clip`) the barycentric mix of the corners'.
+   */
+  _triGrid(cam, bt, MW, i0, a, b, c, clip) {
+    const n = triCells(MW, a, b, c);
+    const cnt = ((n + 1) * (n + 2)) / 2;
+    const j0 = bt.verts(cnt);
+    if (j0 < 0) { bt.tri(i0 + a, i0 + b, i0 + c); return; }
+    const P = bt.pos, U = bt.uv, C = bt.col;
+    const A = i0 + a, B = i0 + b, Cc = i0 + c;
+    const row = (i) => j0 + (i * (2 * n + 3 - i)) / 2;   // (the first vertex of row i: n + 1 − i vertices each)
+    for (let i = 0; i <= n; i++) {
+      for (let j = 0; j <= n - i; j++) {
+        const wb = i / n, wc = j / n, wa = 1 - wb - wc;
+        const x = wa * MW[a * 3] + wb * MW[b * 3] + wc * MW[c * 3];
+        const y = wa * MW[a * 3 + 1] + wb * MW[b * 3 + 1] + wc * MW[c * 3 + 1];
+        const z = wa * MW[a * 3 + 2] + wb * MW[b * 3 + 2] + wc * MW[c * 3 + 2];
+        proj(cam, x, y, z, _pa);
+        const o = row(i) + j;
+        P[o * 2] = _pa.x; P[o * 2 + 1] = _pa.y;
+        U[o * 2] = wa * U[A * 2] + wb * U[B * 2] + wc * U[Cc * 2]; U[o * 2 + 1] = wa * U[A * 2 + 1] + wb * U[B * 2 + 1] + wc * U[Cc * 2 + 1];
+        for (let e = 0; e < 4; e++) C[o * 4 + e] = wa * C[A * 4 + e] + wb * C[B * 4 + e] + wc * C[Cc * 4 + e];
+        if (clip) { bt.c2[o * 4] = x; bt.c2[o * 4 + 1] = y; bt.c2[o * 4 + 2] = -z; bt.c2[o * 4 + 3] = 0; }
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n - i; j++) {
+        const p0 = row(i) + j, p1 = row(i + 1) + j;
+        bt.tri(p0, p1, p0 + 1);
+        if (j < n - i - 1) bt.tri(p0 + 1, p1, p1 + 1);
+      }
     }
   }
 

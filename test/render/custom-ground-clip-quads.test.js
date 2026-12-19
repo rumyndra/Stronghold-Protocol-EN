@@ -10,7 +10,11 @@ const src = readFileSync(new URL('../../public/js/render/ofx/player.js', import.
 test('flat map-frame quads of a depth-tested material are clipped by the board under them', () => {
   assert.match(src, /const clipQ = mode !== 4 && mode !== 1 && \(mode === 2 \|\| mode === 3 \|\| align === 1 \|\| align === 2\) && !!st\.mat && this\._meshClips\(st, b\);/);
   assert.match(src, /b\.uniforms\.uClip = clipQ \? 1 : 0;/);
-  assert.match(src, /if \(clipQ\) \{ _qw\[q \* 3\] = _v\[0\] \+ ox; _qw\[q \* 3 \+ 1\] = _v\[1\] \+ oy; _qw\[q \* 3 \+ 2\] = -\(_v\[2\] \+ oz\); \}/);
+  assert.match(src, /_qw\[q \* 3\] = _v\[0\] \+ ox; _qw\[q \* 3 \+ 1\] = _v\[1\] \+ oy; _qw\[q \* 3 \+ 2\] = _v\[2\] \+ oz;/);
+  // ([CUSTOM 2026-12-19] the board point's height is turned for the ground test only on the clipped quads; a quad
+  // over a tile wide is drawn as a grid of cells, each with its own board point: _quadGrid)
+  assert.match(src, /if \(clipQ\) for \(let q = 0; q < 4; q\+\+\) _qw\[q \* 3 \+ 2\] = -_qw\[q \* 3 \+ 2\];/);
+  assert.match(src, /if \(quadCells\(_qw\) > 1\) \{ this\._quadGrid\(b, cam, _qw, u0, v0, u1, v1, _c, useCustom, clipQ\); continue; \}/);
   assert.match(src, /if \(clipQ && qi >= 0\) for \(let q = 0; q < 4; q\+\+\)/);
   // the border is such a quad: local-aligned, its material depth-tested
   const doc = (() => { try { return JSON.parse(readFileSync(new URL('../../public/assets/ofx/pasngr.json', import.meta.url), 'utf8')); } catch { return null; } })();

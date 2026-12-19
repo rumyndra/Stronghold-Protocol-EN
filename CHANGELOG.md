@@ -67,6 +67,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
   they were lifted to the operator's tile height and cut off with a straight edge wherever a nearby tile, planter or
   wall was taller. The dashed range tiles also stay flat at ground level and show over raised tiles, instead of
   sitting on each tile's top.
+- Fixed large skill effects laid flat on the floor not lining up with the floor tiles inside their edges: Passenger's S3 frame (almost six tiles wide) had its inner lines about a fifth of a tile off the tile edges, because a big flat picture was stretched evenly across the screen instead of following the camera's perspective. Such effects are now drawn in small pieces (or with the perspective taken into account on the graphics card), so their lines sit where the floor grid is; large ground rings and glows benefit the same way.
 
 ## EN 1.3 — 2026-12-13
 
