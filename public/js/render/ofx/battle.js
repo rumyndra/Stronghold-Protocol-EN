@@ -13,7 +13,7 @@
 import { OfxLibrary, loadOfxHashes, ofxUrl, placedLike, skinDocOf } from './player.js';
 import { makeOfxPlayer } from './remote.js';   // [CUSTOM 2026-12-02] the effects simulated in a worker where they can be
 import { wallTiles, fxSpec } from '../fx/kinds.js';
-import { UNIT } from '../style.js';
+import { UNIT, statusIconKey } from '../style.js';
 import { UF } from '../../../../shared/constants.js';
 
 // [CUSTOM] (user report 2026-10-17: 夕 S3's blade glow covered only the hilt half of her sword) the game draws a
@@ -5455,7 +5455,7 @@ export class OfxBattle {
     const key = d.key != null ? String(d.key) : null;
     const cur = key ? this.placed.get(key) : null;
     if (cur) {
-      if (d.stop) { for (const g of cur.gs) g.stop(); this.placed.delete(key); return true; }
+      if (d.stop) { for (const g of cur.gs) g.stop(); if (cur.icon) this._markIcon(cur.icon.view, cur.icon.key, false); this.placed.delete(key); return true; }
       if (Number.isFinite(x) && Number.isFinite(y)) { cur.x = x; cur.y = y; for (const g of cur.gs) for (const it of g.insts || []) it.move?.(x, y, 0); }
       return true;
     }
@@ -5494,8 +5494,14 @@ export class OfxBattle {
     }
     if (key && gs.length) {
       const z = { x, y, gs };
+      // [CUSTOM 2026-12-20] (owner: "gnosis talent effect now shows a ring on operators that gets the buff, remove the
+      // shield icon on the buffed operators that get the \"resist\"") `marks`: the sim status this mark is the game's own
+      // drawing of (灵知's talent: 'resist', its common_ resistance_01 ring) — no icon of ours for it on the unit while the
+      // mark holds (view.ofxIcons, as a status's own mark: status())
+      const icon = !spot && d.marks ? statusIconKey(String(d.marks)) : null;
+      if (icon) { z.icon = { view: on, key: icon }; this._markIcon(on, icon, true); }
       this.placed.set(key, z);
-      if (dur > 0) this.pending.push({ t: dur, fn: () => { if (this.placed.get(key) === z) this.placed.delete(key); } });
+      if (dur > 0) this.pending.push({ t: dur, fn: () => { if (this.placed.get(key) === z) { if (z.icon) this._markIcon(z.icon.view, z.icon.key, false); this.placed.delete(key); } } });
     }
     return gs.length > 0;
   }

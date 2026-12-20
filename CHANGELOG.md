@@ -73,6 +73,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Possible fix for an operator in an outfit (Vigil) sometimes showing the default outfit's skill effects: if the game asked for the outfit's effect list before its data had finished loading (a page just opened), the answer "none" was kept for that operator for the rest of the battle. It is now asked again once the data is in.
 - Fixed Vigil in his outfit using the default outfit's skill effects (red lanterns instead of blue orbs) for the rest of the page once it happened. His wolf has its own, shorter list of outfit effects; whichever of the two asked first set the outfit effects for both, and the wolf usually asked first.
 - Fixed enemies sliding along their path while playing a skill animation: “Armor of the Empire” during its entrance barrage and its three-hit charge, and the OpFor gun while it calls in its carts. An enemy now stands still while a skill's animation plays, as it does for its attacks.
+- Gnosis's talent: the operators it protects show only the game's ring now, without our shield icon on top of it.
 
 ## EN 1.3 — 2026-12-13
 

@@ -203,7 +203,8 @@ export default withDefaults({
               held.add(a.id);
               const m = holders();
               const s = m.get(a.id) || new Set();
-              if (!s.size) battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, on: a.id, name: RESIST_MARK, key: markKey(a) });
+              // ([CUSTOM 2026-12-20] `marks`: the ring is the game's drawing of the 'resist' it gives — no icon of ours with it)
+              if (!s.size) battle.fx('ofx', { x: a.x, y: a.y, id: unit.id, on: a.id, name: RESIST_MARK, key: markKey(a), marks: 'resist' });
               s.add(unit.id);
               m.set(a.id, s);
             }
