@@ -55,6 +55,25 @@ import { attachGpuSkin } from './gpuSkin.js';   // [CUSTOM 2026-11-29] the GPU d
 import { poseRemote } from './poseRemote.js';   // [CUSTOM 2026-12-02] the units' posing worker
 import { OP_SKIN, OP_SLOTS, OP_ATT } from './poseShared.js';
 
+/**
+ * [CUSTOM 2026-12-20] A model's clip blends (`entry.mix`, tools/local-extract/extract.py spine_mix: `d` the default
+ * seconds, `p` [[from, to, seconds], …]) set on its AnimationStateData; a model without (the web models, a model that
+ * blends nothing) blends nothing: the game's defaultMix is 0 on every model read so far. Pairs naming a clip the
+ * skeleton lacks are skipped (`names`). The blends this file once gave its own changes (0.05–0.15 s: a swing, a death, a
+ * reload, a skill's begin) went with it: every change blends as the model says.
+ */
+export function applySpineMix(stateData, entry, names) {
+  const mix = entry && typeof entry.mix === 'object' ? entry.mix : null;
+  const d = mix && Number.isFinite(mix.d) && mix.d > 0 ? mix.d : 0;
+  stateData.defaultMix = d;
+  for (const row of (mix && Array.isArray(mix.p) ? mix.p : [])) {
+    if (!Array.isArray(row) || row.length < 3 || !(row[2] > 0)) continue;
+    const [from, to, t] = row;
+    if (names && (!names.has(from) || !names.has(to))) continue;
+    stateData.setMix(from, to, t);
+  }
+}
+
 /** [CUSTOM 2026-11-27] The model id of a manifest Spine entry (its skeleton's folder: /assets/spine/op/char_4139_papyrs/…), or null. */
 const modelOfEntry = (entry) => {
   const m = /\/((?:char|token)_[0-9a-z]+_[0-9a-z]+)/i.exec(String(entry?.skel || ''));
@@ -657,7 +676,11 @@ export class SpineActor {
       const orig = typeof sp.createGraphics === 'function' ? sp.createGraphics.bind(sp) : null;
       if (orig) sp.createGraphics = (slot, att) => { const g = orig(slot, att); if (!this.clipOn && slot.clippingContainer) { slot.clippingContainer.mask = null; g.renderable = false; } return g; };
     }
-    try { this.spine.stateData.defaultMix = 0.12; } catch { /* ignore */ }
+    // [CUSTOM 2026-12-20] (owner: "when skadi starts first swing, theres a flicker of something. using the outfit") a clip
+    // blends into the next as the game's model says (spineMix: its SkeletonDataAsset's defaultMix — 0, a clip starts at
+    // once, on every model read so far — and its from / to table); before, every change blended over 0.12 s, and 驭浪
+    // Skadi's back-view limbs, parked far off in her Idle, flew across the field for the first frames of her first Attack
+    try { applySpineMix(this.spine.stateData, entry, this.names); } catch { /* ignore */ }
     /**
      * [CUSTOM] (owner's report 2026-11-14: 杰斯顿·威廉姆斯's revive was silent) the clip's own Spine events (his Revive:
      * C1_Die's OnPlayAudio events, their string stone_gather, sword_in, reborn_bomb) → onEvent(string, clip) —
@@ -865,7 +888,7 @@ export class SpineActor {
     // ([CUSTOM 2026-12-06] a list: the first now, the others in turn as each ends — update())
     const list = Array.isArray(clip) ? clip : [clip];
     this.changeQueue = list.slice(1);
-    this._play(list[0], false, { mix: 0.08 });
+    this._play(list[0], false);   // ([CUSTOM 2026-12-20] blended as the model says: applySpineMix)
     this.changeUntil = this.clock + this.dur(list[0]);
   }
 
@@ -889,8 +912,9 @@ export class SpineActor {
       if (this.reloading || this.dead) return;
       this.reloading = true;
       if (this.mode !== 'base' || this.skillOn || this.base === 'stun') return;
-      if (this.has('Reload_Begin')) { this._play('Reload_Begin', false, { mix: 0.12 }); this._queue('Reload_Loop', true); }
-      else this._play('Reload_Loop', true, { mix: 0.12 });
+      // ([CUSTOM 2026-12-20] blended as the model says: applySpineMix — no blend of our own)
+      if (this.has('Reload_Begin')) { this._play('Reload_Begin', false); this._queue('Reload_Loop', true); }
+      else this._play('Reload_Loop', true);
       return;
     }
     if (!this.reloading) return;
@@ -902,8 +926,9 @@ export class SpineActor {
     const onTrack = [this.current, tr?.animation?.name, tr?.next?.animation?.name].some((n) => /^Reload_/.test(n || ''));
     if (this.mode !== 'base' || this.dead || !onTrack) return;
     const close = full ? 'Reload_End' : 'Reload_Break';
-    if (this.has(close)) { this._play(close, false, { mix: 0.08 }); this._queue(this._baseName(), true); }
-    else this._play(this._baseName(), true, { mix: 0.15 });
+    // ([CUSTOM 2026-12-20] blended as the model says: applySpineMix — no blend of our own)
+    if (this.has(close)) { this._play(close, false); this._queue(this._baseName(), true); }
+    else this._play(this._baseName(), true);
   }
 
   _idleName() {
@@ -1007,7 +1032,7 @@ export class SpineActor {
       // a stun animation it's the downed animation") an operator's model without a stun clip falls as a knocked-out one
       // does under a stun / sleep: its Die clip, held on its last frame until the stun ends (`stunIdle`: render/units.js,
       // not an enemy's — those keep freezing their clip, anim-roles resolveStun); a freeze (冻结) holds the pose
-      this._play(this.dieClip(), false, { mix: 0.05 });
+      this._play(this.dieClip(), false);
     } else if (!this.stunHold && this.stunIdle && this.has(this.roles.idle)) {
       // (a model with neither — most Back models have no Die clip: its idle)
       this._play(this.roles.idle, true);
@@ -1047,7 +1072,7 @@ export class SpineActor {
       this.skillBeginPending = false;
       const sk = this.roles.skill;
       this.mode = 'skillBegin';
-      this._play(sk.begin, false, { mix: 0.08 });
+      this._play(sk.begin, false);
       this.skillBeginUntil = this.clock + this.dur(sk.begin);
       if (this.has(sk.loop)) this._queue(sk.loop, true);
       return;
@@ -1086,7 +1111,7 @@ export class SpineActor {
     if (!once) this.interval = iv;
     this.mode = 'attack';
     this.attackUntil = this.clock + lead + Math.max(0, loopDur - hit) / plan.ts;
-    this._play(clip.loop, false, { timeScale: plan.tsWind, start: plan.start, mix: 0.06 });
+    this._play(clip.loop, false, { timeScale: plan.tsWind, start: plan.start });
     this.windTs = plan.ts;
     this.windUntil = this.clock + lead;
     // for the official effects that start with the cast (render/vfx/wiring.js castStart): how far into its clip the
@@ -1114,7 +1139,7 @@ export class SpineActor {
     this.wound = false;
     this.windUntil = null;
     this.attackUntil = this.clock + d / sp;
-    this._play(name, false, { mix: 0.06, timeScale: sp });
+    this._play(name, false, { timeScale: sp });
     return true;
   }
 
@@ -1150,14 +1175,14 @@ export class SpineActor {
     this.windTs = ts;
     this.attackUntil = this.clock + (useBrk ? bd : 0) + loopDur / ts;
     if (useBrk) {
-      this._play(brk, false, { mix: 0.06 });
+      this._play(brk, false);
       // (queued at the break's full length — addAnimation's delay 0 would cut it short by the mix)
       const e = this.spine.state.addAnimation(0, clip.loop, false, bd);
       if (e) e.timeScale = ts;
       this._unposed();
       this.current = clip.loop;   // (the swing's clip — attack() finds its own swing by it once the break has played)
       this.reloading = false;
-    } else this._play(clip.loop, false, { timeScale: ts, start: 0, mix: 0.06 });
+    } else this._play(clip.loop, false, { timeScale: ts, start: 0 });
     return true;
   }
 
@@ -1191,7 +1216,7 @@ export class SpineActor {
     this.windUntil = null;
     this.attackUntil = this.clock;
     this.strike = null;
-    this._play(this._baseName(), true, { mix: 0.08 });
+    this._play(this._baseName(), true);
     return true;
   }
 
@@ -1262,7 +1287,7 @@ export class SpineActor {
       // lifts before the slam; #246 by @TsangAsuna, accepted by the owner on 2026-10-07)
       const whole = per && this.interval >= loopDur;
       if (whole) this.attackUntil = this.clock + loopDur / ts;
-      this._play(clip.loop, false, { timeScale: ts, start: whole ? 0 : hit, mix: 0.06 });
+      this._play(clip.loop, false, { timeScale: ts, start: whole ? 0 : hit });
     } else {
       const e = this.spine.state.tracks[0];
       if (e) {
@@ -1382,7 +1407,7 @@ export class SpineActor {
     this.wound = false;
     this.windUntil = null;
     this.attackUntil = this.clock + dur / ts;
-    this._play(anim, false, { timeScale: ts, start: 0, mix: 0.06 });
+    this._play(anim, false, { timeScale: ts, start: 0 });
     return hit / ts;
   }
 
@@ -1560,12 +1585,12 @@ export class SpineActor {
         // `once`: 雪猎 S2): Begin, the Loop once, then — the flag having gone off inside them — its End (skillBegin below)
         this.mode = 'skillBegin';
         this.skillClipOnce = true;
-        this._play(sk.begin, false, { mix: 0.08 });
+        this._play(sk.begin, false);
         this._queue(sk.loop, false);
         this.skillBeginUntil = this.clock + this.dur(sk.begin) + this.dur(sk.loop);
       } else if (this.has(sk.begin) && sk.via !== 'attack') {   // (the attack's Begin is no skill start: 雷蛇 S1)
         this.mode = 'skillBegin';
-        this._play(sk.begin, false, { mix: 0.08 });
+        this._play(sk.begin, false);
         this.skillBeginUntil = this.clock + this.dur(sk.begin);
         // then the skill's own idle until an attack plays its loop (community report #23); without one, the loop
         const next = this._skillIdle() || (this.has(sk.loop) ? sk.loop : null);
@@ -1581,7 +1606,7 @@ export class SpineActor {
         // through to the base clip and show no skill animation at all (player report).
         this.mode = 'skillBegin';
         this.skillClipOnce = true;
-        this._play(sk.loop, false, { mix: 0.08 });
+        this._play(sk.loop, false);
         this.skillBeginUntil = this.clock + Math.max(SKILL_CLIP_MIN, this.dur(sk.loop));
       } else if (this.mode === 'base') this._play(this._baseName(), true);
     } else if (!on && sk) {
@@ -1602,7 +1627,7 @@ export class SpineActor {
       this.skillClipOnce = false;
       if (this.has(sk.end)) {
         this.mode = 'skillEnd';
-        this._play(sk.end, false, { mix: 0.08 });
+        this._play(sk.end, false);
         this.skillEndUntil = this.clock + this.dur(sk.end);
         // [CUSTOM] (owner's reference video 2026-11-14) a role's `after`: the clip held once after its End before the
         // base (歌蕾蒂娅 S3: the sword raised in Skill_3_Begin, then Skill_3_Loop, still in her stance)
@@ -1745,9 +1770,9 @@ export class SpineActor {
     this.skillBeginPending = false;
     this.mode = 'die';
     const d = this.dieClip();
-    if (d) { this._play(d, false, { mix: 0.05 }); return this.dur(d); }
+    if (d) { this._play(d, false); return this.dur(d); }
     const idle = this.has(this.roles.idle) ? this.roles.idle : this.has('Idle') ? 'Idle' : null;
-    if (idle) this._play(idle, false, { mix: 0.1, timeScale: 0 });
+    if (idle) this._play(idle, false, { timeScale: 0 });
     else this.frozen = true;
     return 0;
   }
@@ -1849,7 +1874,7 @@ export class SpineActor {
           // a held begin/loop/end skill: the dedicated attack clip (if the skeleton has one) returns to the
           // looping loop. Skill_End and Idle would stand her up between heals (DESIGN §34.4).
           if (this._skillLoopHeld() && this.has(this.roles.skill.loop)) {
-            this._play(this.roles.skill.loop, true, { mix: 0.15 });
+            this._play(this.roles.skill.loop, true);
             break;
           }
           const clip = this._attackClip() || this.roles.attack;
@@ -1860,9 +1885,9 @@ export class SpineActor {
           // the sword kept out between its attacks): that clip stays on its last frame until the next attack or a walk
           // [CUSTOM] (owner's report 2026-11-20: 萨卡兹大剑手 slid along in Attack_Idle) not when it walks already — the base
           // was set to 'move' while the swing played, and setBase leaves an unchanged base alone
-          if (clip && clip.holds && this.has(clip.end) && this.base !== 'move') { this._play(clip.end, false, { mix: 0.08 }); this.heldEnd = clip.end; }
+          if (clip && clip.holds && this.has(clip.end) && this.base !== 'move') { this._play(clip.end, false); this.heldEnd = clip.end; }
           else if (clip && !clip.holds && this.has(clip.end) && !toSkillIdle) { this._play(clip.end, false); this._queue(this._baseName(), true); }
-          else this._play(this._baseName(), true, { mix: 0.15 });
+          else this._play(this._baseName(), true);
         }
         break;
       case 'skillBegin':
@@ -1876,7 +1901,7 @@ export class SpineActor {
           if (pending && this.has(sk?.end)) {
             // the skill switched off inside its own clip: its End clip closes it now
             this.mode = 'skillEnd';
-            this._play(sk.end, false, { mix: 0.08 });
+            this._play(sk.end, false);
             this.skillEndUntil = this.clock + this.dur(sk.end);
           } else if (once || pending || !this.has(sk?.loop)) {
             // the one-shot clip is over (or the skill has no loop clip at all): rest. A Begin clip with a queued next
@@ -1894,7 +1919,7 @@ export class SpineActor {
       case 'change':
         if (this.clock >= this.changeUntil && this.changeQueue?.length) {
           const next = this.changeQueue.shift();
-          this._play(next, false, { mix: 0.08 });
+          this._play(next, false);
           this.changeUntil = this.clock + this.dur(next);
         } else if (this.clock >= this.changeUntil) {
           this.mode = 'base';

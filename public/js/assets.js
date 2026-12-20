@@ -292,6 +292,10 @@ export function localSpineEntry(sl, local, web) {
   let entry = null;
   if (skel && atlas && skel.replace(/\.skel$/, '.atlas') === atlas && textures.length && textures.every(Boolean)) {
     entry = { skel, atlas, textures, pma: !!sl.pma, anims: sl.anims, animations: sl.animations, events: sl.events, hits: sl.hits, bounds: sl.bounds, local: true, fallback: web || null };
+    // [CUSTOM 2026-12-20] the model's clip blends, as the extraction read them (tools/local-extract/extract.py spine_mix:
+    // the skeleton file's manifest entry) — render/spine.js
+    const mix = get(get(get(local, 'groups'), g), str(sl.skel) || '');
+    if (isObj(mix) && isObj(mix.mix)) entry.mix = mix.mix;
     if (!validSpine(entry)) entry = null;
   }
   localSpines.set(sl, { local, web, entry });

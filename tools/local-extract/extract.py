@@ -1126,6 +1126,11 @@ def write_spine(objects, sda, sub, name, out_root, manifest, log, safe_pages=Fal
     for fname, blob in files.items():
         (out_dir / fname).write_bytes(blob)
         manifest.setdefault(sub, {})[fname] = {'path': f'/assets/local/{sub}/{fname}', 'kind': 'TextAsset'}
+    # [CUSTOM 2026-12-20] the model's blends (spine_mix) ride on its skeleton's entry: the records and the client's
+    # localSpineEntry carry them on (render/spine.js)
+    mix = spine_mix(sda)
+    if mix:
+        manifest[sub][skel_name]['mix'] = mix
     for fname, img in pages.items():
         if page_webp:
             img.save(out_dir / fname, 'WEBP', **page_webp)
@@ -1134,6 +1139,31 @@ def write_spine(objects, sda, sub, name, out_root, manifest, log, safe_pages=Fal
         manifest.setdefault(sub, {})[fname] = {'path': f'/assets/local/{sub}/{fname}', 'w': img.width, 'h': img.height,
                                                'kind': 'Texture2D'}
     return len(files) + len(pages)
+
+
+def spine_mix(sda):
+    """[CUSTOM 2026-12-20] (owner: "when skadi starts first swing, theres a flicker of something. using the outfit")
+    How the game blends one clip of this model into the next: the SkeletonDataAsset's `defaultMix` (0 on every model read so far: a clip starts at once)
+    and its `fromAnimation` / `toAnimation` / `duration` table (a few: one of 安洁莉娜's outfits, Attack ↔ Idle 0.2 s) →
+    {'d': defaultMix, 'p': [[from, to, seconds], …]}, or None when the model blends nothing. Before, the client blended
+    every change over 0.12 s: 驭浪 Skadi's back-view limbs, parked far off in her Idle, flew in for the first frames of her
+    first Attack."""
+    try:
+        d = float(sda.get('defaultMix') or 0)
+    except (TypeError, ValueError):
+        d = 0.0
+    fr, to, du = sda.get('fromAnimation') or [], sda.get('toAnimation') or [], sda.get('duration') or []
+    pairs = []
+    for a, b, t in zip(fr, to, du):
+        try:
+            t = round(float(t), 4)
+        except (TypeError, ValueError):
+            continue
+        if a and b and t > 0:
+            pairs.append([str(a), str(b), t])
+    if d <= 0 and not pairs:
+        return None
+    return {'d': round(max(0.0, d), 4), 'p': pairs}
 
 
 def fx_selected(only):

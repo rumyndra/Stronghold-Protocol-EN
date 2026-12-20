@@ -114,7 +114,8 @@ def export(ab_root, out_root, groups, log, ids):
                 meta = json.loads(subprocess.check_output(['node', str(reader), '--spine', str(Path(out_root) / sub / skel)], timeout=30))
                 chars.setdefault(cid, {}).setdefault('spine', {})[face] = {
                     **meta, 'skel': files[skel]['path'], 'atlas': files[skel[:-5] + '.atlas']['path'],
-                    'textures': [files[k]['path'] for k in sorted(files) if k.endswith('.png')]}
+                    'textures': [files[k]['path'] for k in sorted(files) if k.endswith('.png')],
+                    **({'mix': files[skel]['mix']} if files[skel].get('mix') else {})}   # [CUSTOM 2026-12-20] (extract.py spine_mix)
                 log(f'{job["bundle"]}: {face} -> {sub} ({n} files)')
         except Exception as err:
             log(f'warn {cid}: {err}')

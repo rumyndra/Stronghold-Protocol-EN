@@ -373,6 +373,8 @@ def _write_model(objects, info, sub_root, label, out_root, manifest, log, write_
         stem = skel.rsplit('.', 1)[0]
         spine[face] = {'group': sub, 'skel': files[skel]['path'], 'atlas': files[stem + '.atlas']['path'],
                        'textures': [files[k]['path'] for k in sorted(files) if k.endswith('.png')], 'files': n}
+        if files[skel].get('mix'):
+            spine[face]['mix'] = files[skel]['mix']   # [CUSTOM 2026-12-20] its clip blends (extract.py spine_mix)
     return spine
 
 
