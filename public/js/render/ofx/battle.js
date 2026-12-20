@@ -1217,7 +1217,10 @@ export class OfxBattle {
     if (a && typeof a.skinRecord === 'function') {
       rec = info.skinOf ? a.tokenSkin?.(info.spine, info.skin, info.skinOf) : a.skinRecord(info.diy?.charId || info.spine, info.skin);
     }
-    view._ofxSkin = { id: info.skin, rec: rec || null };
+    // [CUSTOM 2026-12-20] (owner: "vigil's s3 effects sometimes defaults back to default outfit with outfit equipped" —
+    // "maybe it's first time the page is loaded") no record is kept as "none" only once the manifest is in: a view asked
+    // before it arrived (a page just loaded) kept null for its whole life, and drew the default effects in its outfit
+    if (rec || !a || a.loaded !== false) view._ofxSkin = { id: info.skin, rec: rec || null };
     return rec || null;
   }
 
