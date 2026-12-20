@@ -285,6 +285,10 @@ history and the open points: DESIGN §32.14.25.
   loads more than 0.6 s late; a one-shot nobody stops ends after its authored duration, a looping prefab nobody owns
   after 8 s at the latest, and an OnPlayEmitter's looping effect with the effect that played it; finished instances
   are pooled per prefab (up to its `_preloadCnt`, at most 12).
+  [CUSTOM 2026-12-20] (owner: "utage's effect also did not load on her first skill use when the round just started") a
+  unit's effect files are loaded from the moment its piece is on the board or the bench (or a partner's board), not
+  only once the battle has begun (`OfxBattle.prepare(view, warm)` from `app.js`: the same files, none of the battle's
+  per-unit state).
 - **Setting.** [CUSTOM 2026-12-06] (owner: "remove the official effects toggle, and all fallback effect and particle settings
   from the game") no 官方特效 switch: the official effects are always on when the served list names effects (the studio
   console keeps its own off / lite / full; 官方特效叠加 and 官方特效分辨率 follow 设置「省电模式」 since 2026-12-06). The stand-ins drawn where an

@@ -1709,15 +1709,20 @@ export class OfxBattle {
   }
 
   /** Start loading an operator's effects (call when its view appears). */
-  prepare(view) {
+  // [CUSTOM 2026-12-20] (owner: "utage's effect also did not load on her first skill use when the round just started. I
+  // think there is a game wide bug where effects are not being preloaded") `warm`: a prep piece's (app.js, board and
+  // bench) — the same files loaded, nothing of the battle's set up (held weapons, charge glows, stored-charge marks,
+  // idle talents). The battle's views were the only ones prepared: every operator's files were fetched as the battle
+  // began, all at once, and an effect not in within FX_WAIT_ONESHOT of its first play was dropped
+  prepare(view, warm = false) {
     // (an enemy's document is named by its bindings: once they are in)
-    if (enemyModelView(view) && !this.bind) { Promise.resolve(this.bindReady).then(() => { if (this.bind && !view.destroyed) this.prepare(view); }); return; }
+    if (enemyModelView(view) && !this.bind) { Promise.resolve(this.bindReady).then(() => { if (this.bind && !view.destroyed) this.prepare(view, warm); }); return; }
     // [CUSTOM 2026-12-17] the effects' index first (lib.listed, _key): an operator whose own document the install has none
     // of plays from another's (盟约·辅助干员 → csuppo) — prepared from that one, not from the one it would wait 404 for
     if (!view._ofxListWait && this.lib.listed?.('') === undefined && this.lib.listReady) {
       view._ofxListWait = true;
       // (and the bindings: they name the projectile whose document it plays from)
-      Promise.all([this.lib.listReady(), this.bindReady]).then(() => { if (!view.destroyed) this.prepare(view); }, () => { if (!view.destroyed) this.prepare(view); });
+      Promise.all([this.lib.listReady(), this.bindReady]).then(() => { if (!view.destroyed) this.prepare(view, warm); }, () => { if (!view.destroyed) this.prepare(view, warm); });
       return;
     }
     const key = this._key(view);
@@ -1735,7 +1740,7 @@ export class OfxBattle {
         // effect (enemy_smsha_effects → enemy_smsha_idle_1_01: the eye on its head point, with its staff glow and mist;
         // enemy_wdarft_idle_01, enemy_dseed_idle_02 …) shows from the spawn — the sim reports no such visual-only buff
         const rec = this._rec(view);
-        for (const [bk, eff] of rec?.talents || []) if (/_idle(?:_|$)/.test(String(eff || ''))) this.talent(view, bk, 1, 1);
+        if (!warm) for (const [bk, eff] of rec?.talents || []) if (/_idle(?:_|$)/.test(String(eff || ''))) this.talent(view, bk, 1, 1);
         return;
       }
       const skill = this._skillNum(view);
@@ -1792,7 +1797,7 @@ export class OfxBattle {
         for (const n of sr?.others || []) add(n);
         // the effects by its stored charges (bindings `stock`: 灵知 S2's range and charge marks)
         for (const e of [...(sr?.stock?.cast || []), ...(sr?.stock?.held || [])]) add(e[1]);
-        if (sr?.stock?.held?.length) this.stock.set(view.id, { view, key, held: sr.stock.held, on: new Map() });
+        if (!warm && sr?.stock?.held?.length) this.stock.set(view.id, { view, key, held: sr.stock.held, on: new Map() });
         // a field effect the skill lays on tiles (余 S3's fire wall): its per-tile pieces
         for (const n of sr?.made || []) {
           const d = this._docFor(n, doc), g = d?.prefabs[n]?.fx?.grid, gd = g && this._docFor(g, d);
@@ -1815,10 +1820,10 @@ export class OfxBattle {
         }
         // [CUSTOM 2026-11-27] the chain lines of its projectiles (chainBounce: 莎草's papyrs_line_01 in every build)
         for (const r of rec.projRefs || []) add(this._chainLine(r));
-        if (rec.heldSkin && !this.held.has(view.id)) this.held.set(view.id, { view, names: rec.heldSkin, out: 0, on: false });
+        if (!warm && rec.heldSkin && !this.held.has(view.id)) this.held.set(view.id, { view, names: rec.heldSkin, out: 0, on: false });
         const dis = rec.modes?.Disarmed?.buffs?.find((b) => b[1]);
         const gather = dis ? dis[1] : Object.keys(doc.prefabs).find((n) => /_gather$/.test(n));
-        if (gather && doc.prefabs[gather]) this.charges.set(view.id, { view, key, name: gather, inst: null });
+        if (!warm && gather && doc.prefabs[gather]) this.charges.set(view.id, { view, key, name: gather, inst: null });
         return;
       }
       for (const sk of [0, skill]) {
@@ -1837,7 +1842,7 @@ export class OfxBattle {
       const ss = pickPrefab(doc, 'start', { skill, rnd: () => 0 });
       if (ss) this.lib.prepare(doc.key, ss.name);
       const gather = Object.keys(doc.prefabs).find((n) => /_gather$/.test(n));
-      if (gather) { this.lib.prepare(doc.key, gather); this.charges.set(view.id, { view, key, name: gather, inst: null }); }
+      if (gather) { this.lib.prepare(doc.key, gather); if (!warm) this.charges.set(view.id, { view, key, name: gather, inst: null }); }
     });
   }
 

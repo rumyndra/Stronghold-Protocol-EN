@@ -1189,6 +1189,7 @@ export async function createFieldView(host, options = {}) {
         v.setWorld(w.x, w.y, w.z);
         views.set(key, v);
         ofx.holdWeapon?.(v);   // [CUSTOM] (owner's report 2026-11-02) a 回环射手's weapon in hand on the bench too (跃跃)
+        if (info.kind !== 'item') ofx.prepare?.(v, true);   // [CUSTOM 2026-12-20] its effects' files ahead of the battle (ofx/battle.js prepare `warm`)
         if (promoFrom.has(e.uid)) {
           // a merge's elite: on the tile of the deployed copy it replaced, or on its bench slot — it lands there (PR #416)
           landPiece(v, 'merge');
@@ -1320,6 +1321,7 @@ export async function createFieldView(host, options = {}) {
       v._sig = sig;
       v.setWorld(info.x, info.y, heightAt(info.y, info.x));
       ofx.holdWeapon?.(v);
+      ofx.prepare?.(v, true);   // [CUSTOM 2026-12-20] its effects' files ahead of the battle (ofx/battle.js prepare `warm`)
       if (info.dir && typeof v.setDir === 'function') v.setDir(info.dir);
       v._showFacing = true;
       if (v.setItems && Array.isArray(info.items) && info.items.length) {

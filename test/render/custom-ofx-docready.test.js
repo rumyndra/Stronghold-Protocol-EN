@@ -69,7 +69,7 @@ test('an sk_<key> that cannot be had (a failed request) ends the wait instead of
 test('prepare() waits for and prepares the outfit\'s document, not only the operator\'s', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../../public/js/render/ofx/battle.js', import.meta.url), 'utf8');
-  const body = src.slice(src.indexOf('  prepare(view) {'), src.indexOf('  _key(view) {'));
+  const body = src.slice(src.indexOf('  prepare(view, warm = false) {'), src.indexOf('  _key(view) {'));
   assert.match(body, /Promise\.all\(\[this\._docReady\(view\), this\.projReady, this\.bindReady\]\)\.then\(\(\[doc\]\) => \{/);
   assert.doesNotMatch(body, /this\.lib\.prepare\(key, /, 'every prepare under the played document\'s key');
 });
