@@ -41,3 +41,18 @@ test('_endPlacedWithUnits: a held effect on a unit that died stops; one on a liv
   assert.deepEqual(stopped, ['blaze2_revive_buff_03']);
   assert.ok(!self.placed.has('a') && self.placed.has('b'));
 });
+
+// [CUSTOM 2026-12-20] (owner: "this effect doesn't go away on death, i think enemy applied it") an operator knocked out and
+// waiting to redeploy (view.down) loses its held effects as at a death
+test('_endPlacedWithUnits: a downed operator\'s held effect stops too', () => {
+  const op = { id: 3, alive: true };
+  const stopped = [];
+  const self = Object.create(OfxBattle.prototype);
+  Object.assign(self, { enabled: true, pending: [], lib: { doc: () => ({}) },
+    _doc: () => ({ key: 'x', prefabs: {} }), _docFor: (n, d) => d, _docKey: () => 'common',
+    playFx: (v, d, n) => ({ insts: [], stop() { stopped.push(n); } }) });
+  self.place(0, 0, { id: 3, name: 'common_darkdamage_debuff', key: 'c' }, (id) => (id === 3 ? op : null));
+  op.down = { until: 10, total: 20, state: 0 };
+  self._endPlacedWithUnits();
+  assert.deepEqual(stopped, ['common_darkdamage_debuff']);
+});

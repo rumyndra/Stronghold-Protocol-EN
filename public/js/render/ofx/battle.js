@@ -3577,7 +3577,7 @@ export class OfxBattle {
     const k = view.id + ':' + key;
     const cur = this.statusFx.get(k);
     if (!on) { if (cur) { cur.stop(); this.statusFx.delete(k); this._markIcon(view, key, false); } return; }
-    if (!this.enabled || cur) return;
+    if (!this.enabled || cur || view.down) return;   // ([CUSTOM 2026-12-20] none on a downed operator: update)
     let name = null, by = null;
     const last = this.lastBy.get(view.id);
     if (last && this.time - last.t <= 1 && last.src && !last.src.destroyed) {
@@ -5517,7 +5517,7 @@ export class OfxBattle {
     if (!this.placed) return;
     for (const [k, z] of this.placed) {
       const v = z.view;
-      if (!v || !(v.destroyed || v.alive === false)) continue;
+      if (!v || !(v.destroyed || v.alive === false || v.down)) continue;   // (a downed operator's as well: update)
       for (const g of z.gs) g.stop();
       if (z.icon) this._markIcon(z.icon.view, z.icon.key, false);
       this.placed.delete(k);
@@ -5857,9 +5857,12 @@ export class OfxBattle {
     for (const [id, o] of this.orbs) {
       if (!o.view || o.view.destroyed || o.view.alive === false) this._clearOrbs(id);
     }
+    // ([CUSTOM 2026-12-20] (owner: "this effect doesn't go away on death, i think enemy applied it") an operator knocked
+    // out and waiting to redeploy — `down`, the countdown ring — is off the field in the game: its states' looks end then
+    // too, as at a death — the 凋亡 burst's common_darkdamage_debuff went on over the downed operators)
     for (const [k, g] of this.statusFx) {
       const v = g.view;
-      if (!v || v.destroyed || v.alive === false) { g.stop(); this.statusFx.delete(k); if (v?.ofxIcons) v.ofxIcons.clear(); }
+      if (!v || v.destroyed || v.alive === false || v.down) { g.stop(); this.statusFx.delete(k); if (v?.ofxIcons) v.ofxIcons.clear(); }
     }
     this._endPlacedWithUnits();
     // (bondFly: unscaled time — _isIndependentUpdate; DOTween InQuad)

@@ -76,6 +76,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Gnosis's talent: the operators it protects show only the game's ring now, without our shield icon on top of it.
 - Fixed Yan's Protection's flame skill leaving a glow that never went away: each second of the channel added another endless copy of its fire effects. The fire around its target now lasts as long as the channel, and each hit's burst plays once.
 - Effects that a skill or talent keeps on a unit now end when that unit dies or leaves the field. Blaze Alter dying while down from her talent left her down and shield effects burning where she fell.
+- Effects on an operator who is knocked out and waiting to redeploy now end, as they do at a death. The Rampaging Rotchaser's bleed kept showing on downed operators.
 
 ## EN 1.3 — 2026-12-13
 
