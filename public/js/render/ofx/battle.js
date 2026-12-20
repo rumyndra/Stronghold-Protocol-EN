@@ -1925,7 +1925,12 @@ export class OfxBattle {
    */
   _skinDoc(view, base, map) {
     const info = view.info;
-    const ck = `${base.key}@${info.skin}`;
+    // [CUSTOM 2026-12-20] (owner: "the vigil with outfit is using the default outfit's red lanterns instead of the blue
+    // orbs" — "the issue persists through rounds") one document per record its swaps come from: a summon's record (its
+    // own swaps under the summoner's outfit — 伺夜's wolf: only the vigil_token_* ones) made a document under the same
+    // name as its summoner's, and whichever came first was kept for the page: the wolf's heads started before his first
+    // effect, so his S3 lanterns read the wolf's document — none of his own swapped
+    const ck = info.skinOf ? `${base.key}@${info.skin}@${info.spine}` : `${base.key}@${info.skin}`;
     const made = this.lib.docs.get(ck);
     const sk = 'sk_' + (ofxKey(info.skinOf || info.diy?.charId || info.spine) || '');   // (as _skKey)
     // (made in an earlier battle view — the documents are the page's: this view's worker has not heard of it)
