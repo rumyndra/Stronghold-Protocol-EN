@@ -1820,6 +1820,14 @@ export class OfxBattle {
         }
         // [CUSTOM 2026-11-27] the chain lines of its projectiles (chainBounce: 莎草's papyrs_line_01 in every build)
         for (const r of rec.projRefs || []) add(this._chainLine(r));
+        // [CUSTOM 2026-12-20] (owner: "there must be old stale code that points to old file names to preload, and the new
+        // imported ones were not wired up to the preload") every effect of the unit's own document (with its outfit's,
+        // _skinDoc), as an enemy's — the lists above name only what the bindings play, and the kits play effects of their
+        // own by name (battle.fx 'ofx': 歌蕾蒂娅 S3's glady_skill_03_buff_to_enemy, 灵知's gnosis_beidong_buff, 伺夜 S3's
+        // trails), which were first fetched at their first play; and the generic landing (common_char_birth_01) every
+        // deployment without its own plays
+        for (const n of Object.keys(doc.prefabs || {})) add(n);
+        add(GENERIC_BIRTH);
         if (!warm && rec.heldSkin && !this.held.has(view.id)) this.held.set(view.id, { view, names: rec.heldSkin, out: 0, on: false });
         const dis = rec.modes?.Disarmed?.buffs?.find((b) => b[1]);
         const gather = dis ? dis[1] : Object.keys(doc.prefabs).find((n) => /_gather$/.test(n));

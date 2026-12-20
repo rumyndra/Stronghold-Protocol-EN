@@ -10,7 +10,7 @@ import { OfxBattle } from '../../public/js/render/ofx/battle.js';
 function fake() {
   const o = Object.create(OfxBattle.prototype);
   const prepared = [];
-  const doc = { key: 'utage', prefabs: { utage_skill_02_buff: {}, utage_gather: {}, utage_held: {} } };
+  const doc = { key: 'utage', prefabs: { utage_skill_02_buff: {}, utage_gather: {}, utage_held: {}, utage_kit_only: {} } };
   const rec = {
     heldSkin: ['utage_held'],
     modes: { Disarmed: { buffs: [[0, 'utage_gather']] } },
@@ -50,4 +50,13 @@ test('the battle\'s prepare still sets them up', async () => {
 test('prep pieces (own board and bench, a partner\'s board) are warm-prepared', () => {
   const src = readFileSync(new URL('../../public/js/render/app.js', import.meta.url), 'utf8');
   assert.equal(src.match(/ofx\.prepare\?\.\(v, true\)/g)?.length, 2);
+});
+
+// [CUSTOM 2026-12-20] (owner: "the new imported ones were not wired up to the preload") an effect only a kit plays by name
+// (no binding names it) is in the preload: every prefab of the unit's document is
+test('every effect of the unit\'s document is prepared, the kits\' own too', async () => {
+  const { o, prepared } = fake();
+  o.prepare({ id: 3, info: { spine: 'char_4105_utage', skillIndex: 1 } }, true);
+  await flush();
+  assert.ok(prepared.includes('utage/utage_kit_only'), prepared.join());
 });
