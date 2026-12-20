@@ -134,6 +134,18 @@ export function grantHitShield(battle, enemy, count, official = null, fx = null)
  * place of the attack (render/units.js UnitView.onCast; DESIGN §35.57). No gameplay effect: no state, no random draw
  * (DESIGN §8.2; golden counts the event, nothing else moves).
  */
+/**
+ * [CUSTOM 2026-12-20] (owner: "armor of the empire is sliding while doing someithing … same with enemy boss \"opfor gun\", hes calling his carts in sliding")
+ * An enemy stands while a skill's clip plays: an enemy casts its abilities in its combat state (Enemy.CombatWrapper —
+ * one slot for its attack and its skills), where it does not walk, as it stands for its attack clip (ai.js attackStand) —
+ * `secs` the clip's length (data/assets.json enemies.<key>.spine.animations), or the ability's own hold. A 「不停止移动」
+ * attacker (`attackMoves`) walks on. Before, the client played the skill clip while the enemy slid along its route.
+ */
+export function standForClip(b, e, secs) {
+  if (!b || !e || !(secs > 0) || (e.profile?.attackMoves ?? e.def?.attackMoves)) return;
+  if (!(e.atkStandUntil > b.time + secs)) e.atkStandUntil = b.time + secs;
+}
+
 export function castSlot(b, e, s, turnClip = null) {
   if (!b || !e || !s || !Number.isInteger(s.slot)) return;
   const d = s.bb && typeof s.bb.duration === 'number' && s.bb.duration > 0 ? Math.round(s.bb.duration * 100) / 100 : 0;

@@ -77,7 +77,7 @@ import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, lpLoss, blinkForward, canCast, unbalancedNow, nthOf,
-  castSlot, attackTurnSkill, ofxOn, ofxOff, ofxAt, addFxBuff,
+  castSlot, standForClip, attackTurnSkill, ofxOn, ofxOff, ofxAt, addFxBuff,
 } from './enemies.js';
 import { hypot, powi } from '../detmath.js';
 import { damageAttackType, isHpLoss } from '../attack.js';
@@ -855,6 +855,9 @@ function kitGun(ab, e, b) {
           // ([CUSTOM 2026-12-18] its Skills/2 _effect enemy_achunt_skill_2, from the cast to its end)
           ofxOn(b2, e2, 'enemy_achunt_skill_2', { dur: hold });
           b2.addBuff(e2, { key: 'boss:preach', duration: hold, flags: { disarm: true, skillAnim: true } });
+          // [CUSTOM 2026-12-20] (owner: "same with enemy boss \"opfor gun\", hes calling his carts in sliding") and it does
+          // not walk while it holds that clip (helpers.js standForClip: an enemy's combat state)
+          standForClip(b2, e2, hold);
         }
         // PRTS “碎铳之簧” 追逐模式 "不进行普通攻击": `disarm` for the dash (until 0.1.3 it kept shooting while it ran).
         // Each gun casts on its own data timer, and a cast takes every spring — on a pair field the later of the two

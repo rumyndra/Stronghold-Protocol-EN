@@ -6,7 +6,7 @@ import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { periodicDamage } from '../../attack.js';
 import {
   nthOf, stOf, T, elem, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
-  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, castSlot, grantHitShield, attackSkillOf, setForm,
+  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, castSlot, standForClip, grantHitShield, attackSkillOf, setForm,
   ofxOn, ofxOff, ofxAt, addFxBuff, passiveFx,
 } from './helpers.js';
 import {
@@ -30,6 +30,10 @@ const SNSLIME_BOOM_RADIUS = 1.65;
 const VTSK_MARK_LIFE = 5.8;
 /** “帝国的甲胄” entrance barrage timing (projectile_enemy_vtsk_s `_delayToStart`, `_interval`). */
 const VTSK_BARRAGE_DELAY = 0.8, VTSK_BARRAGE_GAP = 0.5333;
+/** [CUSTOM 2026-12-20] (owner: "armor of the empire is sliding while doing someithing … same with enemy boss \"opfor gun\", hes calling his carts in sliding")
+ *  “帝国的甲胄”'s skill clips, s (data/assets.json enemy_10027_vtsk: Appear/attack `_animKey` Skill_1, MultiCombat
+ *  Skill_2): it stands through each (helpers.js standForClip). */
+const VTSK_SKILL_1_CLIP = 6.033, VTSK_SKILL_2_CLIP = 4.967;
 
 // ---------------------------------------------------------------------------------------------------------------
 // constants (numbers that exist nowhere in the data)
@@ -578,6 +582,7 @@ export const SPECIAL_KITS = Object.freeze({
           const lock = allTargets(b, e).sort((p, q) => q.hp - p.hp)[0];
           if (!lock) return;
           castSlot(b, e, ap);   // the entrance barrage is its Appear skill (display only)
+          standForClip(b, e, VTSK_SKILL_1_CLIP);   // (standing through its Skill_1, not sliding: standForClip)
           b.fx('telegraph', { x: lock.x, y: lock.y, r: 1, kind: 'barrage', id: e.id });
           // ([CUSTOM 2026-12-18] its Appear/effect _activeBuffs enemy_vtsk_skillRange on the locked unit: overrideEffectKey
           // enemy_vtsk_skill_01_marker_01 for its lifeTime)
@@ -595,7 +600,7 @@ export const SPECIAL_KITS = Object.freeze({
       },
       hitOut(c, b, e) { if (c.dmg.isAttack && c.target !== e.blockedBy) c.dmg.amount *= T(ab, 'range.attack@atk_scale_range') ?? 1; },
     }, mc ? {
-      cd: mc.cd, icd: mc.icd, sk: mc, fire(b, e) { e.mem.ab.multi = boundedCount(mc.bb.times ?? 1, PLUGIN_TIMES_MAX, 1); },
+      cd: mc.cd, icd: mc.icd, sk: mc, fire(b, e) { e.mem.ab.multi = boundedCount(mc.bb.times ?? 1, PLUGIN_TIMES_MAX, 1); standForClip(b, e, VTSK_SKILL_2_CLIP); },
       dealt(c, b, e) {
         const m = e.mem.ab.multi;
         if (!(m > 1)) return;

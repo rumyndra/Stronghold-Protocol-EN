@@ -1576,7 +1576,9 @@ function enemyAttack(b, e, prevCd) {
   // before it walks on (until 0.2.0 it walked on at once; community report of 2026-10-07 「哭狗瞬间隐匿没有后摇」). A
   // blocked enemy never walks, so the stand matters only once it is free; a stun / freeze / sleep / 浮空, hiding or a
   // displacement (失衡) ends it (updateEnemy, advanceRoute, Battle.displace)
-  e.atkStandUntil = b.time + attackStand(e, STAND).rest;
+  // ([CUSTOM 2026-12-20] a skill clip it already stands through — content/enemies/helpers.js standForClip — is not cut
+  // short by an attack's shorter rest)
+  e.atkStandUntil = Math.max(e.atkStandUntil ?? -Infinity, b.time + attackStand(e, STAND).rest);
   return false;
 }
 
