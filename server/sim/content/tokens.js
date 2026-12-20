@@ -1339,6 +1339,10 @@ function yanyouKit(bb, raw) {
         // [CUSTOM 2026-12-18] (owner: "do them all") its acloon_s_1's CreateLineEffect: enemy_acloon_skill_loop_1_line from
         // 炎佑 to the lock while the channel lasts (render/ofx battle.js lineFx)
         battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, line: true, name: 'enemy_acloon_skill_loop_1_line', dur: flameDur, key: `yanyouLine:${unit.id}` });
+        // ([CUSTOM 2026-12-20] (owner: "some effect doesn't stop playing, i think its yan's protection's skill") the range
+        // look is the channel's buff on the lock (its overrideEffectKey, a looping prefab): on it from the cast to the end —
+        // played every tick with no end, a new endless copy stacked up each second and never went away)
+        battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, name: 'enemy_acloon_skill_hit_range', key: `yanyouRange:${unit.id}` });
       },
       onTick({ battle, unit, dt }) {
         const f = unit.mem.flame;
@@ -1357,13 +1361,14 @@ function yanyouKit(bb, raw) {
         battle.fx('yanyouFlame', { x: t.x, y: t.y, id: unit.id, target: t.id, r: YANYOU.FLAME_AOE, n: hit.length, dur: 1 });
         // ([CUSTOM 2026-12-18] its acloon_s_2 tick: the range effect at the lock, the hit on each enemy it burns — the
         // skill's active buff's overrideEffectKey enemy_acloon_skill_hit_range and the template's enemy_acloon_skill_hit)
-        battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, name: 'enemy_acloon_skill_hit_range' });
-        for (const e of hit) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'enemy_acloon_skill_hit' });
+        // ([CUSTOM 2026-12-20] each hit's effect, AOEDamage _hitEffectKey: one play of it — its prefab loops, as a buff's)
+        for (const e of hit) battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'enemy_acloon_skill_hit', loop: false });
       },
       // after the channel (its 20 s, the locked target gone, a silence) the skill's post delay before it attacks again
       onEnd({ battle, unit }) {
         unit.mem.flame = null;
         battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `yanyouLine:${unit.id}`, stop: true });
+        battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `yanyouRange:${unit.id}`, stop: true });
         unit.atkCd = Math.max(unit.atkCd || 0, YANYOU.FLAME_POST);
         if (unit.atkCd === YANYOU.FLAME_POST) unit.atkCdFixed = true;   // [CUSTOM 2026-12-06] a fixed pause (Unit.markDirty)
       },

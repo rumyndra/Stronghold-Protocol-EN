@@ -5482,7 +5482,9 @@ export class OfxBattle {
       // [CUSTOM] (owner's report 2026-11-11: a rare effect from another document — the Siracusa proc's
       // common_071_bond_siracusa_hit_01 — was lost the first time, its document still loading) played once it is in
       if (!nd) { if (n && !d._waited && this.lib.doc(this._docKey(n)) == null) waiting = true; continue; }
-      const loop = dur > 0 ? true : undefined;
+      // ([CUSTOM 2026-12-20] `loop: false`: one play of a prefab that loops — a hit effect the game plays once, 炎佑's
+      // enemy_acloon_skill_hit — not left looping on the unit for good)
+      const loop = dur > 0 ? true : d.loop === false ? false : undefined;
       const g = this.playFx(where, nd, n, { def: d.mount || (spot ? 'ground' : 'foot'), loop, ...(spot ? {} : { track: true }) });
       if (!g) continue;
       gs.push(g);
@@ -5493,7 +5495,7 @@ export class OfxBattle {
       return true;
     }
     if (key && gs.length) {
-      const z = { x, y, gs };
+      const z = { x, y, gs, view: spot ? null : on };
       // [CUSTOM 2026-12-20] (owner: "gnosis talent effect now shows a ring on operators that gets the buff, remove the
       // shield icon on the buffed operators that get the \"resist\"") `marks`: the sim status this mark is the game's own
       // drawing of (灵知's talent: 'resist', its common_ resistance_01 ring) — no icon of ours for it on the unit while the
@@ -5504,6 +5506,22 @@ export class OfxBattle {
       if (dur > 0) this.pending.push({ t: dur, fn: () => { if (this.placed.get(key) === z) { if (z.icon) this._markIcon(z.icon.view, z.icon.key, false); this.placed.delete(key); } } });
     }
     return gs.length > 0;
+  }
+
+  /**
+   * [CUSTOM 2026-12-20] (owner: "blaze alter's talent prevents her from dying once and gives her a shield. this effect
+   * persists even after death") a kit's held effect on a unit (place: `key`, `on`) ends with that unit, as a status's
+   * does (update): 百炼嘉维尔 dying while down left her down and shield looks burning where she fell.
+   */
+  _endPlacedWithUnits() {
+    if (!this.placed) return;
+    for (const [k, z] of this.placed) {
+      const v = z.view;
+      if (!v || !(v.destroyed || v.alive === false)) continue;
+      for (const g of z.gs) g.stop();
+      if (z.icon) this._markIcon(z.icon.view, z.icon.key, false);
+      this.placed.delete(k);
+    }
   }
 
   /**
@@ -5843,6 +5861,7 @@ export class OfxBattle {
       const v = g.view;
       if (!v || v.destroyed || v.alive === false) { g.stop(); this.statusFx.delete(k); if (v?.ofxIcons) v.ofxIcons.clear(); }
     }
+    this._endPlacedWithUnits();
     // (bondFly: unscaled time — _isIndependentUpdate; DOTween InQuad)
     const flies = this.bondFlies || [];
     for (let i = flies.length - 1; i >= 0; i--) {

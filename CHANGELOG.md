@@ -74,6 +74,8 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Fixed Vigil in his outfit using the default outfit's skill effects (red lanterns instead of blue orbs) for the rest of the page once it happened. His wolf has its own, shorter list of outfit effects; whichever of the two asked first set the outfit effects for both, and the wolf usually asked first.
 - Fixed enemies sliding along their path while playing a skill animation: “Armor of the Empire” during its entrance barrage and its three-hit charge, and the OpFor gun while it calls in its carts. An enemy now stands still while a skill's animation plays, as it does for its attacks.
 - Gnosis's talent: the operators it protects show only the game's ring now, without our shield icon on top of it.
+- Fixed Yan's Protection's flame skill leaving a glow that never went away: each second of the channel added another endless copy of its fire effects. The fire around its target now lasts as long as the channel, and each hit's burst plays once.
+- Effects that a skill or talent keeps on a unit now end when that unit dies or leaves the field. Blaze Alter dying while down from her talent left her down and shield effects burning where she fell.
 
 ## EN 1.3 — 2026-12-13
 

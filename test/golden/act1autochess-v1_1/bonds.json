@@ -1439,8 +1439,8 @@
       ],
       "enemies": {"enemy_1009_lurker":[23,23,0,74,37950],"enemy_1019_jshoot_2":[7,7,0,1208,14175],"enemy_1404_msnip":[5,5,0,840,22500]},
       "hooks": [1,70,2148,71,71,99,99,46,35,58,11,11,0,7904,318,32,35,0,1,35,0,0,0],
-      "events": {"atk":78,"cast":5,"deploy":32,"die":58,"dmg":98,"engage":5,"fx":126,"heal":2,"rate":7,"skill":26,"spawn":70,"status":18,"swing":135},
-      "fx": {"bombThrow":23,"coin":24,"displace":3,"explode":23,"explosion":5,"frostNova":2,"ofx":18,"shield":3,"summon":23,"yanyouFlame":1,"yanyouSummon":1},
+      "events": {"atk":78,"cast":5,"deploy":32,"die":58,"dmg":98,"engage":5,"fx":129,"heal":2,"rate":7,"skill":26,"spawn":70,"status":18,"swing":135},
+      "fx": {"bombThrow":23,"coin":24,"displace":3,"explode":23,"explosion":5,"frostNova":2,"ofx":21,"shield":3,"summon":23,"yanyouFlame":1,"yanyouSummon":1},
       "snaps": "ab67bf90 de9cf734 ccde3f6a 29d29338 2e892347 84926ba7 bedafad7 c54f8405"
     }
   }

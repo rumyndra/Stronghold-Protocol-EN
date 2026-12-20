@@ -1370,3 +1370,23 @@ test('“双眼皮” off-field position (act2 m01 row 8): the turret takes a vo
   assert.ok(h.enemy('enemy_dummy').hp < 1e7, 'still shoots its data range (the gate)');
   checkInvariants(h.b);
 });
+
+// [CUSTOM 2026-12-20] (owner: "some effect doesn't stop playing, i think its yan's protection's skill") the channel's range
+// look is held on the lock from the cast to the end (keyed, stopped), each hit's effect plays once (loop: false) — before,
+// a looping copy of both was sent every second with no end
+test('炎佑 祛恶之焰: its range look is held for the channel and stopped; each hit effect plays once', REAL, () => {
+  const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [], enemies: [{ key: 'enemy_dummy', pos: [10, 6], count: 2 }], autoFinish: false, timeLimit: 60 });
+  h.step();
+  const [y] = spawnYanyou(h.b, 'p1', { atk: 1000, hp: 50000 });
+  assert.ok(h.runUntil(() => y.skill.activations >= 1, 20), '祛恶之焰');
+  h.run(3.2);
+  const ofx = () => h.eventsOf('fx').filter((f) => f[1] === 'ofx').map((f) => f[4]);
+  const range = ofx().filter((d) => d.name === 'enemy_acloon_skill_hit_range');
+  assert.equal(range.length, 1, 'one range look for the channel');
+  assert.equal(range[0].key, `yanyouRange:${y.id}`);
+  const hits = ofx().filter((d) => d.name === 'enemy_acloon_skill_hit');
+  assert.ok(hits.length >= 2 && hits.every((d) => d.loop === false), 'each hit once');
+  y.skill.end('test');
+  assert.ok(ofx().some((d) => d.key === `yanyouRange:${y.id}` && d.stop), 'stopped with the channel');
+  checkInvariants(h.b);
+});

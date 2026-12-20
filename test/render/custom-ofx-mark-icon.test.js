@@ -23,3 +23,21 @@ test('灵知\'s talent ring names the status it draws', () => {
   const src = readFileSync(new URL('../../server/sim/content/kits/ops/chess_char_4_13-gnosis.js', import.meta.url), 'utf8');
   assert.match(src, /name: RESIST_MARK, key: markKey\(a\), marks: 'resist' \}/);
 });
+
+// [CUSTOM 2026-12-20] (owner: "blaze alter's talent prevents her from dying once and gives her a shield. this effect
+// persists even after death") a kit's held effect on a unit ends with the unit
+test('_endPlacedWithUnits: a held effect on a unit that died stops; one on a live unit stays', () => {
+  const dead = { id: 1, alive: true }, live = { id: 2, alive: true };
+  const stopped = [];
+  const self = Object.create(OfxBattle.prototype);
+  Object.assign(self, { enabled: true, pending: [], lib: { doc: () => ({}) },
+    _doc: () => ({ key: 'blaze2', prefabs: {} }), _docFor: (n, d) => d, _docKey: () => 'common',
+    playFx: (v, d, n) => ({ insts: [], stop() { stopped.push(n); } }) });
+  const viewOf = (id) => (id === 1 ? dead : id === 2 ? live : null);
+  self.place(0, 0, { id: 1, name: 'blaze2_revive_buff_03', key: 'a' }, viewOf);
+  self.place(0, 0, { id: 2, name: 'x_buff', key: 'b' }, viewOf);
+  dead.alive = false;
+  self._endPlacedWithUnits();
+  assert.deepEqual(stopped, ['blaze2_revive_buff_03']);
+  assert.ok(!self.placed.has('a') && self.placed.has('b'));
+});
