@@ -14,6 +14,7 @@ import {
   reborn, frontGuard, unbalanced, skill, kitEp, kitPrisoner, kitStun3,
 } from './archetypes.js';
 import { hypot } from '../../detmath.js';
+import { attackStand } from '../../ai.js';
 import { passengerBus } from './passengers.js';
 import { boundedCount, PLUGIN_TIMES_MAX } from '../../../../shared/plugins/limits.js';
 import { bbCap } from '../../../../shared/plugins/officialBounds.js';
@@ -386,10 +387,6 @@ function catapultVolley(ab, b, e, aim) {
   const inPlay = catapultInPlay(e);
   const radius = inPlay ? (T(ab, 'Attack.attack@projectile_range') ?? 0.5) : CATAPULT_SPLASH;
   const bound = T(ab, 'Attack.attack@offset_bound') ?? 3;
-  // ([CUSTOM 2026-12-18] (owner: "do them all") its ability's _castTargetEffects on the aim: Normal's enemy_mnctpt_lockon_1,
-  // 入戏's Special enemy_mnctpt_lockon_2)
-  const at = aim && aim.target && aim.target.alive ? aim.target : aim;
-  if (at && aim.target && Number.isFinite(at.x) && Number.isFinite(at.y)) ofxAt(b, e, inPlay ? 'enemy_mnctpt_lockon_2' : 'enemy_mnctpt_lockon_1', at.x, at.y);
   for (let i = 0; i < n; i++) {
     const fire = () => catapultStone(b, e, aim, radius, true, inPlay, bound);
     if (i === 0 || !(interval > 0)) fire();
@@ -729,12 +726,31 @@ export const SPECIAL_KITS = Object.freeze({
     // report of 2026-10-06, item 24); it picks by 仇恨值, not its blocker first. The volley itself is the kit's
     // (profile.deferHit): three physical attacks `hit_interval` apart, each splashing, including after the target is lost.
     spawn(b, e) { e.profile.blockFree = true; e.profile.deferHit = true; },
+    // [CUSTOM 2026-12-21] (owner: "handmade catapult aim effect is stand-in i think? and doesn't disappear") its ability's
+    // _castTargetEffects — Normal's enemy_mnctpt_lockon_1, 入戏's Special enemy_mnctpt_lockon_2 (bindings: startEvent 2
+    // ON_CAST_START, endEvent 3 ON_CAST_END, looping) — on the target it swings at, following it, from the swing's start to
+    // the end of its attack clip; a swing cut short ends it. Before, it was laid on the ground at the strike and, a looping
+    // prefab with no end, stayed there for good.
+    tick(b, e, a) {
+      if (e.swing && !a.lockKey) {
+        const t = e.swingTargets && e.swingTargets[0];
+        if (!t) return;
+        const st = attackStand(e);
+        a.lockKey = `mnctpt:lock:${e.id}:${a.lockN = (a.lockN || 0) + 1}`;
+        a.struck = false;
+        ofxOn(b, e, catapultInPlay(e) ? 'enemy_mnctpt_lockon_2' : 'enemy_mnctpt_lockon_1', { on: t, dur: st.wind + st.rest, key: a.lockKey });
+      } else if (a.lockKey && !e.swing) {
+        if (!a.struck) ofxOff(b, e, a.lockKey);
+        a.lockKey = null;
+      }
+    },
     before(c, b, e) {
       e.profile.deferHit = true;
       const t = c.targets && c.targets[0];
       e.mem.catapultAim = t ? { target: t, x: t.x, y: t.y } : (e.mem.catapultAim || { target: null, x: e.x, y: e.y });
     },
-    attack(c, b, e) {
+    attack(c, b, e, a) {
+      if (a) a.struck = true;
       catapultVolley(ab, b, e, e.mem.catapultAim || { target: null, x: e.x, y: e.y });
     },
     // a follow-up stone is itself an attack, so `dealt` runs again; the tag keeps it from starting another volley

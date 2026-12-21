@@ -151,10 +151,19 @@ test('“遗弃者”: axetro_buff_01_start from its 3rd stack', () => {
   assert.ok(ofx(h).includes('axetro_buff_01_start'));
 });
 
-test('自制投石机: the lock on its aim (enemy_mnctpt_lockon_1)', () => {
+// [CUSTOM 2026-12-21] (owner: "handmade catapult aim effect is stand-in i think? and doesn't disappear") on its target,
+// from the swing's start (ON_CAST_START) for the attack clip (to ON_CAST_END) — before, laid on the ground at the strike
+// with no end
+test('自制投石机: the lock on its aim (enemy_mnctpt_lockon_1) — on the target, for its attack clip', () => {
   const { h } = run('enemy_10162_mnctpt', [{ chessId: 'tank', row: 10, col: 4 }]);
   h.run(10);
-  assert.ok(h.events.some((ev) => ev[0] === 'fx' && ev[1] === 'ofx' && ev[4]?.name === 'enemy_mnctpt_lockon_1' && ev[4]?.at === 'spot'));
+  const swing = h.events.find((ev) => ev[0] === 'swing' && h.enemies().some((e) => e.id === ev[1]));
+  const lock = h.events.find((ev) => ev[0] === 'fx' && ev[1] === 'ofx' && ev[4]?.name === 'enemy_mnctpt_lockon_1');
+  assert.ok(swing && lock, 'a swing and its lock');
+  assert.equal(lock[4].on, swing[2], 'on the ally it swings at');
+  assert.ok(!lock[4].at, 'not laid on the ground');
+  assert.equal(lock[4].dur, 3, 'the attack clip (3 s)');
+  assert.ok(h.events.indexOf(lock) < h.events.findIndex((ev) => ev[0] === 'atk' && ev[1] === swing[1]), 'before its strike');
 });
 
 test('访问团持盾者: its shield effect by its layers', () => {

@@ -91,6 +91,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
  - The title screen's repository link now opens this fork's GitHub page, and is set in the same lettering as the version label beside it.
  - Fixed an enemy whose attack speed changes in the middle of a swing striking too fast: the Strong Prisoner, freed as its fourth attack starts, slammed down at twice the speed. The swing now keeps its animation's own speed, as in the game.
  - Projectiles no longer stay on screen for at least a tenth of a second: like the game, a shot reaches its target at its own speed however close it is. Caper's boomerang thrown at a nearby enemy looked slow because of that floor.
+ - The Handmade Catapult's aiming mark now appears on the operator it is about to hit as its throw winds up and goes away when the throw ends, as in the game. Before, it was left on the ground where the stones landed and never went away.
 
 ## EN 1.3 — 2026-12-13
 
