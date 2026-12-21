@@ -33,7 +33,7 @@ function battle({ units, bonds = {}, enemies = [], edefs = {}, kind, seed = 3, p
   const h = makeBattle({
     kind, seed, bonds, players,
     defs: { chess, enemies: { e_dummy: dummy(), ...edefs } },
-    units: units.map((u) => ({ chessId: u.id, row: u.row, col: u.col })),
+    units: units.map((u) => ({ chessId: u.id, row: u.row, col: u.col, ...(u.dir ? { dir: u.dir } : {}) })),
     enemies, autoFinish: false, timeLimit: 400,
   });
   h.step(1);
@@ -469,6 +469,39 @@ test('ADD_BOND 耀骑士临光 145 / 160 (real chess): self + front get 144 (red
     checkInvariants(h.b);
     for (const g of D.chess[id].garrisonIds) cover(g);
   }
+});
+
+// [CUSTOM 2026-12-21] (owner: "check in game code whether it stacks") the game keeps every copy (_GrantGarrisonToInst →
+// AdvancedRuneHolder.AddPackedRuneData, a List.Add) and its cap counter per garrison key per operator; a grant never targets
+// its giver
+test('ADD_BOND copies stack: two 华法琳 give the front operator two garrison_95 (+2 a cast, one shared 7 cap)', () => {
+  const gid = 'garrison_72_a';
+  const h = battle({
+    units: [{ id: 'w1', g: [gid], row: 10, col: 4 }, { id: 'front', row: 10, col: 5, bonds: ['yanShip'] }, { id: 'w2', g: [gid], row: 10, col: 6, dir: 'LEFT' }],
+    bonds: { yanShip: B(0) },
+  });
+  const f = h.unit('front');
+  skill(h, f);
+  assert.deepEqual(gains(h), { yanShip: 2 }, 'one layer from each copy');
+  for (let i = 0; i < 10; i++) skill(h, f);
+  assert.deepEqual(gains(h), { yanShip: 7 }, 'the copies share the cap');
+  checkInvariants(h.b);
+});
+
+test('ADD_BOND 耀骑士临光 in a line: the one in front carries her own 144 / 159 plus the granted copies', () => {
+  const h = makeBattle({
+    units: [{ chessId: 'chess_char_6_17_a', row: 10, col: 4 }, { chessId: 'chess_char_6_17_a', row: 10, col: 5 }],
+    bonds: { kazimierzShip: B(9) }, autoFinish: false,
+  });
+  h.step(1);
+  const [back, front] = h.b.allyUnits.slice().sort((a, b) => a.homeC - b.homeC);
+  const n = (u, k) => u.buffs.filter((b) => b.key === k || b.key.startsWith(`${k}#`)).length;
+  assert.equal(n(back, 'gar:garrison_159_a'), 1, 'her own copy only: no grant to herself');
+  assert.equal(n(front, 'gar:garrison_159_a'), 2);
+  assert.equal(n(front, 'gar:garrison_144_a'), 2);
+  const aspd = front.buffs.filter((b) => b.key.startsWith('gar:garrison_159_a')).reduce((t, b) => t + b.mods.aspd, 0);
+  approx(aspd, 2 * 3 * 0.5, 'both copies apply');
+  checkInvariants(h.b);
 });
 
 test('respawnTimeByBond 144 has no 5% floor (#370): redeployMul is max(0, 1 + respawn_time * steps)', () => {

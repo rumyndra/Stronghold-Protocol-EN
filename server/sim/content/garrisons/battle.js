@@ -4,8 +4,14 @@
 // dispatched here by their effectKey (bbStr.key for battle runes, else effectType — docs/DATA.md §4):
 //
 //   ADD_BOND            grants `give_garrison_id` to other operators before the first deployment (targets parsed from
-//                       the text: 身前一格 / 身前一格【X】/ 自身和身前一格 / 同一行最右边 / 所有【X】). A unit owns a garrison id
-//                       at most once (耀骑士临光 already carries the 144/159 it grants to itself). A granted trait keeps
+//                       the text: 身前一格 / 身前一格【X】/ 自身和身前一格 / 同一行最右边 / 所有【X】). [CUSTOM 2026-12-21] (owner:
+//                       "check in game code whether it stacks") every copy counts, like the game's
+//                       AutoChessBattleDataModel._AppendGarrisonRunes → _ParseGrantGarrison → _GrantGarrisonToInst →
+//                       AdvancedRuneHolder.AddPackedRuneData (a List.Add, no check for a copy): two 华法琳 behind one operator
+//                       give it two garrison_95. A grant never targets its giver (_ParseGrantGarrison: front / back / the
+//                       row's rightmost / every operator of the side) — 耀骑士临光's "自身和" is the 144/159 of her own list.
+//                       The copies of one trait on one operator share its per-battle cap (the game's counter is kept per
+//                       garrison key per operator, AutoChessGarrisonManager._TriggerGarrisonStatusRefresh). A granted trait keeps
 //                       its data cap like a native one: 华法琳's garrison_95 stops at 7 / 14 layers per battle (PRTS 下半
 //                       3月27日更新#2: 「从 初始12/精锐24 降低至 初始7/精锐14」; GitHub #175, PR #192 by @kukiC).
 //   layer events        act1autochess_gar_event_useskill (skillStart) · _selfkillenemy (kill, every check_cnt) ·
@@ -86,17 +92,19 @@ function farToothGrants() {
 
 export function install(battle) {
   const all = [];
-  const owned = new Map(); // unit → Set(garrisonId)
+  const owned = new Map(); // unit → Map(garrisonId → copies so far)
   const add = (unit, g, grantedBy = null) => {
-    let set = owned.get(unit);
-    if (!set) { set = new Set(); owned.set(unit, set); }
-    if (set.has(g.garrisonId)) return null;
-    set.add(g.garrisonId);
+    let seen = owned.get(unit);
+    if (!seen) { seen = new Map(); owned.set(unit, seen); }
+    const copy = (seen.get(g.garrisonId) ?? 0) + 1;
+    seen.set(g.garrisonId, copy);
     const bb = g.bb || {};
     const cap = S.num(bb.max_add_count_per_battle, 0) > 0 ? S.num(bb.max_add_count_per_battle) : Infinity;
     const it = {
       unit, g, gid: g.garrisonId, key: g.effectKey, bb, bbStr: g.bbStr || {}, grantedBy,
       cap, capKey: `gar:${g.garrisonId}:${unit.id}`, cnt: 0, k: -1,
+      // a second copy's buff has a key of its own, so both apply
+      bkey: copy > 1 ? `gar:${g.garrisonId}#${copy}` : `gar:${g.garrisonId}`,
     };
     all.push(it);
     return it;
@@ -174,7 +182,6 @@ function grantTargets(battle, it) {
     return ok(best) ? [best] : [];
   }
   const out = [];
-  if (desc.includes('自身和身前') && ok(u)) out.push(u);
   const f = front();
   if (ok(f)) out.push(f);
   return out;
@@ -393,7 +400,7 @@ const INSTALLERS = {
       if (S.num(it.bb.atk, 0) > 0) mods.atkMul = S.num(it.bb.atk);
       if (S.num(it.bb.max_hp, 0) > 0) mods.hpMul = S.num(it.bb.max_hp);
       if (S.num(it.bb.def, 0) > 0) mods.defMul = S.num(it.bb.def);
-      S.passiveBuff(battle, it.unit, `gar:${it.gid}`, mods);
+      S.passiveBuff(battle, it.unit, it.bkey, mods);
     }
   },
 
@@ -403,7 +410,7 @@ const INSTALLERS = {
       if (S.num(it.bb.sp_recovery_per_sec, 0)) mods.spRecoveryFlat = S.num(it.bb.sp_recovery_per_sec);
       Object.assign(mods, S.directMods({ atk: S.num(it.bb.atk, 0), hp: S.num(it.bb.max_hp, 0) }));
       if (S.num(it.bb.attack_speed, 0)) mods.aspd = S.num(it.bb.attack_speed);
-      S.passiveBuff(battle, it.unit, `gar:${it.gid}`, mods);
+      S.passiveBuff(battle, it.unit, it.bkey, mods);
     }
   },
 
@@ -442,7 +449,7 @@ function applyReader(battle, it) {
   if (k === it.k) return;
   it.k = k;
   const u = it.unit;
-  const key = `gar:${it.gid}`;
+  const key = it.bkey;
   switch (it.key) {
     case 'act1autochess_gar_eff_attrByBond':
       if (k > 0) S.passiveBuff(battle, u, key, attrMods(it.bb, k));
@@ -466,7 +473,7 @@ function applyReader(battle, it) {
 
 function onstartBuff(battle, it, duration) {
   const k = Math.max(0, it.k);
-  const key = `gar:${it.gid}`;
+  const key = it.bkey;
   if (!(k > 0) || !(duration > 0)) { battle.removeBuff(it.unit, key); return; }
   battle.addBuff(it.unit, { key, duration, refresh: 'replace', mods: { atkFlat: S.num(it.bb.atk, 0) * k, hpFlat: S.num(it.bb.max_hp, 0) * k } });
 }

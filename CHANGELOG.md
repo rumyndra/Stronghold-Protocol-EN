@@ -87,6 +87,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Kjera's S2 drones now stay on the enemy they lock onto until it dies or the skill ends, as in the game. Before, every drone strike left another copy of its looping effect on the enemy (two more each volley), and the drones kept flickering back to her side between strikes. When she faces up, her drones now use their back-facing look. The back-facing look needs the effects re-extracted.
 - A skill whose activation sound is also its own ability sound (Kjera's S1, and others using the standard ATK-boost sound) no longer plays it twice at once. The check that skips the duplicate stopped matching once asset links got version stamps.
  - Blaze the Igniting Spark (Alter) now always gets back up after her talent downs her. The game puts her in a separate revival state with no skill; here the automatic skill check could still fire her S3 while she was down, and its HP drain outpaced her recovery, so she crouched forever with S3 running.
+ - Traits handed out at battle start now stack like the game's: two Warfarins behind the same operator give it two copies of her trait (two extra stacks per skill use, sharing one limit per battle). Nobody hands a trait to themselves any more; Nearl the Radiant Knight's own copy comes from her trait list, as in the game, so she still has one.
 
 ## EN 1.3 — 2026-12-13
 
