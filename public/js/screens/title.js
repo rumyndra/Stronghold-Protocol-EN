@@ -317,7 +317,9 @@ export function TitleScreen() {
         <${Icon} name="info" />${t('本服务器安装了 {n} 个插件', { n: installed })}</button>` : null}
       <span>${t('非官方同人复刻 · 游戏素材版权归 上海鹰角网络 / Yostar 所有')}</span>
       <span class="title-foot__meta">
-        <a class="title-repo" href="https://github.com/sganggs/Stronghold-Protocol" target="_blank" rel="noopener noreferrer">${t('项目仓库')}</a>
+        ${/* [CUSTOM 2026-12-21] (owner: "change main menu repository to our repo" / "also match the text style and position
+          to the en 1.4 base 0.3.3 text") the fork's repository, set like the version label beside it */ ''}
+        <a class="micro title-repo" href="https://github.com/rumyndra/Stronghold-Protocol-EN" target="_blank" rel="noopener noreferrer">${t('项目仓库')}</a>
         <${MicroLabel}>EN ${FORK_VERSION} · BASE ${APP_VERSION} · WEB SIMULATION<//>
         ${DEV_BUILD ? html`<span class="title-dev" role="note">${t('开发版 · 不稳定，请勿用于公开服务器')}</span>` : null}
       </span>

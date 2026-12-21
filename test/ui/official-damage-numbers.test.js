@@ -52,8 +52,10 @@ test('every interface pack translates the new settings and title strings', () =>
 
 test('the title page links the project repository in a new tab', () => {
   const src = read('public/js/screens/title.js');
-  assert.match(src, /class="title-repo"/);
-  assert.match(src, /href="https:\/\/github\.com\/sganggs\/Stronghold-Protocol"/);
+  // [CUSTOM 2026-12-21] (owner: "change main menu repository to our repo" / "also match the text style and position to
+  // the en 1.4 base 0.3.3 text") the fork's repository, in the version label's .micro type
+  assert.match(src, /class="micro title-repo"/);
+  assert.match(src, /href="https:\/\/github\.com\/rumyndra\/Stronghold-Protocol-EN"/);
   assert.match(src, /target="_blank"/);
   assert.match(src, /rel="noopener noreferrer"/);
   assert.match(src, /t\('项目仓库'\)/);

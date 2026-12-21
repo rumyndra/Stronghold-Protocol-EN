@@ -2,7 +2,7 @@
 
 This fork branched from upstream **0.3.3** (2026-10-25) and was first published on GitHub (2026-12-09). Its releases are numbered **EN 1.0, EN 1.1 …** — their own numbering, so they are never mistaken for upstream's (the first two were published as 0.4.0 and 0.4.1). Each push afterwards gets its own release below. `APP_VERSION` stays at the upstream base (0.3.3), because the bundled plugins declare `app: ">=0.3.0 <0.4.0"` and the upstream update tool compares against it. The fork's number is `FORK_VERSION` in `shared/constants.js`, shown on the title screen. Upstream's own entries follow after EN 1.0.
 
-## EN 1.4 — 2026-12-16
+## EN 1.4 — 2026-12-21
 
 - Fixed a fresh install missing most battle sounds (about 820 attack, impact and skill sounds of operators and enemies, and the two tables that say which sound plays when): they were made by hand on one computer. They are now on the list the first start extracts from your Arknights install; an install that already finished picks up the additions on its next start. The range tiles' sliding bands were missing for the same reason.
 - The statistics screen's official frames, badges and fonts are fetched from the official Arknights website on the first start (the one set of files that is not in the game install); with no network the screen keeps its plain look.
@@ -88,6 +88,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - A skill whose activation sound is also its own ability sound (Kjera's S1, and others using the standard ATK-boost sound) no longer plays it twice at once. The check that skips the duplicate stopped matching once asset links got version stamps.
  - Blaze the Igniting Spark (Alter) now always gets back up after her talent downs her. The game puts her in a separate revival state with no skill; here the automatic skill check could still fire her S3 while she was down, and its HP drain outpaced her recovery, so she crouched forever with S3 running.
  - Traits handed out at battle start now stack like the game's: two Warfarins behind the same operator give it two copies of her trait (two extra stacks per skill use, sharing one limit per battle). Nobody hands a trait to themselves any more; Nearl the Radiant Knight's own copy comes from her trait list, as in the game, so she still has one.
+ - The title screen's repository link now opens this fork's GitHub page, and is set in the same lettering as the version label beside it.
 
 ## EN 1.3 — 2026-12-13
 
