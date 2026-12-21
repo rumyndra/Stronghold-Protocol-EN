@@ -888,6 +888,8 @@ export const STEALTH_FX = Object.freeze({
 });
 
 /** Whether a view is an enemy's. */
+/** [CUSTOM 2026-12-21] Whether the sim reports the unit silenced now (b.snap statuses 'silence'). */
+function silencedView(view) { return !!view?.statuses?.has?.('silence'); }
 function isEnemyView(view) { return !!view && (view.isEnemy === true || view.info?.side === 'enemy'); }
 /**
  * [CUSTOM] (owner's report 2026-10-31) A view drawn as an enemy model: an enemy, or an ally summon built from an enemy
@@ -4792,11 +4794,18 @@ export class OfxBattle {
       return;
     }
     let wait = false, on = 0;
+    // [CUSTOM 2026-12-21] (owner: "defender-4's defence buff aura is definitely silenceable") the effects of a talent the game
+    // silences (bindings `auraSil`: its talent component's _isSilenceable — 御4's defdrn_buff_01_range) are off while the
+    // unit is silenced, back once it is not (_auraSilence, every frame)
+    const sil = rec.auraSil?.length ? new Set(rec.auraSil) : null;
+    if (sil) (this._silAura || (this._silAura = new Map())).set(view.id, view);
+    const hushed = !!sil && silencedView(view);
     // [CUSTOM 2026-12-09] (owner: "Ulpianus s3 still has a diamond token") the outfit its summoner wears swaps these
     // effects (bindings outfitFx, from skinpack/<token id>.ab: 乌尔比安 epoque#48's 锚点 token_ulpia_buff_01_epoque#48)
     const tag = typeof view.info?.skin === 'string' && view.info.skin.includes('@') ? view.info.skin.slice(view.info.skin.indexOf('@') + 1) : null;
     const outfit = (tag && rec.outfitFx?.[tag]) || null;
     for (const n0 of rec.aura) {
+      if (hushed && sil.has(n0)) continue;
       const n = outfit?.[n0] && this._docFor(outfit[n0], doc) ? outfit[n0] : n0;
       const k = view.id + ':a:' + n0;
       if (this.statusFx.has(k)) { on++; continue; }
@@ -4813,6 +4822,19 @@ export class OfxBattle {
   }
 
   /** b.ev 'skill' → { burst, aura }: whether the official effects replace the generic activation burst / active aura. */
+  /** [CUSTOM 2026-12-21] The silenceable always-on effects (bindings `auraSil`) off while their unit is silenced, back after. */
+  _auraSilence() {
+    if (!this._silAura) return;
+    for (const [id, view] of this._silAura) {
+      if (view.destroyed) { this._silAura.delete(id); continue; }
+      const names = this._rec(view)?.auraSil || [];
+      if (silencedView(view)) {
+        view._auraHushed = true;
+        for (const n of names) { const k = id + ':a:' + n, g = this.statusFx.get(k); if (g) { g.stop(); this.statusFx.delete(k); } }
+      } else if (view._auraHushed) { view._auraHushed = false; if (view.alive !== false) this._always(view); }
+    }
+  }
+
   /** A stand-in view for a map point (x, y): what an effect placed there is drawn against. */
   _spot(x, y) {
     return { id: -1, x, y, z: 0, alive: true, info: {}, root: { zIndex: this._depthAt(x, y, 0.03) } };
@@ -5925,6 +5947,7 @@ export class OfxBattle {
       if (!v || v.destroyed || v.alive === false || v.down) { g.stop(); this.statusFx.delete(k); if (v?.ofxIcons) v.ofxIcons.clear(); }
     }
     this._endPlacedWithUnits();
+    this._auraSilence();
     // (bondFly: unscaled time — _isIndependentUpdate; DOTween InQuad)
     const flies = this.bondFlies || [];
     for (let i = flies.length - 1; i >= 0; i--) {

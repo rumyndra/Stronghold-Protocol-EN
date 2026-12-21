@@ -1990,6 +1990,12 @@ replace with games effect")
   `_replaceEffectPairs`); `OfxBattle._always` plays its `aura` (the outfit's swap when its summoner wears one) without
   waiting for a model and then hides the diamond (`view.ofxBody`). 锚点's look `token_ulpia_buff_01` is in the document
   `token_ulpia` (`export.py <out> token_ulpia:token_ulpia_`, `OFX_EXTRA` the `btl_pfb_fx_token_*` packs).
+- **Silenceable always-on effects (2026-12-21).** [CUSTOM 2026-12-21] (owner: "defender-4's defence buff aura is
+  definitely silenceable") an enemy talent's always-on effects stop while it is silenced when the game silences that
+  talent: its talent component's `_isSilenceable` (御4's `DefUp`, 寒霜's `atkSpeedDown`, 护障's `magdef_add`: 1; 深溟巢涌者's
+  `AOE`, 愧悔魂灵圣杯's `takeDmg`: no such field — they keep working). `bindings.py` `enemypack` writes those effects as
+  `auraSil`; `OfxBattle._always` leaves them out while the unit's statuses hold `silence` and `_auraSilence` (every frame)
+  stops and restarts them. Needs the effects re-extracted (`_bindings.json`).
 - **隐德来希's 心烛 (2026-12-09).** [CUSTOM 2026-12-09] (owner: "Entelechias candle didn't show. It's just a diamond")
   `enemy_5601_entlec`'s battle prefab (`battle/enm_pfb_23.ab`) holds an EmptyAnimator — no model: the candle is her
   effects. `etlchi_s3[to_enemy]` summons it with `entlec_effect` (sourced from the enemy it copies), whose

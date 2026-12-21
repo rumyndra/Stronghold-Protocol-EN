@@ -1005,7 +1005,17 @@ def enemypack(env, eid):
             scan_skills(top)
         elif name in ENEMY_TALENTS:
             for n in walk(top):
-                for tt in mbs(n.m_GameObject.read()):
+                # [CUSTOM 2026-12-21] (owner: "for the always on effects, investiage the game's prefab for a rule on if an
+                # always on effect is silenceable" — "defender-4's defence buff aura is definitely silenceable") a talent the
+                # game silences (its talent component's _isSilenceable: 御4's DefUp, 寒霜's atkSpeedDown, 护障's magdef_add —
+                # not 深溟巢涌者's AOE nor 愧悔魂灵圣杯's takeDmg, whose component has no such field) — its effects (`auraSil`)
+                # are off while the enemy is silenced (render ofx/battle.js _always)
+                own = list(mbs(n.m_GameObject.read()))
+                if any(t.get('_isSilenceable') == 1 for t in own):
+                    sil = [lo(x) for t in own for x in (t.get('_effects') or []) if isinstance(x, str) and x]
+                    if sil:
+                        res['auraSil'] = list(dict.fromkeys(res.get('auraSil', []) + sil))
+                for tt in own:
                     res['talents'] += buffs(tt)
                     dproj += death_projectiles(tt)
                     for bb in tt.get('_buffs') or [] if isinstance(tt.get('_buffs'), list) else []:
