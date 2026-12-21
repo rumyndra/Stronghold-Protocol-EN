@@ -2010,7 +2010,10 @@ export class UnitView {
   _bonePoint(b, out) {
     if (!b) return null;
     const cam = this.ctx.cam();
-    const z0 = this.z + this.hover + this.lift;
+    // [CUSTOM 2026-12-21] (owner: "shanhaizhong ringleader's sword has a glow, this glow does not shift with his model when
+    // his height is lowered when walking into "deep water" tile") from where the model is drawn: down by its sink in deep
+    // water (_submerge) — the bones stood at the dry height, and the effects on them (山海众头目's sword glow) with them
+    const z0 = this.z + this.hover + this.lift - this._sinkZ();
     const p = cam.project(this.x + (this.hoverX || 0), this.y + (this.hoverY || 0), z0, MZ_P);
     if (!(p.s > 0)) return null;
     const sc = UNIT.modelScale * this.modelK;          // tiles per skeleton unit (screen px / p.s)
@@ -3093,9 +3096,13 @@ export class UnitView {
       if (Math.abs(sx) > 1e-6) x += (tx - qx) / sx;
       if (Math.abs(sz) > 1e-6) z += (qy - ty) / sz;
     }
-    out.x = x; out.y = y; out.z = z;
+    // ([CUSTOM 2026-12-21] down by the model's sink in deep water, as the bones: _bonePoint)
+    out.x = x; out.y = y; out.z = z - this._sinkZ();
     return out;
   }
+
+  /** [CUSTOM 2026-12-21] World height the model is drawn below its feet now: its sink in deep water (_submerge), else 0. */
+  _sinkZ() { return this.water > 0 ? SUBMERGE.sink * this.water : 0; }
 
   /**
    * [CUSTOM] (owner's report 2026-11-02) height above the feet (world units, as the effects' lift) of the status icon row
