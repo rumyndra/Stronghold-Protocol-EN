@@ -2499,8 +2499,11 @@ export class AudioManager {
               if (!act) return;
               const su = this._unitSfx(sndOf(u));
               // ([CUSTOM 2026-11-28] a voiced activation is several takes: any of them is "the sound just played")
-              const played = [].concat((Number.isInteger(u.skillIndex) && su?.skills ? su.skills[u.skillIndex] : su?.skill) ?? []);
-              if (!act.every((x) => !x[0] || played.includes(x[0]))) this._playBank(act, null);
+              // ([CUSTOM 2026-12-21] (owner: "audit kjera's kit … can you check the sounds") compared without the content
+              // hash a served url carries (/assets/~<hash>/…, shared/assetPaths.js): 耶拉 S1's b_char_atkboost rang twice at
+              // once — the manifest's file is hashed, the official table's is not)
+              const played = [].concat((Number.isInteger(u.skillIndex) && su?.skills ? su.skills[u.skillIndex] : su?.skill) ?? []).map((x) => unhashedUrl(String(x)));
+              if (!act.every((x) => !x[0] || played.includes(unhashedUrl(String(x[0]))))) this._playBank(act, null);
             };
             // (the official table still loading: the sound once it is in, if the skill still runs)
             if (!this.official && this.officialReq) this.officialReq.then(() => { if (u.skillActive && this.units.get(e[1]) === u) playAct(); }, () => {});

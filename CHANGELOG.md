@@ -85,6 +85,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - The Rhine Defense Senior Member's shield no longer shows a stand-in hexagon when it breaks. The game has no break effect for it; its shield effect just fades out, which is what now shows. Other shields with an effect of the game's own break the same way.
 - Defender-4's blue aura ring (and the attack-slow drone's and Blocker's) now switches off while the enemy is silenced and comes back afterwards, as in the game. The game marks which enemy talents silence switches off; those that keep working under silence (the Nethersea Swarmcaller's pulse, the Chalice of Regret) keep their effect. Needs the effects re-extracted.
 - Kjera's S2 drones now stay on the enemy they lock onto until it dies or the skill ends, as in the game. Before, every drone strike left another copy of its looping effect on the enemy (two more each volley), and the drones kept flickering back to her side between strikes. When she faces up, her drones now use their back-facing look. The back-facing look needs the effects re-extracted.
+- A skill whose activation sound is also its own ability sound (Kjera's S1, and others using the standard ATK-boost sound) no longer plays it twice at once. The check that skips the duplicate stopped matching once asset links got version stamps.
 
 ## EN 1.3 — 2026-12-13
 
