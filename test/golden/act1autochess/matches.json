@@ -253,7 +253,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 0,
           "reward": 400,
-          "stats": {"activatedLayers":46,"bossDamage":705000,"dmgDealt":1989062,"gold":156,"itemsEquipped":11,"kills":268,"leaks":0,"lpLost":0,"merges":4,"perfectRounds":13,"refreshes":40},
+          "stats": {"activatedLayers":46,"bossDamage":705000,"dmgDealt":1995062,"gold":156,"itemsEquipped":11,"kills":268,"leaks":0,"lpLost":0,"merges":4,"perfectRounds":13,"refreshes":40},
           "lineup": ["5_01_a@12,8[2_08_e_a+6_10_e_a]","4_02_a@11,6","6_13_a@11,7","6_16_a@11,8[4_03_e_a]","6_14_a@10,3","3_01_a@10,7[3_03_e_a]","2_01_a@10,8","4_01_a@9,9[1_03_e_a+2_10_e_a]"],
           "bonds": ["indomShip 0/10","kjeragShip 0/26","lateranoShip 2/8","miraShip 0/14","preciShip 0/28","steadShip 1/2","victoriaShip 0/10","visiShip 1/36"]
         }
@@ -269,7 +269,7 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act1autochess_m03","bossId":"boss_4","hiddenBossId":"boss_8","factions":["TIMES","DOT","INVISIBLE"]},
-      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":18573,"virtualMs":112300},
+      "end": {"victory":false,"roundsPassed":13,"hiddenReached":false,"hiddenCleared":false,"reason":"defeat","teamLp":0,"bossPoolLeft":17601,"virtualMs":112300},
       "rng": {"setup":21,"shop":248,"waves":0,"draft":48,"bots":8739,"meta":9},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -316,7 +316,7 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 0,
           "reward": 340,
-          "stats": {"activatedLayers":100,"bossDamage":2081427,"dmgDealt":3129813,"gold":146,"itemsEquipped":11,"kills":436,"leaks":3,"lpLost":3,"merges":5,"perfectRounds":12,"refreshes":27},
+          "stats": {"activatedLayers":100,"bossDamage":2082399,"dmgDealt":3130784,"gold":146,"itemsEquipped":11,"kills":436,"leaks":3,"lpLost":3,"merges":5,"perfectRounds":12,"refreshes":27},
           "lineup": ["5_16_a@11,6","3_13_a@11,7[3_03_e_a+1_01_e_a]","5_02_a@11,8[2_07_e_a+3_04_e_a]","1_12_b@10,6[6_06_e_a]","6_05_a@10,7","3_11_b@10,8","4_05_a@9,7","6_06_a@9,8[3_05_e_a+4_03_e_a]"],
           "bonds": ["deputShip 0/44","indomShip 0/2","kjeragShip 0/26","miraShip 0/2","preciShip 1/60","raidShip 0/20","sargonShip 2/26","skillfulShip 1/14","visiShip 0/2"]
         }
@@ -472,7 +472,7 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":166,"bossDamage":573120,"dmgDealt":1742304,"gold":146,"itemsEquipped":7,"kills":349,"leaks":0,"lpLost":0,"merges":6,"perfectRounds":13,"refreshes":38},
+          "stats": {"activatedLayers":166,"bossDamage":573765,"dmgDealt":1742949,"gold":146,"itemsEquipped":7,"kills":349,"leaks":0,"lpLost":0,"merges":6,"perfectRounds":13,"refreshes":38},
           "lineup": ["2_06_a@11,5","5_02_a@11,6[6_01_e_a+3_02_e_a]","6_05_a@11,7","4_14_b@11,8","4_05_a@10,8","1_12_b@9,5","3_13_b@9,6[2_07_e_b+2_02_e_a]","4_10_a@9,9"],
           "bonds": ["indomShip 0/2","kjeragShip 0/8","miraShip 0/8","preciShip 1/68","raidShip 1/8","sargonShip 2/56","skillfulShip 0/16","swiftShip 1/34","visiShip 0/14"]
         },
@@ -486,7 +486,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":48,"bossDamage":844380,"dmgDealt":2021541,"gold":146,"itemsEquipped":9,"kills":364,"leaks":0,"lpLost":0,"merges":8,"perfectRounds":13,"refreshes":42},
+          "stats": {"activatedLayers":48,"bossDamage":843735,"dmgDealt":2020896,"gold":146,"itemsEquipped":9,"kills":364,"leaks":0,"lpLost":0,"merges":8,"perfectRounds":13,"refreshes":42},
           "lineup": ["4_15_b@11,5","5_03_a@11,6","1_03_b@11,7","3_11_b@11,8[6_05_e_a+1_03_e_a]","6_03_a@10,6[1_01_e_a]","5_04_a@10,7[3_05_e_a+4_01_e_a]","3_03_b@10,8[1_02_e_a+3_03_e_a]","6_16_a@9,9"],
           "bonds": ["deputShip 0/12","indomShip 1/2","kjeragShip 0/32","miraShip 1/2","preciShip 0/51","sargonShip 0/10","skillfulShip 0/10","steadShip 1/0","victoriaShip 0/3","visiShip 0/2","yanShip 2/44"]
         }
@@ -502,7 +502,7 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act1autochess_m04","bossId":"boss_4","hiddenBossId":"boss_10","factions":["FLY","TIMES","REFLECTION"]},
-      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":15,"bossPoolLeft":0,"virtualMs":125900},
+      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":13,"bossPoolLeft":0,"virtualMs":125900},
       "rng": {"setup":21,"shop":514,"waves":0,"draft":77,"bots":15395,"meta":33},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -578,12 +578,12 @@
           "victory": true,
           "roundsPassed": 14,
           "eliminatedRound": null,
-          "lp": 7,
+          "lp": 6,
           "bandId": "band_amiya",
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 5,
           "reward": 425,
-          "stats": {"activatedLayers":103,"bossDamage":2838652,"dmgDealt":4679569,"gold":153,"itemsEquipped":15,"kills":290,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":26},
+          "stats": {"activatedLayers":103,"bossDamage":2863982,"dmgDealt":4706396,"gold":153,"itemsEquipped":15,"kills":290,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":26},
           "lineup": ["6_14_a@11,5","2_05_a@11,6","3_14_a@11,7[2_08_e_a+1_02_e_a]","4_03_a@11,8[3_01_e_a+3_04_e_a]","5_14_a@10,7[4_03_e_a+3_02_e_a]","4_07_b@10,8[3_03_e_a+4_02_e_b]","3_11_b@9,8","1_02_b@9,9[4_05_e_b]"],
           "bonds": ["deputShip 1/6","indomShip 1/26","kjeragShip 2/51","miraShip 0/10","preciShip 0/26","steadShip 0/3","victoriaShip 0/10","visiShip 1/20"]
         },
@@ -592,12 +592,12 @@
           "victory": true,
           "roundsPassed": 14,
           "eliminatedRound": null,
-          "lp": 8,
+          "lp": 7,
           "bandId": "band_yu",
           "title": {"id":"comment_6","name":"挥金如土","picId":"comment_icon_6","text":"消耗资金最多"},
           "trophies": 5,
           "reward": 425,
-          "stats": {"activatedLayers":100,"bossDamage":1361348,"dmgDealt":2934707,"gold":152,"itemsEquipped":6,"kills":249,"leaks":27,"lpLost":1,"merges":4,"perfectRounds":9,"refreshes":35},
+          "stats": {"activatedLayers":100,"bossDamage":1336018,"dmgDealt":2912000,"gold":152,"itemsEquipped":6,"kills":249,"leaks":27,"lpLost":1,"merges":4,"perfectRounds":9,"refreshes":35},
           "lineup": ["4_15_a@11,6","1_03_a@11,8","6_03_a@10,4[4_03_e_b+5_02_e_a]","6_16_a@10,6","3_03_a@10,7","4_07_a@10,8","5_03_a@9,8","4_17_a@9,9[2_10_e_a+3_06_e_a]"],
           "bonds": ["deputShip 0/10","indomShip 2/38","kjeragShip 0/36","preciShip 0/40","raidShip 0/20","skillfulShip 0/20","steadShip 1/24","swiftShip 0/8","victoriaShip 1/19","yanShip 2/19"]
         }
@@ -720,7 +720,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 3,
           "reward": 250,
-          "stats": {"activatedLayers":62,"bossDamage":356717,"dmgDealt":1493180,"gold":152,"itemsEquipped":12,"kills":324,"leaks":3,"lpLost":0,"merges":5,"perfectRounds":11,"refreshes":42},
+          "stats": {"activatedLayers":62,"bossDamage":356717,"dmgDealt":1492152,"gold":152,"itemsEquipped":12,"kills":324,"leaks":3,"lpLost":0,"merges":5,"perfectRounds":11,"refreshes":42},
           "lineup": ["5_16_a@11,6","6_05_a@11,7","3_13_b@11,8[3_04_e_a]","6_12_a@10,3","2_08_a@10,6[2_09_e_a+2_07_e_a]","6_06_a@10,8[2_02_e_a+4_03_e_a]","5_02_a@9,8[4_02_e_b+6_06_e_a]","4_05_a@9,9[3_05_e_a]"],
           "bonds": ["deputShip 0/18","indomShip 0/30","kjeragShip 0/8","preciShip 1/8","sargonShip 2/54","visiShip 0/14","yanShip 0/1"]
         },
@@ -734,7 +734,7 @@
           "title": {"id":"comment_3","name":"坚若磐石","picId":"comment_icon_3","text":"目标生命值损失最少"},
           "trophies": 3,
           "reward": 250,
-          "stats": {"activatedLayers":111,"bossDamage":242176,"dmgDealt":1380661,"gold":140,"itemsEquipped":13,"kills":320,"leaks":0,"lpLost":0,"merges":3,"perfectRounds":13,"refreshes":30},
+          "stats": {"activatedLayers":111,"bossDamage":242176,"dmgDealt":1380683,"gold":140,"itemsEquipped":13,"kills":320,"leaks":0,"lpLost":0,"merges":3,"perfectRounds":13,"refreshes":30},
           "lineup": ["6_14_a@11,6","4_13_a@11,7","3_11_a@11,8[3_02_e_b+1_01_e_a]","5_14_a@10,7","3_02_a@10,8","1_02_b@9,4[4_02_e_b]","4_14_a@9,8","6_02_a@9,9[2_07_e_a+3_05_e_b]"],
           "bonds": ["deputShip 0/12","indomShip 0/38","kjeragShip 2/73","preciShip 1/28","steadShip 0/3","swiftShip 1/10","yanShip 0/1"]
         },
@@ -762,7 +762,7 @@
           "title": {"id":"comment_5","name":"万事俱备","picId":"comment_icon_5","text":"装备配发数量最多"},
           "trophies": 3,
           "reward": 250,
-          "stats": {"activatedLayers":96,"bossDamage":255350,"dmgDealt":1501416,"gold":142,"itemsEquipped":18,"kills":332,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":28},
+          "stats": {"activatedLayers":96,"bossDamage":255350,"dmgDealt":1502876,"gold":142,"itemsEquipped":18,"kills":332,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":28},
           "lineup": ["2_06_a@11,6","3_13_b@11,7[1_02_e_a+4_01_e_a]","3_11_b@11,8","2_08_a@10,5[4_02_e_a+1_03_e_b]","6_16_a@10,7[3_01_e_b+3_04_e_b]","6_06_a@10,8[2_01_e_a+3_05_e_b]","5_02_a@9,8[2_02_e_a+6_04_e_a]","4_05_a@9,9[2_07_e_a+4_03_e_a]"],
           "bonds": ["indomShip 1/0","kjeragShip 0/36","preciShip 1/50","sargonShip 2/40","steadShip 1/6","victoriaShip 0/8","visiShip 0/8"]
         }
@@ -855,7 +855,7 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":180,"bossDamage":253873,"dmgDealt":1588945,"gold":147,"itemsEquipped":18,"kills":295,"leaks":0,"lpLost":0,"merges":4,"perfectRounds":13,"refreshes":36},
+          "stats": {"activatedLayers":180,"bossDamage":253756,"dmgDealt":1587337,"gold":147,"itemsEquipped":18,"kills":294,"leaks":0,"lpLost":0,"merges":4,"perfectRounds":13,"refreshes":36},
           "lineup": ["6_11_a@11,3","5_03_a@11,6[1_03_e_b+3_04_e_a]","1_06_b@11,7[6_09_e_a+1_02_e_a]","6_15_a@11,8","4_17_a@10,4[2_03_e_b]","2_05_a@10,7","5_14_a@9,4[3_06_e_a+4_06_e_b]","2_10_a@9,9[2_06_e_a]"],
           "bonds": ["deputShip 0/4","kjeragShip 1/17","maniShip 1/4","miraShip 0/2","preciShip 0/22","skillfulShip 1/43","victoriaShip 2/89","visiShip 1/18","yanShip 1/9"]
         },
@@ -869,7 +869,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":94,"bossDamage":1096127,"dmgDealt":2481262,"gold":142,"itemsEquipped":9,"kills":272,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":39},
+          "stats": {"activatedLayers":94,"bossDamage":1096244,"dmgDealt":2477750,"gold":142,"itemsEquipped":9,"kills":272,"leaks":0,"lpLost":0,"merges":5,"perfectRounds":13,"refreshes":39},
           "lineup": ["4_05_a@12,7[3_05_e_a]","3_06_a@12,8","5_02_a@11,6[1_05_e_b+3_03_e_a]","6_05_a@11,7","3_11_b@11,8","2_06_a@10,7","3_13_b@10,8[3_02_e_b+2_07_e_a]","5_18_a@9,8"],
           "bonds": ["kjeragShip 0/30","miraShip 0/2","preciShip 2/48","sargonShip 2/34","skillfulShip 1/12","steadShip 0/12","victoriaShip 0/4","visiShip 0/16"]
         }
@@ -1046,7 +1046,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":194,"bossDamage":1080428,"dmgDealt":2394826,"gold":166,"itemsEquipped":13,"kills":278,"leaks":0,"lpLost":0,"merges":4,"perfectRounds":13,"refreshes":46},
+          "stats": {"activatedLayers":194,"bossDamage":1097208,"dmgDealt":2411576,"gold":166,"itemsEquipped":13,"kills":278,"leaks":0,"lpLost":0,"merges":4,"perfectRounds":13,"refreshes":46},
           "lineup": ["3_03_a@12,6[2_02_e_a+2_10_e_b]","6_06_a@12,7","4_17_a@12,8[2_03_e_a+1_02_e_a]","6_11_a@11,7[2_05_e_a]","3_04_b@11,8[6_09_e_a+4_02_e_b]","3_08_a@10,8","4_15_b@9,8","5_03_a@9,9[4_01_e_a+3_04_e_a]"],
           "bonds": ["deputShip 1/35","indomShip 1/41","investShip 0/8","kjeragShip 0/10","maniShip 1/4","miraShip 0/10","raidShip 0/12","steadShip 0/6","victoriaShip 1/61","visiShip 0/10","yanShip 2/53"]
         },
@@ -1060,7 +1060,7 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":267,"bossDamage":329572,"dmgDealt":1622374,"gold":174,"itemsEquipped":22,"kills":272,"leaks":0,"lpLost":0,"merges":9,"perfectRounds":13,"refreshes":39},
+          "stats": {"activatedLayers":267,"bossDamage":312792,"dmgDealt":1612024,"gold":174,"itemsEquipped":22,"kills":272,"leaks":0,"lpLost":0,"merges":9,"perfectRounds":13,"refreshes":39},
           "lineup": ["6_03_a@12,8[2_01_e_a+3_02_e_b]","6_11_b@11,7[3_05_e_b+3_01_e_b]","1_02_b@11,8[3_06_e_a+6_09_e_a]","2_11_b@10,4[3_02_e_b+3_04_e_a]","4_15_b@10,7[3_02_e_a+3_03_e_b]","4_03_b@10,8[1_02_e_a+4_02_e_b]","4_04_b@9,4[6_09_e_a+2_10_e_a]","3_14_b@9,9[4_02_e_b+6_09_e_a]"],
           "bonds": ["deputShip 1/32","indomShip 1/42","investShip 0/8","kjeragShip 1/46","maniShip 1/6","miraShip 1/36","raidShip 0/73","steadShip 0/3","victoriaShip 0/8","visiShip 1/86","yanShip 1/19"]
         }
@@ -1285,7 +1285,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":337,"bossDamage":833407,"dmgDealt":1915322,"gold":156,"itemsEquipped":11,"kills":412,"leaks":11,"lpLost":0,"merges":4,"perfectRounds":11,"refreshes":37},
+          "stats": {"activatedLayers":337,"bossDamage":829503,"dmgDealt":1911418,"gold":156,"itemsEquipped":11,"kills":412,"leaks":11,"lpLost":0,"merges":4,"perfectRounds":11,"refreshes":37},
           "lineup": ["1_06_b@12,6[1_03_e_b+1_01_e_b]","2_10_a@12,7[3_03_e_a+2_06_e_b]","2_05_a@12,8","3_08_a@11,5","5_08_a@11,6","4_07_a@11,7[3_04_e_a+2_09_e_a]","4_10_b@11,8[2_04_e_a+4_05_e_a]","4_14_a@9,9"],
           "bonds": ["deputShip 0/30","indomShip 0/2","kjeragShip 0/36","preciShip 1/112","raidShip 0/141","swiftShip 1/126","victoriaShip 2/99","visiShip 0/14"]
         },
@@ -1299,7 +1299,7 @@
           "title": {"id":"comment_3","name":"坚若磐石","picId":"comment_icon_3","text":"目标生命值损失最少"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":269,"bossDamage":584093,"dmgDealt":1691667,"gold":158,"itemsEquipped":8,"kills":424,"leaks":0,"lpLost":0,"merges":6,"perfectRounds":13,"refreshes":33},
+          "stats": {"activatedLayers":269,"bossDamage":587997,"dmgDealt":1696884,"gold":158,"itemsEquipped":8,"kills":424,"leaks":0,"lpLost":0,"merges":6,"perfectRounds":13,"refreshes":33},
           "lineup": ["2_05_a@12,6","4_13_a@12,7","3_08_a@12,8","3_11_b@11,5[2_06_e_a+3_01_e_a]","1_02_a@11,8[2_10_e_b]","1_06_b@10,5[3_04_e_a]","2_03_a@9,6","4_03_b@9,9[4_02_e_b+2_05_e_a]"],
           "bonds": ["deputShip 1/12","indomShip 0/4","kjeragShip 2/79","miraShip 0/8","preciShip 1/72","raidShip 0/12","skillfulShip 0/12","steadShip 0/3","swiftShip 0/8","victoriaShip 1/78","visiShip 1/28"]
         }
@@ -1392,7 +1392,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":122,"bossDamage":745202,"dmgDealt":2015463,"gold":141,"itemsEquipped":21,"kills":334,"leaks":5,"lpLost":2,"merges":5,"perfectRounds":9,"refreshes":51},
+          "stats": {"activatedLayers":122,"bossDamage":745265,"dmgDealt":2017137,"gold":141,"itemsEquipped":21,"kills":334,"leaks":5,"lpLost":2,"merges":5,"perfectRounds":9,"refreshes":51},
           "lineup": ["2_06_a@11,7","2_08_a@10,4[2_08_e_a+4_02_e_a]","3_06_b@10,5","4_05_a@10,6[1_02_e_a+3_04_e_b]","4_10_b@10,7[4_03_e_b]","3_05_b@10,8","3_13_b@9,8[2_07_e_b+3_04_e_a]","6_06_a@9,9[3_03_e_a+2_10_e_b]"],
           "bonds": ["deputShip 0/2","indomShip 0/8","raidShip 1/86","sargonShip 2/24","steadShip 1/12","swiftShip 0/48","victoriaShip 0/8","visiShip 0/8"]
         },
@@ -1406,7 +1406,7 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":137,"bossDamage":672298,"dmgDealt":1903386,"gold":163,"itemsEquipped":11,"kills":313,"leaks":13,"lpLost":4,"merges":3,"perfectRounds":10,"refreshes":47},
+          "stats": {"activatedLayers":137,"bossDamage":672235,"dmgDealt":1902163,"gold":163,"itemsEquipped":11,"kills":313,"leaks":13,"lpLost":4,"merges":3,"perfectRounds":10,"refreshes":47},
           "lineup": ["4_15_a@11,6","3_08_a@11,7","6_03_a@10,4[4_03_e_b+2_02_e_b]","3_03_a@10,5[3_06_e_a+3_05_e_b]","4_17_a@10,6[3_05_e_b+4_03_e_a]","5_04_a@10,7","3_04_a@10,8","4_07_a@9,9"],
           "bonds": ["deputShip 1/37","indomShip 1/48","kjeragShip 0/29","preciShip 0/6","raidShip 0/34","skillfulShip 0/3","swiftShip 0/8","victoriaShip 1/14","visiShip 0/30","yanShip 2/38"]
         }

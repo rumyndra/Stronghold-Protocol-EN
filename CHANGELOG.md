@@ -89,6 +89,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
  - Blaze the Igniting Spark (Alter) now always gets back up after her talent downs her. The game puts her in a separate revival state with no skill; here the automatic skill check could still fire her S3 while she was down, and its HP drain outpaced her recovery, so she crouched forever with S3 running.
  - Traits handed out at battle start now stack like the game's: two Warfarins behind the same operator give it two copies of her trait (two extra stacks per skill use, sharing one limit per battle). Nobody hands a trait to themselves any more; Nearl the Radiant Knight's own copy comes from her trait list, as in the game, so she still has one.
  - The title screen's repository link now opens this fork's GitHub page, and is set in the same lettering as the version label beside it.
+ - Fixed an enemy whose attack speed changes in the middle of a swing striking too fast: the Strong Prisoner, freed as its fourth attack starts, slammed down at twice the speed. The swing now keeps its animation's own speed, as in the game.
 
 ## EN 1.3 — 2026-12-13
 

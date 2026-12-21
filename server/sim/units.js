@@ -13,6 +13,7 @@ import { aggregateMods } from './buffs.js';
 import { flagsOf } from './snapshot.js';
 import { ASPD_MIN, ASPD_MAX, ELEMENT_GAUGE_MAX, ELEMENT_GAUGE_MAX_LEADER } from './constants.js';
 import { DIR_VEC, normDir } from './dir.js';
+import { attackClipRefit } from './ai.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const EMPTY = Object.freeze({});
@@ -137,8 +138,9 @@ export class Unit {
    * keeps the cooldown's PROGRESS, at once — GameAssembly AbstractAnimatedAbility.OnAttackTimeChanged: for an ability timed
    * FROM_ATTACK_SPEED (_timeMode 0) it calls DoUpdatePlaybackSpeed(FORCE_UPDATE) (the clip playing re-fitted to the new
    * interval) and PeriodicTimer.ResetButKeepProgress(newAttackTime) on its cooldown timer (progress = clamp01(1 −
-   * remaining / period), kept on the new period). So the time left scales by new / old interval, and so does a swing
-   * short of its strike (`_swingScale`, ai.js updateAlly; an enemy's swing is its `atkCd`). A cooldown a FROM_ANIMATION
+   * remaining / period), kept on the new period). So the time left scales by new / old interval; a swing short of its
+   * strike (`_swingScale`, ai.js updateAlly; an enemy's swing is its `atkCd`) by how its clip's speed moved (ai.js
+   * attackClipRefit — [CUSTOM 2026-12-21] the interval's ratio until then). A cooldown a FROM_ANIMATION
    * clip or a reload holds (`atkCdFixed`: the clip at its own speed, a 猎手's / 雷蛇's reload — "攻速不影响") is left.
    * Eager (here, not in the lazy _recalc) so a hold set after the change is not scaled with it.
    */
@@ -151,9 +153,12 @@ export class Unit {
       const now = this._s.interval;
       if (was > 0 && now > 0 && Math.abs(now - was) > 1e-9) {
         const k = now / was;
-        this.atkCd *= k;
-        this._swingScale = (this._swingScale || 1) * k;
-        this._rateScale = (this._rateScale || 1) * k;   // (the client's clip in progress: battle/events.js 'rate' e[3])
+        // [CUSTOM 2026-12-21] the clip in progress — a swing short of its strike, the clip the client plays — follows the
+        // clip's own speed rule (ai.js attackClipRefit), not the interval: an enemy's swing is its atkCd
+        const ck = attackClipRefit(this, was, now) ?? k;
+        this.atkCd *= this.side === 'enemy' && this.swing ? ck : k;
+        this._swingScale = (this._swingScale || 1) * ck;
+        this._rateScale = (this._rateScale || 1) * ck;   // (the client's clip in progress: battle/events.js 'rate' e[3])
       }
       return;
     }

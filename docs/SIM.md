@@ -682,9 +682,11 @@ non-integer count still ends on the tick that crosses 0 — ⌈30 × interval⌉
 An interval that moves while `atkCd` runs keeps the cooldown's **progress**, at once (`Unit.markDirty`, [CUSTOM
 2026-12-06]; GameAssembly `AbstractAnimatedAbility.OnAttackTimeChanged` → `PeriodicTimer.ResetButKeepProgress` and
 `DoUpdatePlaybackSpeed(FORCE_UPDATE)` for a FROM_ATTACK_SPEED ability): the time left scales by new / old interval — an
-enemy leaving 深水区 halfway through its slowed cooldown has half its normal interval left — and so does an operator's
-swing short of its strike (`_swingScale`, `ai.js updateAlly`); the `'rate'` event carries the factor (e[3]) and the client
-re-fits the clip playing (`render/spine.js retime`). A hold of fixed length (`atkCdFixed`: a FROM_ANIMATION cast clip, a
+enemy leaving 深水区 halfway through its slowed cooldown has half its normal interval left. The clip playing — an
+operator's swing short of its strike (`_swingScale`, `ai.js updateAlly`), an enemy's (its `atkCd` while it swings) — is
+re-fitted by how the clip's own speed moved (`ai.js attackClipRefit`, [CUSTOM 2026-12-21]): unchanged for a clip that
+plays at its own speed before and after (强壮囚犯 freed as its 4th swing starts used to strike at twice the speed); the
+`'rate'` event carries that factor (e[3]) and the client re-fits the clip playing (`render/spine.js retime`). A hold of fixed length (`atkCdFixed`: a FROM_ANIMATION cast clip, a
 猎手's or 雷蛇's reload, 德克萨斯 / 格拉蒂 / 炎佑 holds) is left.
 
 **Which bucket (PRTS 游戏数据基础 属性基本公式 / 作战机制, DESIGN §20.10).** `Σpct` is the official **直接乘算** class — its

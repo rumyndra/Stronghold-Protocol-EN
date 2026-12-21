@@ -1380,6 +1380,34 @@ function enemyAttackAnim(e) {
   return np || e.def?.attackAnim;
 }
 
+/**
+ * [CUSTOM 2026-12-21] (owner: "the enemy strong prisoner's fourth attack unleashes, but it appears to swing down much
+ * faster than normal") How much longer the rest of `u`'s attack clip in progress takes after its attack interval moved
+ * from `was` to `now` s — the game's OnAttackTimeChanged → DoUpdatePlaybackSpeed(FORCE_UPDATE) re-fits the clip playing
+ * to the clip's own speed rule at the new interval: an enemy's clip plays at its own speed unless the attacks come
+ * quicker than it (attackWindup), an operator's by shared/animScale.js (allyWindup). So a clip that played at its own
+ * speed before and after (强壮囚犯 freed as its 4th swing starts: 6.6 → 3.3 s, a 1 s clip) goes on unchanged — before,
+ * the swing was cut by the interval's ratio and struck at twice the speed. Null: no clip known (Unit.markDirty then
+ * keeps the interval's ratio).
+ */
+export function attackClipRefit(u, was, now) {
+  if (!(was > 0) || !(now > 0)) return null;
+  let speed = null;
+  const own = (a) => (a && a.dur > 0 ? (iv) => (iv < a.dur ? a.dur / iv : 1) : null);
+  if (u.side === 'enemy') speed = own(enemyAttackAnim(u));
+  else {
+    const d = u.def || {};
+    const rec = ALLY_ATTACK_CLIPS[d.spine ?? d.charId ?? u.defId];
+    if (!rec) speed = own(d.attackAnim);
+    else {
+      const c = attackClipOf(u, rec);
+      const dur = c?.[0], range = attackRangeOf(u, rec);
+      if (dur > 0) speed = (iv) => officialClipSpeed(range, dur, iv) ?? Math.min(4, Math.max(0.35, dur / iv));
+    }
+  }
+  return speed ? speed(was) / speed(now) : null;
+}
+
 export function attackWindup(e) {
   const a = enemyAttackAnim(e);
   return a && a.dur > 0 ? clipHit(a) / clipSpeed(e, a) : 0;
