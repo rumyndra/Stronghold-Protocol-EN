@@ -1557,7 +1557,7 @@
       "hooks": [1,127,6900,375,356,3302,3376,17,29,119,8,6,0,11051,19,59,105,90,1,34,0,17,0],
       "events": {"atk":665,"cast":22,"deploy":22,"die":29,"dmg":3172,"engage":7,"fx":249,"heal":17,"leak":90,"rate":203,"skill":14,"spawn":117,"status":69,"swing":387},
       "fx": {"beam":127,"burst":17,"displace":39,"ofx":66},
-      "snaps": "d7716a86 864ad8cb 33bae2be ff3e575a 7ea67cc2 d8058372 041832ef 64a11cf3 5f8ac652 ff4680d3 e2f1505f e2987098 afb2049b 2167d562 2aa7b371 036cb65c 50a188ac 986cf0e2 afd727ed d05122d7 899da4c5 17dd03a1 4e7bf7fc"
+      "snaps": "d7716a86 c89d5c04 b701daf8 77da7914 dfd8b7dc 43f860ef 7921b493 e41b46b7 ff8aeca6 cbc68fe9 75bd4ac5 0ca0b696 730c3fb5 4b4851e7 2c772522 ea782c7c 2113d3cc 78dbe002 4a3f3f8d 09baea77 20f47865 e5b02dc1 c66bf21c"
     },
     "diy-039": {
       "about": "6_diy1_b=huang/S1/002_huang 6_diy2_b=huang/S2/002_huang 6_diy1_b=huang/S3/002_huang 6_diy2_b=huang/S1/003_huang 6_diy1_b=huang/S2/003_huang 6_diy2_b=huang/S3/003_huang 5_diy1_a=shwaz/S1 5_diy2_a=shwaz/S2 5_diy1_a=shwaz/S3 5_diy2_b=shwaz/S1 5_diy1_b=shwaz/S2 5_diy2_b=shwaz/S3",
@@ -2382,7 +2382,7 @@
       "hooks": [1,129,6242,404,392,834,924,2461,23,124,12,12,0,5917,2,49,105,101,1,23,0,17,0],
       "events": {"atk":393,"cast":13,"deploy":21,"die":23,"dmg":857,"engage":10,"fx":522,"heal":55,"leak":101,"rate":29,"skill":24,"spawn":120,"status":54,"swing":416,"swingCut":1},
       "fx": {"beam":83,"burst":17,"crit":2,"displace":25,"healField":8,"ofx":387},
-      "snaps": "24f3af25 ad49624c 96fb1fdb 4022b257 90577990 46432123 15155f97 fa7c0284 7bb9e81b 5e218fbc cd9d3047 e62f3ad2 7832be7f 3577b3fb 8bbd34cb 98e43a11 dfdc36a2 d4221a69 9b44c955 f493d2ec a84efa43"
+      "snaps": "24f3af25 272227d7 5c3f4f3d ff7edd76 03ed72d8 1d2d9cfe 2de04616 4a1bd2f9 b11fa54e d6b26feb 72dcd279 aec12afb 7452b3ec b4057d28 dfe21d60 4462719e 9c08afe9 885b43fe ed1e671e 621a9ccb 57951284"
     },
     "diy-059": {
       "about": "5_diy1_b=shu/S1/002_shu 5_diy2_b=shu/S2/002_shu 5_diy1_b=shu/S3/002_shu 5_diy2_b=shu/S1/003_shu 5_diy1_b=shu/S2/003_shu 5_diy2_b=shu/S3/003_shu 6_diy1_a=shu/S1 6_diy2_a=shu/S2 6_diy1_a=shu/S3 6_diy2_b=shu/S1 6_diy1_b=shu/S2 6_diy2_b=shu/S3",

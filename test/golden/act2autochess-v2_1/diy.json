@@ -1559,7 +1559,7 @@
       "hooks": [1,129,6534,232,225,2254,2280,0,32,128,17,17,0,5821,48,15,105,96,1,32,0,0,0],
       "events": {"atk":223,"cast":20,"deploy":24,"die":32,"dmg":2280,"engage":11,"fx":136,"leak":96,"rate":209,"skill":34,"spawn":117,"status":37,"swing":234},
       "fx": {"beam":75,"crit":54,"displace":7},
-      "snaps": "15f0e50b 4844e022 3285ca57 a516943e 4303a0b5 135e439f 03f2c9ad de731099 08b6d268 9d5b91a0 12bd04a7 0884b4c7 55a1c6a4 31b5d740 dd9f4ff8 f9dfd124 b949c8ab e5faede3 1d8430d1 e13033bd eb4e1819 66db584e"
+      "snaps": "15f0e50b 13af10d1 028fab93 3d37fc3e 6536c6f7 e46580ca e64c274c b2f57e83 9170f3ae 018e3df5 1b412d7e 44bc49ff 2eb7a65c e841f406 409014ea 565fbb9f 9a27d87b 7bf5b6e6 75d15572 8ac163b3 4fa00307 64863bb0"
     },
     "diy-039": {
       "about": "5_diy1_a=bgsnow/S1 5_diy2_a=bgsnow/S2 5_diy1_a=bgsnow/S3 5_diy2_b=bgsnow/S1 5_diy1_b=bgsnow/S2 5_diy2_b=bgsnow/S3 5_diy1_b=bgsnow/S1/002_bgsnow 5_diy2_b=bgsnow/S2/002_bgsnow 5_diy1_b=bgsnow/S3/002_bgsnow 5_diy2_b=bgsnow/S1/003_bgsnow 5_diy1_b=bgsnow/S2/003_bgsnow 5_diy2_b=bgsnow/S3/003_bgsnow",
@@ -2384,7 +2384,7 @@
       "hooks": [1,143,6312,583,569,809,841,0,40,130,26,30,0,7864,0,37,105,90,1,49,0,12,43],
       "events": {"atk":644,"cast":17,"deploy":35,"die":40,"dmg":841,"engage":12,"fx":190,"leak":90,"rate":16,"skill":52,"spawn":120,"status":100,"swing":600,"swingCut":4},
       "fx": {"beam":107,"burst":12,"displace":13,"dodge":43,"ofx":6,"revive":6,"undying":3},
-      "snaps": "17cfa700 cf3e5227 78a6207c b4f86c6e e30786d2 e25582f9 adb45d65 94bbf03e 199b2b7c 01a7977a 299390d0 5d99a853 ab2b4efd cd4a8493 74a900c5 7871af7a 87674882 bdc3ddaf 46eeaa3d 63b7d10b 9beb7996"
+      "snaps": "17cfa700 6af1c21b 9dfe2d18 f423177c 96812291 27e1daa2 d70c5442 824e0365 ba493a77 a6831c34 817c6bd1 eeaff697 ec9190b5 640d4268 504c60b7 1219dfe0 b0a92904 fbf97731 4b3e2c06 c4590ca0 49ecdb61"
     },
     "diy-059": {
       "about": "5_diy1_b=demetr/S1/002_demetr 5_diy2_b=demetr/S2/002_demetr 5_diy1_b=demetr/S3/002_demetr 6_diy1_a=demetr/S1 6_diy2_a=demetr/S2 6_diy1_a=demetr/S3 6_diy2_b=demetr/S1 6_diy1_b=demetr/S2 6_diy2_b=demetr/S3 6_diy1_b=demetr/S1/002_demetr 6_diy2_b=demetr/S2/002_demetr 6_diy1_b=demetr/S3/002_demetr",
@@ -3127,7 +3127,7 @@
       "hooks": [1,127,6740,274,260,870,987,21,37,126,8,8,21,7319,47,41,105,89,1,37,0,15,0],
       "events": {"atk":405,"cast":29,"deploy":22,"die":37,"dmg":987,"engage":11,"fx":208,"heal":20,"leak":89,"rate":2,"skill":16,"spawn":117,"status":110,"swing":289,"swingCut":2},
       "fx": {"beam":160,"burst":15,"displace":24,"reload":6,"zone":3},
-      "snaps": "9da4e84c 4b90e509 b65b995b 18452a02 9bbab8a3 f59c659c 24e9954f b7ddbf94 5d90c66d 43f5223e 742a0208 3076d0b7 1d49adcb 7dfd6747 bf684b04 6bcc3c2f b113a8e5 0d541870 19e782ba a2a289de 39d2a61c e402d947 49b39df1"
+      "snaps": "9da4e84c 71d3bcd7 5d9d50d5 a4934b01 6d35093a b8c56429 62b53849 8b2c32c8 f1ea12b8 a34880de 8c6c5aa8 09098f08 c2bd1730 1c839804 8ecd2fc7 ce80b377 36efad1d 74fd832b 2d1f2b7f 272cbbe7 f1b9a18d 3a5310e6 5f1f241c"
     },
     "diy-075": {
       "about": "5_diy1_b=chen2/S1/002_chen2 5_diy2_b=chen2/S2/002_chen2 5_diy1_b=chen2/S3/002_chen2 5_diy2_b=chen2/S1/003_chen2 5_diy1_b=chen2/S2/003_chen2 5_diy2_b=chen2/S3/003_chen2 6_diy1_a=chen2/S1 6_diy2_a=chen2/S2 6_diy1_a=chen2/S3 6_diy2_b=chen2/S1 6_diy1_b=chen2/S2 6_diy2_b=chen2/S3",

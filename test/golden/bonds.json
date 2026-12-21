@@ -484,7 +484,7 @@
       "hooks": [1,33,2358,97,96,140,344,480,22,23,6,5,42,4155,0,1,22,0,1,68,0,1,0],
       "events": {"atk":102,"cast":1,"deploy":8,"die":23,"dmg":183,"engage":4,"fx":67,"rate":10,"skill":13,"spawn":33,"status":4,"swing":108,"tfx":2},
       "fx": {"anchor":1,"anchorLeave":1,"anchorThrow":1,"aoe":1,"beam":10,"burst":1,"candle":2,"coin":4,"downed":1,"ofx":2,"shot":1,"splash":42},
-      "snaps": "333b5881 37101832 b769cf38 06c55075 a6f47fe9 deb5f194 72b78f06 61f03ad4"
+      "snaps": "333b5881 37101832 b769cf38 06c55075 a6f47fe9 deb5f194 40640905 4e654448"
     },
     "bond-kazimierzShip-low": {
       "about": "卡西米尔 low: tier 1 layers 1; chess_char_2_18_a chess_char_4_23_a chess_char_4_22_a chess_char_1_19_a chess_char_2_12_a chess_char_4_21_a chess_char_4_24_a chess_char_4_25_a",

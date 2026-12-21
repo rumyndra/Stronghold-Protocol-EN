@@ -93,6 +93,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
  - Projectiles no longer stay on screen for at least a tenth of a second: like the game, a shot reaches its target at its own speed however close it is. Caper's boomerang thrown at a nearby enemy looked slow because of that floor.
  - The Handmade Catapult's aiming mark now appears on the operator it is about to hit as its throw winds up and goes away when the throw ends, as in the game. Before, it was left on the ground where the stones landed and never went away.
  - Horn, checked against the game: her shells now fire with her cannon animation instead of her shield bash (normal attacks and S3 — and S3 when she faces down uses its own pose and resting animation); the second-half (overload) glow of her S2 and S3 appears only when the overload starts, not with the skill (the same fix applies to Rockrock's S2 and Wiš'adel's S2); her S2 and S3 attacks play their own sounds, which change at the overload, and the overload has its sound; Last Stand shows its third, lasting effect.
+ - The Sarkaz Royal Court Elite Caster now plays his casting animation through his Eye of Death channel instead of standing in his idle pose; the Festival Jazz Musician's fire channel had the same problem and is fixed too.
 
 ## EN 1.3 — 2026-12-13
 

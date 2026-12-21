@@ -424,7 +424,7 @@
       "hooks": [1,53,5100,603,599,1105,1139,13377,27,36,30,28,9,25027,2599,34,38,9,1,42,0,6,0],
       "events": {"atk":1018,"bounty":5,"cast":12,"deploy":13,"die":27,"dmg":1139,"engage":9,"fx":176,"heal":10,"leak":9,"rate":111,"skill":62,"spawn":52,"status":344,"swing":619,"swingCut":1,"tfx":1},
       "fx": {"beam":10,"buff":1,"burst":6,"coin":4,"displace":14,"ofx":107,"push":1,"revive":1,"shot":14,"strike":7,"telegraph":3,"undying":1,"volley":7},
-      "snaps": "e00029f9 a87d9e8d 8a3c9091 e8da858f 1d0bcf33 48ba626d c84bcbe8 2f270139 9ebd8f02 342bb590 f176b175 d447e9f1 ad66e69c 322b670f e508de30 f29e9ba0 48f6f8f6"
+      "snaps": "e00029f9 a87d9e8d 8a3c9091 e8da858f 1d0bcf33 6bba2d75 82fe6c93 4e58de66 4f071c35 f8c99edb ad12cebe 63e14776 2b2c8ce7 4e47c994 fe379827 c188d053 2e1a45bd"
     },
     "roster-008": {
       "about": "pass 0 band 4: chess_char_4_01_a chess_char_4_10_a chess_char_4_04_a chess_char_4_05_a chess_char_4_07_a chess_char_4_08_a chess_char_4_09_a chess_char_3_13_b chess_char_3_14_b chess_char_4_02_a chess_char_4_03_a chess_char_4_06_a",
@@ -482,7 +482,7 @@
       "hooks": [1,109,5100,648,648,1933,3373,3328,97,102,43,41,38,19183,175,70,89,2,1,112,3,20,1],
       "events": {"atk":878,"bounty":6,"cast":4,"deploy":17,"die":100,"dmg":2389,"engage":12,"fx":387,"heal":796,"layer":3,"leak":2,"rate":1914,"skill":84,"spawn":104,"status":413,"swing":664,"swingCut":5,"tfx":11},
       "fx": {"aoe":14,"beam":58,"buff":1,"burst":20,"camouflage":4,"counter":38,"dilemma":2,"displace":33,"dodge":1,"dp":6,"drone":34,"explode":1,"expose":42,"garrison":3,"garrisonGrant":1,"nucleusCombat":6,"ofx":99,"sermon":2,"shield":4,"shieldBreak":1,"sp":2,"stealth":3,"zone":12},
-      "snaps": "2768e94e 2bd74220 a2d62984 1d005f63 20ba99d9 0c31c6e3 b238422b e761b7eb 2a9a0bf8 1f023153 3cba4c21 574c83b6 07e5d090 e36a987f 61ec25a6 26e33b91 84a754a7"
+      "snaps": "2768e94e 9bb736f0 46715f57 b84f25f7 498393c1 a845597d 0746dd01 bff4c375 f499d20a 9fd95e19 dc7ca5c3 823a0b68 7683752e 970a96f1 a4d9055c 4eec3a07 fdbfc8e9"
     },
     "roster-009": {
       "about": "pass 0 band 5: chess_char_4_17_a chess_char_4_01_b chess_char_4_16_a chess_char_4_04_b chess_char_4_11_a chess_char_4_12_a chess_char_4_13_a chess_char_4_14_a chess_char_4_15_a chess_char_4_18_a chess_char_4_02_b chess_char_4_03_b",
@@ -1138,7 +1138,7 @@
       "hooks": [1,76,3300,360,358,1154,1205,5901,38,67,23,23,28,7703,101,30,56,29,1,51,0,0,0],
       "events": {"atk":417,"bounty":2,"cast":5,"deploy":17,"die":38,"dmg":1205,"engage":12,"fx":186,"leak":29,"rate":60,"skill":46,"spawn":71,"status":230,"swing":326,"tfx":14},
       "fx": {"beam":12,"crit":7,"displace":9,"dp":1,"explode":14,"ofx":140,"phase":1,"summon":1,"undying":1},
-      "snaps": "9c5e770f 5e47c896 fe992851 86562c4c 00ea2bcd f3e0d043 f29c302f a0bd77a2 5b54ddb6 e941b691 8a55b22d"
+      "snaps": "9c5e770f 5e47c896 fe992851 86562c4c fd7a2c6d 7ce2f263 d4970c19 ffdc3b4c bffef8a8 341e9d27 daa70eaf"
     },
     "roster-019": {
       "about": "pass 1 band 2: chess_char_1_13_b chess_char_2_03_a chess_char_2_07_a chess_char_2_08_a chess_char_2_04_a chess_char_1_12_b chess_char_1_11_b chess_char_1_14_b chess_char_2_01_a chess_char_2_02_a chess_char_2_05_a chess_char_2_06_a",
@@ -2482,7 +2482,7 @@
       "hooks": [1,96,5700,218,218,452,466,13038,19,91,18,19,0,5273,521,14,46,29,1,21,0,0,2],
       "events": {"atk":315,"bounty":3,"cast":6,"deploy":50,"die":62,"dmg":466,"engage":3,"fx":243,"leak":29,"rate":148,"skill":40,"spawn":94,"status":362,"swing":218,"tfx":1},
       "fx": {"beam":6,"bombThrow":44,"coin":48,"dilemma":5,"displace":2,"dodge":2,"explode":43,"frostNova":13,"ofx":33,"revive":2,"summon":44,"telegraph":1},
-      "snaps": "9c8cb5b9 7d284ae5 b6b080ff 12fad803 fa7b32be 281c0d1b 1200b029 46d9493c 52c047e4 db491d1c 2342598a 2868ab74 8d71ca20 489069db 00fb0446 1c7da870 991482d4 52b87d73 1e33da42"
+      "snaps": "9c8cb5b9 7d284ae5 b6b080ff 59e7ff85 9fc71278 8b889719 41279eeb 9b17f06a dcf6377e de8a79a6 34793248 2e68f92e 6dfd5eb2 b6298f21 a1787f30 36e1164e 68610de2 4c09cd35 458b6144"
     }
   }
 }

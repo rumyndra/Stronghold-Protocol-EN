@@ -108,7 +108,10 @@ function kitDeathEye(ab, e) {
     // like he used the skill and keeps attacking and walking like normal") he stands for the whole channel (noMove, as the
     // other 持续施法 casters) and is drawn in his Skill_Begin / Skill_Loop / Skill_End (skillAnimUntil: snapshot ANIM.SKILL)
     // — he walked on in his Move clip, and the Attack clip played between ticks
-    b.addBuff(e2, { key: 'ab:channel', duration: dur, flags: { disarm: true, noMove: true } });
+    // ([CUSTOM 2026-12-21] (owner: "sarkaz royal court caster's skill supposed to have animation") the buff's `skillAnim`
+    // is what the client draws as his skill state (snapshot UF.SKILL); skillAnimUntil alone (ANIM.SKILL) is not read by it
+    // — he stood in his Idle through the whole channel)
+    b.addBuff(e2, { key: 'ab:channel', duration: dur, flags: { disarm: true, noMove: true, skillAnim: true } });
     e2.skillAnimUntil = b.time + dur;
     const stop = () => { b.removeBuff(e2, 'ab:channel'); e2.skillAnimUntil = b.time; };
     b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'deathEye', dur, sfx: DEATH_EYE_SFX.cast });

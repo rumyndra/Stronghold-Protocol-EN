@@ -636,7 +636,7 @@
       "hooks": [1,97,5100,610,609,931,1105,1456,73,80,23,21,20,22039,78,7,70,2,1,80,2,5,28],
       "events": {"atk":827,"bounty":4,"cast":4,"deploy":24,"die":78,"dmg":1094,"engage":10,"fx":222,"heal":57,"layer":2,"leak":2,"rate":103,"skill":44,"spawn":90,"status":186,"swing":618,"swingCut":2,"tfx":9},
       "fx": {"appear":1,"beam":14,"burst":5,"busLoad":1,"charge":4,"counter":20,"dilemma":2,"disappear":1,"displace":2,"dodge":28,"drone":18,"drones":1,"explode":1,"garrison":2,"nucleusCombat":1,"obelisk":3,"ofx":78,"overclock":1,"ripple":15,"saltWard":2,"sermon":1,"shield":4,"shot":2,"slippery":2,"stealth":4,"telegraph":2,"tornado":1,"tornadoPulse":5,"undying":1},
-      "snaps": "3dff9c4a 46b46ebe f82455f1 751d4b47 8d463f60 ab34afc4 ed927ff5 ecf57306 f48cc280 28eee5d1 e70e4ed4 5c66a99a 0a0015bf aca30e92 21bf41d4 0c5f47a1 ae092c55"
+      "snaps": "3dff9c4a b1f8d34e ed1c8141 34dd5337 293d4210 30c8e1d0 c9c0d5e3 a03b9810 68e9e4e6 85dc617b 083307b2 cdd408f0 af6d3ba1 9fbe9fcc cbcba91e d6376387 c58a1fcf"
     },
     "roster-011": {
       "about": "pass 0 band 5: chess_char_4_17_a chess_char_4_18_a chess_char_4_01_b chess_char_4_19_a chess_char_4_16_a chess_char_4_04_b chess_char_4_13_a chess_char_4_14_a chess_char_4_15_a chess_char_4_20_a chess_char_4_02_b chess_char_4_03_b",
@@ -1151,7 +1151,7 @@
       "hooks": [1,137,5978,471,469,1225,1409,1929,118,125,27,26,47,30573,566,52,116,0,1,118,2,1,0],
       "events": {"atk":682,"bounty":6,"cast":2,"deploy":19,"die":125,"dmg":1331,"engage":5,"fx":886,"heal":314,"layer":2,"rate":38,"skill":53,"spawn":135,"status":291,"swing":523,"swingCut":14,"tfx":4},
       "fx": {"appear":4,"beam":10,"blink":2,"bombard":47,"bombardShell":47,"burst":1,"disappear":4,"displace":28,"drone":214,"droneLock":75,"drones":3,"garrison":2,"lightning":57,"lock":47,"lure":3,"ofx":201,"radiantSword":2,"slash":5,"snow":45,"snowTiles":70,"sp":1,"storm":2,"summon":2,"talent":4,"tide":4,"wanted":6},
-      "snaps": "c3c57d76 fa1e25c6 6adbb634 f068f19b f747be65 1b83a212 d8bf0372 fdae1391 028b267d b79b1aca 0f9cc74e b8763173 d63ff7bb 4fe2cb9d b4cc5cc4 37a7e604 7dfda2eb d17c8669 7af89fef 98e1b16c"
+      "snaps": "c3c57d76 fa1e25c6 6adbb634 f068f19b f747be65 1b83a212 d8bf0372 fdae1391 028b267d db72253d 4cd700c5 40dc38e5 86fb163f a2516619 ec106178 4feb6108 1ef8eec7 320d7cb5 8c2d7a2b 416df6b8"
     },
     "roster-019": {
       "about": "pass 0 band 7: chess_char_6_15_b chess_char_6_07_b chess_char_6_17_b chess_char_6_08_b chess_char_6_09_b chess_char_6_10_b chess_char_6_11_b chess_char_6_12_b chess_char_6_13_b chess_char_6_14_b chess_char_6_16_b chess_char_6_18_b",
@@ -1599,7 +1599,7 @@
       "hooks": [1,93,4050,831,830,2312,2335,12849,76,82,51,50,0,9018,122,80,72,6,1,81,0,0,2],
       "events": {"atk":1039,"bounty":4,"cast":2,"deploy":18,"die":76,"dmg":2315,"engage":11,"fx":613,"heal":148,"leak":6,"rate":75,"skill":101,"spawn":87,"status":162,"swing":804,"swingCut":2,"tfx":11},
       "fx": {"aoe":4,"beam":11,"buff":1,"displace":37,"dodge":2,"ember":1,"ofx":544,"palsy":1,"phase":3,"revive":1,"substitute":4,"summon":1,"swap":3},
-      "snaps": "6de06765 57a26485 dd0364c2 348e91b0 0649d44b 262d268c f366c9be d5eff537 3dbbf7f8 f4e6deba 3aa27231 c7d78106 fed13012 c075e27b"
+      "snaps": "6de06765 5173a180 950cbeb4 6a593fb6 49709801 013f8162 429fab2c 5f4c2b29 328851fa 80e13564 62c1f623 cb1f840c 7aae3a0c 2578437d"
     },
     "roster-027": {
       "about": "pass 1 band 3: chess_char_3_06_a chess_char_3_12_a chess_char_3_02_a chess_char_3_03_a chess_char_3_04_a chess_char_3_05_a chess_char_3_01_a chess_char_3_07_a chess_char_3_08_a chess_char_3_09_a chess_char_3_10_a chess_char_3_11_a",
@@ -2953,7 +2953,7 @@
       "hooks": [1,71,5700,244,243,1734,1728,199,21,66,14,15,0,3661,604,6,66,45,1,23,0,2,10],
       "events": {"atk":324,"bounty":2,"cast":8,"deploy":5,"die":21,"dmg":1728,"engage":3,"fx":123,"leak":45,"rate":231,"skill":32,"spawn":69,"status":195,"swing":245,"tfx":3},
       "fx": {"beam":13,"burst":2,"coin":8,"dilemma":2,"displace":3,"dodge":10,"explode":3,"frostNova":12,"ofx":67,"revive":2,"telegraph":1},
-      "snaps": "398a8364 fa39b884 fdd5ab7b 830fc1bc 55ce3e13 de467102 8e93ec15 94865162 7e0351e7 6503835d d5f95185 5ae58c2b c63d123c ff5d74d6 2c3b4dc6 8acfd512 816b7303 d982e978 1add4a16"
+      "snaps": "398a8364 fa39b884 fdd5ab7b 830fc1bc 222c0e7e 8bc8f217 41dfcad4 977cad45 7cc82974 b69c7ea2 a5184e76 8a658700 a3bd032b 7d012ba1 66d1db95 6b105dc5 2656ee90 848946eb be2eb4cd"
     }
   }
 }

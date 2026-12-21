@@ -1492,7 +1492,7 @@
       "hooks": [1,117,6741,702,668,1891,2126,0,109,109,23,23,0,10341,3,131,96,0,1,109,0,22,0],
       "events": {"atk":662,"cast":35,"deploy":18,"die":109,"dmg":1632,"engage":11,"fx":1695,"skill":46,"spawn":111,"status":78,"swing":732},
       "fx": {"beam":244,"burst":22,"crit":3,"displace":71,"ofx":1355},
-      "snaps": "ac7dfb93 0703a938 14dcc36c a4afad57 4e7eb1e7 cd3eb240 b6ee0790 b3bd097b c1859246 a9b33d12 14b7267b 23b8976f 3aca59c3 7adf47f7 2cda4220 72991773 9fee9d40 f22e9962 5841bb4b ac616edf d3ba0f3c bbe3957f e254bc9c"
+      "snaps": "ac7dfb93 00cfe5fc 21462649 8624665d f8435f00 e43fc2b7 60e488c8 834b99ce a9b27ee3 9e52bba5 e2bef126 2b3b3e92 9312a66c b5f22ce9 dd5ffd69 de6cc44b 0aa271d9 e0fe97dd dda587d4 4970e902 111f780b ee0dcd6c a752c133"
     },
     "diy-037": {
       "about": "6_diy1_a=judge/S1 6_diy2_a=judge/S2 6_diy1_a=judge/S3 6_diy2_b=judge/S1 6_diy1_b=judge/S2 6_diy2_b=judge/S3 6_diy1_b=judge/S1/002_judge 6_diy2_b=judge/S2/002_judge 6_diy1_b=judge/S3/002_judge 6_diy2_b=judge/S1/003_judge 6_diy1_b=judge/S2/003_judge 6_diy2_b=judge/S3/003_judge",
@@ -3148,7 +3148,7 @@
       "hooks": [1,149,6380,487,478,1777,1834,0,49,143,4,4,0,3547,8,22,105,87,1,49,0,0,0],
       "events": {"atk":470,"cast":14,"deploy":41,"die":56,"dmg":1834,"engage":12,"fx":94,"leak":87,"rate":97,"skill":8,"spawn":127,"status":122,"swing":513},
       "fx": {"beam":65,"displace":9,"explode":6,"mark":1,"ofx":13},
-      "snaps": "6df57759 00f8ffca 65235840 25b1e0ec e0ecf1dc da54829a 37913fa0 bb4d01a4 4a8fbb56 d9863bcb 16454033 092e204a cc9238ad f88cf836 f85e7e25 f708b826 baf1867f 29ccf487 79597d80 95686b9f e7b7e26b d8287ea0"
+      "snaps": "6df57759 00f8ffca 79b1823e 4aa58352 ad3d1f11 dcb6c593 bdd2a825 9f3e2d69 bb70fe9f 45016bbb c46b71ae f1ac38a5 b974e61a c177e49d c7c8485a 9a999434 7c62100c a17196c3 242abce4 a43d0fab 600bbc2f 3d782bbc"
     },
     "diy-075": {
       "about": "6_diy1_b=doroth/S1/002_doroth 6_diy2_b=doroth/S2/002_doroth 6_diy1_b=doroth/S3/002_doroth 6_diy2_b=doroth/S1/003_doroth 6_diy1_b=doroth/S2/003_doroth 6_diy2_b=doroth/S3/003_doroth 5_diy1_a=ebnhlz/S1 5_diy2_a=ebnhlz/S2 5_diy1_a=ebnhlz/S3 5_diy2_b=ebnhlz/S1 5_diy1_b=ebnhlz/S2 5_diy2_b=ebnhlz/S3",

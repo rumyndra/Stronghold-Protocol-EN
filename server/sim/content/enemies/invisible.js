@@ -110,7 +110,9 @@ function kitJazz(ab, e) {
       const n = Math.max(1, Math.floor(dur / iv + 1e-9));
       // ([CUSTOM 2026-11-30] owner: "in the game … he was stationary when his fire went off. he walks ahead while firing
       // in ours" — he stands for the whole channel: noMove, as the other 持续施法 casters' charge / aim)
-      const buff = b.addBuff(e2, { key: 'ab:channel', duration: dur, flags: { disarm: true, noMove: true } });
+      // ([CUSTOM 2026-12-21] `skillAnim`: his skill state for the client — snapshot UF.SKILL; skillAnimUntil is not read
+      // there, so he stood in his Idle through the channel, as 萨卡兹王庭军精锐术师 did)
+      const buff = b.addBuff(e2, { key: 'ab:channel', duration: dur, flags: { disarm: true, noMove: true, skillAnim: true } });
       // ([CUSTOM 2026-12-02] owner: "does a kick first before his fire skill" — drawn in his skill clip for the channel,
       // not the Attack clip's kick: helpers.js ENEMY_SKILL_STATE)
       e2.skillAnimUntil = b.time + dur;
