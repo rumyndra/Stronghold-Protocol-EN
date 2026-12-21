@@ -105,7 +105,10 @@ function look2(T, key, suffix) {
 const CHANNEL_HOLD = 0.75;
 const HIT_GAP = 0.06;          // s: one hit effect per (hitter, victim) at most this often
 const TRAIL_MAX = 1.5;         // s: longest projectile flight
-const TRAIL_MIN = 0.1;         // s (real): shortest projectile flight, so a point-blank shot is still seen
+// [CUSTOM 2026-12-21] (owner: "remove the minimum and see if that is the cause" — 跃跃's boomerang looked slow at a close
+// enemy) no shortest flight: the game's projectile moves speed × frame time and arrives the frame that step reaches
+// its target (AdvancedMovement.OnTick); before, every flight lasted at least 0.1 real s
+const TRAIL_MIN = 0;
 /**
  * [CUSTOM] (user report 2026-10-31, against the official footage) Projectile effects built flying along their −x (the
  * game's ProjectileEffect _mainDir LEFT): 拉普兰德's thrown wave leads with its crescent (liang / andi at x −0.99, the
@@ -2243,7 +2246,7 @@ export class OfxBattle {
         // from just in front of the shooter to the target's depth: in front of a target farther from the camera (or on
         // her own tile: one she blocks), behind one clearly nearer (the shot reaches its back — user report: 安洁莉娜 on
         // row 12 shooting a 萨卡兹大剑手 on row 9 drew the shot over him; on row 9 shooting him on row 10, under him)
-        const u = Math.min(1, tr.t / tr.dur);
+        const u = (tr.dur > 0 ? Math.min(1, tr.t / tr.dur) : 1);
         const nearer = tgt.y < src.y - 0.5;
         return za + (zb - za) * u + (nearer ? 0.02 - 0.04 * u : 0.02);
       }; this.trails.push(tr); return true; }
@@ -2571,7 +2574,7 @@ export class OfxBattle {
       // (see attack()) from just in front of the shooter to the target's depth; behind a target clearly nearer
       const za = src.root?.zIndex, zb = tgt.root?.zIndex;
       if (!Number.isFinite(za) || !Number.isFinite(zb)) return this._depthAt(tr.x ?? from[0], tr.y ?? from[1], 0.02);
-      const u0 = Math.min(1, tr.t / tr.dur), u = tr.returning ? 1 - u0 : u0;   // on its way back: target → shooter
+      const u0 = (tr.dur > 0 ? Math.min(1, tr.t / tr.dur) : 1), u = tr.returning ? 1 - u0 : u0;   // on its way back: target → shooter
       const nearer = tgt.y < src.y - 0.5;
       return za + (zb - za) * u + (nearer ? 0.02 - 0.04 * u : 0.02);
     };
@@ -2612,7 +2615,7 @@ export class OfxBattle {
     inst.opts.depth = () => {
       const za = src.root?.zIndex, zb = tgt.root?.zIndex;
       if (!Number.isFinite(za) || !Number.isFinite(zb)) return this._depthAt(tr.x ?? from[0], tr.y ?? from[1], 0.02);
-      const u = Math.min(1, tr.t / tr.dur);
+      const u = (tr.dur > 0 ? Math.min(1, tr.t / tr.dur) : 1);
       return za + (zb - za) * u + 0.02;
     };
     (this.spriteShots || (this.spriteShots = new Set())).add(inst);
@@ -5982,7 +5985,7 @@ export class OfxBattle {
     for (let i = this.trails.length - 1; i >= 0; i--) {
       const tr = this.trails[i];
       tr.t += dt;
-      const u = Math.min(1, tr.t / tr.dur);
+      const u = (tr.dur > 0 ? Math.min(1, tr.t / tr.dur) : 1);
       const tgt = tr.tgt;
       if (tr.returning) {
         // on its way back: to the shooter's hand (its muzzle), wherever it is now
