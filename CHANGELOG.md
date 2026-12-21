@@ -82,6 +82,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Watching a teammate's battle after your own has finished now waits until its effects have loaded (up to 4 seconds) before switching to it. Before, the view switched at once and the effects loaded as it appeared, so things like the frozen ice on enemies and some operator effects showed up late or not at all.
 - Exusiai's S1 muzzle spray now stops when her attack ends. It used to stay at her gun after every S1 use, piling up one more each time, and kept playing after she died. The same fix covers any other skill whose looping cast effect is played after the skill has already ended.
 - Effects held on a unit's model (the Shanhaizhong Ringleader's sword glow, and other weapon or body effects) now sink with the model in deep water. They used to stay at the dry-ground height while the model went down.
+- The Rhine Defense Senior Member's shield no longer shows a stand-in hexagon when it breaks. The game has no break effect for it; its shield effect just fades out, which is what now shows. Other shields with an effect of the game's own break the same way.
 
 ## EN 1.3 — 2026-12-13
 

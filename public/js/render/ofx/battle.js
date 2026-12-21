@@ -3824,7 +3824,7 @@ export class OfxBattle {
     const pre = view.id + ':t:' + base + ':';
     for (const [k, g] of this.statusFx) {
       if (!k.startsWith(pre)) continue;
-      if (!want.has(k.slice(pre.length))) { g.stop(); this.statusFx.delete(k); }
+      if (!want.has(k.slice(pre.length))) { g.stop(); this.statusFx.delete(k); this._wornEnded(view); }
     }
     if (!want.size) return;
     const doc = this._doc(view);
@@ -5258,6 +5258,13 @@ export class OfxBattle {
    */
   covers(kind, x, y, ex, viewOf) {
     if (!this.enabled || !this.bind || !ex || typeof ex !== 'object') return false;
+    // [CUSTOM 2026-12-21] (owner: "rhine defense senior member has a shield effect, when this shield pops, theres a stand-in
+    // hexagon shaped effect. investigate whether an effect is missing or the game simply has no effect there") a shield
+    // that wore the game's own effect breaks with that effect's own end: 莱茵生命防卫科高级成员's lysdb[damage_block_once]
+    // (buff_template_holder: BlockDamage with no _specifyBlockEffect, FinishBuffsById — no break effect anywhere) takes
+    // enemy_lysdb_attack_buff off, which fades out (its fin, 0.5 s). Its end came with this break (_wornEnded: the same
+    // moment); a shield with no effect of the game's (an operator's vest, a stand-in shield) still shatters
+    if (kind === 'shieldBreak' && ex.id != null && this._fxEnded?.get(ex.id) >= this.time - 0.1) return true;
     const spec = fxSpec(kind, ex);
     if (FX_UI_ARCH.has(spec.a)) return false;
     const own = ex.id != null ? viewOf(ex.id) : null;
@@ -5289,6 +5296,9 @@ export class OfxBattle {
     if (!this._hasDoc(own)) return false;
     return skillHasFx(this._skillRec(own, this._skillNum(own)));
   }
+
+  /** [CUSTOM 2026-12-21] An effect of the game's the unit wore (a talent buff's, a kit-placed one) has just ended (covers). */
+  _wornEnded(view) { if (view && view.id != null) (this._fxEnded || (this._fxEnded = new Map())).set(view.id, this.time); }
 
   /** [CUSTOM] Whether a unit has an effect file with effects in it (one still loading counts; a missing one — a 404,
    *  kept as null — or an empty one — 电弧's radian.json, its prefabs named raidian_* not exported — does not). */
@@ -5505,7 +5515,7 @@ export class OfxBattle {
     const key = d.key != null ? String(d.key) : null;
     const cur = key ? this.placed.get(key) : null;
     if (cur) {
-      if (d.stop) { for (const g of cur.gs) g.stop(); if (cur.icon) this._markIcon(cur.icon.view, cur.icon.key, false); this.placed.delete(key); return true; }
+      if (d.stop) { for (const g of cur.gs) g.stop(); if (cur.icon) this._markIcon(cur.icon.view, cur.icon.key, false); if (cur.view) this._wornEnded(cur.view); this.placed.delete(key); return true; }
       if (Number.isFinite(x) && Number.isFinite(y)) { cur.x = x; cur.y = y; for (const g of cur.gs) for (const it of g.insts || []) it.move?.(x, y, 0); }
       return true;
     }
