@@ -4236,7 +4236,7 @@ export class OfxBattle {
         // her Back model was in stayed the front one)
         const back = !!((sl.ab.idleBack?.length || doc.prefabs[sl.ab.idle[0]]?.fx?.back) && v.isBackModel?.());
         if (sl.inst && sl.back !== back) { sl.inst.stop(); sl.inst = null; }
-        if (!sl.inst || fxDone(sl.inst)) { sl.inst = this.playFx(v, doc, back ? sl.ab.idleBack[0] : sl.ab.idle[0], { loop: true }); sl.back = back; }
+        if (!sl.inst || fxDone(sl.inst)) { sl.inst = this.playFx(v, doc, back && sl.ab.idleBack?.length ? sl.ab.idleBack[0] : sl.ab.idle[0], { loop: true }); sl.back = back; }
       }
     }
   }

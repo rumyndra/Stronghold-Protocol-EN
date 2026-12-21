@@ -72,3 +72,14 @@ test('the extractor records _idleBackEffect under _useIdleBackEffect', () => {
   const src = readFileSync(new URL('../../tools/ofx/bindings.py', import.meta.url), 'utf8');
   assert.match(src, /tt\.get\('_useIdleBackEffect'\) == 1/);
 });
+
+test('a Back model with no idleBack: the effect\'s own back version (playFx swaps it), no error', () => {
+  const { o, played } = rig({ back: true });
+  const st = o.funnels.get(1);
+  o._mode = () => ({ abilities: [{ name: 'Funnel_0', proj: 'projectile_chr_kjera_funnel_s2_1', idle: ['f_01'] }] });
+  o._docFor = () => ({ key: 'kjera', prefabs: { f_01: { fx: { loop: 1, back: 'b_01' } } } });
+  o._doc = () => ({ key: 'kjera', prefabs: { f_01: { fx: { loop: 1, back: 'b_01' } } } });
+  st.mode = undefined;
+  o._updateFunnels();
+  assert.deepEqual(played.map((g) => g.n), ['f_01']);
+});
