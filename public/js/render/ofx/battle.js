@@ -1854,6 +1854,36 @@ export class OfxBattle {
     });
   }
 
+  /**
+   * [CUSTOM 2026-12-21] (owner: "when viewing teammates boards, the effects dont appear in time, stuff like frozen ice on
+   * enemies or some operator effects" — "can the player's client just wait a little bit until the stuff is loaded before
+   * viewing?") Load the effects of a field's units (UnitInfo list: m.field units — operators, summons, enemies) and the
+   * shared status effects (the 'buff' document: frozen, stunned …) ahead of showing it; resolves once nothing is still
+   * loading, or after `timeout` ms whatever is left. The units are prepared as prep pieces are (prepare `warm`): their files
+   * only, none of the battle's per-unit state. screens/game.js holds a teammate's battle (前往查看) on screen until then.
+   */
+  preloadUnits(units, timeout = 4000) {
+    const list = Array.isArray(units) ? units : [];
+    list.forEach((info, i) => { if (info && typeof info === 'object') this.prepare({ id: `pre:${i}:${info.id ?? ''}`, info, destroyed: false }, true); });
+    Promise.resolve(this.lib.load('buff')).then((d) => { for (const n of Object.keys(d?.prefabs || {})) this.lib.prepare('buff', n); }, () => {});
+    const lib = this.lib;
+    const busy = () => {
+      for (const v of lib.docs?.values?.() || []) if (v instanceof Promise) return true;
+      for (const e of lib.tex?.values?.() || []) if (e && !e.ready) return true;
+      return false;
+    };
+    return new Promise((resolve) => {
+      let calm = 0, looks = Math.ceil(timeout / 100);
+      // (two quiet looks in a row: a document that has just come in starts its textures a moment later)
+      const look = () => {
+        calm = busy() ? 0 : calm + 1;
+        if (calm >= 2 || --looks <= 0) resolve();
+        else setTimeout(look, 100);
+      };
+      Promise.all([this.lib.listReady?.(), this.bindReady, this.projReady]).then(() => setTimeout(look, 100), () => setTimeout(look, 100));
+    });
+  }
+
   _key(view) {
     const info = view?.info;
     // [CUSTOM] an enemy: its own document (tools/ofx/enemies.py: exactly the effects its bindings play)

@@ -343,6 +343,10 @@ function MatchScreen() {
   const pieceActionBusy = useRef(false);
   const buyPending = useRef(new Set());
   const [holdSeq, setHoldSeq] = useState(0);             // bumped when a held piece is released (re-apply the prep state)
+  // [CUSTOM 2026-12-21] a teammate's battle (前往查看) waits for its effects (view.preloadUnits): the field held, the one ready
+  const fxWaitRef = useRef(null);
+  const fxReadyRef = useRef(null);
+  const [fxReadySeq, setFxReadySeq] = useState(0);
   const [hud, setHud] = useState(null);
   const [banner, setBanner] = useState(null);            // a phase's banner (PhaseBanner) or plate (ui/matchPopups.js PhasePopup: `plate`)
   const [roundPop, setRoundPop] = useState(null);        // the round-start plate (RoundPopup)
@@ -720,6 +724,24 @@ function MatchScreen() {
     const wanted = combat || mode === 'settle' || watchingOther;
     if (!wanted || !field || !field.fieldId || field === staleFieldRef.current || field === enteredFieldRef.current) return;
     if (watchingOther && !combat && field.fieldId !== watching) return; // an older push while switching
+    // [CUSTOM 2026-12-21] (owner: "when viewing teammates boards, the effects dont appear in time, stuff like frozen ice on
+    // enemies or some operator effects" — "can the player's client just wait a little bit until the stuff is loaded before
+    // viewing?") a teammate's battle is shown once its units' effects and the shared status effects have loaded (at most
+    // 4 s: ofx/battle.js preloadUnits) — every effect was first fetched as the board appeared, the held and status ones
+    // (frozen ice) showing late and one-shots dropped. Meanwhile the board on screen stays and the field's frames and
+    // events are buffered as for any field not yet entered (onSnap / onEv below)
+    if (watchingOther && !field.prep && typeof view.preloadUnits === 'function' && fxReadyRef.current !== field.fieldId) {
+      if (fxWaitRef.current !== field.fieldId) {
+        const fid = field.fieldId;
+        fxWaitRef.current = fid;
+        Promise.resolve(view.preloadUnits(field.units)).catch(() => {}).then(() => {
+          if (fxWaitRef.current !== fid) return;
+          fxReadyRef.current = fid;
+          setFxReadySeq((n) => n + 1);
+        });
+      }
+      return;
+    }
     if (lastFieldRef.current && lastFieldRef.current !== field.fieldId) setDetail((d) => (inBattleCard(d) ? null : d));
     enteredFieldRef.current = field;
     lastFieldRef.current = field.fieldId;
@@ -792,7 +814,7 @@ function MatchScreen() {
       hudRef.current = snapHud(earlySnap);
       setHud(hudRef.current);
     }
-  }, [view, showPrep, priv, editable, field, combat, mode, watchingOther, watching, holdSeq]);
+  }, [view, showPrep, priv, editable, field, combat, mode, watchingOther, watching, holdSeq, fxReadySeq]);
 
   // A finished field has a cosmetic tail; a paused/stalled field retains its combat pose.
   useEffect(() => {

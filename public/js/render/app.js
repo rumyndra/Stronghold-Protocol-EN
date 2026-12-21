@@ -3048,6 +3048,9 @@ export async function createFieldView(host, options = {}) {
     /** Enemy preview pen: a list in m.private.nextEnemies shape, or null to empty it (setPrep does this itself). */
     setPen(list) { if (destroyed) return false; setPenList(Array.isArray(list) ? list : null); return true; },
     enterBattle,
+    /** [CUSTOM 2026-12-21] Resolves once the effects of `units` (UnitInfo list) and the shared status effects have loaded,
+     *  or after `ms` (ofx/battle.js preloadUnits); at once without the official effects. */
+    preloadUnits(units, ms) { return !destroyed && ofx?.preloadUnits ? ofx.preloadUnits(units, ms) : Promise.resolve(); },
     finishBattle() { if (!destroyed && mode === 'battle') presentation.finish(); },
     pushSnapshot,
     pushEvents,

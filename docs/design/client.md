@@ -289,6 +289,9 @@ history and the open points: DESIGN §32.14.25.
   unit's effect files are loaded from the moment its piece is on the board or the bench (or a partner's board), not
   only once the battle has begun (`OfxBattle.prepare(view, warm)` from `app.js`: the same files, none of the battle's
   per-unit state).
+  [CUSTOM 2026-12-21] (owner: "when viewing teammates boards, the effects dont appear in time") a teammate's battle
+  (前往查看) is shown once its units' effects and the shared status effects have loaded, at most 4 s (`view.preloadUnits`
+  → `OfxBattle.preloadUnits`, screens/game.js); until then the board on screen stays and the field's frames are buffered.
 - **Setting.** [CUSTOM 2026-12-06] (owner: "remove the official effects toggle, and all fallback effect and particle settings
   from the game") no 官方特效 switch: the official effects are always on when the served list names effects (the studio
   console keeps its own off / lite / full; 官方特效叠加 and 官方特效分辨率 follow 设置「省电模式」 since 2026-12-06). The stand-ins drawn where an
