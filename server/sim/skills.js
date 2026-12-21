@@ -667,6 +667,12 @@ export class SkillRuntime {
     if (this.active && this.isTimed) return false;
     const u = this.unit;
     if (!u.alive || !u.deployed) return false;
+    // [CUSTOM 2026-12-21] (owner: "she was downed, but her sp bar didn't change into the blue sp bar … It was still bullets
+    // even when she has her shield, and she's crouching … no matter how long it took she didn't get back up") a unit in a
+    // state with no skill (buff flag `noCast`: 烛煌's 绝处重燃 down — the game switches her to her reborn mode, mode 1,
+    // blaze2_t_2 → ability blaze2[to_reborn_state], which has none) casts nothing of its own: the official basic strategy's
+    // 0.2 s check cast her S3 there, its burn outpacing the down's regen so she never stood up
+    if (!free && u.s.flags.noCast) return false;
     // [CUSTOM 2026-11-20] still landing (bornUntil): no cast of its own (a content-granted free one, and a skill that starts
     // with the deployment itself — activateOnDeploy, 缄默德克萨斯's — aside)
     if (!free && reason !== 'deploy' && u.bornUntil > this.battle.time + 1e-9) return false;

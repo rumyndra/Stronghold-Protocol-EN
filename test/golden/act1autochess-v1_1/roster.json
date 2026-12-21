@@ -693,7 +693,7 @@
         ["p1",9,"op","chess_char_5_17_a",1,null,1455.3,1,7,0,0,290,327,5,1],
         ["p1",10,"op","chess_char_5_18_a",2,null,1729.2,1,8,3,96911,653,0,30,2],
         ["p1",11,"op","chess_char_5_02_b",2,"uniequip_002_pasngr",1586.2,1,9,7,96459,0,0,19,4],
-        ["p1",12,"op","chess_char_5_03_b",2,"uniequip_002_blaze2",1020.02,1,10,11,211936,1861,1262,121,5]
+        ["p1",12,"op","chess_char_5_03_b",2,"uniequip_002_blaze2",1262.9,1,10,11,211936,1618,1262,121,4]
       ],
       "enemies": {
         "enemy_1005_yokai": [1,1,0,0,600],
@@ -711,10 +711,10 @@
         "enemy_2085_skzjxd": [1,1,0,0,37500],
         "enemy_9009_acfort": [12,12,0,2685,216000]
       },
-      "hooks": [1,67,5101,380,377,606,642,1213,55,55,33,30,94,28967,138,0,53,0,1,53,4,0,0],
-      "events": {"atk":402,"bounty":6,"cast":10,"deploy":14,"die":55,"dmg":586,"engage":8,"fx":327,"heal":9,"layer":4,"rate":145,"skill":63,"spawn":65,"status":161,"swing":410,"tfx":2},
+      "hooks": [1,67,5101,380,377,606,637,1213,55,55,32,30,94,28967,138,0,53,0,1,53,4,0,0],
+      "events": {"atk":402,"bounty":6,"cast":10,"deploy":14,"die":55,"dmg":581,"engage":8,"fx":327,"heal":9,"layer":4,"rate":144,"skill":62,"spawn":65,"status":161,"swing":410,"tfx":2},
       "fx": {"acfortAmmo":6,"aoe":9,"appear":1,"arrowRain":10,"beam":10,"disappear":1,"downed":1,"garrison":4,"lightning":55,"lob":4,"mark":2,"ofx":58,"phase":1,"saltWard":1,"shield":13,"slash":2,"sp":1,"splash":83,"storm":4,"truesilver":1,"zone":59,"zoneEnd":1},
-      "snaps": "491fb3f3 ff98daf9 37f2441c ef4932d4 8b6b440a 5bce3792 fd37bbbd e3d71666 ef023649 652729f8 00d4ac63 d7bc81f5 2e1e4b20 331f064f 986c8267 c746e48e f1cc276a"
+      "snaps": "491fb3f3 ff98daf9 37f2441c ef4932d4 8b6b440a 5bce3792 fd37bbbd e3d71666 ef023649 652729f8 00d4ac63 d7bc81f5 2e1e4b20 331f064f 986c8267 c746e48e ebeb05a0"
     },
     "roster-013": {
       "about": "pass 0 band 6: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_13_b chess_char_5_14_b chess_char_5_07_b chess_char_5_06_b chess_char_5_09_b chess_char_5_10_b chess_char_5_12_b chess_char_5_15_b chess_char_5_16_b token_10032_jesca2_jckshd",

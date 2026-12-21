@@ -86,6 +86,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Defender-4's blue aura ring (and the attack-slow drone's and Blocker's) now switches off while the enemy is silenced and comes back afterwards, as in the game. The game marks which enemy talents silence switches off; those that keep working under silence (the Nethersea Swarmcaller's pulse, the Chalice of Regret) keep their effect. Needs the effects re-extracted.
 - Kjera's S2 drones now stay on the enemy they lock onto until it dies or the skill ends, as in the game. Before, every drone strike left another copy of its looping effect on the enemy (two more each volley), and the drones kept flickering back to her side between strikes. When she faces up, her drones now use their back-facing look. The back-facing look needs the effects re-extracted.
 - A skill whose activation sound is also its own ability sound (Kjera's S1, and others using the standard ATK-boost sound) no longer plays it twice at once. The check that skips the duplicate stopped matching once asset links got version stamps.
+ - Blaze the Igniting Spark (Alter) now always gets back up after her talent downs her. The game puts her in a separate revival state with no skill; here the automatic skill check could still fire her S3 while she was down, and its HP drain outpaced her recovery, so she crouched forever with S3 running.
 
 ## EN 1.3 — 2026-12-13
 

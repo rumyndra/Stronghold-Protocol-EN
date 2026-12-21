@@ -143,7 +143,8 @@ export default {
             let shieldFx = true;
             battle.addBuff(unit, {
               key: 'blaze2:downed', visible: true, shield: num(t1.dynamic), interval: 0.2,
-              flags: { disarm: true, noHeal: true },
+              // ([CUSTOM 2026-12-21] noCast: her reborn mode has no skill — skills.js activate)
+              flags: { disarm: true, noHeal: true, noCast: true },
               mods: mods({ hpRegenRatio: num(t1.hp_recovery_per_sec_by_max_hp_ratio), blockCnt: -99 }),
               onTick: ({ unit: u, buff }) => {
                 // [CUSTOM] (fx only) the game ends the shield's effect (blaze2_t_2[reborn_state][vfx1]) once the shield is spent

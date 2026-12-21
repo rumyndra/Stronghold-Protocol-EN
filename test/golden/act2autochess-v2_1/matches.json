@@ -1343,7 +1343,7 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act2autochess_m03","bossId":"boss_4","hiddenBossId":"boss_9","factions":["FLY","TIMES","REFLECTION"]},
-      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":54,"bossPoolLeft":0,"virtualMs":124400},
+      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":52,"bossPoolLeft":0,"virtualMs":124400},
       "rng": {"setup":25,"shop":686,"waves":0,"draft":40,"bots":20340,"meta":28},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -1401,7 +1401,7 @@
         },
         {
           "round": 13,
-          "h_0": [1,37,12,0,0,6,8,"9ad87744",135,"arcaneShip 1/47, indomShip 1/10, investShip 0/8, kazimierzShip 0/2, kjeragShip 0/13, siracusaShip 0/6, skillfulShip 1/5, swiftShip 0/16, victoriaShip 2/67, visiShip 1/6, yanShip 0/16",35,43,8,136],
+          "h_0": [1,35,12,0,0,6,8,"33817d5f",123,"arcaneShip 1/47, indomShip 1/6, investShip 0/8, kazimierzShip 0/2, kjeragShip 0/13, siracusaShip 0/6, skillfulShip 1/5, swiftShip 0/16, victoriaShip 2/63, visiShip 1/2, yanShip 0/16",27,43,16,136],
           "ai_0": [1,17,12,0,0,6,8,"f6d17ea1",251,"arcaneShip 0/36, deputShip 0/36, investShip 0/8, kazimierzShip 0/5, kjeragShip 0/8, maniShip 1/0, miraShip 1/6, siracusaShip 2/94, skillfulShip 0/16, soloShip 1/16, suntShip 1/0, swiftShip 1/135, yanShip 0/7",24,43,19,131]
         }
       ],
@@ -1411,14 +1411,14 @@
           "victory": true,
           "roundsPassed": 14,
           "eliminatedRound": null,
-          "lp": 37,
+          "lp": 35,
           "bandId": "band_sarkazb",
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":137,"bossDamage":745487,"dmgDealt":4315149,"gold":148,"itemsEquipped":27,"kills":306,"leaks":8,"lpLost":8,"merges":1,"perfectRounds":12,"refreshes":43},
+          "stats": {"activatedLayers":125,"bossDamage":750165,"dmgDealt":4324855,"gold":148,"itemsEquipped":27,"kills":298,"leaks":16,"lpLost":10,"merges":1,"perfectRounds":12,"refreshes":43},
           "lineup": ["2_10_b@12,8[4_11_e_b+2_03_e_b]","2_05_a@11,6[3_08_e_a+3_03_e_a]","5_12_a@11,7[3_06_e_a+4_10_e_a]","5_03_a@11,8[2_03_e_b+5_09_e_a]","4_11_a@10,6[1_01_e_a+3_05_e_a]","5_diy1_a@10,7[4_03_e_a+4_02_e_a]","4_07_a@10,8[4_05_e_a+3_07_e_b]","5_06_a@9,9[4_04_e_a+4_04_e_b]"],
-          "bonds": ["arcaneShip 1/49","indomShip 1/10","investShip 0/8","kazimierzShip 0/2","kjeragShip 0/13","siracusaShip 0/6","skillfulShip 1/5","swiftShip 0/16","victoriaShip 2/67","visiShip 1/6","yanShip 0/16"]
+          "bonds": ["arcaneShip 1/49","indomShip 1/6","investShip 0/8","kazimierzShip 0/2","kjeragShip 0/13","siracusaShip 0/6","skillfulShip 1/5","swiftShip 0/16","victoriaShip 2/63","visiShip 1/2","yanShip 0/16"]
         },
         "ai_0": {
           "alive": true,
@@ -1430,8 +1430,8 @@
           "title": {"id":"comment_2","name":"不朽盟约","picId":"comment_icon_2","text":"激活的盟约层数总和最高"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":280,"bossDamage":672013,"dmgDealt":3933850,"gold":142,"itemsEquipped":6,"kills":250,"leaks":32,"lpLost":10,"merges":2,"perfectRounds":9,"refreshes":29},
-          "lineup": ["6_20_a@12,7","5_20_a@12,8[4_08_e_a]","6_11_a@11,7","6_10_a@11,8","4_10_a@10,5[3_08_e_a]","1_08_b@10,7","3_18_b@10,8[4_02_e_a+6_09_e_a]","4_16_a@9,9"],
+          "stats": {"activatedLayers":280,"bossDamage":667335,"dmgDealt":3908493,"gold":142,"itemsEquipped":6,"kills":250,"leaks":32,"lpLost":10,"merges":2,"perfectRounds":9,"refreshes":29},
+          "lineup": ["6_20_a@12,7","5_20_a@12,8[4_08_e_a]","6_11_a@11,7","6_10_a@11,8","4_10_a@10,5[3_08_e_a]","4_16_a@10,7","3_18_b@10,8[4_02_e_a+6_09_e_a]","1_08_b@9,9"],
           "bonds": ["arcaneShip 0/36","deputShip 0/36","investShip 0/8","kazimierzShip 0/5","kjeragShip 0/8","maniShip 1/0","miraShip 1/6","siracusaShip 2/109","skillfulShip 0/16","soloShip 1/16","suntShip 1/0","swiftShip 1/149","yanShip 0/7"]
         }
       },
