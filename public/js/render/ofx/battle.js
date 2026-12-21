@@ -2057,11 +2057,18 @@ export class OfxBattle {
     const ab = (sr?.abilities || []).find((a) => a.anim && (a.cast || []).some((c) => c[1].includes(n)));
     if (!ab) return;
     let waited = 0;
+    // [CUSTOM 2026-12-21] (owner: "exusai (non alter) 's gun spray effect keeps playing on death" — S1, in an outfit) the
+    // clip's end is waited for whether or not the skill still runs: an instant skill (能天使 S1, its loop
+    // angle_skill_01_start cast on the strike of the attack it charges) has ended before its strike, so the poll gave up
+    // at once — the loop, left in a skill state already gone, was never stopped; one more stayed at her muzzle on every
+    // activation, and after her death. A unit down or gone ends it now; a skill already over with no clip of its own
+    // showing ends it after the wait (nothing else will)
     const poll = () => {
-      if (this.skills.get(view.id) !== state || view.destroyed) return;
+      if (view.destroyed || view.alive === false) { stop(); return; }
       const tr = view?.actor?.spine?.state?.tracks?.[0];
       if (tr?.animation?.name === ab.anim) { this.pending.push({ t: Math.max(this._clipLeft(view) ?? 0, 0.05), fn: stop }); return; }
       if ((waited += 0.05) < 1) this.pending.push({ t: 0.05, fn: poll });
+      else if (this.skills.get(view.id) !== state) stop();
     };
     this.pending.push({ t: 0.05, fn: poll });
   }

@@ -80,6 +80,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Effects are now loaded while operators sit on the board or bench, before the battle starts. Before, every operator's effects started loading only when the battle began, so an early skill (Utage's first skill use at the start of a round) could miss its effect while the files were still on their way.
 - Every effect an operator can play is now loaded ahead of the battle, including the ones the game's skill scripts play by name rather than through the extracted effect lists (Gladiia's S3 swirl at her feet, Gnosis's talent ring, Vigil's S3 trails) and the generic deploy landing. Before, those were only fetched the first time they played.
 - Watching a teammate's battle after your own has finished now waits until its effects have loaded (up to 4 seconds) before switching to it. Before, the view switched at once and the effects loaded as it appeared, so things like the frozen ice on enemies and some operator effects showed up late or not at all.
+- Exusiai's S1 muzzle spray now stops when her attack ends. It used to stay at her gun after every S1 use, piling up one more each time, and kept playing after she died. The same fix covers any other skill whose looping cast effect is played after the skill has already ended.
 
 ## EN 1.3 — 2026-12-13
 

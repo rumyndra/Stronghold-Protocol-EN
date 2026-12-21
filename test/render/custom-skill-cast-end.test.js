@@ -41,12 +41,34 @@ test('an ability with no clip of its own, or a clip that never shows, keeps it u
   assert.equal(b.g.stopped, 0);
 });
 
-test('a newer activation cancels the pending stop', () => {
-  const { view, state, me, g, run } = rig('Skill_3_Begin', 0.6);
-  P._castEnd.call(me, view, state, sr, [0, ['strip'], 2, 3, 0], 'strip', g, 'swing');
-  me.skills.set(1, { loops: [] });
-  run(2);
-  assert.equal(g.stopped, 0);
+// [CUSTOM 2026-12-21] (owner: "exusai (non alter) 's gun spray effect keeps playing on death") the clip's end is waited for
+// whether or not the skill still runs — was: a newer activation, or the skill having ended (an instant skill: 能天使 S1's
+// angle_skill_01_start, cast on the strike [0, [start], 4, 6, 0] of the attack it charges, ends before that strike), gave
+// the wait up and the loop was never stopped
+test('the skill already over (an instant skill) or a newer activation: it still stops when the clip ends', () => {
+  const a = rig('Attack', 0.3);
+  a.me.skills.delete(1);
+  P._castEnd.call(a.me, a.view, a.state, { abilities: [{ name: 'skchr_angel_1', anim: 'Attack', cast: [[0, ['spray'], 4, 6, 0]] }] }, [0, ['spray'], 4, 6, 0], 'spray', a.g, 'strike');
+  a.run(1);
+  assert.equal(a.g.stopped, 1);
+  const b = rig('Skill_3_Begin', 0.6);
+  P._castEnd.call(b.me, b.view, b.state, sr, [0, ['strip'], 2, 3, 0], 'strip', b.g, 'swing');
+  b.me.skills.set(1, { loops: [] });
+  b.run(2);
+  assert.equal(b.g.stopped, 1);
+});
+
+test('the skill over and its clip never showing: stopped after the wait; the unit down or gone: at once', () => {
+  const a = rig('Idle', 0.6);
+  a.me.skills.delete(1);
+  P._castEnd.call(a.me, a.view, a.state, sr, [0, ['strip'], 2, 3, 0], 'strip', a.g, 'swing');
+  a.run(1.2);
+  assert.equal(a.g.stopped, 1);
+  const b = rig('Idle', 0.6);
+  P._castEnd.call(b.me, b.view, b.state, sr, [0, ['strip'], 2, 3, 0], 'strip', b.g, 'swing');
+  b.view.alive = false;
+  b.run(0.1);
+  assert.equal(b.g.stopped, 1);
 });
 
 test('the activation stops its looping casts that the ability stops (not flag 1)', () => {
