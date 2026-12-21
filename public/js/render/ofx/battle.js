@@ -4141,14 +4141,25 @@ export class OfxBattle {
     const pj = this._projOf(ab.proj);
     const name = pj && this._groupHit(pj, src.id + ':f' + i);
     if (!name || !this._docFor(name, doc)) return false;
-    const g = this.playFx(view, doc, name, { def: 'hit' });
+    // ([CUSTOM 2026-12-21] a looping one — the drone itself, below — held on the enemy: it goes where the enemy goes and ends
+    // with it; placed, it stayed on the spot where the enemy fell)
+    const loop0 = !!this._docFor(name, doc)?.prefabs?.[name]?.fx?.loop;
+    const g = this.playFx(view, doc, name, loop0 ? { def: 'hit', hold: true } : { def: 'hit' });
     const slot = this.funnels.get(src.id)?.slots?.[i];
+    // [CUSTOM 2026-12-21] (owner: "audit kjera's kit … client side all effects") a hit that loops is the drone itself,
+    // staying on the enemy it locked (耶拉 S2's attached projectiles projectile_chr_kjera_funnel_s2_1 / _2 — no flight,
+    // their hit groups kjera_token_skill_02_hit_f_l_01 / _02 … looping, one after the other): each strike takes over from
+    // the drone's last (that one stops — every strike's loop stayed on, 2 more each volley), and the drone is away for as
+    // long as it plays — it came home after FUNNEL_AWAY between strikes and left again with the next, flickering at her
+    // side all skill. It ends with the enemy (it follows it), or with the mode (the skill's end: _updateFunnels)
+    const loop = !!g && loop0;
+    if (slot && !slot.look && slot.awayLoop && slot.away && slot.away !== g) slot.away.stop();
     // ([CUSTOM 2026-11-27] a passive look — 耶拉's kjera_token_default — stays home: only its shot reached the target)
     if (slot && !slot.away && !slot.look) {
       if (slot.inst) { slot.inst.stop(); slot.inst = null; }
       for (const n of slot.ab.disappear || []) this.playFx(src, doc, n);
-      slot.away = g || { insts: [], stopped: true }; slot.awayAt = this.time;
-    }
+      slot.away = g || { insts: [], stopped: true }; slot.awayAt = this.time; slot.awayLoop = loop;
+    } else if (slot && !slot.look && loop) { slot.away = g; slot.awayAt = this.time; slot.awayLoop = true; }
     return !!g;
   }
 
@@ -4166,7 +4177,7 @@ export class OfxBattle {
   _dropFunnels(id) {
     const st = this.funnels.get(id);
     if (!st) return;
-    for (const sl of st.slots) if (sl?.inst) sl.inst.stop();
+    for (const sl of st.slots) { if (sl?.inst) sl.inst.stop(); if (sl?.awayLoop && sl.away) sl.away.stop(); }
     this.funnels.delete(id);
   }
 
@@ -4187,7 +4198,7 @@ export class OfxBattle {
       const on = this.enabled && v.alive !== false && !!rec;
       const mode = on ? this._mode(rec, this.skills.get(v.id)?.num || 0, v) : null;
       if (mode !== st.mode) {
-        for (const sl of st.slots) if (sl?.inst) sl.inst.stop();
+        for (const sl of st.slots) { if (sl?.inst) sl.inst.stop(); if (sl?.awayLoop && sl.away) sl.away.stop(); }
         st.mode = mode;
         st.slots = (mode?.abilities || []).filter((a) => /_funnel/.test(a.proj || '')).map((ab) => (ab.idle?.length ? { ab, inst: null, away: null, awayAt: 0 } : null));
         // [CUSTOM] (owner's report 2026-11-05: 至简's drone was missing) a mode whose funnel abilities have no
@@ -4212,13 +4223,20 @@ export class OfxBattle {
         const has = n == null || i < n;
         if (sl.has !== undefined && sl.has !== has) for (const nm of (has ? sl.ab.appear : sl.ab.disappear) || []) this.playFx(v, doc, nm);
         sl.has = has;
-        if (!has) { if (sl.inst) { sl.inst.stop(); sl.inst = null; } sl.away = null; continue; }
+        if (!has) { if (sl.inst) { sl.inst.stop(); sl.inst = null; } if (sl.awayLoop && sl.away) sl.away.stop(); sl.away = null; continue; }
         if (sl.away) {
-          if (!fxDone(sl.away) && this.time - sl.awayAt < FUNNEL_AWAY) continue;
+          // ([CUSTOM 2026-12-21] a drone that stays on its enemy — its looping strike, droneHit — is away while that plays)
+          if (!fxDone(sl.away) && (sl.awayLoop || this.time - sl.awayAt < FUNNEL_AWAY)) continue;
           sl.away = null;
           for (const n of sl.ab.appear || []) this.playFx(v, doc, n);
         }
-        if (!sl.inst || fxDone(sl.inst)) sl.inst = this.playFx(v, doc, sl.ab.idle[0], { loop: true });
+        // ([CUSTOM 2026-12-21] the Back model's drone where the game has one: bindings idleBack — the ability's
+        // _idleBackEffect under _useIdleBackEffect, 耶拉 S2's kjera_token_b_01 / _02 — or the effect's own back version
+        // (playFx: her Default look kjera_token_default → kjera_token_b_01), switched as the model is: one started before
+        // her Back model was in stayed the front one)
+        const back = !!((sl.ab.idleBack?.length || doc.prefabs[sl.ab.idle[0]]?.fx?.back) && v.isBackModel?.());
+        if (sl.inst && sl.back !== back) { sl.inst.stop(); sl.inst = null; }
+        if (!sl.inst || fxDone(sl.inst)) { sl.inst = this.playFx(v, doc, back ? sl.ab.idleBack[0] : sl.ab.idle[0], { loop: true }); sl.back = back; }
       }
     }
   }

@@ -198,6 +198,11 @@ def ability_scan(t, skip=()):
                     v = names(tt.get(k))
                     if v:
                         a[kk] = v
+                # [CUSTOM 2026-12-21] (owner: "audit kjera's kit … client side all effects … against the game's code") the
+                # drone as a Back model shows it (_useIdleBackEffect: 耶拉 S2's Funnel_0 / _1 kjera_token_B_01 / _02 for
+                # kjera_token_F_01 / _02)
+                if tt.get('_useIdleBackEffect') == 1 and names(tt.get('_idleBackEffect')):
+                    a['idleBack'] = names(tt.get('_idleBackEffect'))
             if tt.get('_buffs'):
                 bl += buffs(tt)
             # an ability's own effects (an aura / range) and the effects of the buffs it keeps on its owner
