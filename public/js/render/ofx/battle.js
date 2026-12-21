@@ -1156,6 +1156,30 @@ export class OfxBattle {
    * prefab names (its switch-mode buff / _modeIndex, counted in the operator's _modes: 水月's 2nd skill switches to
    * "S1"), its S<num> among several; with nothing named, S<num> by name when the prefab has one.
    */
+  /**
+   * [CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") The running skill of `view` reaches its 过载 (sim
+   * fx 'overload'): its effects the game's buff holder starts at ON_OVERLOAD (bindings skills[…].over) loop on it from
+   * now until the skill ends, with its other loops. → true when one plays.
+   */
+  overload(view) {
+    if (!this.enabled || !view || view.destroyed) return false;
+    const st = this.skills.get(view.id);
+    if (!st || st.overOn || !st.over?.length) return false;
+    st.overOn = true;
+    const doc = this._doc(view);
+    if (!doc) return false;
+    let any = false;
+    for (const n of st.over) {
+      const play = (tries) => {
+        if (this.skills.get(view.id) !== st || view.destroyed || view.alive === false) return;
+        const g = this.playFx(view, doc, n, { def: 'foot', loop: true, track: true });
+        if (g) { g._fxName = n; st.loops.push(g); any = true; } else if (tries < 40) this.pending.push({ t: 0.25, fn: () => play(tries + 1) });
+      };
+      play(0);
+    }
+    return any;
+  }
+
   _modeKey(view, rec, num) {
     const fm = this._formMode(view, rec);
     if (fm) return fm;
@@ -1167,7 +1191,10 @@ export class OfxBattle {
     const sr = this._skillRec(view, num);
     const order = rec.modeOrder || [];
     const names = (sr?.modes || []).map((i) => order[i]).filter((n) => n && rec.modes[n]);
-    if (!sr?.modes?.length) return rec.modes[sn] ? sn : null;
+    // ([CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") a skill whose own template picks the mode by the
+    // operator's default facing — 号角 S3's horn_s_3[switch_mode]: CheckCharacterDefaultDirection DOWN → S3(D), else S3 —
+    // names none in the bindings: its `(D)` copy when she faces DOWN)
+    if (!sr?.modes?.length) return view?.dir === 'DOWN' && rec.modes[sn + '(D)'] ? sn + '(D)' : rec.modes[sn] ? sn : null;
     return names.includes(sn) ? sn : names.find((n) => n !== 'Default' && n !== rec.baseMode) || null;
   }
 
@@ -1579,6 +1606,33 @@ export class OfxBattle {
 
   /** [CUSTOM] The clip of meleeAbility (render/app.js plays it for a 'swing' the sim marks melee), else null. */
   meleeAnim(src) { return this.meleeAbility(src)?.anim || null; }
+
+  /**
+   * [CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") The resting clip of the mode its skill puts the
+   * operator in (bindings modes[…].swap.Idle — the charpack mode's AnimatorHooker _replaceAnimPairs Idle → …: 号角 S3(D)
+   * facing down Skill_Down_3_Idle), else null. render/app.js skillFx sets it as the skill's idle.
+   */
+  modeIdle(view) {
+    const rec = view && this._rec(view);
+    if (!this.enabled || !rec || isEnemyView(view)) return null;
+    const num = this._skillNum(view);
+    const mk = num ? this._modeKey(view, rec, num) : null;
+    return (mk && rec.modes[mk]?.swap?.Idle) || null;
+  }
+
+  /**
+   * [CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") The clip of a ranged attack of a unit whose mode
+   * has a melee ability too (meleeAbility): its mode's shooting ability's own `_animKey` — 号角's RangedAttack Attack_B
+   * (S3: Skill_3_B_Loop, facing down Skill_Down_3_Loop) — else null. Before, her shells were fired with the melee clip
+   * (Attack_A / Skill_3_A_Loop), the only attack clip her model's roles name.
+   */
+  shotAnim(src) {
+    const rec = src && this._rec(src);
+    if (!this.enabled || !rec || isEnemyView(src) || !this.meleeAbility(src)) return null;
+    const sk = this.skills.get(src.id);
+    const ab = this._shotAbility(src, rec, sk ? sk.num : 0, 'shot');
+    return ab?.proj && ab.anim ? ab.anim : null;
+  }
 
   /**
    * [CUSTOM] (owner's report 2026-11-02: 碎骨's grenade showed a red grid) the hit effect of the projectile a unit's ranged
@@ -5805,9 +5859,16 @@ export class OfxBattle {
       // [CUSTOM] (owner's report 2026-11-19) a skill buff that is an abnormal state (幽灵鲨 S2's stun after it, also 阿米娅 /
       // 断崖 / 雷蛇 / 赫默's): the status draws it when the sim applies it ('status' → this.status), not for the whole skill
       const own = (list) => (list || []).filter((b) => !STATUS_FX[b[0]] && !TARGET_BUFF_FX.has(b[0])).map((b) => b[1]);
+      // [CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") the skill's 过载 effects (bindings `over`: its
+      // buffs started at ON_OVERLOAD — 号角 S3's horn_skill_03_buff_02_02, S2's horn_skill_02_buff_02, 洛洛 S2's, 维什戴尔
+      // S2's) wait for its 过载 (the sim's fx 'overload' → overload()); before, they ran from the activation
+      const over = new Set(sr?.over || []);
+      state.over = [...over];
       const loops = [...own(sr?.buffs), ...own(sm?.buffs),
         ...(sr?.attach || []).map((e) => castSlot(e[1], e[0], face)), ...(sr?.aura || []), ...(sm?.aura || []),
-        ...(sr?.play || []).filter((e) => !this._playOnce(doc, e)).map((e) => e[1])];
+        ...(sr?.play || []).filter((e) => !this._playOnce(doc, e)).map((e) => e[1])].filter((n) => !over.has(n));
+      // (a skill resumed in its second gauge — the snapshot's UF.OVERLOAD — has them on already)
+      if (resume && over.size && (view.flags & UF.OVERLOAD)) this.pending.push({ t: 0, fn: () => this.overload(view) });
       state.names = new Set(loops.filter(Boolean));   // (_updateLooks: a form's mode loops none of these twice)
       for (const n of new Set(loops.filter(Boolean))) {
         // [CUSTOM 2026-12-03] (owner: "Can you audit her entire kit? Her s3 feels like it's missing some stuff vfx") a

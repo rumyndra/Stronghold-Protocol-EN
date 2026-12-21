@@ -517,8 +517,8 @@
       ],
       "enemies": {"enemy_1229_darmy":[10,10,0,0,48384],"enemy_1229_darmy_2":[7,7,0,0,44352],"enemy_1275_dwlock_2":[3,3,0,3820,48384],"enemy_5601_entlec":[2,2,0,0,1214]},
       "hooks": [1,60,2350,45,44,92,208,485,22,49,6,5,0,5218,16,1,22,0,1,22,0,1,0],
-      "events": {"atk":48,"cast":1,"deploy":35,"die":49,"dmg":100,"engage":3,"fx":210,"rate":8,"skill":13,"spawn":60,"status":80,"swing":51},
-      "fx": {"anchor":1,"anchorLeave":1,"anchorThrow":1,"beam":10,"bombThrow":27,"burst":1,"candle":2,"coin":27,"explode":27,"healAoe":1,"hpShare":15,"mote":24,"ofx":42,"overload":2,"revive":1,"shot":1,"summon":27},
+      "events": {"atk":48,"cast":1,"deploy":35,"die":49,"dmg":100,"engage":3,"fx":218,"rate":8,"skill":13,"spawn":60,"status":80,"swing":51},
+      "fx": {"anchor":1,"anchorLeave":1,"anchorThrow":1,"beam":10,"bombThrow":27,"burst":1,"candle":2,"coin":27,"explode":27,"healAoe":1,"hpShare":15,"mote":24,"ofx":50,"overload":2,"revive":1,"shot":1,"summon":27},
       "snaps": "d52f8ff2 f6cd4c44 ff60ab3a a2f981c6 d89485a3 01fd398b c6515686 33f3750f"
     },
     "bond-kazimierzShip-low": {
@@ -1349,8 +1349,8 @@
       ],
       "enemies": {"enemy_1116_liprr_2":[10,10,0,0,86400],"enemy_1119_vofsd":[5,5,0,0,63360],"enemy_1121_lifbos_2":[3,3,0,726,86400]},
       "hooks": [1,26,2118,286,286,240,618,1905,18,18,8,6,42,6135,8,1,18,0,1,18,0,0,0],
-      "events": {"atk":292,"deploy":8,"die":18,"dmg":262,"engage":4,"fx":129,"heal":125,"rate":29,"skill":14,"spawn":26,"status":74,"swing":299},
-      "fx": {"anchor":2,"anchorLeave":2,"anchorThrow":2,"aoe":1,"healAoe":1,"hpShare":15,"mote":22,"ofx":39,"overload":1,"shot":2,"sleep":1,"splash":41},
+      "events": {"atk":292,"deploy":8,"die":18,"dmg":262,"engage":4,"fx":134,"heal":125,"rate":29,"skill":14,"spawn":26,"status":74,"swing":299},
+      "fx": {"anchor":2,"anchorLeave":2,"anchorThrow":2,"aoe":1,"healAoe":1,"hpShare":15,"mote":22,"ofx":44,"overload":1,"shot":2,"sleep":1,"splash":41},
       "snaps": "25e43439 f19ec57c e033a404 4c2bb288 c2002eb3 d5ae7b69 04a3aeb6"
     },
     "bond-soloShip-low": {

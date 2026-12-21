@@ -76,7 +76,8 @@ export default {
             // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's horn_s_3[overload_switch_effect] puts on
             // horn_skill_03_buff_02_03_front (its _back on a back-facing model [ASSUMED: the template's direction check])
             // until the skill ends; the fx stays `nofx` for its listeners
-            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: unit.dir === 'UP' ? 'horn_skill_03_buff_02_03_back' : 'horn_skill_03_buff_02_03_front', key: unit.mem.hornFxKey });
+            // ([CUSTOM 2026-12-21] its sound: the overload_start_effect_2 buff's audioSignal horn_s_3[overload_start])
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: unit.dir === 'UP' ? 'horn_skill_03_buff_02_03_back' : 'horn_skill_03_buff_02_03_front', key: unit.mem.hornFxKey, sfx: 'battle.ON_BUFF_START.horn_s_3[overload_start]' });
             battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
           }
           if (!unit.mem.overload || !(ovPeak > 0)) return;
@@ -115,6 +116,9 @@ export default {
             unit.hp = Math.max(1, unit.hp);
             battle.heal(unit, unit, unit.s.maxHp * num(t1.hp_ratio, 1), { self: true });
             battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, on: unit.id, name: ['horn_buff_01_convert_start', 'horn_buff_01_convert_start_02'] });
+            // [CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") the third: horn_t_1[effect_03] (INFINITY)
+            // loops horn_buff_01_convert_start_03 on her from then on (bindings talentFx) — it was left out
+            battle.addBuff(unit, { key: 'horn:bloodBattleFx', official: 'horn_t_1[effect_03]' });
           }, { owner: unit, priority: -40 });
         } },
       ],
@@ -138,6 +142,17 @@ export default {
             }
           }, { owner: unit });
         }
+        if (sid === 'skchr_horn_2' || sid === 'skchr_horn_3') {
+          // [CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") each attack of S2 / S3 rings its mode's
+          // signal (charpack Modes/S2, S3 attacks: horn_s_N[signal_melee] / [signal_ranged] — at ON_ABILITY_SPELL_ON a buff
+          // whose audioSignal is horn_s_N[normal|overload][melee|ranged].attack, overload once its 过载 holds)
+          const n = sid === 'skchr_horn_2' ? 2 : 3;
+          battle.on('attack', (c) => {
+            if (c.attacker !== unit || !unit.skill?.active) return;
+            const over = n === 2 ? !!unit.mem.hornS2Over : !!unit.mem.overload;
+            battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfx: `battle.ON_BUFF_START.horn_s_${n}[${over ? 'overload' : 'normal'}][${c.melee ? 'melee' : 'ranged'}].attack` });
+          }, { owner: unit });
+        }
         if (sid === 'skchr_horn_2') {
           const magic = num(bb['attack@s2.magic_atk_scale']);
           battle.on('beforeAttack', (c) => { // 过载: the second half of the ammo
@@ -147,7 +162,8 @@ export default {
             // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the game's horn_s_2[overload_switch_effect] puts on
             // horn_skill_02_buff_03_front (_back on a back-facing model [ASSUMED]) until the skill ends; 'overload' `nofx`
             if (over && !unit.mem.hornS2Over) {
-              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: unit.dir === 'UP' ? 'horn_skill_02_buff_03_back' : 'horn_skill_02_buff_03_front', key: unit.mem.hornFxKey });
+              // ([CUSTOM 2026-12-21] its sound: the overload_mark buff's audioSignal horn_s_2[overload_start])
+              battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, name: unit.dir === 'UP' ? 'horn_skill_02_buff_03_back' : 'horn_skill_02_buff_03_front', key: unit.mem.hornFxKey, sfx: 'battle.ON_BUFF_START.horn_s_2[overload_start]' });
               battle.fx('overload', { x: unit.x, y: unit.y, id: unit.id, nofx: true });
             }
             unit.mem.hornS2Over = over;

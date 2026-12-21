@@ -29,6 +29,7 @@ test('app.js keeps the clip on the view and onAttack takes it', () => {
   const app = readFileSync(new URL('../../public/js/render/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes('src.combatStrike = { clip, t: now, lead: Number(e[3]) || 0 };'));
   const u = readFileSync(new URL('../../public/js/render/units.js', import.meta.url), 'utf8');
-  assert.ok(u.includes('this._takeStrike(now) || this._meleeStrike(kind) || this._combatStrike(now, true)'));
-  assert.ok(u.includes('this._strikeClip(castSlot) || this._meleeStrike(kind) || this.combatStrike?.clip || null'), 'windUp keeps it too');
+  // ([CUSTOM 2026-12-21] a ranged attack's shooting clip — _shotStrike, 号角's Attack_B — sits between the melee and the Combat clip)
+  assert.ok(u.includes('this._takeStrike(now) || this._meleeStrike(kind) || this._shotStrike(kind) || this._combatStrike(now, true)'));
+  assert.ok(u.includes('this._strikeClip(castSlot) || this._meleeStrike(kind) || this._shotStrike(kind) || this.combatStrike?.clip || null'), 'windUp keeps it too');
 });

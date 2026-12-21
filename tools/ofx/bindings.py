@@ -729,6 +729,25 @@ def inf_fx(r):
     return out
 
 
+def over_fx(r):
+    """[CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") the effects (overrideEffectKey) of the skill
+    prefab's buffs that its buff holder starts at ON_OVERLOAD (event 8, AbilityStandard/Event): 号角 S3's
+    horn_s_3[overload_start] horn_skill_03_buff_02_02, S2's horn_s_2[overload_effect] — on from the skill's 过载 to its end,
+    not with the whole skill."""
+    out = []
+    for n in walk(r):
+        for tt in mbs(n.m_GameObject.read()):
+            # (the buff holder's `_startEvent`, or an action component's `_runActionOnEvent` — 洛洛 S2's rockr_s_2[overload])
+            if 8 not in (tt.get('_startEvent'), tt.get('_runActionOnEvent')) or not isinstance(tt.get('_buffs'), list):
+                continue
+            for b in tt['_buffs']:
+                if isinstance(b, dict) and b.get('overrideEffectKey'):
+                    e = lo(b['overrideEffectKey'])
+                    if e not in out:
+                        out.append(e)
+    return out
+
+
 def ucskills(path):
     env = load.load(path)
     tf, rs = roots(env)
@@ -762,6 +781,9 @@ def ucskills(path):
         inf = inf_fx(r)
         if inf:
             d['inf'] = inf
+        over = over_fx(r)
+        if over:
+            d['over'] = over
         pas = [c for a in abil for c in a.get('attach', [])]
         if pas:
             d['attach'] = pas
@@ -1204,6 +1226,19 @@ if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--inf':
             v['inf'] = s; print(k, json.dumps(s))
         else:
             v.pop('inf', None)
+    json.dump(doc, open(OUT, 'w'), separators=(',', ':'), sort_keys=True)
+    sys.exit(0)
+
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--over':
+    # [CUSTOM 2026-12-21] bindings.py --over <[uc]skills.ab>: (re)set each installed skill's `over` (over_fx: its 过载 effects)
+    doc = json.load(open(OUT))
+    fresh = ucskills(sys.argv[2])
+    for k, v in doc['skills'].items():
+        s = (fresh.get(k) or {}).get('over')
+        if s:
+            v['over'] = s; print(k, json.dumps(s))
+        else:
+            v.pop('over', None)
     json.dump(doc, open(OUT, 'w'), separators=(',', ':'), sort_keys=True)
     sys.exit(0)
 

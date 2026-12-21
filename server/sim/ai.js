@@ -575,7 +575,8 @@ export function performAttack(b, u, prof, targets, opts = null) {
       resolveHit(b, u, prof, t, info, t.x, t.y);
     }
   }
-  if (b._hooks.attack) b.emit('attack', { attacker: u, targets, isSkill });
+  // ([CUSTOM 2026-12-21] `melee`: a 要塞's blow while it blocks — its fortress switch for this attack)
+  if (b._hooks.attack) b.emit('attack', { attacker: u, targets, isSkill, melee: !!prof._fortressMelee });
   if (u.skill) u.skill.onAttackPerformed(targets, isSkill, !!(opts && opts.noAmmo));
   if (prof.afterAttack) b._safe(() => prof.afterAttack(b, u, targets), 'profile.afterAttack', u);
 }

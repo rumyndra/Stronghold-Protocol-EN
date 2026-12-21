@@ -2295,7 +2295,7 @@ export class UnitView {
       // [CUSTOM] (owner's report 2026-11-14) an enemy's Combat clip that its 'swing' named (萨卡兹大剑手's Attack_NoPre
       // after the first draw) stays this attack's clip at the strike: the default clip replaced it here, so every attack
       // drew the sword again and then went back to Idle
-      this.actor.castStrike?.(this._takeStrike(now) || this._meleeStrike(kind) || this._combatStrike(now, true));
+      this.actor.castStrike?.(this._takeStrike(now) || this._meleeStrike(kind) || this._shotStrike(kind) || this._combatStrike(now, true));
       this.actor.attack(this.atkInterval, once); // game seconds: the actor's clock runs in game time
     }
     if (this.imp) this.imp.dirty = true;
@@ -2413,6 +2413,11 @@ export class UnitView {
     return kind === 'none' && this.meleeClip && this.actor?.has?.(this.meleeClip) ? { begin: null, loop: this.meleeClip, end: null } : null;
   }
 
+  /** [CUSTOM 2026-12-21] The clip a ranged attack plays (`shotClip`: render/app.js, ofx shotAnim — 号角's Attack_B), else null. */
+  _shotStrike(kind) {
+    return kind && kind !== 'none' && this.shotClip && this.actor?.has?.(this.shotClip) ? { begin: null, loop: this.shotClip, end: null } : null;
+  }
+
   windUp(lead, kind, castSlot = null, interval = this.atkInterval) {
     if (!this.alive || !this.actor || !this.spineReady) return false;
     this._attackForm(kind);
@@ -2421,7 +2426,7 @@ export class UnitView {
     // here put her ranged clip back in the middle of the melee swing her 'swing' had started
     // [CUSTOM] (owner's report 2026-11-14) + the Combat clip an enemy's 'swing' named (its strike, 'atk', still to come:
     // render/app/windup.js winds the clip up for it after the swing — the default Attack flashed in there)
-    this.actor.castStrike?.(this._strikeClip(castSlot) || this._meleeStrike(kind) || this.combatStrike?.clip || null);
+    this.actor.castStrike?.(this._strikeClip(castSlot) || this._meleeStrike(kind) || this._shotStrike(kind) || this.combatStrike?.clip || null);
     const ok = this.actor.windUp(clampAtkInterval(interval), lead, !!PROJ[kind]?.once);
     if (!ok) this.actor.castStrike?.(null);
     if (ok && this.imp) this.imp.dirty = true;

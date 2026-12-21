@@ -118,8 +118,8 @@
         "enemy_9016_acstmr": [7,7,0,0,63]
       },
       "hooks": [1,36,6000,666,659,1024,1120,2580,25,25,59,57,168,20670,2216,0,26,0,1,21,0,0,0],
-      "events": {"atk":677,"cast":11,"deploy":10,"die":25,"dmg":1060,"engage":6,"fx":327,"heal":181,"rate":91,"skill":116,"spawn":36,"status":290,"swing":677,"swingCut":2,"tfx":5},
-      "fx": {"anchor":4,"anchorLeave":4,"anchorThrow":4,"beam":47,"camouflage":1,"candle":1,"explode":30,"ofx":50,"overload":1,"shell":7,"shot":4,"splash":166,"substitute":2,"summon":4,"swap":2},
+      "events": {"atk":677,"cast":11,"deploy":10,"die":25,"dmg":1060,"engage":6,"fx":329,"heal":181,"rate":91,"skill":116,"spawn":36,"status":290,"swing":677,"swingCut":2,"tfx":5},
+      "fx": {"anchor":4,"anchorLeave":4,"anchorThrow":4,"beam":47,"camouflage":1,"candle":1,"explode":30,"ofx":52,"overload":1,"shell":7,"shot":4,"splash":166,"substitute":2,"summon":4,"swap":2},
       "snaps": "e220ab02 25ae4857 175b5f19 ec3eac5f baf9e069 6a3bc69c 36fd158c a0c9bc2f 66d2e07e 1271e3af 600650d1 abc25c0c a275b13e c197c9d0 ea6e2cd9 c5e2fa95 29ab1bbd ec2d7bfa 427e6239 d8c3172e"
     },
     "boss-boss_2-pair": {
@@ -364,8 +364,8 @@
         "enemy_9023_acdums": [6,6,0,1521,82]
       },
       "hooks": [1,40,6000,392,392,688,1664,1708,20,24,83,80,20,18729,1125,3,19,0,1,155,0,1,0],
-      "events": {"atk":421,"cast":6,"deploy":15,"die":24,"dmg":791,"engage":7,"fx":342,"heal":45,"rate":31,"skill":163,"spawn":36,"status":183,"swing":401,"tfx":20},
-      "fx": {"anchor":2,"anchorLeave":2,"anchorThrow":2,"aoe":3,"beam":36,"burst":1,"candle":3,"explode":90,"ofx":152,"overload":4,"phase":15,"revive":1,"shot":2,"splash":20,"substitute":1,"summon":5,"swap":1,"telegraph":2},
+      "events": {"atk":421,"cast":6,"deploy":15,"die":24,"dmg":791,"engage":7,"fx":435,"heal":45,"rate":31,"skill":163,"spawn":36,"status":183,"swing":401,"tfx":20},
+      "fx": {"anchor":2,"anchorLeave":2,"anchorThrow":2,"aoe":3,"beam":36,"burst":1,"candle":3,"explode":90,"ofx":245,"overload":4,"phase":15,"revive":1,"shot":2,"splash":20,"substitute":1,"summon":5,"swap":1,"telegraph":2},
       "snaps": "2524ff8c e7142639 db06a308 29273862 73809a75 f4e5174d 6765f83e 5561c191 db966f98 dab7817a d615c6e5 d9bcb492 da35cd9c 749def9a 62a92cbf 293f3950 52f83071 54938220 ede48d7c 755a8dae"
     },
     "boss-boss_4-pair": {
@@ -576,8 +576,8 @@
         "enemy_5601_entlec": [1,1,0,0,3877]
       },
       "hooks": [1,29,6000,436,428,791,1126,3303,13,15,57,57,126,17196,1085,14,12,0,1,58,0,2,57],
-      "events": {"atk":443,"cast":25,"deploy":17,"die":15,"dmg":842,"engage":9,"fx":263,"heal":231,"rate":31,"skill":114,"spawn":25,"status":199,"swing":450,"tfx":31},
-      "fx": {"anchor":1,"anchorLeave":1,"anchorThrow":1,"aoe":1,"blink":5,"burst":2,"candle":1,"displace":6,"dodge":57,"explode":18,"ofx":27,"overload":2,"revive":1,"shieldBreak":2,"shot":1,"splash":126,"summon":7,"teleport":4},
+      "events": {"atk":443,"cast":25,"deploy":17,"die":15,"dmg":842,"engage":9,"fx":298,"heal":231,"rate":31,"skill":114,"spawn":25,"status":199,"swing":450,"tfx":32},
+      "fx": {"anchor":1,"anchorLeave":1,"anchorThrow":1,"aoe":1,"blink":5,"burst":2,"candle":1,"displace":6,"dodge":57,"explode":18,"ofx":62,"overload":2,"revive":1,"shieldBreak":2,"shot":1,"splash":126,"summon":7,"teleport":4},
       "snaps": "55ecc7df 529498c2 c36bd96a a254cf90 686d211a 2f06cccf 777c2de5 b6e5fac4 e29ea490 d821e603 45bdfe2e 8ed7e54c 2a114c46 96ea17f4 998c147e 89ebe66a 810d4348 3a4ca429 3a58fdeb c2e151a5"
     },
     "boss-boss_6-pair": {
@@ -793,8 +793,8 @@
         "enemy_9033_acdeer": [1,0,0,42712,837501]
       },
       "hooks": [1,32,6000,432,432,532,1146,1108,15,19,94,94,0,18151,649,5,14,0,1,108,0,0,0],
-      "events": {"atk":468,"cast":3,"deploy":18,"die":19,"dmg":534,"engage":6,"fx":139,"heal":90,"rate":76,"skill":188,"spawn":26,"status":123,"swing":436,"swingCut":1,"tfx":13},
-      "fx": {"anchor":2,"anchorLeave":2,"anchorThrow":2,"aoe":2,"beam":3,"candle":2,"column":31,"displace":2,"explode":5,"ofx":74,"overload":4,"shot":2,"teleport":8},
+      "events": {"atk":468,"cast":3,"deploy":18,"die":19,"dmg":534,"engage":6,"fx":323,"heal":90,"rate":76,"skill":188,"spawn":26,"status":123,"swing":436,"swingCut":1,"tfx":13},
+      "fx": {"anchor":2,"anchorLeave":2,"anchorThrow":2,"aoe":2,"beam":3,"candle":2,"column":31,"displace":2,"explode":5,"ofx":258,"overload":4,"shot":2,"teleport":8},
       "snaps": "114d89a6 96d145d0 6a680055 25e665d9 175f5787 b73d5ae4 c98e2619 7a26d235 86534d61 401b4e40 791f33fc 6f848d0b f86e0ae8 eadb464f 07d6894f 035f23cd f6aeb30b ed5439e2 d10553b7 b0b5a386"
     },
     "hidden-boss_8-pair": {
@@ -1101,8 +1101,8 @@
         "enemy_9020_actrpc": [1,0,0,23260,478580]
       },
       "hooks": [1,34,6000,832,832,3480,5552,4535,12,15,119,114,63,27478,986,3,18,0,1,210,0,13,0],
-      "events": {"atk":1340,"cast":18,"deploy":16,"die":15,"dmg":4739,"engage":10,"fx":2199,"heal":723,"rate":165,"skill":233,"spawn":29,"status":263,"swing":876,"tfx":39},
-      "fx": {"anchor":5,"anchorLeave":5,"anchorThrow":5,"aoe":3,"beam":24,"burst":13,"candle":11,"charge":7,"dash":12,"displace":2,"downed":1,"explode":1,"link":597,"ofx":1421,"overload":4,"palsy":5,"parasiteForm":2,"revive":1,"shot":5,"splash":63,"substitute":3,"swap":3,"teleport":6},
+      "events": {"atk":1340,"cast":18,"deploy":16,"die":15,"dmg":4739,"engage":10,"fx":2286,"heal":723,"rate":165,"skill":233,"spawn":29,"status":263,"swing":876,"tfx":39},
+      "fx": {"anchor":5,"anchorLeave":5,"anchorThrow":5,"aoe":3,"beam":24,"burst":13,"candle":11,"charge":7,"dash":12,"displace":2,"downed":1,"explode":1,"link":597,"ofx":1508,"overload":4,"palsy":5,"parasiteForm":2,"revive":1,"shot":5,"splash":63,"substitute":3,"swap":3,"teleport":6},
       "snaps": "f69ed73b 7a60c0b0 dd1e3fda 22d6aaf4 932b721a 434dc5e4 8751f673 4d9d729b 9c3a32e9 07e999fe 978fd001 aeed6b9b 46f09553 f9cea4a4 313e299b 40451be9 d1b6ee90 99e0f30a b61ce6fa 6b0b3751"
     },
     "hidden-boss_10-pair": {

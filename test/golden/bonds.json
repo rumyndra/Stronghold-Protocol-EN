@@ -559,8 +559,8 @@
       ],
       "enemies": {"enemy_10124_uashld_2":[2,2,0,697,124416],"enemy_1043_zomsbr":[23,23,0,0,145241],"enemy_1061_zomshd":[5,5,0,2140,132323]},
       "hooks": [1,41,2373,212,212,420,533,2533,31,31,11,9,0,4388,954,9,30,0,1,47,0,0,2],
-      "events": {"atk":257,"deploy":9,"die":31,"dmg":418,"engage":6,"fx":74,"rate":17,"skill":20,"spawn":40,"status":130,"swing":233},
-      "fx": {"aoe":23,"displace":12,"dodge":2,"ofx":33,"overload":2,"shield":2},
+      "events": {"atk":257,"deploy":9,"die":31,"dmg":418,"engage":6,"fx":115,"rate":17,"skill":20,"spawn":40,"status":130,"swing":233},
+      "fx": {"aoe":23,"displace":12,"dodge":2,"ofx":74,"overload":2,"shield":2},
       "snaps": "c89ad5e5 65975ba7 5d8fa154 4894ca13 1ee4bae7 8b948265 d8e87deb b9f72de2"
     },
     "bond-kjeragShip-low": {
@@ -1265,8 +1265,8 @@
       ],
       "enemies": {"enemy_1116_liprr_2":[10,10,0,0,86400],"enemy_1119_vofsd":[5,5,0,0,63360],"enemy_1121_lifbos_2":[3,3,0,0,86400]},
       "hooks": [1,26,2189,140,140,215,455,766,19,20,9,6,0,4565,244,0,18,0,1,71,0,0,0],
-      "events": {"atk":150,"deploy":8,"die":20,"dmg":215,"engage":4,"fx":14,"rate":25,"skill":15,"spawn":26,"status":96,"swing":146,"tfx":2},
-      "fx": {"anchor":2,"anchorLeave":2,"anchorThrow":2,"aoe":1,"ofx":3,"overload":1,"shot":2,"sleep":1},
+      "events": {"atk":150,"deploy":8,"die":20,"dmg":215,"engage":4,"fx":18,"rate":25,"skill":15,"spawn":26,"status":96,"swing":146,"tfx":2},
+      "fx": {"anchor":2,"anchorLeave":2,"anchorThrow":2,"aoe":1,"ofx":7,"overload":1,"shot":2,"sleep":1},
       "snaps": "0080623f ea61feab 3e550682 613f59e9 49e7d9a8 f54aab59 2d11c3a5 6587102a"
     },
     "bond-soloShip-low": {

@@ -2108,7 +2108,9 @@ export async function createFieldView(host, options = {}) {
   // [CUSTOM] a melee 'atk' (kind 'none') of a unit with a ranged attack too winds up on its melee clip (拉普兰德's Combat)
   // (UnitView.windUp plays `meleeClip` for a kind-'none' attack)
   const meleeWind = (v, e) => {
-    if (e[3] !== 'none' || !v.actor) return;
+    if (!v.actor) return;
+    // ([CUSTOM 2026-12-21] a ranged 'atk' of such a unit: its mode's shooting clip — ofx shotAnim, UnitView `shotClip`)
+    if (e[3] !== 'none') { v.shotClip = ofx.shotAnim?.(v) || null; return; }
     v.meleeClip = ofx.meleeAnim?.(v) || ENEMY_MELEE_CLIPS[v.info?.defId] || null;
   };
   const lookahead = createWindUpLookahead({ views, woundUp, castStart: () => {}, prepare: meleeWind });
@@ -2175,6 +2177,12 @@ export async function createFieldView(host, options = {}) {
         const mclip = melee && src ? ofx.meleeAnim?.(src) : null;
         if (src) src.meleeClip = mclip || src.meleeClip || null;
         if (mclip && src?.actor?.has?.(mclip)) src.actor.castStrike({ begin: null, loop: mclip, end: null });
+        // ([CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") a ranged swing of a unit with a melee ability
+        // too: its mode's shooting clip — 号角's Attack_B / Skill_3_B_Loop, not the melee one its roles name)
+        const shotSwing = !melee && src && typeof e[4] !== 'string' && Number(e[5]) !== 1;   // (not one carrying its skill's attack)
+        const sclip = shotSwing ? ofx.shotAnim?.(src) : null;
+        if (shotSwing) src.shotClip = sclip || null;
+        if (sclip && src?.actor?.has?.(sclip)) src.actor.castStrike({ begin: null, loop: sclip, end: null });
         // [CUSTOM] (owner's report 2026-11-14) e[4] a clip name: the enemy's Combat clip for this swing (sim ai.js
         // ENEMY_ATTACK_NO_PRE — 萨卡兹大剑手's draw, Attack, on the first attack of a fight, Attack_NoPre after), e[5] the
         // clip it holds after the strike (Attack_Idle)
@@ -2567,6 +2575,9 @@ export async function createFieldView(host, options = {}) {
         if (!(late > 0) && (e[1] === 'tornado' || e[1] === 'tornadoPulse') && e[4]?.id != null
           && ofx.gladyTornado?.(views.get(e[4].id), e[1], Number(e[2]), Number(e[3]), e[4])) break;
         if (!(late > 0) && e[1] === 'link' && e[4]?.id != null && ofx.halo2Link?.(views.get(e[4].id), e[4].ids, (id) => views.get(id) || null, e[4].skill === 'skchr_halo2_3')) break;
+        // [CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") a skill's 过载: its effects the game starts at
+        // ON_OVERLOAD (ofx overload — bindings skills[…].over: 号角 S3's horn_skill_03_buff_02_02), not with the skill
+        if (e[1] === 'overload' && e[4]?.id != null && !(late > 0)) ofx.overload?.(views.get(e[4].id));
         // [CUSTOM] (owner's request 2026-11-03: no fallbacks) an fx a kit marks `nofx`: the game's own effects stand for its
         // drawing (it is still sent for its sound / clip / state) — nothing generic
         if (e[4]?.nofx) break;
@@ -2645,6 +2656,11 @@ export async function createFieldView(host, options = {}) {
     if (!on) v._skillFlagSeen = false;
     v._skillWait = null;
     const custom = pluginFx.skill(v, on);
+    // [CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") the skill's mode rests on its own Idle (ofx
+    // modeIdle — 号角 S3 facing down: Skill_Down_3_Idle; her model's roles name only Skill_3_Idle)
+    const mIdle = on ? ofx.modeIdle?.(v) : null;
+    const skr = v.actor?.roles?.skill;
+    if (mIdle && skr && skr.idle && skr.idle !== mIdle && v.actor.has?.(mIdle)) v.actor.roles = { ...v.actor.roles, skill: { ...skr, idle: mIdle } };
     v.setSkill?.(on);
     const o = ofx.skill(v, on, resume ? { resume: true } : undefined);
     if (!custom || !on) fx.skill(v, on, { noBurst: resume || o.burst || custom, noAura: o.aura || custom });
