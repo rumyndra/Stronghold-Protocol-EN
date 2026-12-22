@@ -1367,8 +1367,8 @@ physical attacks to arts only while S2 is active; S1 has no such conversion. 斯
 `s.bb.duration` / `s.bb.atk`; DRE-Y revival in place does not restart it. 野鬃 S1 uses its record's `duration` /
 `bb.attack_speed`, with the existing deploy discount talent. 砾 S1/S2 retain their one-second DEF/barrier decay steps
 (damaged barrier scales with capacity); skill end removes the decay buff. 伊内丝 S3's first deployment places the sentry
-with zero effect time and retreats with a refreshed redeploy timer; later deployments recall it and open the full
-ATK/DP window, then stay deployed. 缄默德克萨斯 S1/S2/S3's first kill per deployment heals and explicitly ends/restarts
+with zero effect time and retreats with a refreshed redeploy timer; later deployments recall it 0.03 s in (ines_s_3's first trigger) and open the full
+ATK/DP window, then stay deployed; her S2 DP and ASPD steal come per damage she deals, not per attack fired. 缄默德克萨斯 S1/S2/S3's first kill per deployment heals and explicitly ends/restarts
 the skill for a full duration, including a synchronous kill inside its deploy burst; S3 rain is cancelled on end,
 while enemy silence/DoT/RES cuts keep their own expiry. 耀骑士临光 S2 ends naturally by retreating with the preceding
 operator's faction-based redeploy multiplier; an early death only cleans the skill and shields.

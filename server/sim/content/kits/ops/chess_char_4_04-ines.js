@@ -15,12 +15,25 @@ export default withDefaults({
     const tb = def.traitBb || {};
     const g = grid(def.skill?.rangeGrid);
     const step = num(bb['attack@steal_atk_speed'], 5), maxSteal = num(bb['attack@steal_atk_speed_max'], 50);
-    const S3 = isSel(def, 'skchr_ines_3');
+    const S3 = isSel(def, 'skchr_ines_3'), S2 = isSel(def, 'skchr_ines_2');
     const clearAspd = (battle, unit) => {
       for (const id of unit.mem.inesAspdVictims || []) { const e = battle.unitById(id); if (e) battle.removeBuff(e, `ines:aspd:${unit.id}`); }
       unit.mem.inesAspdVictims = [];
       unit.mem.inesAspd = 0;
       battle.removeBuff(unit, 'ines:aspdGain');
+    };
+    // 暗夜无明's steal of 5/6 ASPD from the enemy struck (ability ines_steal_attack_speed: up to steal_atk_speed_max in
+    // all, kept until the skill ends — _finishTargetBuffWhenInvalid only, so what she took from an enemy that died stays)
+    const steal = (battle, unit, target) => {
+      const room = maxSteal - (unit.mem.inesAspd ?? 0);
+      if (room <= 0) return;
+      const s = Math.min(step, room);
+      unit.mem.inesAspd = (unit.mem.inesAspd ?? 0) + s;
+      const key = `ines:aspd:${unit.id}`;
+      const cur = target.findBuff(key);
+      battle.addBuff(target, { key, mods: { aspd: (cur?.mods?.aspd ?? 0) - s }, source: unit });
+      if (!(unit.mem.inesAspdVictims ||= []).includes(target.id)) unit.mem.inesAspdVictims.push(target.id);
+      battle.addBuff(unit, { key: 'ines:aspdGain', mods: { aspd: unit.mem.inesAspd } });
     };
     const s3Dur = num(def.skill?.duration, 11);
     // [CUSTOM 2026-12-06] 影哨's ring on her (ines_t_2[effect1] / [effect2]: ines_range_01, or ines_range_02 in her S2 mode),
@@ -81,43 +94,49 @@ export default withDefaults({
             battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, sfx: 'battle.ON_ABILITY_START.skchr_ines_3.2' });
             // 立刻收回影哨: the sentry flies back to her and hits ≤ max_target enemies on its way (within
             // projectile_range of the segment, [ASSUMED] nearest to its start first)
-            const from = unit.mem.inesSentryAt;
-            if (!unit.mem.sentry || !from) return;
-            unit.mem.sentry = null;
-            unit.mem.inesSentryAt = null;
-            const ax = from.x, ay = from.y, bx = unit.x, by = unit.y;
-            const L2 = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
-            const w = num(bb.projectile_range, 1.4);
-            const hits = [];
-            for (const e of battle.aliveEnemies()) {
-              if (!canTargetEnemy(unit, e, { canHitFly: true })) continue;
-              const t = L2 > 1e-9 ? Math.max(0, Math.min(1, ((e.x - ax) * (bx - ax) + (e.y - ay) * (by - ay)) / L2)) : 0;
-              const d = bodyDist(e, ax + t * (bx - ax), ay + t * (by - ay));
-              if (d <= w + 1e-9) hits.push({ e, t, d });
-            }
-            hits.sort((a, b) => a.t - b.t || a.d - b.d || a.e.id - b.e.id);
-            const amount = unit.s.atk * num(bb.atk_scale, 1.1); // one projectile: ATK taken when it flies back
-            // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the recall as the game draws it, not the generic beam:
-            // ines_s_3 finishes the guard (its stop effect ines_skill_03_pulllabel_01 at the spot) and emits
-            // projectile_chr_ines_guard_back from it — its hit ines_skill_03_label_hit_01 on each enemy struck, its reached
-            // ines_skill_03_getlabel_01 / _getlabel_range_01 at her
-            // [CUSTOM 2026-12-06] (owner: "audit ines thoroughly against game install") as the game flies it: the projectile
-            // ([uc]projectiles projectile_chr_ines_guard_back: _speed 10 tiles/s) strikes each enemy as it passes it — the
-            // hit lands at its place along the way, not all at the cast — and its flight (ines_skill_03_label_trail_01) is
-            // drawn from the sentry to her (fx 'shot' from the spot; its reached effects as it arrives)
-            const len = Math.sqrt(L2), speed = 10;
-            battle.fx('ofx', { x: ax, y: ay, id: unit.id, key: sentryKey(unit), stop: true });
-            battle.fx('ofx', { x: ax, y: ay, id: unit.id, at: 'spot', name: 'ines_skill_03_pulllabel_01' });
-            battle.fx('shot', { x: bx, y: by, id: unit.id, proj: 'projectile_chr_ines_guard_back', fromX: ax, fromY: ay, t: len / speed });
-            for (const { e, t } of hits.slice(0, Math.max(1, Math.floor(num(bb.max_target, 4))))) {
-              battle.after(t * len / speed, () => {
-                if (!e.alive || !unit.alive) return;
-                // ([CUSTOM 2026-12-06] owner: "fix them too" — the projectile's AdvancedApplyDamage _attackType NORMAL: a normal
-                // attack's damage, not skill damage)
-                battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: false, isAttack: true, tags: ['sentryRecall'] });
-                battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'ines_skill_03_label_hit_01' });
-              }, { owner: unit });
-            }
+            const recall = () => {
+              const from = unit.mem.inesSentryAt;
+              if (!unit.mem.sentry || !from) return;
+              unit.mem.sentry = null;
+              unit.mem.inesSentryAt = null;
+              const ax = from.x, ay = from.y, bx = unit.x, by = unit.y;
+              const L2 = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
+              const w = num(bb.projectile_range, 1.4);
+              const hits = [];
+              for (const e of battle.aliveEnemies()) {
+                if (!canTargetEnemy(unit, e, { canHitFly: true })) continue;
+                const t = L2 > 1e-9 ? Math.max(0, Math.min(1, ((e.x - ax) * (bx - ax) + (e.y - ay) * (by - ay)) / L2)) : 0;
+                const d = bodyDist(e, ax + t * (bx - ax), ay + t * (by - ay));
+                if (d <= w + 1e-9) hits.push({ e, t, d });
+              }
+              hits.sort((a, b) => a.t - b.t || a.d - b.d || a.e.id - b.e.id);
+              const amount = unit.s.atk * num(bb.atk_scale, 1.1); // one projectile: ATK taken when it flies back
+              // [CUSTOM] (owner's request 2026-11-03: no fallbacks) the recall as the game draws it, not the generic beam:
+              // ines_s_3 finishes the guard (its stop effect ines_skill_03_pulllabel_01 at the spot) and emits
+              // projectile_chr_ines_guard_back from it — its hit ines_skill_03_label_hit_01 on each enemy struck, its reached
+              // ines_skill_03_getlabel_01 / _getlabel_range_01 at her
+              // [CUSTOM 2026-12-06] (owner: "audit ines thoroughly against game install") as the game flies it: the projectile
+              // ([uc]projectiles projectile_chr_ines_guard_back: _speed 10 tiles/s) strikes each enemy as it passes it — the
+              // hit lands at its place along the way, not all at the cast — and its flight (ines_skill_03_label_trail_01) is
+              // drawn from the sentry to her (fx 'shot' from the spot; its reached effects as it arrives)
+              const len = Math.sqrt(L2), speed = 10;
+              battle.fx('ofx', { x: ax, y: ay, id: unit.id, key: sentryKey(unit), stop: true });
+              battle.fx('ofx', { x: ax, y: ay, id: unit.id, at: 'spot', name: 'ines_skill_03_pulllabel_01' });
+              battle.fx('shot', { x: bx, y: by, id: unit.id, proj: 'projectile_chr_ines_guard_back', fromX: ax, fromY: ay, t: len / speed });
+              for (const { e, t } of hits.slice(0, Math.max(1, Math.floor(num(bb.max_target, 4))))) {
+                battle.after(t * len / speed, () => {
+                  if (!e.alive || !unit.alive) return;
+                  // ([CUSTOM 2026-12-06] owner: "fix them too" — the projectile's AdvancedApplyDamage _attackType NORMAL: a normal
+                  // attack's damage, not skill damage)
+                  battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: false, isAttack: true, tags: ['sentryRecall'] });
+                  battle.fx('ofx', { x: e.x, y: e.y, id: unit.id, on: e.id, name: 'ines_skill_03_label_hit_01' });
+                }, { owner: unit });
+              }
+            };
+            // [CUSTOM 2026-12-22] (owner: "audit ines everything") 0.03 s in, not at the deployment: ines_s_3 ([uc]skills
+            // skchr_ines_3 Normal) recalls it on its ON_BUFF_TRIGGER (EmitProjectileFromManagedProjectiles), triggerInterval
+            // 0.03 with waitFirstTriggerInterval, once (triggerCnt 1) — and not if the buff has ended by then
+            battle.after(0.03, () => { if (unit.alive && unit.deployed && unit.skill?.active) recall(); }, { owner: unit });
           },
           onEnd({ battle, unit }) { battle.removeBuff(unit, 'ines:s3'); },
         }),
@@ -137,19 +156,14 @@ export default withDefaults({
           // ines_t_2[effect2], ines_range_02, the border of the S2 range; back to ines_range_01 as the skill ends
           ring(battle, unit, 'ines_range_02');
         },
-        onAttack({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost, 1)); },
-        onHit({ battle, unit, target }) {
-          if (!target || !target.alive || target.side !== 'enemy') return;
-          const room = maxSteal - (unit.mem.inesAspd ?? 0);
-          if (room <= 0) return;
-          const s = Math.min(step, room);
-          unit.mem.inesAspd = (unit.mem.inesAspd ?? 0) + s;
-          const key = `ines:aspd:${unit.id}`;
-          const cur = target.findBuff(key);
-          battle.addBuff(target, { key, mods: { aspd: (cur?.mods?.aspd ?? 0) - s }, source: unit });
-          if (!(unit.mem.inesAspdVictims ||= []).includes(target.id)) unit.mem.inesAspdVictims.push(target.id);
-          battle.addBuff(unit, { key: 'ines:aspdGain', mods: { aspd: unit.mem.inesAspd } });
-        },
+        // [CUSTOM 2026-12-22] (owner: "audit ines everything") the DP and the ASPD steal are the skill buff's, per damage
+        // she deals — ines_s_2 (buff_template_data): ON_OUTPUT_DAMAGE ModifyCost `cost`, ON_BEFORE_TARGET_APPLY_MODIFIER
+        // IsDamage → ines_steal_attack_speed — not per attack fired (a shot whose target died on the way, or one dodged,
+        // gave them): the install's 'damaged' handler, steal() below
+        // [CUSTOM 2026-12-22] (owner: "audit ines everything") the DP and the ASPD steal are the skill buff's, per damage
+        // she deals — ines_s_2 (buff_template_data): ON_OUTPUT_DAMAGE ModifyCost `cost`, ON_BEFORE_TARGET_APPLY_MODIFIER
+        // IsDamage → ines_steal_attack_speed — not per attack fired (a shot whose target died on the way, or one dodged,
+        // gave them): the install's 'damaged' handler
         onEnd({ battle, unit }) { clearAspd(battle, unit); if (unit.alive && unit.deployed) ring(battle, unit, 'ines_range_01'); },
       },
       talents: [
@@ -214,6 +228,14 @@ export default withDefaults({
           ring(battle, unit, 'ines_range_01');
         }, { owner: unit });
         battle.on('death', (c) => { if (c.unit === unit) ring(battle, unit, null); }, { owner: unit });
+        if (S2) {
+          // 暗夜无明 (ines_s_2): each damage she deals while it runs — +1 DP and the ASPD steal (see the skill)
+          battle.on('damaged', (c) => {
+            if (c.source !== unit || c.target.side !== 'enemy' || !(c.amount > 0) || c.type === 'element' || !unit.skill?.active) return;
+            battle.addDp(unit.ownerId, num(bb.cost, 1));
+            if (c.target.alive) steal(battle, unit, c.target);
+          }, { owner: unit });
+        }
         if (S3) {
           battle.on('deploy', (c) => {
             if (c.unit !== unit || c.move) return;

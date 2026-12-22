@@ -178,7 +178,9 @@ test('伊内丝 S2: stealth, ATK +60 %, +1 DP per attack, steals ASPD (restored 
   // ([CUSTOM] 2026-11-13: the cast starts her first skill attack at once — skills.js — so her last swing of the skill
   // may now start before it ends and strike after it: counted, without its DP)
   const gained = h.b.players[0].dp - dp0;
-  assert.ok(gained === attacks * bb.cost || gained === (attacks - 1) * bb.cost, `+1 DP per attack ${gained} ≈ ${attacks}`);
+  // ([CUSTOM 2026-12-22] owner: "audit ines everything" — the DP is per damage dealt while it runs (ines_s_2
+  // ON_OUTPUT_DAMAGE), so a shot fired just before it started that lands in it counts too)
+  assert.ok(Math.abs(gained - attacks * bb.cost) <= bb.cost, `+1 DP per damage ${gained} ≈ ${attacks}`);
   assert.equal(e.findBuff(`ines:aspd:${u.id}`), null, 'stolen ASPD returned');
   assert.equal(u.findBuff('ines:aspdGain'), null);
   // mid-skill steal magnitude

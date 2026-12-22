@@ -1605,7 +1605,19 @@ export class OfxBattle {
   }
 
   /** [CUSTOM] The clip of meleeAbility (render/app.js plays it for a 'swing' the sim marks melee), else null. */
-  meleeAnim(src) { return this.meleeAbility(src)?.anim || null; }
+  meleeAnim(src) { return this._swapAnim(src, this.meleeAbility(src)?.anim); }
+
+  /**
+   * [CUSTOM 2026-12-22] (owner: "audit ines everything") `anim` as the operator's current mode plays it: its AnimatorHooker
+   * _replaceAnimPairs (bindings modes[…].swap — 伊内丝 S2: Attack → Skill_2_Attack, Combat → Skill_2_Combat), else as is.
+   */
+  _swapAnim(src, anim) {
+    if (!anim) return null;
+    const rec = this._rec(src);
+    const sk = rec && this.skills.get(src.id);
+    const mode = rec && this._mode(rec, sk ? sk.num : 0, src);
+    return mode?.swap?.[anim] || anim;
+  }
 
   /**
    * [CUSTOM 2026-12-21] (owner: "audit operator \"horn\"'s everything") The resting clip of the mode its skill puts the
@@ -1631,7 +1643,7 @@ export class OfxBattle {
     if (!this.enabled || !rec || isEnemyView(src) || !this.meleeAbility(src)) return null;
     const sk = this.skills.get(src.id);
     const ab = this._shotAbility(src, rec, sk ? sk.num : 0, 'shot');
-    return ab?.proj && ab.anim ? ab.anim : null;
+    return ab?.proj && ab.anim ? this._swapAnim(src, ab.anim) : null;
   }
 
   /**
