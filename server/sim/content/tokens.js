@@ -1221,6 +1221,12 @@ function catShield(bb, raw, def) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // 炎佑 (enemy_9012_acloon as an ally)
+/** [CUSTOM 2026-12-23] 祛恶之焰's official sound banks (_unitsfx.json named; the skill's onStart). */
+export const YANYOU_SFX = Object.freeze({
+  start: 'battle.ON_ABILITY_START.enemy_9012_acloon.Skill_2',
+  on: 'battle.ON_ABILITY_ON.enemy_9012_acloon.Skill_2',
+  proj: 'battle.ON_PROJECTILE_HIT.projectile_enemy_acloon_line',
+});
 
 /** Enemy-shaped 炎佑 record (enemies.json) for data sets without the tokens.json entry; null when tokens.json has it. */
 function yanyouFallbackDef(battle) {
@@ -1338,7 +1344,13 @@ function yanyouKit(bb, raw) {
         if (!t) { unit.skill.end('noTarget'); return; }
         // [CUSTOM 2026-12-18] (owner: "do them all") its acloon_s_1's CreateLineEffect: enemy_acloon_skill_loop_1_line from
         // 炎佑 to the lock while the channel lasts (render/ofx battle.js lineFx)
-        battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, line: true, name: 'enemy_acloon_skill_loop_1_line', dur: flameDur, key: `yanyouLine:${unit.id}` });
+        // [CUSTOM 2026-12-23] (owner: "does yan's protection's skill have a sound effect? its' silent right now") its
+        // Skill_2's banks (_addEnemyIdToSignalId: battle.ON_ABILITY_START / ON_ABILITY_ON.enemy_9012_acloon.Skill_2 —
+        // e_atk_frlgblckh, e_atk_frlgblcklp — and its line projectile's ON_PROJECTILE_HIT, e_imp_mortar_n): the ability has
+        // no clip or pre-delay, so all three as it is cast. The client's enemy-cast sounds ('cast' events) are an enemy's
+        // only; 炎佑 is on our side, so the skill names them itself
+        battle.fx('ofx', { x: t.x, y: t.y, id: unit.id, on: t.id, line: true, name: 'enemy_acloon_skill_loop_1_line', dur: flameDur, key: `yanyouLine:${unit.id}`,
+          sfx: [YANYOU_SFX.start, YANYOU_SFX.on, YANYOU_SFX.proj] });
         // ([CUSTOM 2026-12-20] (owner: "some effect doesn't stop playing, i think its yan's protection's skill") the range
         // look is the channel's buff on the lock (its overrideEffectKey, a looping prefab): on it from the cast to the end —
         // played every tick with no end, a new endless copy stacked up each second and never went away)
@@ -1367,7 +1379,7 @@ function yanyouKit(bb, raw) {
       // after the channel (its 20 s, the locked target gone, a silence) the skill's post delay before it attacks again
       onEnd({ battle, unit }) {
         unit.mem.flame = null;
-        battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `yanyouLine:${unit.id}`, stop: true });
+        battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `yanyouLine:${unit.id}`, stop: true, sfxStop: [YANYOU_SFX.on] });
         battle.fx('ofx', { x: unit.x, y: unit.y, id: unit.id, key: `yanyouRange:${unit.id}`, stop: true });
         unit.atkCd = Math.max(unit.atkCd || 0, YANYOU.FLAME_POST);
         if (unit.atkCd === YANYOU.FLAME_POST) unit.atkCdFixed = true;   // [CUSTOM 2026-12-06] a fixed pause (Unit.markDirty)
