@@ -6,7 +6,7 @@
 // DEC-X/DEC-Y, SPC-Y, 'none').
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, castStrike, runStrike } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { COLS } from '../../server/sim/constants.js';
 import { loadoutOptions } from '../../shared/protocol.js';
@@ -56,6 +56,7 @@ const pair = (n) => [`chess_char_5_${n}_a`, `chess_char_5_${n}_b`];
 function cast(h, u, max = 15) {
   u.skill.gainSp(1000);
   assert.ok(h.runUntil(() => u.skill.activations > 0, max), `${u.defId} ${u.skill.id} cast`);
+  runStrike(h, u);   // ([CUSTOM 2026-12-23] a SKILL-state cast's effect at its clip's strike — skills.js _holdForCast)
 }
 
 // =================================================================================================================

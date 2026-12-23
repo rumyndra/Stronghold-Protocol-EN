@@ -55,6 +55,13 @@ function lumen(bb, chess, def) {
         // lumen_s_2_enhance_judge runs IfElse(CompareCharSkillAvailableCnt GE 2 → lumen_s_2[enhance]), then ClearCharacterSp
         skill.charges = 0;
         skill.sp = 0;
+        unit.mem.lumenS2Full = full;
+      },
+      // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") the heals land at his Skill_2 clip's strike (skchr_lumen_2:
+      // _waitForAttackEvent, 0.8 s — SkillSpec onStrike, server/sim/skills.js _holdForCast), on the allies injured then;
+      // until now as the skill started (the SP spent and the charged check stay at the cast)
+      onStrike({ battle, unit }) {
+        const full = !!unit.mem.lumenS2Full;
         const inj = battle.injuredAlliesInKeys(unit.rangeKeys, unit);
         const abn = full ? abnormalAllies(battle, unit).filter((a) => !inj.includes(a)) : [];
         const tgts = inj.concat(abn).slice(0, Math.max(1, Math.floor(num(bb.max_target, 2))));

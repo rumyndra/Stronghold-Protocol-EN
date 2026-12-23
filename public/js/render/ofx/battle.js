@@ -5027,7 +5027,9 @@ export class OfxBattle {
     if (!md) return false;
     const spot = this._spot(x, y);
     // [CUSTOM] (owner's report 2026-11-07) a throw that leaves the hand at its animation's event (LOB_AT): launched then
-    const at = Number(LOB_AT[d.proj]) || 0;
+    // ([CUSTOM 2026-12-23] `thrown`: the sim sends it at the throw itself — a SKILL-state cast's strike, skills.js
+    // _holdForCast: no wait of its own)
+    const at = d.thrown ? 0 : Number(LOB_AT[d.proj]) || 0;
     const launch = () => {
       if (!this._launch(src, spot, 'lob', md, pj.main, null, pj.mv, pj.arc)) return false;
       const tr = this.trails[this.trails.length - 1];

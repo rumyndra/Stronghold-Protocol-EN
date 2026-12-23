@@ -83,13 +83,23 @@ function pasngr(bb, chess, def) {
     skills,
     skill: {
       kind: 'charges',
+      // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") the target is the Trigger's, picked as the skill is cast; the
+      // storm comes at her Skill_3 clip's strike (skchr_pasngr_3: _waitForAttackEvent, 0.267 s — SkillSpec onStrike,
+      // server/sim/skills.js _holdForCast) at the target's position then — where it last stood if it is gone
+      // (_emitToInputPosWhenTargetIsInvalid). Until now the storm opened as the skill started
       onStart({ battle, unit }) {
         const keys = skillGrid ? absoluteRangeKeys(skillGrid, unit.tileR, unit.tileC, unit.dir, unit.s.rangeExtend) : unit.rangeKeys;
         const cands = enemiesIn(battle, unit, keys);
-        if (!cands.length) return;
-        const tgt = cands.reduce((a, b) => (b.hp > a.hp ? b : a));
+        const tgt = cands.length ? cands.reduce((a, b) => (b.hp > a.hp ? b : a)) : null;
+        unit.mem.pasngrStorm = tgt ? { tgt, x: tgt.x, y: tgt.y } : null;
+      },
+      onStrike({ battle, unit }) {
+        const at = unit.mem.pasngrStorm;
+        unit.mem.pasngrStorm = null;
+        if (!at) return;
+        const px = at.tgt.alive && !at.tgt.removed ? at.tgt.x : at.x, py = at.tgt.alive && !at.tgt.removed ? at.tgt.y : at.y;
         // 判定中心所在格: the tile of the target's centre (the rounding of body.js posKey); fixed for the storm's 4 s
-        const cx = Math.round(tgt.x), cy = Math.round(tgt.y);
+        const cx = Math.round(px), cy = Math.round(py);
         const zoneKeys = absoluteRangeKeys(STORM_GRID, cy, cx, 1, 0);
         const dur = num(bb.duration, 4), iv = Math.max(0.1, num(bb.interval, 0.5)), scale = num(bb.atk_scale, 1);
         const n = Math.max(1, Math.round(dur / iv));

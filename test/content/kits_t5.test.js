@@ -2,7 +2,7 @@
 // signature effect is asserted with numbers taken from its own blackboards (normal Lv4 / elite Lv7).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, castStrike, runStrike } from '../helpers/battleHarness.js';
 import { TIER_KITS } from '../../server/sim/content/kits/index.js';
 
 const KITS = TIER_KITS[4];
@@ -1222,6 +1222,7 @@ test('引星棘刺 S2: with no enemy in range the unit is thrown at the farthest
   h.step();
   u.skill.gainSp(1000);
   assert.ok(u.skill.activate('test'));
+  runStrike(h, u);   // (thrown at her Skill_2 clip's strike — skills.js _holdForCast)
   const z = u.mem.zones[0];
   assert.ok(z, 'a unit was thrown');
   assert.deepEqual([z.y, z.x], [10, 5]);

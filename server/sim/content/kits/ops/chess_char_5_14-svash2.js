@@ -93,8 +93,11 @@ export default {
         skchr_svash2_1: () => ({
           kind: instantKind(chess, def),
           trigger: 'SP_FULL',
-          onStart({ battle, unit }) {
-            battle.addDp(unit.ownerId, num(bb.cost));
+          onStart({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost)); },
+          // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") the plan reaches the waiting operator at his Skill_1_A
+          // clip's strike (skchr_svash2_1: _waitForAttackEvent, 0.467 s — SkillSpec onStrike, server/sim/skills.js
+          // _holdForCast); until now as the skill started (the DP stays at the cast, as the other casts' DP)
+          onStrike({ battle, unit }) {
             const { pick } = waitingArea(battle, unit);
             cutCost(pick, num(bb['svash2_s_1[deck].cost']));
             if (pick) pick.mem.svashShield = unit.s.maxHp * num(bb['svash2_s_1[deck].shield']);

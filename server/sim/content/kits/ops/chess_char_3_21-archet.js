@@ -68,7 +68,10 @@ export default {
           const sc = num(s.bb.atk_scale, 1);
           return {
             kind: instantKindOf(s),
-            onStart({ battle, unit }) {
+            // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") the first arrow leaves at her Skill_2 clip's strike
+            // (skchr_archet_2: _waitForAttackEvent, 0.7 s — SkillSpec onStrike, server/sim/skills.js _holdForCast); until
+            // now as the skill started
+            onStrike({ battle, unit }) {
               const first = enemiesOn(battle, unit, unit.rangeKeys, 1, unit.profile)[0];
               if (!first) return;
               const seen = new Set();

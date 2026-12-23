@@ -2,7 +2,7 @@
 // its signature skill / talent / module effect is asserted with numbers taken from its own blackboards.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castStrike } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { effectiveProfile } from '../../server/sim/ai.js';
 import { TIER_KITS } from '../../server/sim/content/kits/index.js';
@@ -250,6 +250,7 @@ test('3_07 见行者: 惊爆射击 pushes enemies forward + stun (wall / collisi
   const a = h.enemy('enemy_a'), c = h.enemy('enemy_c');
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+  h.run(castStrike(u) + 0.05);   // (the cast's effect at its clip's strike — skills.js _holdForCast)
   assert.ok(a.x > 5.9, `pushed forward (${a.x})`);
   const stun = (x) => h.hooksOf('statusApplied').find((s) => s.target === x && s.status === 'stun');
   approx(stun(a).duration, bb['forcer_s_2[hit_directly].stun']);
@@ -264,6 +265,7 @@ test('3_07 见行者: 惊爆射击 pushes enemies forward + stun (wall / collisi
   w.step();
   fill(v);
   assert.ok(w.runUntil(() => v.skill.activations === 1, 5));
+  w.run(castStrike(v) + 0.05);   // (the cast's effect at its clip's strike — skills.js _holdForCast)
   approx(w.hooksOf('statusApplied').find((s) => s.status === 'stun').duration, bb.stun, 1e-6, 'slammed into the edge');
   done(w);
 
@@ -984,6 +986,7 @@ test('3_07 见行者: 惊爆射击 fires on an enemy inside the skill range only
   assert.equal(h.b.enemiesInKeys(u.baseRangeKeys, u, u.profile).length, 0, 'outside her attack range');
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 2), 'skill range (3 tiles ahead) triggers it');
+  h.run(castStrike(u) + 0.05);   // (the cast's effect at its clip's strike — skills.js _holdForCast)
   assert.ok(e.x > 6.9, `pushed (${e.x})`);
   approx(h.hooksOf('statusApplied').find((s) => s.target === e && s.status === 'stun').duration, bb['forcer_s_2[hit_directly].stun']);
   done(h);

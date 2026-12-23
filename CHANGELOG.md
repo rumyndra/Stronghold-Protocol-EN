@@ -101,6 +101,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Passenger: her Skill 3 now plays the game's own sounds — the thunder as it is cast and an impact with each strike of the storm (only the activation sound played before).
 - Gummy: a pan swing she had already started when her Skill 1 triggered now keeps its impact sound (it was silent: the sound took it for the skill's heal).
 - Passenger (and every skill whose own attack replaces the next one): the skill's cast effects play once, not twice; her Skill 1 hits show the skill's own hit effect; her Skill 3 storm strikes draw as the game does — the special hit on the first enemy, then a lightning line and a hit on each enemy it jumps to (each hit was drawn twice, with no lines).
+- Skills cast with a skill pose (22 in our roster — Passenger S3, Archetto S2, Flametail S2, Blaze Alter S1, Lumen S2, Vulpisfoglia S2, Snowsant Alter S1, Lemuen S2, Siege Alter S1, Thorns Alter S2 / S3, Blacknight S2, and the ones that already timed their own effect): as in the game, the operator no longer attacks while the cast animation plays, and the skill's effect lands at the animation's strike moment instead of the instant it starts (Passenger's storm now opens 0.27 s into her 1.2 s Skill 3 animation).
 
 ## EN 1.3 — 2026-12-13
 

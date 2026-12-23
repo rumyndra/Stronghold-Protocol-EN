@@ -36,8 +36,11 @@ export default withDefaults({
         }),
         skchr_flamtl_2: () => ({
           kind: 'instant',
-          onStart({ battle, unit }) {
-            battle.addDp(unit.ownerId, num(bb.cost, 11));
+          onStart({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost, 11)); },
+          // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") the strikes, stuns and the allies' buff at her Skill_2
+          // clip's strike (skchr_flamtl_2: _waitForAttackEvent, 0.2 s — SkillSpec onStrike, server/sim/skills.js
+          // _holdForCast); until now as the skill started (the DP stays at the cast, the skill's own)
+          onStrike({ battle, unit }) {
             const area = g || [[0, 0], [0, 1]];
             const foes = targetsInGrid(battle, unit, area);
             sortEnemyTargets(battle, unit, foes, null);

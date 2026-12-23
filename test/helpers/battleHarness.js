@@ -48,6 +48,27 @@ import { Battle } from '../../server/sim/Battle.js';
 import { DataSource, getDefaultSource, spawnsFromTemplate } from '../../server/sim/simdata.js';
 import { TICK } from '../../server/sim/constants.js';
 import { standInRecord, composeUnitRecord, unitForm } from '../../shared/standIn.js';
+import { ALLY_ATTACK_CLIPS } from '../../shared/allyAttackClips.js';
+
+/**
+ * [CUSTOM 2026-12-23] Game s from a SKILL-state cast to its clip's strike (server/sim/skills.js _holdForCast: SkillSpec
+ * onStrike) for unit `u`'s equipped skill — shared/allyAttackClips.js `s` [1]; 0 without one. A test that checks a cast's
+ * effect runs this long after the activation.
+ */
+export function castStrike(u) {
+  if (typeof u?.skill?.spec?.onStrike !== 'function') return 0;   // (a cast whose effect waits for no strike)
+  const d = u?.def || {};
+  const rec = ALLY_ATTACK_CLIPS[d.spine ?? d.charId ?? u?.defId];
+  const idx = Number.isInteger(u?.skill?.def?.index) ? u.skill.def.index : d.skill?.index;
+  const c = Number.isInteger(idx) ? rec?.s?.[idx] : null;
+  return c && c[1] > 0 ? Math.min(c[1], c[0]) : 0;
+}
+
+/** [CUSTOM 2026-12-23] Run harness `h` past unit `u`'s cast strike (castStrike), when it has one. */
+export function runStrike(h, u) {
+  const t = castStrike(u);
+  if (t > 0) h.run(t + 0.05);
+}
 
 export const ALL_HOOKS = Object.freeze([
   'battleStart', 'deploy', 'tick', 'beforeAttack', 'attack', 'hit', 'damaged', 'heal', 'kill', 'death',

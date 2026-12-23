@@ -4,7 +4,7 @@
 // and the elite's non-default module choices (Y / RA modules, or 'none') change what the kit does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, castStrike } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { KITS, skillSpecSource } from '../../server/sim/content/index.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
@@ -176,10 +176,11 @@ test('6_02 圣聆初雪 S1 铃音吹雪: 2 charges (cast with enemies in range);
     const s = started(h, u);
     assert.ok(s.length >= 1, 'cast at once (enemies in range)');
     const t0 = s[0].t;
-    const burst = dealt(h, u, (c) => c.t === t0 && c.dmg.isSkill && c.type === 'arts');
+    h.run(castStrike(u) + 0.05);   // (the cast's effect at its clip's strike — skills.js _holdForCast)
+    const burst = dealt(h, u, (c) => Math.abs(c.t - t0 - castStrike(u)) < 0.05 && c.dmg.isSkill && c.type === 'arts');
     assert.equal(burst.length, 2);
     for (const x of burst) approx(x.amount, u.s.atk * bb.atk_scale * u.s.dmgDealtMul, 'atk_scale × ATK');
-    const colds = statuses(h, 'cold', (c) => c.source === u && c.t === t0);
+    const colds = statuses(h, 'cold', (c) => c.source === u && Math.abs(c.t - t0 - castStrike(u)) < 0.05);
     assert.equal(colds.length, 2);
     for (const c of colds) approx(c.duration, bb.cold, 'cold');
     const [e1] = h.enemies();
@@ -187,7 +188,7 @@ test('6_02 圣聆初雪 S1 铃音吹雪: 2 charges (cast with enemies in range);
     approx(e1.y, 10, 'no sideways push');
     // (the pushed enemies clear the snow of the tiles they leave: "首个敌人离开该地块时积雪消失")
     for (let d = 3; d <= bb.trig_cnt; d++) assert.ok((u.mem.snow.get(10 * COLS + 4 + d) ?? 0) >= 1, `snow ${d} tiles ahead`);
-    h.run(2.5);
+    h.run(2.5 - castStrike(u) - 0.05);
     assert.equal(started(h, u).length, 1, 'the next automatic cast waits the 3 s operation cooldown ("自动操作具有3s冷却")');
     h.run(1);
     assert.equal(started(h, u).length, 2, 'the second charge fires too');
@@ -894,8 +895,9 @@ test('6_14 流明 S2 沛霖: 2 charges; heals 2 allies for heal_scale × ATK; wi
     a1.hp = a1.s.maxHp * 0.3; a2.hp = a2.s.maxHp * 0.5; a3.hp = a3.s.maxHp * 0.7;
     h.b.applyStatus(a1, 'stun', { duration: 30, force: true });
     assert.ok(h.runUntil(() => started(h, u).length > 0, 5));
+    h.run(castStrike(u) + 0.05);   // (the cast's effect at its clip's strike — skills.js _holdForCast)
     const t0 = started(h, u)[0].t;
-    const hh = heals(h, u, (c) => c.t === t0 && c.opts?.skillHeal);
+    const hh = heals(h, u, (c) => Math.abs(c.t - t0 - castStrike(u)) < 0.05 && c.opts?.skillHeal);
     assert.equal(hh.length, bb.max_target, 'two allies');
     assert.deepEqual(hh.map((c) => c.target).sort((a, b) => a.id - b.id), [a1, a2].sort((a, b) => a.id - b.id), 'the most injured');
     for (const c of hh) approx(c.amount, u.s.atk * bb.heal_scale, 'heal_scale × ATK');
@@ -1183,8 +1185,9 @@ test('6_19 锏 S2 无声的嘲笑: 2 slashes (3 on blocked enemies) of dot_scale
     const u = h.unit(id);
     usesSkill(u, sid);
     assert.ok(h.runUntil(() => started(h, u).length > 0, 5));
+    h.run(castStrike(u) + 0.05);   // (the cast's effect at its clip's strike — skills.js _holdForCast)
     const t0 = started(h, u)[0].t;
-    const sl = dealt(h, u, (c) => c.t === t0 && (c.dmg.tags || []).includes('slash'));
+    const sl = dealt(h, u, (c) => Math.abs(c.t - t0 - castStrike(u)) < 0.05 && (c.dmg.tags || []).includes('slash'));
     const blocked = h.enemies().filter((e) => e.blockedBy === u);
     assert.ok(blocked.length >= 1);
     for (const e of h.enemies()) {
@@ -1193,7 +1196,7 @@ test('6_19 锏 S2 无声的嘲笑: 2 slashes (3 on blocked enemies) of dot_scale
     }
     const sc = tal(id).atk_scale, mul = tbOf(id).damage_scale ?? 1;
     for (const x of sl) approx(x.amount, u.s.atk * bb.dot_scale * sc * mul, 'dot_scale × ATK × talent (100 %)');
-    assert.ok(statuses(h, 'tremble', (c) => c.source === u && c.t === t0).length > 0, 'talent 战栗');
+    assert.ok(statuses(h, 'tremble', (c) => c.source === u && Math.abs(c.t - t0 - castStrike(u)) < 0.05).length > 0, 'talent 战栗');
     done(h);
   }
 });
@@ -1681,8 +1684,9 @@ test('6_02 圣聆初雪 S1: the charges are not dumped on an enemy far outside h
     assert.equal(started(h, u).length, 0, `${id}: no cast while the enemy is far away`);
     assert.equal(u.skill.charges, u.skill.maxCharges, 'charges kept');
     assert.ok(h.runUntil(() => started(h, u).length > 0, 40), 'casts once it walks into range');
+    h.run(castStrike(u) + 0.05);   // (the cast's effect at its clip's strike — skills.js _holdForCast)
     const t0 = started(h, u)[0].t;
-    assert.ok(dealt(h, u, (c) => c.t === t0 && c.dmg.isSkill && c.type === 'arts').length >= 1, 'the burst hits it');
+    assert.ok(dealt(h, u, (c) => Math.abs(c.t - t0 - castStrike(u)) < 0.05 && c.dmg.isSkill && c.type === 'arts').length >= 1, 'the burst hits it');
     done(h);
   }
 });

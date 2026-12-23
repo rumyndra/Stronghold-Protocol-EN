@@ -5,7 +5,7 @@
 // anchor / device placement directions).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants, castStrike } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { airflowRelationOf } from '../../server/sim/content/devices.js';
@@ -179,6 +179,7 @@ test('见行者 (3_07) 惊爆射击 pushes along her direction (DOWN: the enemy 
   const e = h.enemy('enemy_a');
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 5), 'skill cast');
+  h.run(castStrike(u) + 0.05);   // (the cast's effect at its clip's strike — skills.js _holdForCast)
   assert.ok(e.y < 10.6, `pushed down (${e.y})`);
   close(e.x, 4, 'no sideways push', 1e-3);
   checkInvariants(h.b);

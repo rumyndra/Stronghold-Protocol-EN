@@ -55,7 +55,10 @@ export default {
       skills: lazySkills({
         skchr_blaze2_1: () => ({
           kind: instantKind(chess, def),
-          onStart({ battle, unit }) {
+          // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") the aid reaches its operator at her Skill_1 clip's strike
+          // (skchr_blaze2_1: _waitForAttackEvent, 0.467 s — SkillSpec onStrike, server/sim/skills.js _holdForCast); until
+          // now as the skill started
+          onStrike({ battle, unit }) {
             const t = battle.alliesInGrid(unit).filter((a) => isOp(a)).sort((a, b) => b.s.maxHp - a.s.maxHp || a.id - b.id)[0];
             if (!t) return;
             const r = num(bb.range_radius, 1.5);

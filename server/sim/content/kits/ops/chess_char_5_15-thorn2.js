@@ -130,7 +130,10 @@ export default {
         }),
         skchr_thorn2_3: () => ({
           kind: instantKind(chess, def),
-          onStart({ battle, unit }) {
+          // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") thrown at her Skill_3_Loop clip's strike (skchr_thorn2_3:
+          // _waitForAttackEvent, 0.7 s — SkillSpec onStrike, server/sim/skills.js _holdForCast): the zones from then on;
+          // until now from the skill's start (the 'lob' says so: `thrown`, no wait of the client's own — LOB_AT)
+          onStrike({ battle, unit }) {
             const ops = battle.allies(unit.ownerId).filter((a) => isOp(a) && a.hp > 0)
               .sort((a, b) => a.s.blockCnt - b.s.blockCnt || dist(a, unit) - dist(b, unit) || a.id - b.id)
               .slice(0, Math.max(1, num(bb.max_target_token, 3)));
@@ -142,7 +145,7 @@ export default {
               // projectile (projectile_chr_thorn2_s3, 10 tiles/s) and lands on its operator as its arrival effects
               // (thorn2_token_start, thorn2_skill_03_token), following it under the zone's key. (The game's lines
               // between the units are drawn by a script of its own, Thorn2S3Renderer: not reproduced.)
-              battle.fx('lob', { x: a.x, y: a.y, id: unit.id, proj: 'projectile_chr_thorn2_s3', t: hypot(a.x - unit.x, a.y - unit.y) / THORN2_THROW_SPEED });
+              battle.fx('lob', { x: a.x, y: a.y, id: unit.id, proj: 'projectile_chr_thorn2_s3', t: hypot(a.x - unit.x, a.y - unit.y) / THORN2_THROW_SPEED, thrown: true });
               battle.fx('zone', { x: a.x, y: a.y, id: unit.id, r: RING1, duration: dur, key });
             }
           },
@@ -153,7 +156,10 @@ export default {
         // 白铁's 铁钳号·原型机 (a registered ally target) is a target like an enemy when no enemy is in her range — the owner's
         // rule of 2026-10-08: the unit lands on it and its pulses hit it (cancelled by its kit) [ASSUMED] (skills.js allyTargetsOk)
         allyTargets: true,
-        onStart({ battle, unit }) {
+        // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") thrown at her Skill_2 clip's strike (0.567 s — SkillSpec
+        // onStrike, server/sim/skills.js _holdForCast; skchr_thorn2_2 casts in her SKILL state): the unit drifts from
+        // then on; until now from the skill's start (the 'lob' says so: `thrown`)
+        onStrike({ battle, unit }) {
           const list = battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile);
           sortEnemyTargets(battle, unit, list, null);
           let t = list.find((e) => !e.isFlying) ?? list[0] ?? battle.allyTargetsInKeys(unit.rangeKeys, unit)[0];
@@ -181,7 +187,7 @@ export default {
           // [CUSTOM] (owner's report 2026-11-03: S2's effects were missing) the alchemy unit is thrown as her official
           // projectile (projectile_chr_thorn2_s2, speed 10 — _proj.json mv) and lands as its arrival effects
           // (thorn2_token_start, thorn2_skill_02_token: render/ofx/battle.js lob → zoneLanded, moving with the zone's key)
-          battle.fx('lob', { x: z.x, y: z.y, id: unit.id, proj: 'projectile_chr_thorn2_s2', t: hypot(z.x - unit.x, z.y - unit.y) / THORN2_THROW_SPEED });
+          battle.fx('lob', { x: z.x, y: z.y, id: unit.id, proj: 'projectile_chr_thorn2_s2', t: hypot(z.x - unit.x, z.y - unit.y) / THORN2_THROW_SPEED, thrown: true });
           // [CUSTOM] (owner's report 2026-11-13: the unit drifts and its circle grows) `vx` / `vy` / `grow` (tiles per s): the
           // client glides it and grows its range effect between the sends (render/ofx/battle.js zoneLanded, ZONE_AURA)
           // [CUSTOM] (owner's report 2026-11-14: the ball overshot and jumped back each second) `lim`: the board rect the sim

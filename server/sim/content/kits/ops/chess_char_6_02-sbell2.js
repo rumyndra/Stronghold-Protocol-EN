@@ -217,7 +217,9 @@ function sbell2(bb, chess, def) {
       // an enemy inside her initial range, checked every tick — what the engine's DEFAULT does for a phalanx
       // (noAttackUnlessSkill); an enemy anywhere on the field would dump both charges on an enemy spawning at the gate
       trigger: 'DEFAULT',
-      onStart({ battle, unit }) {
+      // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") the blizzard hits at her Skill clip's strike (skchr_sbell2_1:
+      // _waitForAttackEvent, 0.767 s — SkillSpec onStrike, server/sim/skills.js _holdForCast); until now as the skill started
+      onStrike({ battle, unit }) {
         const [fr, fc] = unit.fwd;
         const force = num(bb.force);
         for (const e of enemiesIn(battle, unit)) {

@@ -72,6 +72,11 @@ export default {
             onStart({ battle, unit }) {
               const dp = num(s.bb.cost, 0);
               if (dp > 0) { battle.addDp(unit.ownerId, dp); fx(battle, 'dp', unit, { n: dp }); }
+            },
+            // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") the blades fall at her Skill_2 clip's strike
+            // (skchr_vulpis_2: _waitForAttackEvent, 0.1 s — SkillSpec onStrike, server/sim/skills.js _holdForCast); until
+            // now as the skill started (the DP stays at the cast)
+            onStrike({ battle, unit }) {
               const list = enemiesOn(battle, unit, gridKeys(grid ?? unit.rangeGrid, unit), n);
               for (const e of list) {
                 const was = !!e.findBuff('sluggish'); // "若敌人已经处于停顿状态" (before this cast)

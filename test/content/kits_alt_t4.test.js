@@ -4,7 +4,7 @@
 // are read back from the data blackboards (the SELECTED skill's `bb`), real battles through the harness.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, runStrike } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { loadoutOptions } from '../../shared/protocol.js';
 import { skillSpecSource } from '../../server/sim/content/index.js';
@@ -943,6 +943,7 @@ test('焰尾 S2 “红松林”: +11/12 DP; ≤ 6 enemies around: 2 × atk_scale
     const dp0 = h.b.getPlayer('p1').dp;
     assert.ok(u.skill.activate('test', { free: true }));
     assert.equal(h.b.getPlayer('p1').dp, dp0 + bb.cost);
+    runStrike(h, u);   // (the strikes at her Skill_2 clip's strike — skills.js _holdForCast; the DP at the cast)
     const hits = dmgBy(h, u, tagged('redPine'));
     const victims = new Set(hits.map((c) => c.target));
     assert.equal(victims.size, bb.max_target, `${id}: ≤ ${bb.max_target} enemies`);
@@ -953,7 +954,7 @@ test('焰尾 S2 “红松林”: +11/12 DP; ≤ 6 enemies around: 2 × atk_scale
       const b = a.findBuff('flamtl:redPine');
       assert.ok(b, `${a.name} dodge buff`);
       approx(b.mods.dodgePhys, bb['flamtl_s_2.prob'], 1e-9);
-      approx(b.timeLeft, bb['flamtl_s_2.duration'], 1e-6);
+      approx(b.timeLeft, bb['flamtl_s_2.duration'] - 0.05, 0.04);   // (runStrike: 0.05 s past its strike)
     }
   }
 });

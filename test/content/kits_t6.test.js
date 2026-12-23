@@ -2,7 +2,7 @@
 // Every test runs a real battle through the harness and checks the signature effect of the kit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, castStrike, runStrike } from '../helpers/battleHarness.js';
 import { applyModuleRange } from '../../server/sim/content/kits/shared/tier4.js';
 import { SBELL2_HEAL_SFX } from '../../server/sim/content/kits/ops/chess_char_6_02-sbell2.js';
 import { SKILL_END_CUTS } from '../../shared/skillEndCuts.js';
@@ -397,6 +397,7 @@ test('异客: S3 storm strikes 8 times over 4 s at the highest-HP enemy; 机理�
   const u = h.unit('chess_char_6_05_a');
   const bb = u.def.skill.bb;
   assert.ok(h.runUntil(() => u.skill.activations > 0, 10));
+  runStrike(h, u);   // (the storm at her Skill_3 clip's strike — skills.js _holdForCast)
   const storm = h.eventsOf('fx').find((e) => e[1] === 'storm');
   const big = enemyAt(h, 'enemy_dummy2');
   assert.ok(storm && near(storm[2], big.x, 1e-2), 'storm on the highest-HP target');
@@ -1241,6 +1242,7 @@ test('异客: the S3 storm is range x-1 — the 13-tile diamond — around the t
     tgt.x = 5.4; tgt.y = 10.4;
     h.step();
     assert.ok(u.skill.activate('test', { free: true }));
+    runStrike(h, u);   // (the storm at her Skill_3 clip's strike — skills.js _holdForCast)
     const storm = h.eventsOf('fx').find((e) => e[1] === 'storm');
     assert.deepEqual([storm[2], storm[3]], [5, 10], 'the storm sits on the centre of the target\'s tile');
     h.b.dealDamage(null, tgt, { amount: 1e12, type: 'true' });

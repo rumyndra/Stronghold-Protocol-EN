@@ -25,7 +25,10 @@ export default {
     const kit = {
       skill: {
         kind: 'instant',
-        onStart({ battle, unit }) {
+        // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") the push comes at her Skill clip's strike (skchr_forcer_2
+        // knock_back: _waitForAttackEvent, 0.4 s — SkillSpec onStrike, server/sim/skills.js _holdForCast); until now as
+        // the skill started
+        onStrike({ battle, unit }) {
           const keys = new Set(gridKeys(skillGrid ?? unit.rangeGrid, unit));
           const victims = battle.enemies.filter((e) => e.alive && !e.hidden && !e.s.flags.untargetable && onTiles(e, keys));
           const pushed = new Set(victims);

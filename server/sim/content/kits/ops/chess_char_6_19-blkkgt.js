@@ -103,17 +103,24 @@ function blkkgt(bb, chess, def) {
     // (3 when blocked) of dot_scale × ATK; the talent procs at 100 % meanwhile (skill active + bb.prob)
     skchr_blkkgt_2: {
       kind: instantKind(def),
-      onStart({ battle, unit }) {
+      // [CUSTOM 2026-12-23] (owner: "Fix it for every skill") the slashes come at her Skill_2 clip's strike
+      // (skchr_blkkgt_2: _waitForAttackEvent, 0.333 s — SkillSpec onStrike, server/sim/skills.js _holdForCast); until now
+      // as the skill started
+      onStrike({ battle, unit }) {
         const grid = skillGrid || [[0, 0], [0, 1]];
         const c = battle.unitsInGrid(unit, grid, { side: 'enemy' }).filter((e) => !e.isFlying && canTargetEnemy(unit, e, unit.profile));
         sortEnemyTargets(battle, unit, c, null);
         const v = c.slice(0, Math.max(1, Math.floor(num(bb.max_target, 5))));
         const nFree = Math.floor(num(bb['blkkgt_s_2[not_blocked].trig_cnt'], 2)), nBlocked = Math.floor(num(bb['blkkgt_s_2[blocked].trig_cnt'], 3));
         if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
-        for (const e of v) {
-          const n = e.blockedBy ? nBlocked : nFree;
-          for (let i = 0; i < n && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.dot_scale, 1), type: 'phys', isSkill: true, tags: ['skill', 'slash'] });
-        }
+        // (the talent's 100 % with them: the instant skill has ended by its strike — `blkkgtS2Strike` while they land)
+        unit.mem.blkkgtS2Strike = true;
+        try {
+          for (const e of v) {
+            const n = e.blockedBy ? nBlocked : nFree;
+            for (let i = 0; i < n && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.dot_scale, 1), type: 'phys', isSkill: true, tags: ['skill', 'slash'] });
+          }
+        } finally { unit.mem.blkkgtS2Strike = false; }
       },
     },
   };
@@ -183,7 +190,7 @@ function blkkgt(bb, chess, def) {
           const t = ctx.target, d = ctx.dmg;
           if (ctx.source !== unit || !t || t.side !== 'enemy' || d.type === 'element') return;
           if (pen > 0 && t.findBuff('tremble')) d.defIgnorePct += pen;
-          const p = unit.skill?.active || unit.mem.dgbFinale ? num(bb.prob, prob) : prob;
+          const p = unit.skill?.active || unit.mem.dgbFinale || unit.mem.blkkgtS2Strike ? num(bb.prob, prob) : prob;
           if (p > 0 && (p >= 1 || battle.rng() < p)) {
             d.amount *= sc;
             if (tr > 0 && t.alive) battle.applyStatus(t, 'tremble', { duration: tr, source: unit });

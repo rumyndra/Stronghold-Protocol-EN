@@ -526,20 +526,40 @@ export class SkillRuntime {
    * FROM_ANIMATION_CASTS) lasts its clip at 1× (shared/allyAttackClips.js `s`): a swing not struck yet is cut and the next
    * attack waits for the clip's end (the interval still counts down meanwhile: whichever ends later), the 'skill' anim
    * code held as long — as 德克萨斯's kit holds 剑雨.
+   *
+   * [CUSTOM 2026-12-23] (owner, of 异客 S3: "Fix it for every skill") the rule of every instant / charge skill the game
+   * casts in its SKILL state with no attack of its own (shared/skillAttackModes.js [2] — the skill's ability has
+   * _switchToState, [uc]skills.ab — and no SkillSpec `attack`): the Character stays in that state while the ability's
+   * clip plays (its _animKey: 异客 S3 Skill_3, 1.2 s) and attacks only after it, so the same hold, its clip from
+   * shared/allyAttackClips.js `s` [ASSUMED at 1×, as FROM_ANIMATION: no attack interval scales a cast]. The ability's
+   * effect comes at the clip's strike (_waitForAttackEvent: its first OnAttack — `s` [1]): a kit whose effect is the
+   * ability's puts it in SkillSpec `onStrike`, run then — not if the operator has left, been knocked out or cannot act
+   * by then (the ability is interrupted with its state). A skill with no clip data holds nothing and strikes at once.
    */
   _holdForCast() {
-    if (this.pending || !FROM_ANIMATION_CASTS.has(this.id)) return;
+    if (this.pending || this.isTimed || this.kind === 'passive') return;
+    const cm = SKILL_ATTACK_MODES[this.id];
+    if (!FROM_ANIMATION_CASTS.has(this.id) && !(cm && cm[2])) return;
     const u = this.unit;
+    const b = this.battle;
     const d = u.def || {};
     const rec = ALLY_ATTACK_CLIPS[d.spine ?? d.charId ?? u.defId];
     const idx = Number.isInteger(this.def?.index) ? this.def.index : Number.isInteger(d.skill?.index) ? d.skill.index : null;
-    const dur = idx != null ? rec?.s?.[idx]?.[0] : null;
-    if (!(dur > 0) || !u.alive) return;
-    const b = this.battle;
-    if (u.swing && b.time + 1e-9 < u.swing.at) u.swing = null;
-    u.atkCd = Math.max(u.atkCd || 0, dur);
-    if (u.atkCd === dur) u.atkCdFixed = true;   // [CUSTOM 2026-12-06] FROM_ANIMATION: the attack-speed rescale leaves it (Unit.markDirty)
-    u.skillAnimUntil = Math.max(u.skillAnimUntil ?? -1, b.time + dur);
+    const clip = idx != null ? rec?.s?.[idx] : null;
+    const dur = clip?.[0];
+    const strike = typeof this.spec.onStrike === 'function';
+    if (!u.alive) return;
+    if (dur > 0) {
+      if (u.swing && b.time + 1e-9 < u.swing.at) u.swing = null;
+      u.atkCd = Math.max(u.atkCd || 0, dur);
+      if (u.atkCd === dur) u.atkCdFixed = true;   // [CUSTOM 2026-12-06] a clip at its own speed: the attack-speed rescale leaves it (Unit.markDirty)
+      u.skillAnimUntil = Math.max(u.skillAnimUntil ?? -1, b.time + dur);
+    }
+    if (!strike) return;
+    const at = dur > 0 && clip[1] > 0 ? Math.min(clip[1], dur) : 0;
+    const seq = u.deploySeq;
+    const go = () => { if (u.alive && u.deployed && u.deploySeq === seq && u.canAct) this._call('onStrike'); };
+    if (at > 1e-6) b.after(at, go, { owner: u }); else go();
   }
 
   /** The automatic operations of a MANUAL skill are cooling down (AUTO_OP_COOLDOWN). */

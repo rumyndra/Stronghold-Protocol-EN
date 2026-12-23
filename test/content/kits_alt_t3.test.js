@@ -3,7 +3,7 @@
 // elite (Lv7) chess with its own blackboard; non-default modules that change behaviour are exercised too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castStrike } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { skillSpecSource } from '../../server/sim/content/index.js';
 import { effectiveProfile } from '../../server/sim/ai.js';
@@ -745,6 +745,7 @@ test('3_18 忍冬 S1 小施惩戒: next attack + extra arts and +DP; S2 坠刃�
     assert.equal(v.skill.rule, 'SKILL_RANGE');
     assert.ok(g.runUntil(() => v.skill.activations === 1, 1), 'SKILL_RANGE: an enemy on the skill range');
     const first = g.b.time;
+    g.run(castStrike(v) + 0.05);   // (the cast's effect at its clip's strike — skills.js _holdForCast)
     approx(gp.dp, gdp + b2.cost);
     const e1 = g.enemy('enemy_e1');
     const hit = tagged(g, 'vulpisTorture', v);
@@ -755,6 +756,7 @@ test('3_18 忍冬 S1 小施惩戒: next attack + extra arts and +DP; S2 坠刃�
     for (const [i, k] of keys.slice(1).entries()) g.spawn(k, { pos: [[9, 5], [11, 5], [10, 5], [10, 6], [11, 4], [9, 4]][i] });
     v.skill.gainSp(v.skill.spCost + 0.01, 'test');
     assert.ok(g.runUntil(() => v.skill.activations === 2, 4));
+    g.run(castStrike(v) + 0.05);
     assert.ok(g.b.time - first >= 3 - 1e-6, 'the next automatic cast waits the 3 s operation cooldown');
     const second = tagged(g, 'vulpisTorture', v).slice(1);
     assert.equal(second.length, b2.max_target, '≤ max_target enemies');
