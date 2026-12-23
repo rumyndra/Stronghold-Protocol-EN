@@ -39,10 +39,11 @@ function pasngr(bb, chess, def) {
     const count = Math.max(1, Math.floor(num(bb['chain.max_target'], ch.count || 4)));
     const slug = num(tb['skill@sluggish'], num(bb.sluggish, ch.sluggish ?? 0));
     const hit = new Set();
-    let prev = first;
+    let prev = first, before = null;
     for (let i = 0; i < count && prev; i++) {
       hit.add(prev.id);
-      battle.fx('lightning', { x: prev.x, y: prev.y, id: prev.id, src: unit.id, ...(i === 0 && sfx ? { sfx } : null) });
+      // ([CUSTOM 2026-12-23] `from`: the target the bolt came from — the storm strike's chain line, render/ofx pasngrStorm)
+      battle.fx('lightning', { x: prev.x, y: prev.y, id: prev.id, src: unit.id, ...(before ? { from: before.id } : null), ...(i === 0 && sfx ? { sfx } : null) });
       battle.dealDamage(unit, prev, { amount: unit.s.atk * scale * powi(1 - num(ch.falloff, 0.15), i), type: 'arts', isSkill: true, isAttack: true, tags: ['skill', 'storm'] });
       if (slug > 0 && prev.alive) battle.applyStatus(prev, 'sluggish', { duration: slug, source: unit });
       let best = null, bd = Infinity;
@@ -51,6 +52,7 @@ function pasngr(bb, chess, def) {
         const d = bodyDist(x, prev.x, prev.y);
         if (d < bd - 1e-9) { bd = d; best = x; }
       }
+      before = prev;
       prev = best;
     }
   };

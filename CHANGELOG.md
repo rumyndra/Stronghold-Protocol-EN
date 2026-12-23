@@ -100,6 +100,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Skill animations: rebuilding the game's model data from your Arknights install (the setup) no longer drops the corrections to which animation each skill plays — Executor's Skill 1 had taken his Skill 2 animation, and 36 other models lost theirs (Bagpipe, Mizuki, Liskarm, Gummy, Record Keeper, Angelina, Mostima and more). The setup now applies them, and fixes an already rebuilt file on its next run.
 - Passenger: her Skill 3 now plays the game's own sounds — the thunder as it is cast and an impact with each strike of the storm (only the activation sound played before).
 - Gummy: a pan swing she had already started when her Skill 1 triggered now keeps its impact sound (it was silent: the sound took it for the skill's heal).
+- Passenger (and every skill whose own attack replaces the next one): the skill's cast effects play once, not twice; her Skill 1 hits show the skill's own hit effect; her Skill 3 storm strikes draw as the game does — the special hit on the first enemy, then a lightning line and a hit on each enemy it jumps to (each hit was drawn twice, with no lines).
 
 ## EN 1.3 — 2026-12-13
 

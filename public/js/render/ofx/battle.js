@@ -80,6 +80,10 @@ export function activationCasts(id, sr) {
  *  fires its bullets from the kit ('shot' projectile_chr_snhunt_02), and 德克萨斯 S2 / 老鲤 S2 / 艾丽妮 S3 are melee
  *  attackers whose skill projectiles their kits place ('ofx' / 'shot'). */
 const SKILL_SHOT_OWN_PROJ = new Set(['skchr_papyrs_1', 'skchr_lumen_1', 'skchr_malist_2', 'skchr_rmixer_1', 'skchr_snhunt_1']);
+/** [CUSTOM 2026-12-23] Game s after a skill's activation cast effect within which the attack its ability makes does not
+ *  cast that effect again (_casts): the activation and that attack's swing are the same moment, or its strike within
+ *  the clip [ASSUMED: 2 s, longer than the skill clips that do this]. */
+const SKILL_CAST_DEDUPE_S = 2;
 /** [CUSTOM 2026-11-27] Game s a chain shot's target stays open for the sim's bounces after the shot is fired (the sim
  *  bounces in the tick the shot lands: its flight, TRAIL_MAX at most) [ASSUMED]. */
 const CHAIN_OPEN_S = 2;
@@ -1693,6 +1697,12 @@ export class OfxBattle {
       if (at !== phase) continue;
       const name = castSlot(e[1], e[0], face);
       if (!name) continue;
+      // [CUSTOM 2026-12-23] (owner: "audit passenger fully") a cast effect its skill's activation just played (skill():
+      // `skillCast`) is not played again by the attack that skill's ability makes — 异客 S1 (skchr_pasngr_1: its ability,
+      // the attack it replaces, casts pasngr_skill_01_start_01 / _02) drew each twice, once at the activation and once
+      // with the swing. Once per effect, within the skill's own clip
+      const sc = this.skillCast?.get(src.id);
+      if (sc && sc.names.has(name) && (this.gtime || 0) <= sc.until) { sc.names.delete(name); continue; }
       // a one-shot cast effect (flag 1: the ability never stops it) plays once — a root marked looping included (深巡 S2's
       // spine, 0.5 s): looped, every attack left one running for the rest of the battle
       const once = (e[4] & 1) ? { loop: false } : null;
@@ -3946,7 +3956,16 @@ export class OfxBattle {
       const ranged = kind && kind !== 'none';
       const play = skill ? this.skills.get(src.id)?.playHit : null;
       const castOn = isEnemyView(src) && this.castHits?.get(src.id) && this.time <= this.castHits.get(src.id).until;
+      // [CUSTOM 2026-12-23] (owner: "audit passenger fully") a target of a chain shot (_openChain / chainBounce) takes
+      // that shot's projectile's hit, whatever runs now: 异客 S1's shot (projectile_chr_pasngr_s1, hit pasngr_skill_01_hit)
+      // landed after the instant skill had ended, and its hits were her normal attack's pasngr_attack_hit
+      const chain = this.chainOf?.get(view.id);
+      const chainHit = chain && chain.src === src && (this.gtime || 0) <= chain.until && chain.hit && this._docFor(chain.hit, doc) ? chain.hit : null;
+      // (异客 S3's storm strikes: their hits are drawn by pasngrStorm)
+      const storm = this.stormHit?.get(view.id);
+      if (storm && storm.src === src && (this.gtime || 0) - storm.at <= 0.2) return true;
       if (play && doc.prefabs[play]) hit = { name: play };
+      else if (chainHit) hit = { name: chainHit };
       else if (ranged && !castOn && pj?.hit && doc.prefabs[pj.hit]) hit = { name: pj.hit };
       else {
         // every hit effect of the ability (char_1040_blaze2 S3: the falling flare, then its burst 0.4 s later on the ground)
@@ -5473,10 +5492,40 @@ export class OfxBattle {
       if (g && dur > 0) this.pending.push({ t: dur, fn: () => g.stop() });
       return !!g;
     }
+    // [CUSTOM 2026-12-23] (owner: "audit passenger fully") a strike of the storm as its projectile draws it
+    // (projectile_chr_pasngr_s3, [uc]projectiles.ab): its first target the special hit (_playSpecialEffectOnFirstOne,
+    // _specialHitEffect pasngr_skill_03_hit) [ASSUMED: in place of the hit, not beside it], each bounce its chain line
+    // (_mainEffect pasngr_attack_line) from the target before (the sim's `from`) and its hit (_effectsWhenHit
+    // pasngr_attack_hit). The strike's damage draws no second hit (damage(): stormHit). Until now every target took
+    // pasngr_attack_hit twice — here and from its damage — with no line and no special hit
     const tgt = d.id != null ? viewOf(d.id) : null;
-    const h = pj.hit, hd = h && this._docFor(h, doc);
+    const host = tgt && !tgt.destroyed ? tgt : this._spot(x, y);
+    const prev = d.from != null ? viewOf(d.from) : null;
+    if (prev && !prev.destroyed && tgt && !tgt.destroyed) this._stormLine(prev, tgt, doc);
+    const sp = d.from == null && this._docFor('pasngr_skill_03_hit', doc) ? 'pasngr_skill_03_hit' : null;
+    const h = sp || pj.hit, hd = h && this._docFor(h, doc);
     if (!hd) return false;
-    return !!this.playFx(tgt && !tgt.destroyed ? tgt : this._spot(x, y), hd, h, { def: 'hit', loop: false });
+    if (tgt) (this.stormHit || (this.stormHit = new Map())).set(tgt.id, { src: view, at: this.gtime || 0 });
+    return !!this.playFx(host, hd, h, { def: 'hit', loop: false });
+  }
+
+  /** [CUSTOM 2026-12-23] 异客 S3: a storm strike's chain line (pasngr_attack_line) from one target to the next. */
+  _stormLine(prev, next, doc) {
+    const m = this._projOf('projectile_chr_pasngr_s3')?.main;
+    const name = (Array.isArray(m) ? m[0] : m) || 'pasngr_attack_line';
+    const dl = this._docFor(name, doc);
+    if (!dl) return;
+    if (!this.lib.ready(dl.key, name)) { this.lib.prepare(dl.key, name); return; }
+    const a = [0, 0, 0], b = [0, 0, 0];
+    const line = () => {
+      a[0] = prev.x + (prev.hoverX || 0); a[1] = prev.y + (prev.hoverY || 0); a[2] = -this._bodyZ(prev, 0.5);
+      b[0] = next.x + (next.hoverX || 0); b[1] = next.y + (next.hoverY || 0); b[2] = -this._bodyZ(next, 0.5);
+      return [a, b];
+    };
+    const o = this._placeFx(prev, dl, name, { def: 'hit', loop: false });
+    const g = this.player.play(dl.key, name, { ...o, loop: false, line });
+    // (as a chain shot's line: it ends with its strike — CHAIN_LINE_END after it)
+    if (g) this.pending.push({ t: CHAIN_LINE_END, fn: () => g.stop?.() });
   }
 
   /** [CUSTOM 2026-11-27] Whether the running skill `skill` fires its prefab ability's own projectile (SKILL_SHOT_OWN_PROJ). */
@@ -5838,6 +5887,13 @@ export class OfxBattle {
           if (!n || once.has(n)) continue;
           once.add(n);
           const g = n && this.playFx(view, doc, n, { def: 'foot', track: !!doc.prefabs[n]?.fx?.loop });
+          // (the attack its ability makes casts it no second time — _casts)
+          if (g) {
+            const sc = (this.skillCast || (this.skillCast = new Map())).get(view.id);
+            const until = (this.gtime || 0) + SKILL_CAST_DEDUPE_S;
+            if (sc && sc.until >= (this.gtime || 0)) { sc.names.add(n); sc.until = until; }
+            else this.skillCast.set(view.id, { names: new Set([n]), until });
+          }
           if (g) { res.burst = true; if (doc.prefabs[n]?.fx?.loop) state.loops.push(g); }
           if (g && doc.prefabs[n]?.fx?.loop && !(e[4] & 1)) this._castEnd(view, state, sr, e, n, g, phase);
         }
