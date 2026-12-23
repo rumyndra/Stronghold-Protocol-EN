@@ -693,6 +693,20 @@ async function main() {
     };
     files(body);
   }
+  // [CUSTOM 2026-12-23] (owner: "executer s1 is using s2 animation? when did this change to wrong") the skills' clips
+  // corrected from the game's own mapping (tools/assets/skillclips.mjs) — a rebuild from the name rules alone dropped them
+  // (setup's --client run of 2026-12-19: 送葬人 S1 on his S2 clips, 36 more models); with no effect bindings yet (a first
+  // setup) tools/setup.mjs corrects the file once the effects are built
+  {
+    const bind = join(ROOT, 'public', 'assets', 'ofx', '_bindings.json'), ch = join(ROOT, 'data', 'chess.json');
+    if (existsSync(bind) && existsSync(ch)) {
+      try {
+        const { fixSkillClips } = await import('./assets/skillclips.mjs');
+        const n = fixSkillClips(body, JSON.parse(await readFile(ch, 'utf8')), JSON.parse(await readFile(bind, 'utf8'))).length;
+        if (n) log(`[manifest] ${n} skill clips corrected from the game's mapping (tools/assets/skillclips.mjs)`);
+      } catch (e) { log(`[manifest] skill clip corrections skipped: ${e.message}`); }
+    }
+  }
   const bytes = totalBytes(ASSETS, resolved.files);
   const manifest = {
     version: MANIFEST_VERSION,

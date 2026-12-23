@@ -1526,6 +1526,16 @@ async function main() {
       }
     }
   }
+  // [CUSTOM 2026-12-23] (owner: "executer s1 is using s2 animation? when did this change to wrong") the skills' clips of
+  // data/assets.json corrected from the effect bindings (tools/assets/skillclips.mjs) — fetch-assets does it when the
+  // bindings exist already; on a first setup they are built after it, so here too (nothing when it is correct)
+  if (!opts.check) {
+    try {
+      const { fixManifestFile } = await import('./assets/skillclips.mjs');
+      const n = await fixManifestFile(ROOT);
+      if (n) log(`  ${c.cyan('▶')} Skill animations: ${n} clips corrected from the game's mapping`);
+    } catch (e) { log(`  skill clip corrections skipped: ${e.message}`); }
+  }
   if (artRefresh) summary[artRefresh.index] = artRowAfterScenes(summary[artRefresh.index], checkLocal(), artRefresh);
 
   const slow = TIMINGS.filter((t) => t.seconds >= 5);

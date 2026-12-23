@@ -97,6 +97,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Ines: her Skill 2 deployment point and attack-speed steal now come when her damage lands, as in the game, not when she fires (a shot at an enemy that died on the way gave them); her Skill 3 sentry is recalled a split second (0.03 s) after she deploys, as the game does; in Skill 2 the effects player names the skill's own attack poses.
 - Gummy: her Skill 1 no longer gets stuck "in use" (blocking her attacks) when the ally it was cast for is healed to full before her throw; as in the game, the ration goes to the ally picked when the skill triggered, and if that ally dies first the skill's points come back.
 - Yan's Protection: its Cleansing Flame now plays the game's own cast sounds; they were silent because only enemies played their skill-cast sounds, and Yan's Protection fights on your side.
+- Skill animations: rebuilding the game's model data from your Arknights install (the setup) no longer drops the corrections to which animation each skill plays — Executor's Skill 1 had taken his Skill 2 animation, and 36 other models lost theirs (Bagpipe, Mizuki, Liskarm, Gummy, Record Keeper, Angelina, Mostima and more). The setup now applies them, and fixes an already rebuilt file on its next run.
 
 ## EN 1.3 — 2026-12-13
 
