@@ -1666,6 +1666,22 @@ export class AudioManager {
   /** The skill number a tracked unit's official sounds follow (its equipped skill while it runs, else 0). */
   _skillNo(u) { return u && u.skillActive && Number.isInteger(u.skillIndex) ? u.skillIndex + 1 : 0; }
 
+  /**
+   * [CUSTOM 2026-12-23] (owner: "gummy's normal hit still has no sound if her s1 is ready" — "sometimes") The skill
+   * number of a strike ('atk'): the one its swing started under, not the one in force as it lands. 古米's pan swing
+   * started, a hit on her turned 备用军粮 on (SKILL_RANGE: herself injured) and the pan landed 0.1 s later as a normal
+   * attack (the sim cuts no committed swing) — rung as the skill's, whose heal ability has no pan impact (OFFICIAL_DROP),
+   * so it was silent. A swing that carries an instant / charge skill's attack (sim 'swing' e[5] 1) is that skill's, even
+   * before the skill's own event comes. The swing's strikes are the 'atk' of one batch; any later one, or a strike with
+   * no swing, follows the skill in force (_skillNo).
+   */
+  _strikeSkillNo(u, now) {
+    const sw = u?.swingSkill;
+    if (!sw || now - sw.at > 4000 || (sw.used != null && sw.used !== now)) return this._skillNo(u);
+    sw.used = now;
+    return sw.n;
+  }
+
   _play(url, { volume = 1, rate = 1, limited = false, unitKey = null, again = null, pool = null, priority = false, noGap = false, bank = null, reserve = false } = {}) {
     if (!this.ctx || !url || this.volumes.muted || this.volumes.sfx <= 0) return;
     if (limited && pool) { this._playPool(url, { volume, unitKey, again, pool }); return; }
@@ -2310,12 +2326,17 @@ export class AudioManager {
           // [CUSTOM] (owner's report 2026-11-13: "lappland's melee attacks are playing the sfx of her ranged attack") a melee
           // swing of a unit with a ranged attack too (e[4] 1: a 领主 on the enemy she blocks) rings its melee ability's
           // banks (`melee`, tools/assets/unitsfx.py: 拉普兰德's Combat — p_atk_sword_n / p_imp_sword_n), and so does its strike
-          const o0 = src && this._officialOf(sndOf(src), this._skillNo(src));
+          // (the skill it is cast under — a swing of an instant / charge skill's attack, e[5] 1: that skill's, whether or
+          // not its own event has come — _strikeSkillNo)
+          const swingNo = src ? (Number(e[5]) === 1 && Number.isInteger(src.skillIndex) ? src.skillIndex + 1 : this._skillNo(src)) : 0;
+          const o0 = src && this._officialOf(sndOf(src), swingNo);
           // ([CUSTOM] 2026-11-15 or e[6] 1: an enemy's melee swing of its own clip — sim ai.js ENEMY_ATTACK_SPLIT)
           const meleeSwing = (Number(e[4]) === 1 || Number(e[6]) === 1) && !!o0?.melee;
           if (meleeSwing) (this.meleeAt || (this.meleeAt = new Map())).set(e[1], now); else this.meleeAt?.delete(e[1]);
           const o = meleeSwing ? o0.melee : o0;
           if (src) src.swingRate = this._swingRate(src, Number(e[3]));   // (this swing's clip speed)
+          // (the skill this swing's strike rings as — _strikeSkillNo)
+          if (src) src.swingSkill = { at: now, used: null, n: swingNo };
           if (o && o.start && this._playBank(o.start, null, src.swingRate)) this.swung.set(e[1], now);
           // [CUSTOM] (owner's report 2026-11-03: 都柏林驱焰卫兵's swing rang after its slash) an enemy whose attack sound is
           // an ON_ABILITY_START bank (battle.ON_ABILITY_START.enemy_1292_duskld.combat: e_imp_blkswd_h, delay 0.2 s) rings
@@ -2372,6 +2393,8 @@ export class AudioManager {
             if (!castHit.length) castHit = null;
             cp.used = now;
           } else if (cp && now - cp.at > CAST_STRIKE_MS) this.castPending.delete(e[1]);
+          // (the skill this strike rings as: its swing's — _strikeSkillNo)
+          const strikeNo = this._strikeSkillNo(src, now);
           if (tgt && tgt.side !== src.side) {
             let per = this.lastAttacker.get(e[2]);
             if (!per) { per = new Map(); this.lastAttacker.set(e[2], per); }
@@ -2379,7 +2402,7 @@ export class AudioManager {
             // last projectile landed (安洁莉娜 S2) gave an impact for only every other hit
             const prev = per.get(e[1]);
             per.delete(e[1]);   // re-insert: the newest attacker last
-            per.set(e[1], { def: src.def, defId: src.defId ?? null, side: src.side, castHit, snd: sndOf(src), at: now, skillIndex: src.skillIndex ?? null, skillActive: !!src.skillActive, melee: this._meleeStrike(e, now), n: Math.min(16, (prev && now - prev.at <= IMPACT_WINDOW_MS ? prev.n : 0) + (Number(e[4]) > 1 ? Math.floor(Number(e[4])) : 1)) });
+            per.set(e[1], { def: src.def, defId: src.defId ?? null, side: src.side, castHit, snd: sndOf(src), at: now, skillIndex: src.skillIndex ?? null, skillActive: strikeNo > 0, melee: this._meleeStrike(e, now), n: Math.min(16, (prev && now - prev.at <= IMPACT_WINDOW_MS ? prev.n : 0) + (Number(e[4]) > 1 ? Math.floor(Number(e[4])) : 1)) });
           }
           // one attack sound per attack: an attack on several targets is one 'atk' per target in the same batch, but the
           // game casts the ability once (its ON_ABILITY_* bank plays once; 空弦 S3 on 2 targets rang twice, stacked)
@@ -2388,7 +2411,7 @@ export class AudioManager {
           if (this.swingAt.size > 400) this.swingAt.clear();
           // the official banks of the ability (operators): its start (unless the swing played it), the shot / spell going
           // off (ON_ABILITY_ON), its hit (ON_ABILITY_HIT) and the projectile's birth
-          let o0 = this._officialOf(sndOf(src), this._skillNo(src));
+          let o0 = this._officialOf(sndOf(src), strikeNo);
           // (as her 替身: the Stand mode's own bank — DOLL_ATTACK)
           const dollBank = this.dollForm.has(e[1]) ? this._named(sndOf(src), DOLL_ATTACK[soundChar(sndOf(src))]) : null;
           if (o0 && dollBank) o0 = { ...o0, start: null, on: dollBank };

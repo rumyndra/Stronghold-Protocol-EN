@@ -16,11 +16,23 @@ import { powi } from '../../../detmath.js';
 const STORM_GRID = Object.freeze([[2, 0], [1, -1], [1, 0], [1, 1], [0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-1, -1], [-1, 0], [-1, 1], [-2, 0]]);
 /** The storm fx's ring radius (tiles): the diamond's reach — drawn only, the zone is STORM_GRID. */
 const STORM_FX_RADIUS = 2;
+/**
+ * [CUSTOM 2026-12-23] (owner: "passenger s3 has no sound") S3's official banks (_unitsfx.json named): the cast's
+ * ON_ABILITY_START.skchr_pasngr_3 (p_skill_thunder) — ability skchr_pasngr_3 ([uc]skills.ab, its Skill_3 clip) — and the
+ * storm's strikes: the storm is that ability's projectile projectile_chr_pasngr_s3 ([uc]projectiles.ab: it hits again every
+ * `interval` s while it lasts, _maxHitNum −1, _playChainEffectAndAudioAfterSelectTarget), whose ON_PROJECTILE_HIT
+ * (p_imp_thunder_d) rings with each strike — once a strike, as her normal attack's chain rings its impact once
+ * [ASSUMED: not again on each bounce]. Until now only the skill's activation sound (ON_SKILL_START) rang.
+ */
+export const PASNGR_S3_SFX = Object.freeze({
+  cast: 'battle.ON_ABILITY_START.skchr_pasngr_3',
+  strike: 'battle.ON_PROJECTILE_HIT.projectile_chr_pasngr_s3',
+});
 
 function pasngr(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
   const skillGrid = def?.skill?.rangeGrid?.length ? def.skill.rangeGrid : null;
-  const strike = (battle, unit, first, scale) => {
+  const strike = (battle, unit, first, scale, sfx = null) => {
     const ch0 = unit.profile?.chain || { count: 4, falloff: 0.15, radius: CHAIN_RADIUS };
     // elite module (电磁调节器) upgrades the skill's chain too: skill@chain.atk_scale / skill@sluggish
     const ch = { ...ch0, falloff: tb['skill@chain.atk_scale'] != null ? 1 - num(tb['skill@chain.atk_scale']) : num(ch0.falloff, 0.15) };
@@ -30,7 +42,7 @@ function pasngr(bb, chess, def) {
     let prev = first;
     for (let i = 0; i < count && prev; i++) {
       hit.add(prev.id);
-      battle.fx('lightning', { x: prev.x, y: prev.y, id: prev.id, src: unit.id });
+      battle.fx('lightning', { x: prev.x, y: prev.y, id: prev.id, src: unit.id, ...(i === 0 && sfx ? { sfx } : null) });
       battle.dealDamage(unit, prev, { amount: unit.s.atk * scale * powi(1 - num(ch.falloff, 0.15), i), type: 'arts', isSkill: true, isAttack: true, tags: ['skill', 'storm'] });
       if (slug > 0 && prev.alive) battle.applyStatus(prev, 'sluggish', { duration: slug, source: unit });
       let best = null, bd = Infinity;
@@ -79,7 +91,7 @@ function pasngr(bb, chess, def) {
         const zoneKeys = absoluteRangeKeys(STORM_GRID, cy, cx, 1, 0);
         const dur = num(bb.duration, 4), iv = Math.max(0.1, num(bb.interval, 0.5)), scale = num(bb.atk_scale, 1);
         const n = Math.max(1, Math.round(dur / iv));
-        battle.fx('storm', { x: cx, y: cy, id: unit.id, duration: dur, r: STORM_FX_RADIUS });
+        battle.fx('storm', { x: cx, y: cy, id: unit.id, duration: dur, r: STORM_FX_RADIUS, sfx: PASNGR_S3_SFX.cast });
         let k = 0;
         const seq = unit.deploySeq;
         const h = battle.every(iv, () => {
@@ -87,7 +99,7 @@ function pasngr(bb, chess, def) {
           if (++k >= n) h.cancel();
           const zone = enemiesIn(battle, unit, zoneKeys);   // every enemy she can select whose body is on the 13 tiles
           const e = battle.rng.pick(zone);
-          if (e) strike(battle, unit, e, scale);
+          if (e) strike(battle, unit, e, scale, PASNGR_S3_SFX.strike);
         }, { owner: unit });
       },
     },

@@ -98,6 +98,8 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Gummy: her Skill 1 no longer gets stuck "in use" (blocking her attacks) when the ally it was cast for is healed to full before her throw; as in the game, the ration goes to the ally picked when the skill triggered, and if that ally dies first the skill's points come back.
 - Yan's Protection: its Cleansing Flame now plays the game's own cast sounds; they were silent because only enemies played their skill-cast sounds, and Yan's Protection fights on your side.
 - Skill animations: rebuilding the game's model data from your Arknights install (the setup) no longer drops the corrections to which animation each skill plays — Executor's Skill 1 had taken his Skill 2 animation, and 36 other models lost theirs (Bagpipe, Mizuki, Liskarm, Gummy, Record Keeper, Angelina, Mostima and more). The setup now applies them, and fixes an already rebuilt file on its next run.
+- Passenger: her Skill 3 now plays the game's own sounds — the thunder as it is cast and an impact with each strike of the storm (only the activation sound played before).
+- Gummy: a pan swing she had already started when her Skill 1 triggered now keeps its impact sound (it was silent: the sound took it for the skill's heal).
 
 ## EN 1.3 — 2026-12-13
 
