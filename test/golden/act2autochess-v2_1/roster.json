@@ -31,13 +31,13 @@
       "units": [
         ["p1",1,"op","chess_char_1_02_a",1,null,0,0,7,0,1434,5263,0,11,1],
         ["p1",2,"op","chess_char_1_04_a",1,null,0,0,9,1,11915,3841,0,36,1],
-        ["p1",3,"op","chess_char_1_10_a",0,null,2477.75,1,10,1,4926,3490,4782,31,16],
+        ["p1",3,"op","chess_char_1_10_a",0,null,2477.75,1,10,1,4926,3490,4868,31,16],
         ["p1",4,"op","chess_char_1_08_a",1,null,0,0,12,2,20837,9926,0,21,2],
         ["p1",5,"op","chess_char_1_12_a",1,null,0,0,15,6,24108,6444,1681,20,1],
         ["p1",6,"op","chess_char_1_05_a",1,null,1742.13,1,8,1,1975,910,0,3,1],
         ["p1",7,"op","chess_char_1_01_a",1,null,881.17,1,4,0,3430,763,0,13,1],
         ["p1",8,"op","chess_char_1_03_a",1,null,1431.38,1,5,1,18928,0,0,8,1],
-        ["p1",9,"op","chess_char_1_06_a",1,null,1563.38,1,11,2,24121,1593,10492,42,2],
+        ["p1",9,"op","chess_char_1_06_a",1,null,1563.38,1,11,2,24121,1593,10406,42,2],
         ["p1",10,"op","chess_char_1_07_a",0,null,1640.63,1,13,7,42574,11202,0,48,0],
         ["p1",11,"op","chess_char_1_09_a",1,null,1265.55,1,6,0,110,0,0,4,0],
         ["p1",12,"op","chess_char_1_11_a",0,null,0,0,14,1,12782,2957,0,31,1],
@@ -65,7 +65,7 @@
       "hooks": [1,50,2700,383,380,698,697,382,27,27,28,23,12,13403,113,28,34,0,1,27,0,0,0],
       "events": {"atk":421,"bounty":4,"cast":4,"deploy":13,"die":27,"dmg":697,"engage":12,"fx":138,"heal":374,"rate":52,"skill":53,"spawn":50,"status":185,"swing":399,"tfx":18},
       "fx": {"beam":3,"crit":16,"displace":15,"dp":2,"explode":11,"liberate":2,"ofx":81,"phase":4,"summon":1,"telegraph":3},
-      "snaps": "68f9afc8 3f46f088 b9305521 4455d83e 96f715d5 a1ba4e95 5db6cc93 addaaf27 287518f2"
+      "snaps": "68f9afc8 3f46f088 b9305521 4455d83e 96f715d5 a1ba4e95 5db6cc93 addaaf27 15811f65"
     },
     "roster-002": {
       "about": "pass 0 band 2: chess_char_1_02_b chess_char_1_04_b chess_char_1_18_a chess_char_1_19_a chess_char_1_05_b chess_char_1_13_a chess_char_1_14_a chess_char_1_16_a chess_char_1_17_a chess_char_1_01_b chess_char_1_03_b chess_char_1_06_b",

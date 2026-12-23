@@ -337,7 +337,10 @@ heal (古米 S1 / S2, 塞雷娅 S1, 波登可 S1) — selects injured allies onl
 the enemy it blocks (PRTS 卫戍协议/帮助 "对于医疗干员（咒愈师分支除外），攻击目标为需要治疗的单位"; PRTS 仇恨
 HP_RATIO_NOT_FULL_ASC; PRTS 选择器 adds only the blocked units the selector's side can pick): `ai.js acquireTargets`
 returns its heal targets before the blocked targets, and the heal skills' DEFAULT trigger looks at injured allies
-(test/sim/feedback1e-healers.test.js).
+(test/sim/feedback1e-healers.test.js). A heal profile with `healTarget(battle, unit)` names its ally itself — healed
+even at full HP; `null` when it is gone (no target) — 古米 S1 picks the ally as the skill is cast (skchr_sunbr_1 Trigger
+→ the ability's targets, `_alwaysIncludeTarget`) and gets its SP back if that ally dies before the throw
+(`_recoverSpIfTargetDead`).
 
 **Enemy attacks:** blocked melee enemies hit their blocker; enemies with `rangeRadius > 0` **and `applyWay` ≠ `MELEE`**
 attack allies whose collider touches their range circle — centre distance ≤ `rangeRadius` + `ALLY_COLLIDER_RADIUS` 0.25
@@ -1166,7 +1169,7 @@ flag alters movement or 失衡.
   official `TRY_SEARCH_ALLY_SKILL`, "技能范围内存在可治疗的我方单位时释放技能": tools/build-data.mjs `TRIGGER_ALLY_RULES`,
   simdata passes `allies` on) — asks for an injured, healable ally of the grid at or below that HP ratio instead (the AUTO
   heal skill 古米 S1: PRTS 备注 "此技能在存在生命值不满的可治疗角色时可触发…直至古米完成一次普通攻击的治疗" — her heal mode
-  waits for its heal); `ACTIVE_RANGE` — the owner's rule of 2026-10-05
+  waits for its heal, thrown at the ally picked as it was cast); `ACTIVE_RANGE` — the owner's rule of 2026-10-05
   (a deliberate deviation): a MANUAL skill on the basic strategy (深巡 S2's DEFAULT deviation included) or on the SEARCH
   row (薄绿 S1, 蜜蜡 S1, 卡涅利安 S3, 玛恩纳 S2, 安洁莉娜 S3) whose attack range while it runs strictly contains the
   unit's own range checks the DEFAULT condition — a targetable enemy (or one it blocks), a heal skill an injured ally —

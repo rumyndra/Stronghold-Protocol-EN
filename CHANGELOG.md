@@ -95,6 +95,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
  - Horn, checked against the game: her shells now fire with her cannon animation instead of her shield bash (normal attacks and S3 — and S3 when she faces down uses its own pose and resting animation); the second-half (overload) glow of her S2 and S3 appears only when the overload starts, not with the skill (the same fix applies to Rockrock's S2 and Wiš'adel's S2); her S2 and S3 attacks play their own sounds, which change at the overload, and the overload has its sound; Last Stand shows its third, lasting effect.
  - The Sarkaz Royal Court Elite Caster now plays his casting animation through his Eye of Death channel instead of standing in his idle pose; the Festival Jazz Musician's fire channel had the same problem and is fixed too.
 - Ines: her Skill 2 deployment point and attack-speed steal now come when her damage lands, as in the game, not when she fires (a shot at an enemy that died on the way gave them); her Skill 3 sentry is recalled a split second (0.03 s) after she deploys, as the game does; in Skill 2 the effects player names the skill's own attack poses.
+- Gummy: her Skill 1 no longer gets stuck "in use" (blocking her attacks) when the ally it was cast for is healed to full before her throw; as in the game, the ration goes to the ally picked when the skill triggered, and if that ally dies first the skill's points come back.
 
 ## EN 1.3 — 2026-12-13
 

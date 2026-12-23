@@ -145,7 +145,7 @@
         "p1": {"killed":82,"total":34,"perfect":false,"leaks":3,"leaksUncounted":0,"coins":12,"dmg":118593,"bossDmg":0,"heal":17617,"deaths":4,"layerGains":{"preciShip":3}}
       },
       "units": [
-        ["p1",1,"op","chess_char_1_10_b",0,"uniequip_002_sunbr",2742.3,1,5,0,0,0,585,4,5],
+        ["p1",1,"op","chess_char_1_10_b",0,"uniequip_002_sunbr",2742.3,1,5,0,0,0,585,6,6],
         ["p1",2,"op","chess_char_1_12_b",1,"uniequip_002_estell",2847.9,1,7,10,2340,585,0,29,1],
         ["p1",3,"op","chess_char_1_20_b",1,"uniequip_002_liskam",1294.72,1,10,18,22995,2535,0,74,1],
         ["p1",4,"op","chess_char_1_18_b",1,"uniequip_002_utage",3631.39,1,11,9,21762,4822,4764,78,1],
@@ -181,10 +181,10 @@
         "enemy_2008_flking": [1,0,0,9865,0],
         "enemy_9016_acstmr": [1,1,0,0,7]
       },
-      "hooks": [1,105,3300,542,542,619,716,216,86,90,25,23,0,17131,251,34,85,0,1,93,1,0,0],
-      "events": {"atk":625,"bounty":6,"cast":3,"chg":14,"deploy":17,"die":90,"dmg":699,"engage":9,"fx":209,"heal":166,"layer":1,"rate":128,"skill":48,"spawn":101,"status":219,"swing":589,"swingCut":3,"tfx":8},
+      "hooks": [1,105,3300,544,544,619,716,218,86,90,26,25,0,17192,251,34,85,0,1,93,1,0,0],
+      "events": {"atk":627,"bounty":6,"cast":3,"chg":14,"deploy":17,"die":90,"dmg":699,"engage":9,"fx":209,"heal":166,"layer":1,"rate":128,"skill":51,"spawn":101,"status":219,"swing":591,"swingCut":3,"tfx":8},
       "fx": {"aoe":1,"blink":1,"displace":21,"ember":1,"explode":8,"garrison":1,"lob":4,"ofx":112,"pulse":39,"reveal":1,"revive":1,"sleep":9,"summon":4,"telegraph":1,"undying":1,"zone":4},
-      "snaps": "b881c963 71ed842b 9b6610ca 32de4df3 86dc19c9 62bcb0b4 b86f352c ee090d13 3238ad24 4fab1978 e815e1bd"
+      "snaps": "b881c963 71ed842b 9b6610ca 32de4df3 86dc19c9 62bcb0b4 b86f352c 74ca19a3 e668c24c c9c30067 b0a6d9af"
     },
     "roster-004": {
       "about": "pass 0 band 2: chess_char_2_08_a chess_char_2_17_a chess_char_2_18_a chess_char_2_07_a chess_char_2_09_a chess_char_2_11_a chess_char_2_13_a chess_char_2_16_a chess_char_2_12_a chess_char_2_06_a chess_char_2_10_a chess_char_2_14_a",

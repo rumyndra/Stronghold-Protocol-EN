@@ -413,6 +413,11 @@ export function acquireTargets(b, u, prof, state = null) {
   // never the enemies its unit blocks — a blocking healer keeps healing: PRTS 卫戍协议/帮助 "对于医疗干员（咒愈师分支除外），
   // 攻击目标为需要治疗的单位" (the blocked-first rule below is for attackers of enemies; community feedback after 0.1.0, E2)
   if (prof.heal && prof.dmgType === 'heal') {
+    // [CUSTOM 2026-12-23] (owner: "her s1 is sometimes in a "in use" state … she's not actually using it because
+    // everyone's hp is full. She would hold on to this state and never attack") a heal whose target was chosen as its
+    // skill was cast (profile `healTarget(b, u)`: that ally — healed even at full HP — or null when it is gone; undefined:
+    // none chosen, the injured allies as below)
+    if (prof.healTarget) { const t = prof.healTarget(b, u); if (t !== undefined) return t ? [t] : []; }
     let cands = b.injuredAlliesInKeys(u.rangeKeys, u, !!prof.heal.elementHealRatio);
     // a heal restricted to allies at or below an HP ratio (塞雷娅 S1 急救 "血量小于等于一半")
     if (prof.heal.hpAtMost > 0) cands = cands.filter((a) => a.hpRatio <= prof.heal.hpAtMost + 1e-9);

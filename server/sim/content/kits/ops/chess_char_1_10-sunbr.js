@@ -55,6 +55,13 @@ export default {
         },
       },
       install(battle, unit) {
+        // (S1, above) the chosen ally gone before the throw: the skill ends and its SP comes back (_recoverSpIfTargetDead)
+        battle.on('death', ({ unit: dead }) => {
+          const sk = unit.skill;
+          if (unit.mem.sunbrLock == null || dead.id !== unit.mem.sunbrLock || !sk?.active || !sk.pending) return;
+          sk.end('targetDead');
+          sk.setSpTotal(sk.spTotal + sk.spCost);
+        }, { owner: unit });
         if (tb.hp_ratio == null || num(tb.heal_scale, 1) === 1) return;
         // GUA-X on her skill heals (S1's heal-mode attack, S2's attack heals while it runs — herself included, she stands
         // in the grid), never her natural / self regeneration; strictly below hp_ratio (the client's sunbr_e_trait is
@@ -78,7 +85,28 @@ export default {
         // the modes) has no S1 row, the skill being no mode
         // ('orb': a drawn shot — a 重装's attack kind is 'none', which the client draws no projectile for; render/ofx flies
         // the ability's own projectile_sunbr for it)
-        attack: { dmgType: 'heal', heal: { mode: 'single' }, healScale: num(bb.heal_scale, 1), healShotSpeed: 5, projectile: 'orb' },
+        // [CUSTOM 2026-12-23] (owner: "her s1 is sometimes in a "in use" state, like the sp bar turns from yellow to orange,
+        // but she's not actually using it because everyone's hp is full. She would hold on to this state and never attack
+        // until someone loses hp") the ally is chosen as the skill is cast, not at the throw: skchr_sunbr_1 ([uc]skills.ab)
+        // — its Trigger selector (an injured ally of the skill range, _minTargetNum 1) picks it, the ability takes the
+        // trigger's targets (_selectTargetSource 2, _alwaysIncludeTarget) and throws at that ally even if another heal
+        // filled it meanwhile; `_recoverSpIfTargetDead`: if it dies first, the skill's SP comes back. Until now the throw
+        // looked for the most injured ally again, found none once everyone was full, and the skill waited on — her
+        // attacks held by it (the heal profile)
+        attack: {
+          dmgType: 'heal', heal: { mode: 'single' }, healScale: num(bb.heal_scale, 1), healShotSpeed: 5, projectile: 'orb',
+          healTarget: (battle, unit) => {
+            const id = unit.mem.sunbrLock;
+            if (id == null) return undefined;
+            const t = battle.unitById(id);
+            return t && t.alive && t.deployed ? t : null;
+          },
+        },
+        onStart({ battle, unit }) {
+          const t = battle.injuredAlliesInKeys(unit.rangeKeys, unit)[0];
+          unit.mem.sunbrLock = t ? t.id : null;
+        },
+        onEnd({ unit }) { unit.mem.sunbrLock = null; },
       },
       talents: [{ install(battle, unit) {
         // the proc is rolled per attack hit; the stun only follows a hit that landed (not dodged / cancelled)
