@@ -548,6 +548,23 @@ const ROLE_FIX = [
       return { ...a, skills, skill: hold(a.skill) };
     },
   },
+  // [CUSTOM 2026-12-24] (owner: "Audit gummy") 古米 S2 食粮烹制 is two abilities in turn ([uc]skills.ab skchr_sunbr_2
+  // _timeMode 1): Disarm, her cooking — its state clips Skill_2_Begin / Skill_2_Loop / Skill_2_End for the 10 s she does not
+  // attack (bindings skills.skchr_sunbr_2 anims) —, then Heal, the switch to her charpack mode S2, whose attack throws the
+  // ration with Skill and rests in Idle (_animKey Skill, _endAnimKey Idle). The manifest gave the slot Skill_2_Begin / Skill /
+  // Skill_2_End, played around every throw as an attack triple, and no cooking pose at all. `phase`: the cooking clips,
+  // held from the cast until the kit's cooking → serving switch (its `buff` fx, render/app.js → endPhase) or the skill's
+  // end (`stance` is another thing: withStances). Her outfit (summer#1) has the same clips.
+  {
+    match: /char_196_sunbr/,
+    need: ['Skill_2_Begin', 'Skill_2_Loop', 'Skill_2_End', 'Skill'],
+    roles: (a) => {
+      const s2 = { begin: null, loop: 'Skill', end: null, index: 1, idle: null,
+        phase: { begin: 'Skill_2_Begin', loop: 'Skill_2_Loop', end: 'Skill_2_End' } };
+      const skills = { ...(a.skills || {}), 1: s2 };
+      return { ...a, skills, skill: a.skill && a.skill.index === 1 ? s2 : a.skill };
+    },
+  },
   {
     match: /token_10030_mlyss_wtrman/,
     need: ['Idle_1', 'A_Attack'],
@@ -703,6 +720,7 @@ export class SpineActor {
     this.runMode = false;         // move on the model's own Run cycle (setRunMode)
     this.formRoles = null;        // the clip set of the form in force (setForm), over the unit's own roles
     this.skillOn = false;
+    this.phaseOn = false;          // [CUSTOM 2026-12-24] a role's `phase` is held (setSkill / endPhase: 古米 S2's cooking)
     this.skillClipOnce = false;    // skillBegin: the skill's own clip plays once (a clip with no Begin / own Idle)
     this.skillEndPending = false;  // … and the skill turned off inside it: play its End clip / base when it ends
     this.skillBeginPending = false; // setSkill(true) during a stun: Begin plays when the stun ends (§34.4.1)
@@ -934,6 +952,8 @@ export class SpineActor {
   _idleName() {
     const sk = this.roles.skill;
     if (this.reloading && !this.skillOn && this.has('Reload_Loop')) return 'Reload_Loop';
+    // ([CUSTOM 2026-12-24] a role's held `phase` (古米 S2's cooking, ROLE_FIX) is the resting clip while it lasts)
+    if (this.phaseOn && this.skillOn && sk?.phase && this.has(sk.phase.loop)) return sk.phase.loop;
     // [ASSUMED] DESIGN §34.4.1: the resting clip of a held skill is its loop. Idle here is the stand-up a stun
     // used to leave behind for the rest of the skill (白面鸮 S2).
     if (this._skillLoopHeld()) return sk.loop;
@@ -1554,6 +1574,27 @@ export class SpineActor {
     // ([CUSTOM 2026-12-17] `loop`: this cast's clip in place of the slot's — 灵知's fully charged S2, render/units.js
     // CHARGED_CAST)
     const sk = on && loop && this.roles.skill && this.has(loop) ? { ...this.roles.skill, loop } : this.roles.skill;
+    // [CUSTOM 2026-12-24] (owner: "Audit gummy") a role's `phase` (ROLE_FIX 古米 S2): its Begin, then its Loop held until
+    // endPhase (or the skill's end, its End then) — the skill's own clips are its attacks' after that
+    if (on && sk?.phase && this.has(sk.phase.begin) && this.has(sk.phase.loop)) {
+      this.phaseOn = true;
+      this.skillEndPending = false;
+      this.skillClipOnce = false;
+      this.mode = 'skillBegin';
+      this._play(sk.phase.begin, false);
+      this._queue(sk.phase.loop, true);
+      this.skillBeginUntil = this.clock + this.dur(sk.phase.begin);
+      return;
+    }
+    if (!on && this.phaseOn) {
+      this.phaseOn = false;
+      if (sk?.phase && this.has(sk.phase.end)) {
+        this.mode = 'skillEnd';
+        this._play(sk.phase.end, false);
+        this.skillEndUntil = this.clock + this.dur(sk.phase.end);
+        return;
+      }
+    }
     // [CUSTOM] (user report 2026-10-17) a skill that attacks with the normal attack (anims.skill via 'attack': 雷蛇 S1)
     // ends with no clip of its own — its End was the attack's (she lowered her shield, then raised it to attack again)
     if (!on && sk && sk.via === 'attack') {
@@ -1636,6 +1677,25 @@ export class SpineActor {
         this.mode = 'base';
         this._play(this._baseName(), true);
       }
+    }
+  }
+
+  /**
+   * [CUSTOM 2026-12-24] (owner: "Audit gummy") The held `phase` of the running skill is over (古米 S2: cooking done, she
+   * serves): its End plays, then the base — her attacks follow with the skill's own clip. Nothing without one.
+   */
+  endPhase() {
+    if (!this.phaseOn || this.dead) return;
+    this.phaseOn = false;
+    const st = this.roles.skill?.phase;
+    if (!st || this.mode === 'stun' || this.mode === 'die' || this.mode === 'attack') return;
+    if (this.has(st.end)) {
+      this.mode = 'skillEnd';
+      this._play(st.end, false);
+      this.skillEndUntil = this.clock + this.dur(st.end);
+    } else {
+      this.mode = 'base';
+      this._play(this._baseName(), true);
     }
   }
 
@@ -1848,6 +1908,7 @@ export class SpineActor {
     this.frozen = false;
     this.mode = 'base';
     this.skillOn = false;
+    this.phaseOn = false;
     this.skillBeginPending = false;
     this._play(this._baseName(), true);
   }

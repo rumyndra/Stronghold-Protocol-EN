@@ -2580,6 +2580,9 @@ export async function createFieldView(host, options = {}) {
         if (e[1] === 'overload' && e[4]?.id != null && !(late > 0)) ofx.overload?.(views.get(e[4].id));
         // [CUSTOM] (owner's request 2026-11-03: no fallbacks) an fx a kit marks `nofx`: the game's own effects stand for its
         // drawing (it is still sent for its sound / clip / state) — nothing generic
+        // ([CUSTOM 2026-12-24] (owner: "Audit gummy") a kit's `nofx` `buff` fx at a skill's phase switch ends the operator's held
+        // skill phase — 古米 S2's cooking → serving, ROLE_FIX `phase` in render/spine.js; nothing on a model without one)
+        if (e[1] === 'buff' && e[4]?.nofx && e[4]?.id != null) views.get(e[4].id)?.actor?.endPhase?.();
         if (e[4]?.nofx) break;
         // [CUSTOM] (owner's request 2026-11-03: no fallback where the game has its own) an fx the game's own effects stand
         // for — on an operator whose skill has official effects, or one of FX_COVERED_AT — draws nothing generic

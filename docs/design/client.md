@@ -711,6 +711,13 @@ different plugin skill in the same slot does not inherit the mapping. No form, h
 animation or simulation timing changes. 郁金香's alleged S2 remains unimplemented (§35.21): the official tables
 give her only S1; the `Skill_2` animation belongs to that skill's empty-target branch.
 
+A skill whose game data runs a state before its attack mode has a held `phase` (render/spine.js ROLE_FIX): 古米 S2's
+cooking (skchr_sunbr_2 Disarm: Skill_2_Begin, Skill_2_Loop held, Skill_2_End) plays from the cast until the kit's
+cooking → serving `nofx` `buff` fx (`endPhase`) or the skill's end; then each heal throws with the mode's `Skill` and
+rests in Idle (charpack mode S2 `_endAnimKey` Idle). A skill's activation sound is its `ON_SKILL_START.<skillId>` bank;
+when the unit's sound table has no file for it, the bank itself plays (古米 S2, 地灵 S2, 莎草 S2, 灰毫 S2, 琳琅诗怀雅 S3,
+泥岩 S3, 银灰 S2 rang nothing).
+
 Connection recovery sits above the AI-away overlay and below global modals (§30.8), so a replaced session can
 be reclaimed by pointer while away. This does not change the stacking behavior of modals nested inside a screen.
 

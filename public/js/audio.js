@@ -2514,7 +2514,13 @@ export class AudioManager {
             const ownStart = Number.isInteger(u.skillIndex) && this._unitSfx(sndOf(u))?.skills?.[u.skillIndex];
             const noStart = !ownStart && typeof sid === 'string' && /^skchr_/.test(sid) && /^char_/.test(soundChar(sndOf(u)))
               && this.namedBanks && !this.namedBanks[`battle.ON_SKILL_START.${sid}`];
-            if (!noStart) this.unit(sndOf(u), 'skill', e[1], u.skillIndex ?? undefined);
+            // [CUSTOM 2026-12-24] (owner: "Audit gummy") that bank itself when the unit's table has no file for it: 古米 S2's
+            // ON_SKILL_START.skchr_sunbr_2 (b_char_healboost) rang nothing — the manifest keeps one generic `skill` file per
+            // operator and she has none. Seven chess skills had a bank and no file (古米 S2, 地灵 S2, 莎草 S2, 灰毫 S2, 琳琅诗怀雅
+            // S3, 泥岩 S3, 银灰 S2); for the 176 others the file is the bank's own
+            const startBank = typeof sid === 'string' && this.namedBanks ? this.namedBanks[`battle.ON_SKILL_START.${sid}`] : null;
+            const started = !noStart && this.unit(sndOf(u), 'skill', e[1], u.skillIndex ?? undefined);
+            if (!noStart && !started && startBank) this._playBank(startBank, null);
             // the skill's own (non-attack) ability sound, once as it starts (小满 S2's flute) — unless it is the very
             // activation sound just played (伊芙利特 S1's both are b_char_atkboost)
             const playAct = () => {
@@ -2525,7 +2531,8 @@ export class AudioManager {
               // ([CUSTOM 2026-12-21] (owner: "audit kjera's kit … can you check the sounds") compared without the content
               // hash a served url carries (/assets/~<hash>/…, shared/assetPaths.js): 耶拉 S1's b_char_atkboost rang twice at
               // once — the manifest's file is hashed, the official table's is not)
-              const played = [].concat((Number.isInteger(u.skillIndex) && su?.skills ? su.skills[u.skillIndex] : su?.skill) ?? []).map((x) => unhashedUrl(String(x)));
+              const played = [].concat((Number.isInteger(u.skillIndex) && su?.skills ? su.skills[u.skillIndex] : su?.skill) ?? [],
+                !started && startBank ? startBank.map((x) => x[0]) : []).map((x) => unhashedUrl(String(x)));
               if (!act.every((x) => !x[0] || played.includes(unhashedUrl(String(x[0]))))) this._playBank(act, null);
             };
             // (the official table still loading: the sound once it is in, if the skill still runs)
