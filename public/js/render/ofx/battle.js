@@ -2406,7 +2406,9 @@ export class OfxBattle {
       if (pj && !pj.main && !pj.sprite && !pj.reached && (!pj.tstart || ts) && !/funnel/.test(ab?.proj || '')) return true;
       if (!pj && ab && !ab.proj) { this._healHits(src, tgt, doc, ab); return !isEnemyView(src) || ENEMY_NO_PROJECTILE.has(src.info?.defId); }
       if (!(pj?.main && this._docFor(pj.main, doc))) return false;
-      return this._launch(src, tgt, kind, this._docFor(pj.main, doc), pj.main, pj.reached, pj.mv, pj.arc);
+      const okR = this._launch(src, tgt, kind, this._docFor(pj.main, doc), pj.main, pj.reached, pj.mv, pj.arc);
+      if (okR && !isEnemyView(tgt)) this._healShotHit(src, tgt, doc, pj);
+      return okR;
     }
     // one attack on several targets sends an 'atk' per target in the same frame: its cast effects play once
     const again = this.startAt.get(src.id) === this.time;
@@ -2434,7 +2436,7 @@ export class OfxBattle {
     const pj = own || named || this._projOf(ab?.proj);
     // [CUSTOM 2026-11-27] (owner: "the heal arc looks like a fallback but i'm not sure") a chain shot opens its chain on
     // its target: the sim's bounces from there draw the projectile's chain line (chainBounce)
-    if (tgt) this._openChain(src, tgt, doc, own || !named ? ab?.proj : named.name);
+    const chainHeal = tgt ? this._openChain(src, tgt, doc, own || !named ? ab?.proj : named.name) : false;
     if (!again && !(pj?.main && this._docFor(pj.main, doc))) this._releaseOrbs(src, null);   // (nothing of its own flies)
     // an official projectile with nothing to draw (no flight effect, sprite, start or arrival effect: 炽焰… blaze2 S3,
     // whose flare falls from the sky in its hit effect) flies unseen — no generic bolt in its place
@@ -2455,6 +2457,7 @@ export class OfxBattle {
     if (!pj?.main && pj?.spr && this._launchSprite(src, tgt, kind, pj.spr, pj.arc)) return true;
     if (!(pj?.main && this._docFor(pj.main, doc))) return false;
     const ok = this._launch(src, tgt, kind, this._docFor(pj.main, doc), pj.main, pj.reached, pj.mv, pj.arc);
+    if (ok && !chainHeal && tgt && !tgt.isEnemy && !isEnemyView(tgt)) this._healShotHit(src, tgt, doc, pj);
     // [CUSTOM] a 秘术师's stored energies leave with this attack, each from where it was held, at its main target
     if (!again) this._releaseOrbs(src, ok && tgt ? (m) => this._launch(src, tgt, kind, this._docFor(pj.main, doc), pj.main, pj.reached, pj.mv, pj.arc, m) : null);
     // the projectiles fired with it (_additionalProjectile: 跃跃 S2's second glaive, on the mirrored curve)
@@ -5562,11 +5565,30 @@ export class OfxBattle {
     // — a heal draws no hit of its own (no 'dmg'); officialHeal() keeps the generic heal glow off it
     // (a 链愈师's: the other shooters with a chain line strike enemies or link no heal)
     const dh = c.hit && !isEnemyView(src) && !isEnemyView(tgt) && this.ctx.subProf?.(src) === 'chainhealer' && this._docFor(c.hit, doc);
-    if (!dh) return;
+    if (!dh) return false;
     const ts = this._ts(), sp = this.ctx.projSpeed ? this.ctx.projSpeed('orb') : 12;
     const fly = Math.min(TRAIL_MAX * ts, Math.max(TRAIL_MIN * ts, Math.hypot(tgt.x - src.x, tgt.y - src.y) / (sp || 12)));
     this._healOwn(tgt, fly + 0.5);
     this.pending.push({ t: fly, fn: () => { if (!tgt.destroyed && tgt.alive !== false) this.playFx(tgt, dh, c.hit, { def: 'hit', loop: false }); } });
+    return true;
+  }
+
+  /**
+   * [CUSTOM 2026-12-24] (owner: "she throws projectiles when she heals? and they are visible and audible?" → "ok") A heal
+   * shot (an operator's projectile on an ally) just launched (`_launch`, its trail the last of this.trails): the projectile's
+   * own hit effect on the ally as it arrives, as the game plays a projectile's hit effects when it reaches its target
+   * whatever it does there — 古米's ration (projectile_sunbr: sunbr_skill_01_hit, S1 and S2's serving), every healer's
+   * projectile with a hit effect. A heal draws no hit of its own (no 'dmg'): it was the generic heal glow, which
+   * officialHeal() now keeps off. Not a chain healer's (_openChain plays it), an enemy's or a shot on an enemy.
+   */
+  _healShotHit(src, tgt, doc, pj) {
+    if (!tgt || !pj?.hit || isEnemyView(src) || isEnemyView(tgt)) return;
+    const dh = this._docFor(pj.hit, doc);
+    const tr = this.trails[this.trails.length - 1];
+    if (!dh || !tr) return;
+    const fly = tr.dur * this._ts();
+    this._healOwn(tgt, fly + 0.5);
+    this.pending.push({ t: fly, fn: () => { if (!tgt.destroyed && tgt.alive !== false) this.playFx(tgt, dh, pj.hit, { def: 'hit', loop: false }); } });
   }
 
   /** [CUSTOM 2026-11-27] A heal on `view` within `s` game s is drawn by an official hit (officialHeal). */

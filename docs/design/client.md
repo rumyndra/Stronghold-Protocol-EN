@@ -717,6 +717,9 @@ cooking → serving `nofx` `buff` fx (`endPhase`) or the skill's end; then each 
 rests in Idle (charpack mode S2 `_endAnimKey` Idle). A skill's activation sound is its `ON_SKILL_START.<skillId>` bank;
 when the unit's sound table has no file for it, the bank itself plays (古米 S2, 地灵 S2, 莎草 S2, 灰毫 S2, 琳琅诗怀雅 S3,
 泥岩 S3, 银灰 S2 rang nothing).
+A heal shot (an operator's projectile on an ally) plays its projectile's own hit effect on the ally as it arrives
+(render/ofx battle.js `_healShotHit`; 古米's ration sunbr_skill_01_hit), as the game plays a projectile's hit effects when
+it reaches its target; the generic heal glow stays off (officialHeal). A chain healer's comes from its chain (`_openChain`).
 
 Connection recovery sits above the AI-away overlay and below global modals (§30.8), so a replaced session can
 be reclaimed by pointer while away. This does not change the stacking behavior of modals nested inside a screen.
