@@ -1529,6 +1529,8 @@ async function main() {
   // [CUSTOM 2026-12-23] (owner: "executer s1 is using s2 animation? when did this change to wrong") the skills' clips of
   // data/assets.json corrected from the effect bindings (tools/assets/skillclips.mjs) — fetch-assets does it when the
   // bindings exist already; on a first setup they are built after it, so here too (nothing when it is correct)
+  // ([CUSTOM 2026-12-23] (owner: "What did you do for executor? I still his s1 using wrong attack") and the outfit models
+  // of data/local-assets.json the same way)
   if (!opts.check) {
     try {
       const { fixManifestFile } = await import('./assets/skillclips.mjs');

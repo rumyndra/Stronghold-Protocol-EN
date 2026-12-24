@@ -51,6 +51,26 @@ test('fixManifestFile corrects the file in place with its hash; nothing without 
   assert.equal(await fixManifestFile(root), 0);
 });
 
+// [CUSTOM 2026-12-23] (owner: "What did you do for executor? I still his s1 using wrong attack") his outfit (boc#1, in
+// data/local-assets.json chars[id].skins) kept S1 on Skill_Right_*: the outfits are corrected the same way
+test('an outfit model is corrected as the character; fixManifestFile also fixes data/local-assets.json', async () => {
+  const skinned = () => ({ chars: { char_279_excu: { skins: { 'char_279_excu@boc#1': { spine: nameRuled().chars.char_279_excu.spine } } } } });
+  const a = skinned();
+  assert.equal(fixSkillClips(a, chess, bindings).length, 1);
+  assert.equal(a.chars.char_279_excu.skins['char_279_excu@boc#1'].spine.front.anims.skills[0].loop, 'Attack');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skc-'));
+  fs.mkdirSync(path.join(root, 'public', 'assets', 'ofx'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'data'));
+  fs.writeFileSync(path.join(root, 'data', 'chess.json'), JSON.stringify(chess));
+  fs.writeFileSync(path.join(root, 'public', 'assets', 'ofx', '_bindings.json'), JSON.stringify(bindings));
+  fs.writeFileSync(path.join(root, 'data', 'local-assets.json'), JSON.stringify({ version: 1, source: 'x', count: 1, groups: {}, ...skinned() }));
+  assert.equal(await fixManifestFile(root), 1, 'no data/assets.json: the outfits alone');
+  const l = JSON.parse(fs.readFileSync(path.join(root, 'data', 'local-assets.json'), 'utf8'));
+  assert.equal(l.chars.char_279_excu.skins['char_279_excu@boc#1'].spine.front.anims.skills[0].via, 'attack');
+  assert.equal(l.hash, undefined);
+  assert.equal(await fixManifestFile(root), 0);
+});
+
 test('fetch-assets and setup both apply it', () => {
   const fa = fs.readFileSync(new URL('../tools/fetch-assets.mjs', import.meta.url), 'utf8');
   assert.match(fa, /fixSkillClips\(body,/);

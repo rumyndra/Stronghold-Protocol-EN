@@ -92,8 +92,12 @@ export function fixSkillClips(assets, chess, bindings) {
   for (const [charId, entry] of Object.entries(assets.chars || {})) {
     const sk = skillsOf.get(charId);
     if (!sk) continue;
-    for (const side of ['front', 'back']) {
-      const sp = entry?.spine?.[side];
+    // [CUSTOM 2026-12-23] (owner: "What did you do for executor? I still his s1 using wrong attack") the character's outfits
+    // too (data/local-assets.json chars[id].skins[skinKey].spine, tools/local-extract): the game's skill → clip mapping is the
+    // character's whatever outfit it wears, and 送葬人's boc#1 still had S1 on Skill_Right_* from the name rules
+    const models = [[charId, entry?.spine], ...Object.entries(entry?.skins || {}).map(([k, s]) => [k, s?.spine])];
+    for (const [label, spine] of models) for (const side of ['front', 'back']) {
+      const sp = spine?.[side];
       const names = Array.isArray(sp?.animations) ? sp.animations : sp?.animations ? Object.keys(sp.animations) : null;   // { name: duration }
       const anims = sp?.anims;
       if (!names || !anims?.skills) continue;
@@ -140,14 +144,14 @@ export function fixSkillClips(assets, chess, bindings) {
           if (was.begin || was.end || was.via) continue;
           anims.skills[j] = { ...other, begin: was.begin, loop: was.loop, end: was.end, ...(was.via ? { via: was.via } : {}) };
           if (!was.via) delete anims.skills[j].via;
-          report.push(`${charId} ${side} skill ${+j + 1}: ${other.loop} → ${was.loop} (swapped)`);
+          report.push(`${label} ${side} skill ${+j + 1}: ${other.loop} → ${was.loop} (swapped)`);
         }
         // `official`: the clip is the game's own attack clip for this skill — the renderer's stance guess (render/spine.js
         // stanceClip: a Begin + Loop with no Idle is a stance) leaves it an attack
         anims.skills[String(idx)] = clip.via === 'attack'
           ? { begin: clip.begin, loop: clip.loop, end: clip.end, via: 'attack', index: cur.index ?? idx, idle: null }
           : { begin: clip.begin, loop: clip.loop, end: clip.end, index: cur.index ?? idx, idle: clip.idle ?? null, official: true };
-        report.push(`${charId} ${side} skill ${idx + 1} (${sk.get(idx)}): ${was.loop} → ${clip.loop}`);
+        report.push(`${label} ${side} skill ${idx + 1} (${sk.get(idx)}): ${was.loop} → ${clip.loop}`);
       }
       // [CUSTOM] (user report 2026-10-17) a skill that plays no clip of its own — no mode (skills[id].modes empty, no mode
       // named after it) and no clip in its own prefab (skills[id].anims empty) — attacks as without it: 雷蛇 S1 held the
@@ -170,7 +174,7 @@ export function fixSkillClips(assets, chess, bindings) {
         const atk = anims.attack;
         if (!atk?.loop) continue;
         anims.skills[String(idx)] = { begin: atk.begin ?? null, loop: atk.loop, end: atk.end ?? null, via: 'attack', index: cur.index ?? idx, idle: null };
-        report.push(`${charId} ${side} skill ${idx + 1} (${skillId}): ${cur.loop} → the attack (${owners.join(', ')}'s clip)`);
+        report.push(`${label} ${side} skill ${idx + 1} (${skillId}): ${cur.loop} → the attack (${owners.join(', ')}'s clip)`);
       }
       // [CUSTOM 2026-12-09] (owner: "record keeper's s1 animation has wrong timing, cuts short or something") a skill with no
       // mode whose own prefab's abilities all play the plain attack clip (skills[id].anims every one "Attack") attacks with the
@@ -184,7 +188,7 @@ export function fixSkillClips(assets, chess, bindings) {
         if ((rec.modes || []).length || !Array.isArray(rec.anims) || !rec.anims.length) continue;
         if (!rec.anims.every((k) => clipName(names, k) === atk.loop)) continue;
         anims.skills[String(idx)] = { begin: atk.begin ?? null, loop: atk.loop, end: atk.end ?? null, via: 'attack', index: cur.index ?? idx, idle: null };
-        report.push(`${charId} ${side} skill ${idx + 1} (${skillId}): ${cur.loop} → the attack (its own ability plays it)`);
+        report.push(`${label} ${side} skill ${idx + 1} (${skillId}): ${cur.loop} → the attack (its own ability plays it)`);
       }
       // the primary skill clip mirrors its slot
       if (anims.skill && Number.isInteger(anims.skill.index) && anims.skills[String(anims.skill.index)]) anims.skill = anims.skills[String(anims.skill.index)];
@@ -197,23 +201,33 @@ export function fixSkillClips(assets, chess, bindings) {
 /**
  * [CUSTOM 2026-12-23] Correct data/assets.json under `root` where it stands (tools/setup.mjs, after the battle effects are
  * built: the bindings are made after the manifest on a first setup). Its `hash` is that of the corrected body
- * (tools/assets/manifest.mjs contentHash). Nothing without the bindings or the chess data. → the clips changed (0: unchanged).
+ * (tools/assets/manifest.mjs contentHash). data/local-assets.json (the outfit models, tools/local-extract) is corrected the
+ * same way when present. Nothing without the bindings or the chess data. → the clips changed (0: unchanged).
  */
 export async function fixManifestFile(root = ROOT) {
-  const man = path.join(root, 'data', 'assets.json');
   const bind = path.join(root, 'public', 'assets', 'ofx', '_bindings.json');
   const ch = path.join(root, 'data', 'chess.json');
-  if (![man, bind, ch].every((f) => fs.existsSync(f))) return 0;
-  const m = JSON.parse(fs.readFileSync(man, 'utf8'));
-  const report = fixSkillClips(m, JSON.parse(fs.readFileSync(ch, 'utf8')), JSON.parse(fs.readFileSync(bind, 'utf8')));
-  if (!report.length) return 0;
-  const { contentHash } = await import('./manifest.mjs');
-  const { version, hash, generator, stats, ...body } = m;
-  if (hash !== undefined) m.hash = contentHash(body);
-  const tmp = `${man}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(m));
-  fs.renameSync(tmp, man);
-  return report.length;
+  if (![bind, ch].every((f) => fs.existsSync(f))) return 0;
+  const chess = JSON.parse(fs.readFileSync(ch, 'utf8'));
+  const bindings = JSON.parse(fs.readFileSync(bind, 'utf8'));
+  let n = 0;
+  for (const name of ['assets.json', 'local-assets.json']) {
+    const man = path.join(root, 'data', name);
+    if (!fs.existsSync(man)) continue;
+    const m = JSON.parse(fs.readFileSync(man, 'utf8'));
+    const report = fixSkillClips(m, chess, bindings);
+    if (!report.length) continue;
+    n += report.length;
+    if (m.hash !== undefined) {
+      const { contentHash } = await import('./manifest.mjs');
+      const { version, hash, generator, stats, ...body } = m;
+      m.hash = contentHash(body);
+    }
+    const tmp = `${man}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(m));
+    fs.renameSync(tmp, man);
+  }
+  return n;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -225,4 +239,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   console.log(report.join('\n') || 'no changes');
   console.log(report.length, 'clip changes');
   if (!DRY && report.length) fs.writeFileSync(path.join(ROOT, 'data/assets.json'), JSON.stringify(assets));
+  // (the outfit models, data/local-assets.json, when present)
+  const lp = path.join(ROOT, 'data/local-assets.json');
+  if (fs.existsSync(lp)) {
+    const local = JSON.parse(fs.readFileSync(lp, 'utf8'));
+    const r2 = fixSkillClips(local, chess, bindings);
+    console.log(r2.join('\n') || 'outfits: no changes');
+    console.log(r2.length, 'outfit clip changes');
+    if (!DRY && r2.length) fs.writeFileSync(lp, JSON.stringify(local));
+  }
 }
