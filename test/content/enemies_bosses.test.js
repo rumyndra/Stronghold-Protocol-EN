@@ -1213,6 +1213,10 @@ test(`${nm('enemy_1040_bombd')}: no normal attack; ONE bomb on the target + its 
   assert.equal(w3.stats.taken, 0, 'two rows away: outside the 3×3');
   assert.equal(e.stats.attacks, 0, 'never a normal attack');
   approx(e.findBuff('ab:bombRun').mods.moveMul, s.bb.move_speed, 1e-9, '移速最终提升至200%');
+  // [CUSTOM 2026-12-24] (owner: "enemy bombtail audit") the landing rings its projectile's own bank (the kit lands it)
+  const boom = h.events.filter((ev) => ev[0] === 'fx' && ev[1] === 'explode' && ev[4]?.kind === 'bomb');
+  assert.equal(boom.length, 1);
+  assert.equal(boom[0][4].sfx, 'battle.ON_PROJECTILE_HIT.projectile_bombd');
   h.run(20);
   approx(w2.stats.taken + w1.stats.taken, 2 * e.s.atk, 1e-6, 'only once');
   assert.equal(e.stats.attacks, 0);

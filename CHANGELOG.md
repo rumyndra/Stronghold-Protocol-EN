@@ -105,6 +105,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Skill animations on outfits: an operator wearing an outfit now plays the same skill animations as without it — Executor's Skill 1 in his outfit still used his Skill 2 animation, and outfits of 10 other operators had wrong skill animations the same way (Bagpipe, Mostima, Mizuki, Liskarm, SilverAsh, Angelina, Gummy, Reed the Flame Shadow, Lappland and Saria). The setup now corrects the outfit models too.
 - Gummy: her Skill 2 shows her cooking pose for the 10 seconds she cooks, then throws plainly for each heal (it showed no cooking and played the start and end of the cooking pose around every throw), in her outfit too. Skill activation sounds that were silent now play: Gummy's Skill 2, Earthspirit's Skill 2, Papyrus's Skill 2, Ashlock's Skill 2, Swire the Elegant Wit's Skill 3, Mudrock's Skill 3 and SilverAsh's Skill 2.
 - Healers' projectiles now show their own landing effect when they heal an ally (Gummy's ration and every other healer whose projectile has one) instead of the generic heal glow.
+- Bombtail: its bomb now makes its landing sound (it landed silently).
 
 ## EN 1.3 — 2026-12-13
 

@@ -79,6 +79,8 @@ function kitBlackCloud(ab, e) {
   const isPrey = (b, e2, o) => o !== e2 && o.alive && !o.hidden && o.isFlying && o.def.rank === 'NORMAL' && !o.isBoss && !o.findBuff('ab:devoured');
   const prey = (b, e2) => b.enemiesInRadius(e2.x, e2.y, grabR).filter((o) => isPrey(b, e2, o));
   return [
+    // (the salvo: one shot per devoured flyer, at random allies anywhere — the bots' planner reads `at: 'any'`)
+    ...(f ? [{ hazard: { on: 'skill', cd: num(f.cd, 0) || 10, at: 'any', r: 0, atk: num(f.bb.atk_scale, 1) * maxAmmo, type: 'phys' } }] : []),
     skill(k, (b, e2) => {
       const list = prey(b, e2).sort((p, q) => hypot(p.x - e2.x, p.y - e2.y) - hypot(q.x - e2.x, q.y - e2.y)).slice(0, GRAB_MAX_PREY);
       if (!list.length) return;
@@ -198,7 +200,10 @@ function kitBombd(ab) {
   const reach = (e) => e.base.rangeRadius || 2;
   const land = (b, e, atk, t, x, y) => {
     const r = t ? t.tileR : Math.round(y), c = t ? t.tileC : Math.round(x);
-    b.fx('explode', { x, y, r: BOMB_REACH + 0.5, kind: 'bomb', tiles: 'box' });
+    // [CUSTOM 2026-12-24] (owner: "enemy bombtail audit" — "check it on the bench") the landing's own bank
+    // (battle.ON_PROJECTILE_HIT.projectile_bombd: e_imp_uav_nbomb): the kit lands the bomb, so its damage is no ability
+    // hit (audio.js skips those) and the bomb fell in silence
+    b.fx('explode', { x, y, r: BOMB_REACH + 0.5, kind: 'bomb', tiles: 'box', sfx: 'battle.ON_PROJECTILE_HIT.projectile_bombd' });
     if (t) hurt(b, e, t, atk, 'phys');
     // the splash on the 8 tiles is an area selection ("伤害无视迷彩", no 无视无法选择): no unblocking 隐匿 ally
     for (const u of areaAlliesInTiles(b, e, r, c, 'box', BOMB_REACH)) if (u !== t) hurt(b, e, u, atk, 'phys', { tags: ['splash'] });
@@ -221,6 +226,8 @@ function kitBombd(ab) {
   };
   return [
     { spawn(b, e) { e.profile.noAttack = true; },
+      // (its one bomb: the target and the 3×3 around where it lands)
+      hazard: [{ attack: 'none' }, { on: 'skill', once: true, reach: 2, at: 'target', r: BOMB_REACH + 0.5, atk: 1, type: 'phys' }],
       tick(b, e) { if (pending && e.s.flags.stun) interrupt(b, e); } },
     skill(s, (b, e, a) => {
       const t = byPriority(e, targetsNear(b, e, reach(e)))[0];
@@ -257,6 +264,8 @@ function kitBombd(ab) {
  */
 function kitShell() {
   return [{
+    // (the shell lands on everyone within SHELL_REACH of where its target stood — the target too: its attack is the shell)
+    hazard: { on: 'attack', at: 'target', r: SHELL_REACH, notTarget: true, atk: 1, type: 'phys' },
     spawn(b, e) { e.profile.deferHit = true; e.profile.shot = 'mortar'; },
     attack(c, b, e) {
       const atk = e.s.atk * (e.profile.atkScale ?? 1);
@@ -313,6 +322,7 @@ export const FLY_KITS = Object.freeze({
     b.after(BUGS_DELAY, () => { for (const dx of BUG_OFFSETS) { ofxAt(b, e, 'enemy_wdarft_skill_summon', x + dx, y); spawnChildren(b, e, 'enemy_1269_nhfly', 1, { pos: [y, x + dx], route, quiet: true }); } }, { holdsBattle: true });
   })], // 枯朽萃聚使徒 · spawns 枯朽之种
   enemy_1269_nhfly: () => [{                                         // 枯朽之种 · becomes a projectile when self-destructing
+    hazard: [{ attack: 'none' }, { on: 'skill', once: true, reach: 1, at: 'target', r: 0, atk: 1, type: 'phys' }],   // (its dive: one hit, then it is gone)
     spawn(b, e) { e.profile.noAttack = true; },
     tick(b, e, a) {
       if (a.shot || unbalancedNow(b, e)) return;
