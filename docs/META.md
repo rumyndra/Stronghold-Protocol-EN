@@ -885,9 +885,9 @@ chains (the devour's water shows on it, no damage) and stays down without using 
 reuse the old carry.
 Planned after the normal combats, at the end of the COMBAT_END pause from the players still in (`Match._afterCombat`, so a
 player who quit during the last field or the pause is neither a helper nor a leaker whose enemies re-enter; unite.js):
-helpers = `unite.js helperOrder` (research 08 §5, PRTS 卫戍协议/帮助 §联防阶段): ≤ `unite.maxHelpers` (2) perfect players
-chosen by most units on the field (downed included) > an active bond > most standing units > seat; the pair ordered by
-units > active bond > Σ active layers > standing > seat (LP plays no part), the first one on the right-hand field
+helpers = `unite.js helperOrder` ([CUSTOM 2026-12-31] the owner's rule, not PRTS 卫戍协议/帮助 §联防阶段's): ≤ `unite.maxHelpers` (2)
+perfect players chosen — and ordered — by most operators still standing at the end of their own combat > cleared fastest
+(the combat's end time) > a draw from the match seed (LP plays no part), the first one on the right-hand field
 (colOffset +8, where escaped_multi enters), the other colOffset 0; the escaped template of that size routes the leaked
 enemies by slot class on the round's battlefield — the match stage opened to both halves (`GEO.UNITE_RECT`, cols 0–20),
 its terrain, crates, water, devices, runes and band map characters included, as in 0.1.x (the owner's decision of
@@ -1044,8 +1044,8 @@ See [BOT_STRATEGIES](BOT_STRATEGIES.md) for composition and lifecycle details.
   Tests: `test/match/balance.test.js` (tuning layer, model), `test/match/followups.test.js`.
 
 ## 7. Assumptions (all documented in module headers)
-* Unite helper choice: `unite.js helperOrder` (§4; selection units > active bond > standing units > seat, the pair
-  units > active bond > Σ active layers > standing > seat; the ranks marked 存疑 in PRTS). Unite enemies re-enter with
+* Unite helper choice: `unite.js helperOrder` (§4; [CUSTOM 2026-12-31] the owner's rule: most operators standing >
+  cleared fastest > a seeded draw, selection and order alike; the official PRTS order is not used). Unite enemies re-enter with
   their original stats on the official 联防 spawn timing (waves.js `buildUniteWave`, DATA.md §15 #22).
 * A manual refresh while frozen keeps the new slots frozen until the next round start.
 * A level-up opens the new level's extra slots at once — empty, with no card drawn into them (official footage, GitHub

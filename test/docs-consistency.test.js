@@ -101,30 +101,31 @@ test('combat limits and the boss overtime are REAL seconds (code) and the docs s
   assert.match(PLAYING, /120 秒倒计时结束后战斗\*\*继续\*\*/);
 });
 
-test('联防 helpers follow unite.helperOrder (units > active bond > standing > seat; LP plays no part) and the docs name it', () => {
+// [CUSTOM 2026-12-31] (owner: "1 is fine, 2 change to who cleared the fastest. Remove 3 and 4" → exact ties "Random")
+test('联防 helpers follow unite.helperOrder (most standing > cleared fastest > a seeded draw; LP plays no part) and the docs name it', () => {
   const player = (playerId, seat, lp, units, bond = false) => ({
     playerId, seat, lp, deployCount: units, board: new Map(), layers: {},
     bonds: bond ? { bond_x: { active: true, layers: 5 } } : {},
   });
-  const m = { gd: { unite: { maxHelpers: 2 } } };
-  const a = player('a', 0, 40, 3);          // most LP, fewest units
-  const b = player('b', 1, 1, 5);           // most units
-  const c = player('c', 2, 2, 5, true);     // most units + an active bond
-  const order = helperOrder(m, [a, b, c], new Map()).map((p) => p.playerId);
-  assert.deepEqual(order, ['c', 'b'], 'LP never decides; the first helper (right-hand field) is c');
-  // the tie-break is the layers the 联防 will fight with: stored plus this round's pending gains, capped at 999
-  const reached = (playerId, seat, stored, pending) => ({
-    playerId, seat, lp: 10, deployCount: 4, board: new Map(),
-    layers: { bond_x: stored },
-    pendingLayerGains: pending,
-    bonds: { bond_x: { active: true, layers: stored } },
-  });
-  const hi = reached('A', 0, 200, { bond_x: 50 }); // fights at 250
-  const lo = reached('B', 1, 230, null);          // fights at 230
-  assert.deepEqual(helperOrder(m, [lo, hi], new Map()).map((p) => p.playerId), ['A', 'B']);
-  const capped = reached('C', 2, 990, { bond_x: 50 }); // 999, not 1040
-  const under = reached('D', 3, 995, null);
-  assert.deepEqual(helperOrder(m, [under, capped], new Map()).map((p) => p.playerId), ['C', 'D']);
+  const m = { gd: { unite: { maxHelpers: 2 } }, seed: 7, round: 3 };
+  const res = (rows) => new Map(rows.map(([id, clearTime]) => [id, { clearTime }]));
+  // equal standing (no results: every deployed unit counts as standing): the fastest clear first — units, bonds and LP decide nothing
+  const a = player('a', 0, 40, 5, true);
+  const b = player('b', 1, 1, 5);
+  const c = player('c', 2, 2, 5);
+  assert.deepEqual(helperOrder(m, [a, b, c], res([['a', 30], ['b', 12.5], ['c', 20]])).map((p) => p.playerId), ['b', 'c']);
+  // most operators standing beats a faster clear
+  const few = player('f', 0, 10, 3), many = player('g', 1, 10, 6);
+  assert.deepEqual(helperOrder(m, [few, many], res([['f', 5], ['g', 50]])).map((p) => p.playerId), ['g', 'f']);
+  // no clear time known: last among equals
+  assert.deepEqual(helperOrder(m, [a, b], res([['a', null], ['b', 59]])).map((p) => p.playerId), ['b', 'a']);
+  // an exact tie: a draw from the match seed — the same every time for a match and round, not always the lower seat
+  const tie = res([['a', 20], ['b', 20], ['c', 20]]);
+  const once = helperOrder(m, [a, b, c], tie).map((p) => p.playerId);
+  assert.deepEqual(helperOrder(m, [c, b, a], tie).map((p) => p.playerId), once, 'the input order changes nothing');
+  const firsts = new Set();
+  for (let seed = 1; seed <= 40; seed++) firsts.add(helperOrder({ ...m, seed }, [a, b, c], tie)[0].playerId);
+  assert.equal(firsts.size, 3, 'each of them comes first for some seed');
   assert.ok(!/highest LP, then seat/.test(DESIGN), 'DESIGN §6.1 no longer picks helpers by LP');
   assert.match(DESIGN, /helperOrder/);
   assert.match(META, /unite\.js helperOrder/);

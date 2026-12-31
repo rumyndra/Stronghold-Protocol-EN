@@ -150,7 +150,10 @@ export class MatchCombat {
       this._collectSimErrors(f, res);
       for (const pid of f.players) {
         const pp = res.perPlayer && res.perPlayer[pid];
-        this.lastResults.set(pid, pp || { killed: 0, total: 0, leaked: [], perfect: true, layerGains: {}, coins: 0, damageDealt: 0, unitsEnd: [], unitStats: [] });
+        // [CUSTOM 2026-12-31] (owner: "who cleared the fastest") the game seconds its own combat ran — the 联防 helpers'
+        // second rank (unite.js helperOrder); a result without its time (a synthetic one): none
+        if (pp && typeof pp === 'object') pp.clearTime = res && Number.isFinite(res.time) ? res.time : null;
+        this.lastResults.set(pid, pp || { killed: 0, total: 0, leaked: [], perfect: true, layerGains: {}, coins: 0, damageDealt: 0, unitsEnd: [], unitStats: [], clearTime: null });
         // the views show the layers the battle reached until settle() makes them persistent (DESIGN §20.15)
         const ps = this.players.get(pid);
         const gains = pp && pp.layerGains && typeof pp.layerGains === 'object' ? pp.layerGains : null;

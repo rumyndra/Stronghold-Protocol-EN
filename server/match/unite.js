@@ -1,10 +1,10 @@
 // server/match/unite.js — 联防 (Unite) planning and LP attribution (DESIGN §6.1, research 06 §5, research 08 §5).
 //
 // Trigger (co-op only): after the normal combats, ≥ 1 alive player leaked (a counted leak ⇒ not perfect) and
-// ≥ 1 alive player was perfect. Helpers (PRTS 卫戍协议/帮助 §联防阶段): up to config.unite.maxHelpers (2) perfect
-// players chosen by most units on the field (downed included) > has an active bond (存疑) > most undowned units, then
-// seat; with 2 helpers the one ranked first by most units > active bond > Σ active bond layers (存疑) > most undowned
-// units "率先迎敌" on the RIGHT-hand field (colOffset +8, where the escaped_multi routes enter), the other keeps the
+// ≥ 1 alive player was perfect. Helpers: up to config.unite.maxHelpers (2) perfect players chosen — [CUSTOM 2026-12-31]
+// (owner) — by most operators still standing at the end of their own combat > cleared fastest > a draw from the match
+// seed (helperOrder; the official PRTS 卫戍协议/帮助 order — units on the field > active bond > … > seat — is not used);
+// with 2 helpers the one ranked first "率先迎敌" on the RIGHT-hand field (colOffset +8, where the escaped_multi routes enter), the other keeps the
 // left half (colOffset 0); a lone helper plays escaped_single on its own field. The field is the round's battlefield —
 // the match stage with its terrain, crates, water, devices and runes — opened to both halves (GEO.UNITE_RECT, cols
 // 0–20; the stage's right half is its left half + 8 columns), every helper's pieces on their prep tiles
@@ -37,6 +37,7 @@
 
 import { buildUniteWave } from './waves.js';
 import { layerGainRoom } from '../../shared/constants.js';
+import { createRng, deriveSeed } from '../sim/rng.js';
 
 /**
  * @param {import('./Match.js').Match} m
@@ -113,16 +114,27 @@ export function helperStats(m, ps, results) {
 }
 
 /**
- * The ≤ maxHelpers helpers, first = the one that meets the enemies first (right-hand field): selection by units >
- * active bond > standing units > seat, then the pair ordered by units > active bond > layers > standing > seat.
+ * The ≤ maxHelpers helpers, first = the one that meets the enemies first (right-hand field).
+ * [CUSTOM 2026-12-31] (owner: "If three players cleared the stage and need unite, how is it decided who joins unite and who
+ * is first or second" → "1 is fine, 2 change to who cleared the fastest. Remove 3 and 4" → exact ties "Random") selection
+ * and order alike: most operators still standing at the end of their own combat > cleared fastest (their combat's end
+ * time, `clearTime` — Match _finishCombat; none known: last) > a draw from the match seed for the round (`uh:<round>`,
+ * one number per player in seat order — the same in a replay). The official order (units on the field > active bond >
+ * layers > standing > seat, PRTS 帮助 — 存疑 for the bond parts) is no longer used.
  */
 export function helperOrder(m, perfects, results) {
   const st = new Map(perfects.map((ps) => [ps.playerId, helperStats(m, ps, results)]));
   const S = (ps) => st.get(ps.playerId);
-  // [CUSTOM] most operators still standing at the end of their own combat ranks first, then the official order
-  const select = perfects.slice().sort((a, b) => S(b).standing - S(a).standing || S(b).units - S(a).units || (S(b).active - S(a).active) || a.seat - b.seat)
-    .slice(0, m.gd.unite.maxHelpers);
-  return select.sort((a, b) => S(b).standing - S(a).standing || S(b).units - S(a).units || (S(b).active - S(a).active) || S(b).layers - S(a).layers || a.seat - b.seat);
+  const clear = (ps) => {
+    const r = results && typeof results.get === 'function' ? results.get(ps.playerId) : null;
+    const t = r && r.clearTime != null ? Number(r.clearTime) : NaN;
+    return Number.isFinite(t) && t >= 0 ? t : Infinity;
+  };
+  const rng = createRng(deriveSeed(m.seed ?? 0, `uh:${m.round ?? 0}`));
+  const draw = new Map();
+  for (const ps of perfects.slice().sort((a, b) => a.seat - b.seat)) draw.set(ps.playerId, rng());
+  const cmp = (a, b) => S(b).standing - S(a).standing || (clear(a) - clear(b) || 0) || draw.get(a.playerId) - draw.get(b.playerId);
+  return perfects.slice().sort(cmp).slice(0, m.gd.unite.maxHelpers);
 }
 
 /** Battle options for the unite field (without data/logger, added by the match). */
