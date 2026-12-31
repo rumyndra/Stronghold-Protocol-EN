@@ -107,6 +107,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Healers' projectiles now show their own landing effect when they heal an ally (Gummy's ration and every other healer whose projectile has one) instead of the generic heal glow.
 - Bombtail: its bomb now makes its landing sound (it landed silently).
 - Lighter on the graphics card, with the same picture: unit shadows are drawn in far fewer draw calls (about 30 a frame down to about 10 in a busy fight), and effects send about half as much data to the graphics card each frame (the air vents' wind streaks were the biggest part).
+- Less work for the graphics card again, same picture: the game's own effect particles are no longer re-sent every frame when none are showing (about 128 KB a frame less in a busy fight).
 
 ## EN 1.3 — 2026-12-13
 

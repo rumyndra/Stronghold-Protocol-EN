@@ -50,6 +50,9 @@ export class FxParticles {
     sp.texture = t;
     sp.anchor.set(o.anchorX ?? 0.5, o.ay ?? 0.5);
     sp.visible = true;
+    // ([CUSTOM 2026-12-31] a particle born after this frame's liveEnd (system.js) is drawn this frame too: the whole container)
+    const pc = add ? this.addPc : this.normPc;
+    pc.renderable = true; pc._spEnd = Infinity;
     sp.position.set(x, y);
     sp.tint = o.tint ?? 0xffffff;
     sp.rotation = o.rot ?? 0;

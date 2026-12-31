@@ -14,6 +14,39 @@ import { FxArrivals } from './arrivals.js';
 import { FxSim } from './simfx.js';
 import { FxZones } from './zones.js';
 
+/**
+ * [CUSTOM 2026-12-31] (owner: "what tricks can we do to optimize it better, generate less heat and use less battery while
+ * maintaining quality and performance" → "1 and 2" → "yes, fix") the particle containers draw only up to their last live
+ * particle. A freed particle keeps its sprite in the container as a zero-size, fully transparent quad (particles.js
+ * _freeParticle) and Pixi's ParticleRenderer draws — and uploads — every child: each container sent its whole batch
+ * buffer (512 particles, 64 KB) to the GPU every frame, the two together ~128 KB a frame in a bench fight where neither
+ * had a live particle. Now a container with none is not drawn at all (renderable), and one with some draws its children
+ * up to the last visible one (the freed ones after it draw nothing: the same pixels, the live ones in their order); its
+ * batches are PC_BATCH particles, so a few live ones send 16 KB, not 64 (Pixi uploads a batch's buffer whole).
+ */
+const PC_BATCH = 128;
+function trimmed(pc) {
+  const draw = pc.render, view = [];
+  pc._spEnd = Infinity;
+  pc.render = function render(renderer) {
+    const ch = this.children, n = this._spEnd;
+    if (!(n < ch.length)) return draw.call(this, renderer);
+    view.length = 0;
+    for (let i = 0; i < n; i++) view.push(ch[i]);
+    this.children = view;
+    try { return draw.call(this, renderer); } finally { this.children = ch; }
+  };
+}
+/** This frame: the end of the container's live children (after its last visible one), and whether it draws at all. */
+function liveEnd(pc) {
+  const ch = pc.children;
+  let n = ch.length;
+  while (n > 0 && !ch[n - 1].visible) n--;
+  pc._spEnd = n;
+  pc.renderable = n > 0;
+}
+export { trimmed, liveEnd, PC_BATCH };
+
 export class FxSystem {
   /**
    * @param {{ P, layers: { groundFx, fxAdd, fxNormal, text, screen }, cam: () => any, view: (id) => any,
@@ -28,9 +61,10 @@ export class FxSystem {
     this.tex = this.atlas.tex;
     ensureDamageFonts();
     const props = { vertices: true, position: true, rotation: true, uvs: true, tint: true };
-    this.addPc = new P.ParticleContainer(PARTICLE_CAP_MAX, props, 512, true);
+    this.addPc = new P.ParticleContainer(PARTICLE_CAP_MAX, props, PC_BATCH, true);
     this.addPc.blendMode = P.BLEND_MODES.ADD;
-    this.normPc = new P.ParticleContainer(PARTICLE_CAP_MAX, props, 512, true);
+    this.normPc = new P.ParticleContainer(PARTICLE_CAP_MAX, props, PC_BATCH, true);
+    trimmed(this.addPc); trimmed(this.normPc);
     // ground shadows of flying shells / boomerangs: normal blend, under the units and the smoke
     this.shadowLayer = new P.Container();
     ctx.layers.fxNormal.addChild(this.shadowLayer, this.normPc);
@@ -111,6 +145,7 @@ export class FxSystem {
   update(dt) {
     this.time += dt;
     this._updateParticles(dt);
+    liveEnd(this.addPc); liveEnd(this.normPc);
     this._updateProjs(dt);
     this._updateLocks(dt);
     this._updateBeams(dt);

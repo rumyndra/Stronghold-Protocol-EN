@@ -727,6 +727,9 @@ normal blending: the same colour in any order) — about 30 draw calls a frame i
 effects' vertex stream (render/ofx/stream.js `_upload`) sends custom 1 / 2 only for what reads them (a `cs` material:
 both; a ground-clip batch: custom 2 on its own vertex spans, `vertexSpans`) and its indices as 16-bit up to 65,535
 vertices: the air vents' wind trails, rebuilt every frame, went from ~606 KB to ~319 KB a frame on the GPU bus.
+The field's own particle containers (fx/system.js) draw only up to their last live particle (`liveEnd` / `trimmed`:
+freed particles stay in them as zero-size transparent quads, which Pixi's ParticleRenderer drew and uploaded whole) and
+not at all with none live, in batches of `PC_BATCH` (128): ~128 KB a frame became ~5 KB in that fight.
 
 Connection recovery sits above the AI-away overlay and below global modals (§30.8), so a replaced session can
 be reclaimed by pointer while away. This does not change the stacking behavior of modals nested inside a screen.
