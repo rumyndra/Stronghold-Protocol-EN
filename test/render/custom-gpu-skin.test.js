@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SkinStore, buildSkinData, GpuSkin, attachGpuSkin, GPU_SKIN, SKIN_BATCH, STORE_W, INF, skinStore, keyStore, gpuSkinStats } from '../../public/js/render/gpuSkin.js';
+import { SkinStore, buildSkinData, GpuSkin, attachGpuSkin, GPU_SKIN, SKIN_BATCH, STORE_W, INF, skinStore, keyStore, gpuSkinStats, POSE_RATE } from '../../public/js/render/gpuSkin.js';
 
 const VF = 37;
 
@@ -850,7 +850,9 @@ test('SkinBatch: a model drawn at once after a collected one keeps its own unifo
 test('the instanced shader is the plain one with the per-model uniforms read per instance', () => {
   const src = readFileSync(new URL('../../public/js/render/gpuSkin.js', import.meta.url), 'utf8');
   assert.match(src, /mat3 translationMatrix = mat3\(i0\.x, i0\.y, 0\.0, i0\.z, i0\.w, 0\.0, i1\.x, i1\.y, 1\.0\);/);
-  assert.match(src, /int ik = \(int\(uInst \+ 0\.5\) \+ gl_InstanceID\) \* 3;/);
+  // ([CUSTOM 2026-12-31] 4 texels an instance: the pose before and how far from it — POSE_RATE)
+  assert.match(src, /int ik = \(int\(uInst \+ 0\.5\) \+ gl_InstanceID\) \* 4;/);
+  assert.match(src, /vec2 uPrev = i3\.xy;\n  float uMix = i3\.z;/);
 });
 
 // [CUSTOM 2026-12-31] (owner: "the upcoming enemies preview has many units that are mostly identical, any way to save
@@ -896,4 +898,95 @@ test('share: the follower draws the leader\'s pose while their states match, and
   assert.equal(binds[0], b.block);
   SKIN_BATCH.enabled = true;
   a.destroy(); b.destroy();
+});
+
+// [CUSTOM 2026-12-31] (owner: "Yes all of these go into the power saving suite") 省电模式's half rate: a worker's pose
+// (blendNext, its clock time pT) goes into the other texel block, the last one stays; the draw blends them by the model's
+// clock (uPrev, uMix); an attachment the last pose did not show gets the new pose's slot texels in the old block too
+test('half rate: the last two poses kept and blended by the clock; a slot shown anew takes its new texels in both', () => {
+  const P = fakeP(), d = skeletonData();
+  GPU_SKIN.enabled = true; GPU_SKIN.unsupported = false; SKIN_BATCH.enabled = false;
+  const f = fakeSpine(P, d);
+  const sk = attachGpuSkin(P, f.spine, {});
+  f.spine.update(0);
+  assert.equal(sk.mixOn, false, 'a pose made here: not blended');
+  const vOf = (slot) => { const m = sk.mesh; for (let v = 0; v < m.vdata.length / VF; v++) if (m.vdata[v * VF + 34] === slot) return v; return -1; };
+  const v0 = vOf(0);
+  const before = shade(sk, v0);
+  const A = sk.block;
+  // the worker's next pose: bone 1 moved, slot 0 hidden
+  f.boneM[1].tx += 10;
+  f.slots[0].attachment = null;
+  sk.blendNext = true; sk.pT = 0.1;
+  sk._show();
+  sk.blendNext = false;
+  assert.equal(sk.mixOn, true);
+  assert.equal(sk.block2, A, 'the old pose kept');
+  assert.notEqual(sk.block, A);
+  // the third: slot 0 shown again — its texels in the old block are the new pose's
+  f.slots[0].attachment = d.region;
+  f.boneM[1].tx += 10;
+  sk.blendNext = true; sk.pT = 0.2;
+  sk._show();
+  sk.blendNext = false;
+  const D = sk.store.data, so = (b) => (b + 2 * sk.mesh.nb) * 4;
+  assert.deepEqual(Array.from(D.subarray(so(sk.block2), so(sk.block2) + 8)), Array.from(D.subarray(so(sk.block), so(sk.block) + 8)), 'slot 0: the same texels in both');
+  const now = shade(sk, v0);
+  const blk = sk.block; sk.block = sk.block2; const prev = shade(sk, v0); sk.block = blk;
+  assert.ok(Math.abs(now.x - before.x) > 1e-3 || Math.abs(now.y - before.y) > 1e-3, 'the newest pose moved');
+  assert.ok(Math.abs(prev.x - now.x) > 1e-3 || Math.abs(prev.y - now.y) > 1e-3, 'the one before is another pose (its bones)');
+  // the clock: from the pose before (at 0.1) to the newest (0.2), a pose step behind
+  sk.clk = 0.2; assert.equal(sk.mixNow(), 0);
+  sk.clk = 0.25; assert.ok(Math.abs(sk.mixNow() - 0.5) < 1e-9);
+  sk.clk = 0.4; assert.equal(sk.mixNow(), 1);
+  // the draw tells the shader
+  sk.clk = 0.25;
+  const seen = [];
+  const renderer = { context: { webGLVersion: 2 }, batch: { flush() {}, setObjectRenderer() {} }, shader: { bind(sh) { seen.push([sh.uniforms.uPrev[0], sh.uniforms.uMix, sh.uniforms.uBase[0]]); } }, state: { set() {} }, geometry: { bind() {}, draw() {} } };
+  f.spine._render(renderer);
+  assert.ok(seen.length > 0);
+  for (const [p0, mix, b0] of seen) { assert.equal(p0, sk.block2); assert.ok(Math.abs(mix - 0.5) < 1e-9); assert.equal(b0, sk.block); }
+  // a pose made here again: unblended, the newest alone
+  sk._show();
+  assert.equal(sk.mixOn, false);
+  assert.equal(sk.mixNow(), 1);
+  SKIN_BATCH.enabled = true;
+  sk.destroy();
+});
+
+// [CUSTOM 2026-12-31] (found measuring the preview in the prep camera) the preview's figures out of focus update every
+// other frame, half on one frame and half on the next: each beat follows its own first member — a figure a frame apart
+// from the group's first one poses itself (no page posing of every figure of the other beat)
+test('share: figures updated on another frame follow the first member of their own beat', () => {
+  const P = fakeP(), d = skeletonData();
+  GPU_SKIN.enabled = true; GPU_SKIN.unsupported = false; SKIN_BATCH.enabled = false;
+  const anim = { name: 'Idle' };
+  const mk = () => {
+    const f = fakeSpine(P, d);
+    const tr = { animation: anim, trackTime: 0, loop: true, timeScale: 1, alpha: 1, mixingFrom: null, animationStart: 0, animationEnd: 1, trackEnd: Infinity, delay: 0, additive: false, mixBlend: 2 };
+    f.spine.state = { tracks: [tr], timeScale: 1, update(dt) { tr.trackTime += dt; f.log.push('state'); }, apply() { f.log.push('apply'); } };
+    f.skel = f.spine.skeleton; f.skel.skin = null;
+    const sk = attachGpuSkin(P, f.spine, {});
+    sk.share('pen:beats');
+    return { ...f, sk, tr };
+  };
+  const A = mk(), B = mk(), C = mk(), D = mk();
+  const frame = (list, dt) => { POSE_RATE.seq++; for (const m of list) m.spine.update(dt); };
+  frame([A, B, C, D], 0);                 // (each posed once: a follower needs a pose of its own first)
+  frame([A, C], 0.1);                     // beat 1: A and C
+  frame([B, D], 0.05);                    // beat 2: B and D, a half step behind
+  frame([A, C], 0.1);
+  frame([B, D], 0.1);
+  assert.equal(C.sk.following, A.sk, 'C follows A');
+  assert.equal(B.sk.following, null, 'B leads its beat');
+  assert.equal(D.sk.following, B.sk, 'D follows B, not A');
+  assert.equal(C.tr.trackTime, A.tr.trackTime);
+  assert.equal(D.tr.trackTime, B.tr.trackTime);
+  assert.notEqual(B.tr.trackTime, A.tr.trackTime);
+  // a lone figure of a beat: posed itself, its clock moved once
+  const t0 = B.tr.trackTime;
+  frame([B], 0.1);
+  assert.ok(Math.abs(B.tr.trackTime - t0 - 0.1) < 1e-12, 'the clock moved once');
+  SKIN_BATCH.enabled = true;
+  for (const m of [A, B, C, D]) m.sk.destroy();
 });

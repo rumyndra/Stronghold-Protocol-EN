@@ -1805,9 +1805,12 @@ class Instance {
       pp[8] = W[0] * wInv; pp[9] = W[1] * wInv; pp[10] = W[2] * wInv; pp[11] = pr.m_FreeformStretching ? 1 : 0;
       pp[12] = W[4] * wInv; pp[13] = W[5] * wInv; pp[14] = W[6] * wInv; pp[15] = 0;
       pp[16] = W[8] * wInv; pp[17] = W[9] * wInv; pp[18] = W[10] * wInv; pp[19] = mode;
-      // (a record: 4 texels; then the custom data's 2 and the velocity's 1 where the system has them)
-      const texels = 4 + (useCustom ? 2 : 0) + (kind === 1 ? 1 : 0), vo = useCustom ? 24 : 16;
-      pp[20] = texels; pp[21] = useCustom ? 4 : 0; pp[22] = vo / 4; pp[23] = 0;
+      // (a record: 4 texels; then the custom data's 2 and the velocity's 1 where the system has them — [CUSTOM 2026-12-31]
+      // every particle's under 省电模式's half rate (player.coast, render/animRate.js): pp[23] the seconds the vertex shader
+      // carries the particle on along it, 0 here, set by the page on the frames between (remote.js _coast); −1: none)
+      const vel = kind === 1 || this.player?.coast === true;
+      const texels = 4 + (useCustom ? 2 : 0) + (vel ? 1 : 0), vo = useCustom ? 24 : 16;
+      pp[20] = texels; pp[21] = useCustom ? 4 : 0; pp[22] = vo / 4; pp[23] = vel ? 0 : -1;
       const world = prep.world, flip = pr.m_Flip;
       for (let k = 0; k < n; k++) {
         const p = parts[order > 0 ? k : n - 1 - k];
@@ -1828,7 +1831,7 @@ class Instance {
         R[o + 8] = _c[0]; R[o + 9] = _c[1]; R[o + 10] = _c[2]; R[o + 11] = _c[3];
         R[o + 12] = u0; R[o + 13] = v0; R[o + 14] = u1; R[o + 15] = v1;
         if (useCustom) { customData(prep, p, lt, _cd); for (let j = 0; j < 8; j++) R[o + 16 + j] = _cd[j]; }
-        if (kind === 1) {
+        if (vel) {
           if (world) { R[o + vo] = p.sv[0]; R[o + vo + 1] = p.sv[1]; R[o + vo + 2] = p.sv[2]; }
           else { xformDir(W, p.sv[0], p.sv[1], p.sv[2], _v2); R[o + vo] = _v2[0]; R[o + vo + 1] = _v2[1]; R[o + vo + 2] = _v2[2]; }
         }
@@ -2504,6 +2507,7 @@ export class OfxPlayer {
     this.P = P;
     this.lib = lib;
     this.stackRule = true;   // (the stack rule above: off on the 完整 tier — render/app.js syncOfficialFx)
+    this.coast = false;  // [CUSTOM 2026-12-31] 省电模式's half rate: every particle record carries its velocity (fxWorker.js)
     this.lite = false;   // [CUSTOM 2026-12-07] (owner: "Sorry not low, lite") 设置「精简特效」 (liteOf): effects that start from now on
     this.char = layers.char;
     this.ground = layers.ground || layers.char;

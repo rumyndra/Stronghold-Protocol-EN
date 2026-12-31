@@ -148,7 +148,7 @@
 // working. createFieldView stays here: it is one closure over the view's own state.
 
 import { leakStats } from './leakWatch.js';
-import { GPU_SKIN, gpuSkinStats } from './gpuSkin.js';   // [CUSTOM 2026-11-29] the unit models drawn by the GPU
+import { GPU_SKIN, gpuSkinStats, poseTick } from './gpuSkin.js';   // [CUSTOM 2026-11-29] the unit models drawn by the GPU
 import { POSE_WORKER, poseRemote } from './poseRemote.js';   // [CUSTOM 2026-12-02] … and posed in a worker
 import { attackRateEvents } from './attackRate.js';
 import { GEO, ANIM } from '../../../shared/constants.js';
@@ -2860,6 +2860,9 @@ export async function createFieldView(host, options = {}) {
     // page in the middle of the frame whenever the interface had changed since the last one
     if (vpDirty || !ro) { vp.width = Math.max(1, host.clientWidth || 1); vp.height = Math.max(1, host.clientHeight || 1); vpDirty = false; }
     clock += dt;
+    // [CUSTOM 2026-12-31] (owner: "Yes all of these go into the power saving suite") 省电模式: does this frame ask for poses
+    // (render/gpuSkin.js POSE_RATE — at most every other frame, at most 60 a second)
+    poseTick(dtRaw, gfxOf(settings).animHalf === true);
     if ((globalThis.devicePixelRatio || 1) !== lastDpr) { lastDpr = globalThis.devicePixelRatio || 1; resize(); }
     try {
       const flying = !!camTo;

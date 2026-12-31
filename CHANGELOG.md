@@ -110,6 +110,7 @@ This fork branched from upstream **0.3.3** (2026-10-25) and was first published 
 - Less work for the graphics card again, same picture: the game's own effect particles are no longer re-sent every frame when none are showing (about 128 KB a frame less in a busy fight).
 - **The upcoming-enemies preview is lighter.** Copies of the same enemy in the preview now share one pose instead of each working out its own, and copies drawn next to each other go out in one draw call. Draw calls in a full preview dropped from about 106 to 73 a frame, with the same picture.
 - **Fixed: Liskarm in her striker outfit flickered whenever her idle lightning showed.** On those frames she was drawn with another character's position and pose (a mistake in the previous change that draws identical figures together).
+- **Power Saver now halves the work for character poses and effects.** With Power Saver on (the default on phones), character poses and effects are worked out at most every other frame and at most 60 times a second. The frames in between are blended (poses) or carried on along each particle's motion (effects), so motion stays smooth. In a busy fight this cut the background posing work by about 85%, the effects work by about 75% and the data sent to the graphics card each frame by two thirds. Also fixed: half the figures in the upcoming-enemies preview stopped sharing poses in the prep camera and were posed on the main thread.
 
 ## EN 1.3 — 2026-12-13
 

@@ -23,6 +23,8 @@
 //   on. enemies in crowds, always model. these are way too noticeable and integral to gameplay to be considered for cost
 //   cutting") always the official 3D board (render/app.js: a dev ?board=2d or a missing WebGL 2 still falls back), and
 //   every enemy draws its model)
+//   animHalf       render/gpuSkin.js POSE_RATE  [CUSTOM 2026-12-31] the units' poses (and the effects' frames) at most every
+//                                           other frame and 60 a second, blended between
 //   boardAnim      render/board3d/scene.js  'full' | 'smooth' (the board's animated parts ≤ 30 draws a second) | 'still'
 //                                           (held, the pulses at their most visible; all of the board cached) —
 //                                           [CUSTOM 2026-11-26] (owner: "make the board update less but look mostly smooth")
@@ -91,6 +93,8 @@ export const GFX_FEATURES = Object.freeze({
   // [CUSTOM 2026-12-07] (owner: "can you make a low quality setting" — "Sorry not low, lite") 精简特效: the official effects'
   // light versions (render/ofx/player.js liteOf — the game's own low-detail versions, else the busy sprays thinned)
   liteFx: Object.freeze([true, false]),
+  // [CUSTOM 2026-12-31] (owner: "Yes all of these go into the power saving suite") follows 省电模式
+  animHalf: Object.freeze([true, false]),
 });
 export const GFX_KEYS = Object.freeze(Object.keys(GFX_FEATURES));
 /** The features with a switch of their own in the dialog (the others follow 省电模式). */
@@ -107,8 +111,11 @@ const P = (o) => Object.freeze(o);
 export const POWER_SAVER = Object.freeze({
   // ([CUSTOM 2026-12-06] (owner: "half resolution effect now looks way too blurry with fsr, so just remove it from the package")
   // the effects at half resolution are no longer part of it: drawn at the field's resolution, on or off)
-  on: P({ gfx: P({ boardAnim: 'smooth', boardCache: true, fxStacking: true, halfFx: false }), prepIdleHalf: true }),
-  off: P({ gfx: P({ boardAnim: 'full', boardCache: false, fxStacking: false, halfFx: false }), prepIdleHalf: false }),
+  // ([CUSTOM 2026-12-31] (owner: "Yes all of these go into the power saving suite") animHalf: the units' poses — and the
+  // effects' frames — worked out at most every other frame and at most 60 times a second, blended between (render/gpuSkin.js
+  // POSE_RATE))
+  on: P({ gfx: P({ boardAnim: 'smooth', boardCache: true, fxStacking: true, halfFx: false, animHalf: true }), prepIdleHalf: true }),
+  off: P({ gfx: P({ boardAnim: 'full', boardCache: false, fxStacking: false, halfFx: false, animHalf: false }), prepIdleHalf: false }),
 });
 /** What 省电模式 sets for `on`. */
 export const powerSaverOf = (on) => (on ? POWER_SAVER.on : POWER_SAVER.off);

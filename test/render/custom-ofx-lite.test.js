@@ -59,7 +59,7 @@ test('an instance takes the version: named parts off for good, named systems at 
   assert.match(p, /st\.act = st\.on && !st\.off && pn\.act;/);
   // started with the player's switch, on the page and in the worker
   assert.match(p, /this\.lite \? liteOf\(this\.lib, prefab, pf\) : null/);
-  assert.match(src('public/js/render/ofx/remote.js'), /lite: !!this\.lite \}/);
+  assert.match(src('public/js/render/ofx/remote.js'), /lite: !!this\.lite[,}]/);   // ([CUSTOM 2026-12-31] the half rate's `coast` follows it)
   assert.match(src('public/js/render/ofx/fxWorker.js'), /player\.lite = !!f\.lite;/);
 });
 

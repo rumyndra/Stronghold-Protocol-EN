@@ -215,7 +215,10 @@ function frame(m) {
   const f = m.flags || {};
   OFX_INST.enabled = f.inst !== false;
   player.holdTrails = !!f.hold;
-  player.lite = !!f.lite;   // [CUSTOM 2026-12-07] (owner: "Sorry not low, lite") 设置「精简特效」: the effects started in this frame's commands (player.js liteOf)
+  player.lite = !!f.lite;
+  // [CUSTOM 2026-12-31] (owner: "Yes all of these go into the power saving suite") 省电模式's half rate (render/animRate.js):
+  // every particle's record carries its velocity — the page carries it on along it on the frames between (remote.js _coast)
+  player.coast = !!f.coast;   // [CUSTOM 2026-12-07] (owner: "Sorry not low, lite") 设置「精简特效」: the effects started in this frame's commands (player.js liteOf)
   ground = !!f.ground;
   player.groundAt = ground ? () => 0 : null;
   const c = m.cam;

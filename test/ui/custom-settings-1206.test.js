@@ -25,8 +25,9 @@ test('no presets: nothing of them is exported, kept or shown', () => {
 
 // ([CUSTOM 2026-12-06] (owner: "half resolution effect now looks way too blurry with fsr, so just remove it from the package"))
 test('省电模式: one switch for the four — smooth board, board cache, fading extras, the idle 60; no half-resolution effects', () => {
-  assert.deepEqual(G.POWER_SAVER.on, { gfx: { boardAnim: 'smooth', boardCache: true, fxStacking: true, halfFx: false }, prepIdleHalf: true });
-  assert.deepEqual(G.POWER_SAVER.off, { gfx: { boardAnim: 'full', boardCache: false, fxStacking: false, halfFx: false }, prepIdleHalf: false });
+  // ([CUSTOM 2026-12-31] + animHalf: owner, "Yes all of these go into the power saving suite" — poses and effects at half rate)
+  assert.deepEqual(G.POWER_SAVER.on, { gfx: { boardAnim: 'smooth', boardCache: true, fxStacking: true, halfFx: false, animHalf: true }, prepIdleHalf: true });
+  assert.deepEqual(G.POWER_SAVER.off, { gfx: { boardAnim: 'full', boardCache: false, fxStacking: false, halfFx: false, animHalf: false }, prepIdleHalf: false });
   for (const on of [true, false]) {
     const s = sanitizeSettings({ powerSaver: on }, false);
     assert.equal(s.powerSaver, on);
@@ -54,7 +55,7 @@ test('an older profile: its preset, its custom set or its quality decides 省电
   // a saved choice of the switch wins over all of that
   assert.equal(ps({ powerSaver: false, graphics: 'minimum' }), false);
   const s = sanitizeSettings({ graphics: 'custom', gfx: { halfFx: true, hudAnim: false, gpuAccel: false, cpuThreads: false, antialias: true, fxaa: false } }, false);
-  assert.deepEqual(s.gfx, { boardAnim: 'smooth', boardCache: true, fxStacking: true, halfFx: false, hudAnim: false, gpuAccel: false, cpuThreads: false, liteFx: false });
+  assert.deepEqual(s.gfx, { boardAnim: 'smooth', boardCache: true, fxStacking: true, halfFx: false, animHalf: true, hudAnim: false, gpuAccel: false, cpuThreads: false, liteFx: false });
   assert.equal(sanitizeSettings({ graphics: 'minimum' }, false).gfx.hudAnim, false, 'the 最低 preset had 界面动画 off');
 });
 
@@ -105,7 +106,7 @@ test('the 「?」 of the packaged switches: their details in the tooltip, on hov
   assert.match(ui, /data-autofocus=\$\{first \? '' : undefined\}/);
   const packs = ['en', 'ja', 'ko', 'zh-TW'].map((l) => JSON.parse(read(`public/i18n/${l}.json`)));
   const lines = [...ui.slice(ui.indexOf('const HELP = {'), ui.indexOf('};', ui.indexOf('const HELP = {'))).matchAll(/t\('([^']+)'\)/g)].map((m) => m[1]);
-  assert.equal(lines.length, 17);   // ([CUSTOM 2026-12-16] + 商店机器人每秒 30 帧: owner, "30fps on power saving")
+  assert.equal(lines.length, 18);   // ([CUSTOM 2026-12-16] + 商店机器人每秒 30 帧: owner, "30fps on power saving"; [CUSTOM 2026-12-31] + the half rate's line)
   for (const p of packs) for (const l of lines) assert.ok(typeof p[l] === 'string' && p[l], l);
   assert.equal(packs[0]['省电模式'], 'Power Saver');
   assert.doesNotMatch(lines.join('\n'), /屏幕常亮/, 'the screen staying awake is not part of 省电模式');

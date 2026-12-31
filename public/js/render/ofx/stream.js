@@ -218,6 +218,9 @@ void main() {
   int r = int(uP[3].w) + pi * int(uP[5].x);
   vec4 R0 = rec(r), R1 = rec(r + 1), R3 = rec(r + 3);
   vec3 C = R0.xyz;
+  // ([CUSTOM 2026-12-31] 省电模式's half rate — render/animRate.js: on a frame between two of the worker's, the particle
+  // carried on along its velocity for uP[5].w seconds; 0 / −1 on the frames simulated)
+  if (uP[5].w > 0.0) C += rec(r + int(uP[5].z)).xyz * uP[5].w;
   float rz = R0.w, sx = R1.x, sy = R1.y;
   float kind = uP[0].x, align = uP[0].y, maxPx = uP[0].z, flipSign = uP[0].w;
   vec2 piv = uP[1].xy;

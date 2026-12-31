@@ -17,8 +17,9 @@ test('no effects rows: the two official ones follow 省电模式; no 官方特�
   assert.doesNotMatch(ui, /set-gfx__head|画面特效|set-gfx__fx|set-gfx__features/);
   const gfx = read('public/js/graphics.js');
   for (const k of ['officialFx', 'effectDetail', 'particleCap']) assert.doesNotMatch(gfx, new RegExp(`^  ${k}: Object\\.freeze`, 'm'));
-  assert.match(gfx, /on: P\(\{ gfx: P\(\{ boardAnim: 'smooth', boardCache: true, fxStacking: true, halfFx: false \}\), prepIdleHalf: true \}\),/);
-  assert.match(gfx, /off: P\(\{ gfx: P\(\{ boardAnim: 'full', boardCache: false, fxStacking: false, halfFx: false \}\), prepIdleHalf: false \}\),/);
+  // ([CUSTOM 2026-12-31] + animHalf, the half rate)
+  assert.match(gfx, /on: P\(\{ gfx: P\(\{ boardAnim: 'smooth', boardCache: true, fxStacking: true, halfFx: false, animHalf: true \}\), prepIdleHalf: true \}\),/);
+  assert.match(gfx, /off: P\(\{ gfx: P\(\{ boardAnim: 'full', boardCache: false, fxStacking: false, halfFx: false, animHalf: false \}\), prepIdleHalf: false \}\),/);
   assert.match(gfx, /export const PARTICLE_CAP_MAX = 4000;/);
   const parts = read('public/js/render/fx/particles.js');
   assert.match(parts, /get quality\(\) \{ return 'high'; \}/);

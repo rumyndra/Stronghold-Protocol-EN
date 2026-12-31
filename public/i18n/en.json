@@ -2528,6 +2528,7 @@
   "· 商店机器人每秒 30 帧": "· Shop robot at 30 FPS",
   "· 缓存棋盘的静止部分": "· Board caching (still parts drawn once)",
   "· 同一处的相同特效过多时淡出多余的": "· Extra stacked copies of an effect fade out",
+  "· 角色动作与特效每秒最多计算 60 次，隔帧计算并平滑过渡": "· Character poses and effects worked out at most 60 times a second, every other frame, with smooth blending",
   "精简特效": "Lite Effects",
   "· 官方特效使用游戏自带的低配版本": "· Effects use the game's own low-detail versions",
   "· 没有低配版本的特效，粒子较多的持续喷射减半": "· Effects without one: busy particle sprays halved",

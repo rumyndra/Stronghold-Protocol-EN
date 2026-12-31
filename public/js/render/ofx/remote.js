@@ -20,6 +20,7 @@
 // end, and this player goes on as the plain OfxPlayer it extends — the same stream, simulated here.
 
 import { OfxPlayer, OfxInstance, OFX_INST, OFX_FAST, STACK_PEAK, camRows } from './player.js';
+import { POSE_RATE } from '../animRate.js';   // [CUSTOM 2026-12-31] 省电模式's half rate
 import { OfxStream } from './stream.js';
 import { PERF } from '../perfStats.js';
 
@@ -179,6 +180,7 @@ export class RemotePlayer extends OfxPlayer {
     this.fronts = new Map();
     this.cmds = [];
     this.seq = 0; this.inflight = 0; this.owed = 0; this.lastAnswer = 0; this.lastUpdate = 0;
+    this.sinceShow = 0;         // ([CUSTOM 2026-12-31] page seconds since the frame shown: _coast)
     this.packet = null;         // the newest frame the worker finished, not shown yet
     this.spare = [];            // array sets to hand back
     this.held = null;           // the set the stream holds
@@ -263,6 +265,14 @@ export class RemotePlayer extends OfxPlayer {
     // (the page itself stood still — a hidden tab, a frozen app: the worker is not late for that)
     if (now - this.lastUpdate > 500) this.lastAnswer = now;
     this.lastUpdate = now;
+    // [CUSTOM 2026-12-31] (owner: "What about half rate for effects too?" → "Yes all of these go into the power saving
+    // suite") 省电模式's half rate (render/animRate.js): a frame that does not work the effects out asks the worker for
+    // nothing — the frame's time and commands go with the next request — and draws the last frame again, carried on
+    // (_coast): every batch's clock moved on (its texture scrolls, dissolves, fades), every particle along its velocity
+    // in the vertex shader. Meshes, trails and lines hold their places until the next frame.
+    // (carried on every frame of the half rate, a frame that asks included: the worker's answer to it comes later)
+    this.sinceShow += dt;
+    if (POSE_RATE.half) { this._coast(); if (!POSE_RATE.now) return; }
     if (this.inflight < MAX_AHEAD) {
       const spare = this.spare.splice(0);
       const transfer = [];
@@ -271,7 +281,7 @@ export class RemotePlayer extends OfxPlayer {
       this.inflight++;
       this.worker.postMessage({ t: 'frame', seq: ++this.seq, dt: this.owed, cmds: this.cmds, spare,
         cam: { tx: cam.tx, ty: cam.ty, tz: cam.tz, tilt: cam.tilt, dist: cam.dist, scale: cam.scale, cx: cam.cx, cy: cam.cy, sb: cam.sb, sbDir: cam.sbDir, viewH: cam.viewH, height: cam.height },
-        flags: { inst: this.lib.instancing !== false && OFX_INST.enabled, hold: !!this.holdTrails, ground: typeof this.groundAt === 'function', lite: !!this.lite } }, transfer);
+        flags: { inst: this.lib.instancing !== false && OFX_INST.enabled, hold: !!this.holdTrails, ground: typeof this.groundAt === 'function', lite: !!this.lite, coast: POSE_RATE.half } }, transfer);
       this.cmds = [];
       this.owed = 0;
     } else if (now - this.lastAnswer > (this.ready ? STALL_MS : BOOT_MS)) this._lost(this.ready ? 'no answer from the worker' : 'the worker did not start');
@@ -365,6 +375,10 @@ export class RemotePlayer extends OfxPlayer {
     // it does not say)
     s.useC1 = m.uc === undefined || (m.uc & 1) !== 0; s.useC2 = m.uc === undefined || (m.uc & 2) !== 0;
     s.c2R.length = 0;   // (the ground-clip batches' index ranges, from the rows below)
+    // ([CUSTOM 2026-12-31] _coast: how fast each batch's clock ran against the page's between its last two frames)
+    const span = this.sinceShow;
+    this.sinceShow = 0;
+    const was = s.frame;
     s.frame++;
     s.dirty = true;
     const frame = s.frame, ri = m.ri, rf = m.rf, rp = m.rp, rb = m.rb, fronts = this.fronts;
@@ -378,7 +392,9 @@ export class RemotePlayer extends OfxPlayer {
       if (!b) continue;
       b.i0 = ri[o + 2]; b.vn = ri[o + 3]; b.p0 = ri[o + 4]; b.pn = pn; b.m0 = ri[o + 6]; b.mn = ri[o + 7]; b.clip = ri[o + 8];
       if (b.clip && b.vn > 0) s.c2R.push(b.i0, b.vn);
-      b.time = rf[f]; b.alpha = rf[f + 1]; b.gn0 = rf[f + 2]; b.gn1 = rf[f + 3];
+      const t1 = rf[f];
+      b.rate = b.frame === was && span > 0 ? Math.min(4, Math.max(0, (t1 - b.time0) / span)) : 1;
+      b.time = b.time0 = t1; b.alpha = rf[f + 1]; b.gn0 = rf[f + 2]; b.gn1 = rf[f + 3];
       if (pi >= 0) b.pp.set(rp.subarray(pi * PP, pi * PP + PP));
       if (bi >= 0) { const own = b.own || (b.own = { data: new Float32Array(BLK), ver: 0 }); own.data.set(rb.subarray(bi * BLK, bi * BLK + BLK)); own.ver++; b.block = own; }
       else { b.block = this.blocks.get(ref) || null; if (!b.block) continue; }
@@ -389,6 +405,25 @@ export class RemotePlayer extends OfxPlayer {
         b.gtex = gt.tex.baseTexture || gt.tex;
       }
       b.frame = frame;
+    }
+  }
+
+  /**
+   * [CUSTOM 2026-12-31] A frame between two of the worker's (省电模式's half rate): the last frame drawn again, carried on
+   * by the page seconds since it was shown (× the batch's own clock rate) — its clock, and its particles along their
+   * velocity (VS_PART reads pp[23]: the seconds; a batch whose records carry no velocity keeps −1). Nothing is uploaded.
+   */
+  _coast() {
+    const s = this.stream, frame = s.frame, span = this.sinceShow;
+    for (const fr of this.list) {
+      const B = fr.batches;
+      for (let k = 0; k < B.length; k++) {
+        const b = B[k];
+        if (!b || b.frame !== frame) continue;
+        const r = b.rate ?? 1, t = span * r;
+        b.time = (b.time0 ?? b.time) + t;
+        if (b.pn > 0 && b.pp[23] >= 0) b.pp[23] = t;
+      }
     }
   }
 

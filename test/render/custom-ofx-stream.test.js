@@ -31,6 +31,8 @@ function vsPart(R, pp, cam, view, vid) {
   };
   const R0 = rec(0), R1 = rec(1), R3 = rec(3);
   const C = [R0[0], R0[1], R0[2]], rz = R0[3], sx = R1[0], sy = R1[1];
+  // ([CUSTOM 2026-12-31] 省电模式's half rate: carried on along the velocity for pp[23] seconds)
+  if (pp[23] > 0) { const w = rec(pp[22]); C[0] += w[0] * pp[23]; C[1] += w[1] * pp[23]; C[2] += w[2] * pp[23]; }
   const kind = pp[0], align = pp[1], maxPx = pp[2], flipSign = pp[3], piv = [pp[4], pp[5]];
   const sa = SA[ci], sb = SB[ci];
   let pos, along = false;
@@ -112,7 +114,7 @@ function vsPart(R, pp, cam, view, vid) {
  * under a tile: [CUSTOM 2026-12-19] a larger quad in 3D is drawn by _drawParticles as a grid of cells, _quadGrid — the
  * owner's report on 异客 S3's border, "that definitely did not look like it lines up".)
  */
-function both({ mode, align, world, pivot, freeform, flip, custom, sheet, W, n = 14, maxSize = 0.5, mirror = false }) {
+function both({ mode, align, world, pivot, freeform, flip, custom, sheet, W, n = 14, maxSize = 0.5, mirror = false, coast = 0 }) {
   const cam = new Camera({ tx: 5, ty: 9.5, tz: 0, tilt: 30, dist: 13, scale: 107, cx: 640, cy: 420, sb: 0.2 });
   const ps = { lengthInSec: 1, moveWithTransform: world ? 1 : 0, scalingMode: 0, InitialModule: {}, UVModule: sheet ? { enabled: 1, tilesX: 4, tilesY: 2, frameOverTime: { m: 1, s: 1, a: [[0, 0, 1, 1], [1, 1, 1, 1]] }, startFrame: 0, cycles: 1 } : null,
     CustomDataModule: custom ? { enabled: 1, mode0: 1, vectorComponentCount0: 4, vector0_0: 0.3, vector0_1: { m: 3, s: 1, n: 0 }, vector0_2: 0.1, vector0_3: 0.7, mode1: 1, vectorComponentCount1: 2, vector1_0: 0.25, vector1_1: 0.5 } : null };
@@ -127,6 +129,7 @@ function both({ mode, align, world, pivot, freeform, flip, custom, sheet, W, n =
   const st = { em: { prep, parts }, src: { pr }, W: Wm, s: [1.3, 0.8, 1.1], trail: null };
   const me = Object.create(OfxInstance.prototype);
   me.doc = { meshes: {} };
+  if (coast) me.player = { coast: true };
   const uniforms = { uMode: [0, custom ? 1 : 0] };
   // the quads in JavaScript
   const cpu = { uniforms, nv: 0, pos: new Float32Array(4096), uv: new Float32Array(4096), col: new Float32Array(8192), c1: new Float32Array(8192), c2: new Float32Array(8192), idx: [], verts(k) { const i = this.nv; this.nv += k; return i; }, tri(a, b, c) { this.idx.push(a, b, c); } };
@@ -137,6 +140,15 @@ function both({ mode, align, world, pivot, freeform, flip, custom, sheet, W, n =
   const rows = new Float64Array(12);
   camRows(cam, rows);
   gpu.pp[15] = 0;
+  if (coast) {
+    // ([CUSTOM 2026-12-31] the records as written, carried on `coast` seconds by the shader — against the quads of the
+    // particles moved that far along their velocity)
+    for (const p of parts) for (let j = 0; j < 3; j++) p.p[j] += p.sv[j] * coast;
+    const moved = { uniforms, nv: 0, pos: new Float32Array(4096), uv: new Float32Array(4096), col: new Float32Array(8192), c1: new Float32Array(8192), c2: new Float32Array(8192), idx: [], verts(k) { const i = this.nv; this.nv += k; return i; }, tri(a, b, c) { this.idx.push(a, b, c); } };
+    me._drawParticles(cam, st, moved, 900);
+    gpu.pp[23] = coast;
+    return { cam, cpu: moved, gpu, rows, view: [cam.cx, cam.cy, cam._k], custom };
+  }
   return { cam, cpu, gpu, rows, view: [cam.cx, cam.cy, cam._k], custom };
 }
 
@@ -156,8 +168,10 @@ const CASES = [
   ['local-aligned, mirrored, held to the size limit', { mode: 0, align: 2, mirror: true, maxSize: 0.03 }],
 ];
 
-for (const [name, o] of CASES) {
-  test(`VS_PART puts every corner where _drawParticles did: ${name}`, () => {
+for (const [name, o0] of CASES) for (const coast of [0, 0.02]) {
+  const o = { ...o0, coast };
+  // ([CUSTOM 2026-12-31] and with 省电模式's half rate: the records carry the velocity, the shader carries them on)
+  test(`VS_PART puts every corner where _drawParticles did: ${name}${coast ? ', carried on 0.02 s' : ''}`, () => {
     for (let trial = 0; trial < 6; trial++) {
       const { cpu, gpu, rows, view, custom } = both(o);
       assert.ok(cpu.nv > 0 && cpu.nv === gpu.pn * 4, `${cpu.nv} vertices, ${gpu.pn} records`);
@@ -178,6 +192,13 @@ for (const [name, o] of CASES) {
     }
   });
 }
+
+test('[CUSTOM 2026-12-31] half rate: every record carries the velocity (pp[23] 0); without it a record without one says −1', () => {
+  const a = both({ mode: 0, align: 0, coast: 0 }).gpu, b = both({ mode: 0, align: 0, coast: 0.02 }).gpu;
+  assert.deepEqual([a.pp[20], a.pp[23]], [4, -1]);
+  assert.deepEqual([b.pp[20], b.pp[22]], [5, 4]);
+  assert.equal(both({ mode: 1, align: 0 }).gpu.pp[23], 0, 'a stretched one has its velocity either way');
+});
 
 test('a record is 4 texels, 6 with custom data, + 1 with the velocity of a stretched one', () => {
   assert.equal(both({ mode: 0, align: 0 }).gpu.pp[20], 4);

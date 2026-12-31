@@ -62,12 +62,19 @@
 import { PERF } from './perfStats.js';   // [CUSTOM 2026-12-01] the frame meter's counters
 import { POSE_WORKER } from './poseRemote.js';   // [CUSTOM 2026-12-02] the units' posing worker
 import { R_ORDER, OP_ATT, indexData, skinDesc, noteApplied } from './poseShared.js';
+import { POSE_RATE, poseTick, askNow } from './animRate.js';   // [CUSTOM 2026-12-31] 省电模式's half rate
 
 export const GPU_SKIN = { enabled: true, unsupported: false, deform: true };
 // [CUSTOM 2026-12-31] runs of the same model drawn as one instanced draw (SkinBatch); off: every model its own draws
 export const SKIN_BATCH = { enabled: true };
 // [CUSTOM 2026-12-31] models of one share group in the same animation state show one pose (GpuSkin.share); off: each its own
 export const SKIN_SHARE = { enabled: true };
+
+// [CUSTOM 2026-12-31] (owner: "Yes all of these go into the power saving suite") POSE_RATE (render/animRate.js): under
+// 省电模式 a model posed by the worker asks for a pose only on the frames POSE_RATE.now picks (at most every other frame,
+// at most 60 a second); it keeps its last two poses (two texel blocks) and the vertex shader blends them by the model's
+// clock, a pose step behind (the newest pose is shown fully when the next one arrives).
+export { POSE_RATE, poseTick };
 
 export const STORE_W = 256;          // the data texture's width in texels (the shader's `& 255`, `>> 8`)
 export const STORE_TEXTURES = 3;     // textures the store uploads to in turn
@@ -100,6 +107,8 @@ uniform highp sampler2D uData;
 uniform highp sampler2D uKeys;
 uniform vec4 uTint;
 uniform vec2 uBase;
+uniform vec2 uPrev;
+uniform float uMix;
 uniform float uPm;
 out vec2 vUV;
 out vec4 vColor;
@@ -111,9 +120,9 @@ vec4 pk(float i) {
   int k = int(i + 0.5);
   return texelFetch(uKeys, ivec2(k & 255, k >> 8), 0);
 }
-void main() {
-  float si = uBase.y + aMeta.x * 2.0;
-  vec4 sc = px(si);
+vec2 skinAt(vec2 base, out vec4 sc) {
+  float si = base.y + aMeta.x * 2.0;
+  sc = px(si);
   vec4 sd = px(si + 1.0);
   vec2 pos = vec2(0.0);
   if (aMeta.z > 1.5) {
@@ -144,13 +153,20 @@ void main() {
         }
         v = aMeta.z > 0.5 ? o : v + o;
       }
-      float b = uBase.x + bi[i] * 2.0;
+      float b = base.x + bi[i] * 2.0;
       vec3 m0 = px(b).xyz;
       vec3 m1 = px(b + 1.0).xyz;
       vec3 v3 = vec3(v, 1.0);
       pos += vec2(dot(m0, v3), dot(m1, v3)) * w[i];
     }
   }
+  return pos;
+}
+void main() {
+  vec4 sc;
+  vec2 pos = skinAt(uBase, sc);
+  // ([CUSTOM 2026-12-31] the pose before it, blended in: POSE_RATE)
+  if (uMix < 0.9999) { vec4 sc0; vec2 p0 = skinAt(uPrev, sc0); pos = mix(p0, pos, uMix); sc = mix(sc0, sc, uMix); }
   gl_Position = vec4((projectionMatrix * translationMatrix * vec3(pos, 1.0)).xy, 0.0, 1.0);
   vUV = aUV;
   vec4 c = sc * uTint;
@@ -160,17 +176,20 @@ void main() {
 
 // [CUSTOM 2026-12-31] (owner: "the upcoming enemies preview has many units that are mostly identical, any way to save there" → "Both")
 // the same vertex shader for a run of models drawn as one instanced draw (SkinBatch): what a model's uniforms carried —
-// its world matrix, tint and texel bases — is read per instance from the instance texture (3 texels an instance:
-// a b c d · tx ty base0 base1 · tint), the run starting at uInst. Everything else is the shader above, unchanged.
+// its world matrix, tint and texel bases — is read per instance from the instance texture (4 texels an instance:
+// a b c d · tx ty base0 base1 · tint · prev0 prev1 mix 0), the run starting at uInst. Everything else is the shader above, unchanged.
 const VS_I = VS
   .replace('uniform mat3 translationMatrix;\n', 'uniform highp sampler2D uInstTex;\nuniform float uInst;\n')
-  .replace('uniform vec4 uTint;\nuniform vec2 uBase;\n', '')
+  .replace('uniform vec4 uTint;\nuniform vec2 uBase;\nuniform vec2 uPrev;\nuniform float uMix;\n', '')
   .replace('void main() {\n', `void main() {
-  int ik = (int(uInst + 0.5) + gl_InstanceID) * 3;
+  int ik = (int(uInst + 0.5) + gl_InstanceID) * 4;
   vec4 i0 = texelFetch(uInstTex, ivec2(ik & 255, ik >> 8), 0);
   vec4 i1 = texelFetch(uInstTex, ivec2((ik + 1) & 255, (ik + 1) >> 8), 0);
   vec4 uTint = texelFetch(uInstTex, ivec2((ik + 2) & 255, (ik + 2) >> 8), 0);
+  vec4 i3 = texelFetch(uInstTex, ivec2((ik + 3) & 255, (ik + 3) >> 8), 0);
   vec2 uBase = i1.zw;
+  vec2 uPrev = i3.xy;
+  float uMix = i3.z;
   mat3 translationMatrix = mat3(i0.x, i0.y, 0.0, i0.z, i0.w, 0.0, i1.x, i1.y, 1.0);
 `);
 
@@ -686,6 +705,7 @@ function shared(P) {
     shader = new P.Shader(P.Program.from(VS, FS, 'sp-gpu-skin'), {
       translationMatrix: new P.Matrix(), uSampler: P.Texture.WHITE, uData: P.Texture.WHITE,
       uKeys: P.Texture.WHITE, uTint: new Float32Array([1, 1, 1, 1]), uBase: new Float32Array([0, 0]), uPm: 1, uBias: 0,
+      uPrev: new Float32Array([0, 0]), uMix: 1,
     });
     shader.uniformGroup._spFast = true;   // (render/app/pixiNoEval.js: the planned uniform sync)
     state = P.State.for2d();
@@ -778,6 +798,7 @@ function drawOne(renderer, it) {
   if (it.keys) u.uKeys = it.keys;
   u.uTint[0] = it.t[0]; u.uTint[1] = it.t[1]; u.uTint[2] = it.t[2]; u.uTint[3] = it.t[3];
   u.uBase[0] = it.b0; u.uBase[1] = it.b1;
+  u.uPrev[0] = it.p0; u.uPrev[1] = it.p1; u.uMix = it.f;
   u.uBias = it.bias;
   const pmTable = P.utils.premultiplyBlendMode;
   const pm = s.tex.alphaMode > 0 ? 1 : 0;
@@ -795,14 +816,15 @@ function drawOne(renderer, it) {
 function drawMany(renderer, L, i, j) {
   const a = L[i], P = a.P, sh = sharedI(P), u = sh.uniforms, e = a.e, s = e.segs[0];
   const st = instStore, cnt = j - i;
-  const need = cnt * 3;
+  const need = cnt * 4;
   if (need > STORE_W * st.h) st._grow(need);
   const d = st.data;
   for (let k = 0; k < cnt; k++) {
-    const it = L[i + k], o = k * 12, m = it.m, t = it.t;
+    const it = L[i + k], o = k * 16, m = it.m, t = it.t;
     d[o] = m[0]; d[o + 1] = m[1]; d[o + 2] = m[2]; d[o + 3] = m[3];
     d[o + 4] = m[4]; d[o + 5] = m[5]; d[o + 6] = it.b0; d[o + 7] = it.b1;
     d[o + 8] = t[0]; d[o + 9] = t[1]; d[o + 10] = t[2]; d[o + 11] = t[3];
+    d[o + 12] = it.p0; d[o + 13] = it.p1; d[o + 14] = it.f; d[o + 15] = 0;
   }
   st.top = need;
   st.version++;
@@ -888,7 +910,18 @@ export class GpuSkin {
     this.broken = false;
     this.shareKey = null;       // ([CUSTOM 2026-12-31] share(): its group; `following`: the member whose pose it shows)
     this.following = null;
+    this.updAt = -1;            // ([CUSTOM 2026-12-31] POSE_RATE.seq of its last update: _follow)
+    this.askSeq = -9; this.askT = -1;   // ([CUSTOM 2026-12-31] its last request to the worker: animRate.js askNow)
     this.ops = 0;               // (op() calls: a skin or attachment set here — members differ when these do)
+    // ([CUSTOM 2026-12-31] POSE_RATE: the model's clock; the block of the pose before (block2) and the clock times of
+    // the two poses; whether the draw blends them; the attachment the last pose showed in each slot)
+    this.clk = 0;
+    this.block2 = -1;
+    this.tPrev = 0; this.tCur = 0;
+    this.mixOn = false;
+    this.blendNext = false; this.pT = 0;
+    this.prevRecs = []; this.prevN = -1;
+    this.rClk = new Float64Array(8);
     // [CUSTOM 2026-12-01] the deform noted per slot instead of worked out (deformApply): its timeline (null: the array
     // holds the values), the two keyframes' texels from the mesh's key block, how far between, and the clip time (_flush)
     this.defer = false;         // noting is on: only while this skin applies the animation state (update)
@@ -938,8 +971,14 @@ export class GpuSkin {
 
   _update(dt) {
     const sp = this.spine;
+    this.clk += dt > 0 ? dt : 0;
     this.here = true;   // (this update's pose is made here — false: asked of the worker)
-    if (this.shareKey && SKIN_SHARE.enabled && this._follow(dt)) return undefined;
+    this.updAt = POSE_RATE.seq;
+    if (this.shareKey && SKIN_SHARE.enabled) {
+      const r = this._follow(dt);
+      if (r === true) return undefined;
+      if (r === 1) dt = 0;   // (its clock has moved already: no member to follow)
+    }
     this.following = null;
     if (this.remoteOn) {
       this.rMoved = false;
@@ -991,17 +1030,30 @@ export class GpuSkin {
     g.push(this);
   }
 
-  /** This update: follow the group's first member? (then only the clock moves on here) */
+  /**
+   * This update: follow a member of the group? Only the clock moves on here, then the member followed is one that has
+   * updated this frame already, poses itself (follows none) and has the same animation state now. → true: following;
+   * 1: the clock has moved, no member to follow (the caller poses it, the clock not moved again); false: nothing done.
+   * ([CUSTOM 2026-12-31] (found measuring the preview in the prep camera: 20 of 40 figures posed on the page) it followed
+   * the group's first member only; the preview's figures out of focus are drawn every other frame, half of them on one
+   * frame and half on the next — the half a frame apart never matched it, left the worker and were posed on the page
+   * every frame. Each beat now follows its own first member.)
+   */
   _follow(dt) {
     const g = shareGroups.get(this.shareKey);
-    const L = g && g[0];
-    if (!L || L === this || !this.on || !L.on || L.broken || this.broken || !L.spine || L.mesh !== this.mesh) return false;
-    if (this.clipN || L.clipN || this.seps || (this.hidden && this.hidden.size) || (L.hidden && L.hidden.size)) return false;
+    if (!g || g.length < 2 || !this.on || this.broken || this.seps || this.clipN || (this.hidden && this.hidden.size)) return false;
     if (this.clipOn && this.clipOn()) return false;
-    if (this.remoteOn) this._unadopt(true);
     this.spine.state.update(dt);
-    this.following = L;
-    return true;
+    const seq = this.updAt;
+    for (let i = 0; i < g.length; i++) {
+      const L = g[i];
+      if (L === this || L.following || L.updAt !== seq || !L.on || L.broken || !L.spine || L.mesh !== this.mesh) continue;
+      if (L.clipN || (L.hidden && L.hidden.size) || !sameState(this, L)) continue;
+      if (this.remoteOn) this._unadopt(true);
+      this.following = L;
+      return true;
+    }
+    return 1;
   }
 
   /** Posed here, now (a follower whose state left its group's at the draw): what _update does after the clock. */
@@ -1101,7 +1153,12 @@ export class GpuSkin {
     st.update(dt);
     noteApplied(st);
     this.rMoved = true;   // (the clock has moved: _update)
-    return this.rem.snap(this, gpu && GPU_SKIN.deform) && !!this.remoteOn;
+    // ([CUSTOM 2026-12-31] POSE_RATE: a frame that does not ask keeps the pose shown — the draw blends on by the clock;
+    // the worker counts the clips' events from its own last pose, so none is lost)
+    if (this.on && gpu && !askNow(this)) return !!this.remoteOn;
+    const ok = this.rem.snap(this, gpu && GPU_SKIN.deform);
+    if (ok) { this.rClk[this.rSeq & 7] = this.clk; this.askSeq = POSE_RATE.seq; this.askT = POSE_RATE.t; }
+    return ok && !!this.remoteOn;
   }
 
   /**
@@ -1203,7 +1260,9 @@ export class GpuSkin {
       }
     }
     this.rDone = useq;
-    this._show();
+    this.pT = this.rClk[useq & 7];
+    this.blendNext = POSE_RATE.half;
+    try { this._show(); } finally { this.blendNext = false; }
     if (this.o.after) this.o.after();
   }
 
@@ -1322,7 +1381,7 @@ export class GpuSkin {
 
   /** Write the pose into the store and note its attachment list. → false when this pose is pixi-spine's to draw. */
   _pose(sk) {
-    const mesh = this.mesh, st = this.store, base = this.block;
+    const mesh = this.mesh, st = this.store;
     const order = sk.drawOrder, cur = this.cur;
     let n = 0;
     // [CUSTOM 2026-12-01] the parts and the clips of this pose (see the header)
@@ -1356,6 +1415,13 @@ export class GpuSkin {
     this.clipN = cn;
     this.partN = pn; partAt[pn] = n;
     this.curN = n;
+    // ([CUSTOM 2026-12-31] POSE_RATE: a worker's pose goes into the other block — the last one stays, blended from; an
+    // attachment the last pose did not show in its slot is given the new pose's slot texels in the old block too (below:
+    // its colour and deform the new ones, its bones blended); clipped runs (the masks' polygons are the new pose's) and
+    // poses made here replace the pose shown, unblended)
+    const blend = this.blendNext && this.on && this.prevN >= 0 && !cn;
+    if (blend && this.block2 < 0) this.block2 = st.alloc(mesh.texels);
+    const base = blend ? this.block2 : this.block;
     const d = st.data;
     const bones = sk.bones;
     const dTl = this.dTl, kb = mesh.keyBlock;
@@ -1393,9 +1459,37 @@ export class GpuSkin {
       d[o + 6] = db2;
       d[o + 7] = dt;
     }
+    if (blend) {
+      const old = (this.block + 2 * mesh.nb) * 4, by = this.prevRecs;
+      for (let i = 0; i < n; i++) {
+        const rec = cur[i];
+        if (by[rec.slot] === rec) continue;
+        const q = rec.slot * 8;
+        for (let k = 0; k < 8; k++) d[old + q + k] = d[sbase + q + k];
+      }
+      this.block2 = this.block; this.block = base;
+      this.tPrev = this.tCur; this.tCur = this.pT;
+      this.mixOn = this.tCur > this.tPrev;
+    } else {
+      this.mixOn = false;
+      this.tPrev = this.tCur = this.blendNext ? this.pT : this.clk;
+    }
+    // (the attachment shown in each slot: by slot index — a draw-order change keeps every slot's own texels)
+    const pr = this.prevRecs;
+    pr.length = mesh.ns;
+    pr.fill(null);
+    for (let i = 0; i < n; i++) pr[cur[i].slot] = cur[i];
+    this.prevN = n;
     st.version++;
     this.dirty = true;
     return true;
+  }
+
+  /** [CUSTOM 2026-12-31] How far the draw is from the pose before to the newest (POSE_RATE): 1 = the newest alone. */
+  mixNow() {
+    if (!this.mixOn || this.block2 < 0) return 1;
+    const f = (this.clk - this.tCur) / (this.tCur - this.tPrev);
+    return f >= 1 ? 1 : f > 0 ? f : 0;
   }
 
   /** The vertices with more than INF influences, as the runtime works them out (VertexAttachment.computeWorldVertices). */
@@ -1520,6 +1614,10 @@ export class GpuSkin {
     const t = sp.tintRgb;
     u.uTint[0] = t ? t[0] : 1; u.uTint[1] = t ? t[1] : 1; u.uTint[2] = t ? t[2] : 1; u.uTint[3] = sp.worldAlpha;
     u.uBase[0] = src.block; u.uBase[1] = src.block + 2 * mesh.nb;
+    // ([CUSTOM 2026-12-31] POSE_RATE: the pose before, and how far from it — by the clock of the model posed)
+    const f = src.mixNow();
+    if (f < 1) { u.uPrev[0] = src.block2; u.uPrev[1] = src.block2 + 2 * mesh.nb; } else { u.uPrev[0] = u.uBase[0]; u.uPrev[1] = u.uBase[1]; }
+    u.uMix = f;
     u.uBias = this.bias;
     // ([CUSTOM 2026-12-31] one texture page and blend, no parts or clips: collected — SkinBatch draws a run of the
     // same index buffer as one instanced draw)
@@ -1529,7 +1627,7 @@ export class GpuSkin {
       B.add({
         P, e, data: u.uData, keys: mesh.keyBlock >= 0 && keys ? u.uKeys : null, bias: this.bias,
         m: [wt.a, wt.b, wt.c, wt.d, wt.tx, wt.ty], t: [u.uTint[0], u.uTint[1], u.uTint[2], u.uTint[3]],
-        b0: u.uBase[0], b1: u.uBase[1],
+        b0: u.uBase[0], b1: u.uBase[1], p0: u.uPrev[0], p1: u.uPrev[1], f,
       });
       return;
     }
@@ -1604,7 +1702,8 @@ export class GpuSkin {
     this.clips = []; this.clipN = 0;
     if (this.mesh) {
       if (this.block >= 0) this.store.release(this.block, this.mesh.texels);
-      this.block = -1;
+      if (this.block2 >= 0) this.store.release(this.block2, this.mesh.texels);
+      this.block = -1; this.block2 = -1;
       if (--this.mesh.users <= 0) { this.mesh.users = 0; this.mesh.idleAt = nowMs(); idleMeshes.add(this.mesh); }
     }
     this.spine = null; this.entry = null; this.mesh = null;
