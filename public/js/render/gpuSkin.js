@@ -1490,14 +1490,6 @@ export class GpuSkin {
     const e = src.entry;
     if (!e.geom || !e.segs.length) return;
     const sh = shared(P), u = sh.uniforms, mesh = this.mesh;
-    // ([CUSTOM 2026-12-31] the batcher is flushed below, by the path that draws at once: a collected draw keeps the run)
-    u.translationMatrix = sp.transform.worldTransform;
-    u.uData = this.store.texture();
-    if (mesh.keyBlock >= 0 && keys) u.uKeys = keys.texture();
-    const t = sp.tintRgb;
-    u.uTint[0] = t ? t[0] : 1; u.uTint[1] = t ? t[1] : 1; u.uTint[2] = t ? t[2] : 1; u.uTint[3] = sp.worldAlpha;
-    u.uBase[0] = src.block; u.uBase[1] = src.block + 2 * mesh.nb;
-    u.uBias = this.bias;
     const pmTable = P.utils.premultiplyBlendMode;
     // a driver that will not link the shader (checked once per GL context): pixi-spine's drawing instead of nothing
     if (linkedOn !== renderer.CONTEXT_UID && renderer.gl && sh.program && sh.program.glPrograms) {
@@ -1515,9 +1507,23 @@ export class GpuSkin {
     // [CUSTOM 2026-12-01] the part asked for, its clipped runs inside their masks (the ranges are of the whole pose:
     // not with slots hidden from it — a model has one or the other)
     const ranged = (this.clipN > 0 || (this.seps && this.part >= 0)) && !(this.hidden && this.hidden.size) && e.off;
+    // [CUSTOM 2026-12-31] (owner: "liskarm with outfit, whenever there is lightning effect during her idle, her character
+    // flickers on and off") the batcher is flushed BEFORE the shared uniforms are set: a model drawn at once (two texture
+    // pages or blends — her outfit's lightning, a part, a clip) flushed it after, and the models collected before it
+    // (SkinBatch, drawOne) were drawn through the same uniforms — this model then drew with the last of their matrices,
+    // texel blocks and tints. One page and blend, no parts or clips: collected (SkinBatch, the batcher stays).
+    const batched = !ranged && e.segs.length === 1 && SKIN_BATCH.enabled;
+    if (!batched) renderer.batch.flush();
+    u.translationMatrix = sp.transform.worldTransform;
+    u.uData = this.store.texture();
+    if (mesh.keyBlock >= 0 && keys) u.uKeys = keys.texture();
+    const t = sp.tintRgb;
+    u.uTint[0] = t ? t[0] : 1; u.uTint[1] = t ? t[1] : 1; u.uTint[2] = t ? t[2] : 1; u.uTint[3] = sp.worldAlpha;
+    u.uBase[0] = src.block; u.uBase[1] = src.block + 2 * mesh.nb;
+    u.uBias = this.bias;
     // ([CUSTOM 2026-12-31] one texture page and blend, no parts or clips: collected — SkinBatch draws a run of the
     // same index buffer as one instanced draw)
-    if (!ranged && e.segs.length === 1 && SKIN_BATCH.enabled) {
+    if (batched) {
       const B = skinBatch(renderer), wt = sp.transform.worldTransform;
       renderer.batch.setObjectRenderer(B);
       B.add({
@@ -1527,7 +1533,6 @@ export class GpuSkin {
       });
       return;
     }
-    renderer.batch.flush();
     if (!ranged) {
       for (let i = 0; i < e.segs.length; i++) {
         const s = e.segs[i];

@@ -819,6 +819,34 @@ test('SkinBatch: a run of the same one-page model is one instanced draw; alone, 
   for (const m of [A, B, C]) m.sk.destroy();
 });
 
+// [CUSTOM 2026-12-31] (owner: "liskarm with outfit, whenever there is lightning effect during her idle, her character
+// flickers on and off") a model drawn at once (two texture pages / blends: her outfit's lightning) after a collected one:
+// the collected one is drawn first, then this one with ITS OWN matrix and texel block — the batcher's flush came after
+// this model had set the shared uniforms, and the collected model's draw overwrote them
+test('SkinBatch: a model drawn at once after a collected one keeps its own uniforms', () => {
+  const P = fakeP(), d = skeletonData();
+  GPU_SKIN.enabled = true; GPU_SKIN.unsupported = false; SKIN_BATCH.enabled = true;
+  const one = (x, hidden) => { const f = fakeSpine(P, d); f.spine.transform.worldTransform.tx = x; const sk = attachGpuSkin(P, f.spine, hidden ? { hidden } : {}); f.spine.update(0); return { ...f, sk }; };
+  const A = one(10, new Set([1, 2])), D = one(40, null);
+  const calls = [];
+  const empty = { start() {}, stop() {}, flush() {} };
+  const renderer = {
+    context: { webGLVersion: 2 },
+    batch: { cur: empty, setObjectRenderer(r) { if (this.cur === r) return; this.cur.stop(); this.cur = r; r.start(); }, flush() { this.setObjectRenderer(empty); } },
+    shader: { bind(sh) { const u = sh.uniforms; calls.push([u.translationMatrix.tx, u.uBase[0]]); } },
+    state: { set() {} },
+    geometry: { bind() {}, draw() {} },
+  };
+  A.spine._render(renderer);
+  assert.equal(calls.length, 0, 'A collected');
+  D.spine._render(renderer);
+  assert.ok(D.sk.entry.segs.length > 1, 'D is drawn at once');
+  assert.deepEqual(calls[0], [10, A.sk.block], 'A drawn first, with its own matrix and block');
+  assert.ok(calls.length > 1);
+  for (const c of calls.slice(1)) assert.deepEqual(c, [40, D.sk.block], 'every draw of D with its own matrix and block');
+  A.sk.destroy(); D.sk.destroy();
+});
+
 test('the instanced shader is the plain one with the per-model uniforms read per instance', () => {
   const src = readFileSync(new URL('../../public/js/render/gpuSkin.js', import.meta.url), 'utf8');
   assert.match(src, /mat3 translationMatrix = mat3\(i0\.x, i0\.y, 0\.0, i0\.z, i0\.w, 0\.0, i1\.x, i1\.y, 1\.0\);/);
