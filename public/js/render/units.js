@@ -1524,6 +1524,11 @@ export class UnitView {
       let actor = null;
       try {
         actor = new SpineActor(data, entry);
+        // [CUSTOM 2026-12-31] (owner: "the upcoming enemies preview has many units that are mostly identical, any way to
+        // save there" → "Both") the upcoming wave's copies of one enemy show one pose while they play the same
+        // (render/gpuSkin.js GpuSkin.share: the group's first poses, the others draw it; any difference and they pose
+        // themselves)
+        if (this.lodIdle && actor.gpu && typeof actor.gpu.share === 'function') actor.gpu.share(`pen:${typeof entry?.skel === 'string' ? entry.skel : this.info.spine}`);
         actor.stunIdle = !this.isEnemy;
         actor.skillOnAttack = !!this.info.skillOnAttack;   // [CUSTOM] (古米 S1) the skill's clip is its next attack's   // [CUSTOM] an operator without a stun clip idles while stunned
         actor.setSkillIndex(this.skillIndex ?? undefined);

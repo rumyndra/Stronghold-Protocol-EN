@@ -64,6 +64,10 @@ import { POSE_WORKER } from './poseRemote.js';   // [CUSTOM 2026-12-02] the unit
 import { R_ORDER, OP_ATT, indexData, skinDesc, noteApplied } from './poseShared.js';
 
 export const GPU_SKIN = { enabled: true, unsupported: false, deform: true };
+// [CUSTOM 2026-12-31] runs of the same model drawn as one instanced draw (SkinBatch); off: every model its own draws
+export const SKIN_BATCH = { enabled: true };
+// [CUSTOM 2026-12-31] models of one share group in the same animation state show one pose (GpuSkin.share); off: each its own
+export const SKIN_SHARE = { enabled: true };
 
 export const STORE_W = 256;          // the data texture's width in texels (the shader's `& 255`, `>> 8`)
 export const STORE_TEXTURES = 3;     // textures the store uploads to in turn
@@ -153,6 +157,22 @@ void main() {
   if (uPm > 0.5) c.rgb *= c.a;
   vColor = c;
 }`;
+
+// [CUSTOM 2026-12-31] (owner: "the upcoming enemies preview has many units that are mostly identical, any way to save there" → "Both")
+// the same vertex shader for a run of models drawn as one instanced draw (SkinBatch): what a model's uniforms carried —
+// its world matrix, tint and texel bases — is read per instance from the instance texture (3 texels an instance:
+// a b c d · tx ty base0 base1 · tint), the run starting at uInst. Everything else is the shader above, unchanged.
+const VS_I = VS
+  .replace('uniform mat3 translationMatrix;\n', 'uniform highp sampler2D uInstTex;\nuniform float uInst;\n')
+  .replace('uniform vec4 uTint;\nuniform vec2 uBase;\n', '')
+  .replace('void main() {\n', `void main() {
+  int ik = (int(uInst + 0.5) + gl_InstanceID) * 3;
+  vec4 i0 = texelFetch(uInstTex, ivec2(ik & 255, ik >> 8), 0);
+  vec4 i1 = texelFetch(uInstTex, ivec2((ik + 1) & 255, (ik + 1) >> 8), 0);
+  vec4 uTint = texelFetch(uInstTex, ivec2((ik + 2) & 255, (ik + 2) >> 8), 0);
+  vec2 uBase = i1.zw;
+  mat3 translationMatrix = mat3(i0.x, i0.y, 0.0, i0.z, i0.w, 0.0, i1.x, i1.y, 1.0);
+`);
 
 const FS = `#version 300 es
 precision mediump float;
@@ -673,6 +693,138 @@ function shared(P) {
   return shader;
 }
 
+const shareGroups = new Map();   // ([CUSTOM 2026-12-31] share key → members, the first one leading)
+/** The two models' animation states give the same pose (GpuSkin.share). */
+function sameState(a, b) {
+  const sa = a.spine, sb = b.spine;
+  if (sa.spineData !== sb.spineData || sa.skeleton.skin !== sb.skeleton.skin || a.ops !== b.ops) return false;
+  const A = sa.state, B = sb.state;
+  if (A.timeScale !== B.timeScale) return false;
+  const ta = A.tracks, tb = B.tracks, n = Math.max(ta.length, tb.length);
+  for (let i = 0; i < n; i++) {
+    const x = ta[i] || null, y = tb[i] || null;
+    if (!x || !y) { if (x !== y) return false; continue; }
+    if (x.animation !== y.animation || x.trackTime !== y.trackTime || x.loop !== y.loop || x.timeScale !== y.timeScale
+      || x.alpha !== y.alpha || x.mixingFrom || y.mixingFrom || x.animationStart !== y.animationStart
+      || x.animationEnd !== y.animationEnd || x.trackEnd !== y.trackEnd || x.delay !== y.delay
+      || x.additive !== y.additive || x.mixBlend !== y.mixBlend) return false;
+  }
+  return true;
+}
+let shaderI = null, instStore = null, oneM = null;
+/** The instanced variant (VS_I) and its instance texture (a SkinStore used as a plain float texture, 8 in turn). */
+function sharedI(P) {
+  if (!shaderI) {
+    shaderI = new P.Shader(P.Program.from(VS_I, FS, 'sp-gpu-skin-i'), {
+      uSampler: P.Texture.WHITE, uData: P.Texture.WHITE, uKeys: P.Texture.WHITE, uInstTex: P.Texture.WHITE, uInst: 0, uPm: 1, uBias: 0,
+    });
+    shaderI.uniformGroup._spFast = true;
+    instStore = new SkinStore(P, 4, 8);
+  }
+  return shaderI;
+}
+
+/**
+ * [CUSTOM 2026-12-31] (owner: "the upcoming enemies preview has many units that are mostly identical, any way to save there" → "Both")
+ * Draws of models collected in render order and issued when PIXI's batcher moves on (its ObjectRenderer contract:
+ * stop / flush at the next other renderer, a mask, a filter, the frame's end). A run of consecutive models with the
+ * same index buffer and one texture page and blend — the copies of one enemy in the preview pen, a crowd of one kind
+ * — goes as one instanced draw: the instances in their order, and a draw's triangles are blended in order, so the
+ * pixels are those of the separate draws. A model alone in its run draws as before (the plain shader and uniforms).
+ * The pen's 30 Slugs and 10 Bombtails: ~47 draw calls a frame → a handful.
+ */
+class SkinBatch {
+  constructor(renderer) { this.renderer = renderer; this.items = []; this.n = 0; }
+  start() {}
+  stop() { this.flush(); }
+  destroy() { this.items.length = 0; this.n = 0; }
+  render() {}
+  add(it) { this.items[this.n++] = it; }
+  flush() {
+    const n = this.n;
+    if (!n) return;
+    this.n = 0;
+    const L = this.items, r = this.renderer;
+    let i = 0;
+    while (i < n) {
+      const a = L[i];
+      let j = i + 1;
+      while (j < n) {
+        const b = L[j];
+        if (b.e !== a.e || b.data !== a.data || b.keys !== a.keys || b.bias !== a.bias) break;
+        j++;
+      }
+      if (j - i === 1) drawOne(r, a);
+      else drawMany(r, L, i, j);
+      i = j;
+    }
+    for (let k = 0; k < n; k++) L[k] = null;
+  }
+}
+const skinBatches = new WeakMap();
+function skinBatch(renderer) {
+  let b = skinBatches.get(renderer);
+  if (!b) { b = new SkinBatch(renderer); skinBatches.set(renderer, b); }
+  return b;
+}
+
+/** One model's draw as GpuSkin.draw issued it before (its one segment). */
+function drawOne(renderer, it) {
+  const P = it.P, sh = shared(P), u = sh.uniforms, e = it.e, s = e.segs[0];
+  const m = oneM || (oneM = new P.Matrix());   // (its own matrix: the uniform may still hold a model's worldTransform)
+  u.translationMatrix = m;
+  m.a = it.m[0]; m.b = it.m[1]; m.c = it.m[2]; m.d = it.m[3]; m.tx = it.m[4]; m.ty = it.m[5];
+  u.uData = it.data;
+  if (it.keys) u.uKeys = it.keys;
+  u.uTint[0] = it.t[0]; u.uTint[1] = it.t[1]; u.uTint[2] = it.t[2]; u.uTint[3] = it.t[3];
+  u.uBase[0] = it.b0; u.uBase[1] = it.b1;
+  u.uBias = it.bias;
+  const pmTable = P.utils.premultiplyBlendMode;
+  const pm = s.tex.alphaMode > 0 ? 1 : 0;
+  u.uSampler = s.tex;
+  u.uPm = pm;
+  state.blendMode = pmTable ? pmTable[pm][s.blend] : s.blend;
+  renderer.shader.bind(sh);
+  renderer.state.set(state);
+  renderer.geometry.bind(e.geom, sh);
+  renderer.geometry.draw(P.DRAW_MODES.TRIANGLES, s.count, s.start);
+  counts.draws = (counts.draws || 0) + 1;
+}
+
+/** The run L[i … j) as one instanced draw. */
+function drawMany(renderer, L, i, j) {
+  const a = L[i], P = a.P, sh = sharedI(P), u = sh.uniforms, e = a.e, s = e.segs[0];
+  const st = instStore, cnt = j - i;
+  const need = cnt * 3;
+  if (need > STORE_W * st.h) st._grow(need);
+  const d = st.data;
+  for (let k = 0; k < cnt; k++) {
+    const it = L[i + k], o = k * 12, m = it.m, t = it.t;
+    d[o] = m[0]; d[o + 1] = m[1]; d[o + 2] = m[2]; d[o + 3] = m[3];
+    d[o + 4] = m[4]; d[o + 5] = m[5]; d[o + 6] = it.b0; d[o + 7] = it.b1;
+    d[o + 8] = t[0]; d[o + 9] = t[1]; d[o + 10] = t[2]; d[o + 11] = t[3];
+  }
+  st.top = need;
+  st.version++;
+  u.uInstTex = st.texture();
+  u.uInst = 0;
+  u.uData = a.data;
+  if (a.keys) u.uKeys = a.keys;
+  u.uBias = a.bias;
+  const pmTable = P.utils.premultiplyBlendMode;
+  const pm = s.tex.alphaMode > 0 ? 1 : 0;
+  u.uSampler = s.tex;
+  u.uPm = pm;
+  state.blendMode = pmTable ? pmTable[pm][s.blend] : s.blend;
+  e.geom.instanced = true;   // (PIXI then draws it with drawElementsInstanced; one instance is the plain draw)
+  renderer.shader.bind(sh);
+  renderer.state.set(state);
+  renderer.geometry.bind(e.geom, sh);
+  renderer.geometry.draw(P.DRAW_MODES.TRIANGLES, s.count, s.start, cnt);
+  counts.draws = (counts.draws || 0) + 1;
+  counts.instanced = (counts.instanced || 0) + cnt;
+}
+
 const NO_STATE = { update() {}, apply() {} };
 const NOOP = () => {};
 const counts = { models: 0, gpu: 0, cpu: 0 };
@@ -734,6 +886,9 @@ export class GpuSkin {
     this.entry = null;          // their index buffer (resolved at the draw: `hidden` is the actor's, set after update)
     this.dirty = true;
     this.broken = false;
+    this.shareKey = null;       // ([CUSTOM 2026-12-31] share(): its group; `following`: the member whose pose it shows)
+    this.following = null;
+    this.ops = 0;               // (op() calls: a skin or attachment set here — members differ when these do)
     // [CUSTOM 2026-12-01] the deform noted per slot instead of worked out (deformApply): its timeline (null: the array
     // holds the values), the two keyframes' texels from the mesh's key block, how far between, and the clip time (_flush)
     this.defer = false;         // noting is on: only while this skin applies the animation state (update)
@@ -784,6 +939,8 @@ export class GpuSkin {
   _update(dt) {
     const sp = this.spine;
     this.here = true;   // (this update's pose is made here — false: asked of the worker)
+    if (this.shareKey && SKIN_SHARE.enabled && this._follow(dt)) return undefined;
+    this.following = null;
     if (this.remoteOn) {
       this.rMoved = false;
       if (this.rem.live() && this._updateRemote(dt)) { this.here = false; return undefined; }
@@ -809,6 +966,52 @@ export class GpuSkin {
     this._show();
     if (this.rOk) this._adopt();
     return undefined;
+  }
+
+  // ---- one pose for a group ([CUSTOM 2026-12-31] (owner: "the upcoming enemies preview has many units that are mostly identical, any way to save there" → "Both")) ----
+  //
+  // The upcoming wave's figures (render/app.js setPenList → units.js) are made together and play the same idle from
+  // the same moment: every copy of an enemy shows the same pose each frame. A model given a share key follows the
+  // group's first member: its update only moves its animation clock on (AnimationState.update — what the actor reads
+  // stays true), the worker no longer poses it, and its draw shows the first member's pose (its texel block and index
+  // buffer) while their animation states are the same — every track's animation, time, loop, speed, alpha, ends and no
+  // crossfade, the same skin, the same number of skins / attachments set by hand (op), no hidden slots or clips. The
+  // moment they differ (a model loaded later, a tap's clip) it poses itself at once, as before. Same state, same skeleton
+  // data: the same pose — the same pixels.
+
+  /** Join share group `key` (null: leave it). */
+  share(key) {
+    if (this.shareKey === key) return;
+    if (this.shareKey) { const g = shareGroups.get(this.shareKey); if (g) { const i = g.indexOf(this); if (i >= 0) g.splice(i, 1); if (!g.length) shareGroups.delete(this.shareKey); } }
+    this.shareKey = key || null;
+    this.following = null;
+    if (!key) return;
+    let g = shareGroups.get(key);
+    if (!g) shareGroups.set(key, (g = []));
+    g.push(this);
+  }
+
+  /** This update: follow the group's first member? (then only the clock moves on here) */
+  _follow(dt) {
+    const g = shareGroups.get(this.shareKey);
+    const L = g && g[0];
+    if (!L || L === this || !this.on || !L.on || L.broken || this.broken || !L.spine || L.mesh !== this.mesh) return false;
+    if (this.clipN || L.clipN || this.seps || (this.hidden && this.hidden.size) || (L.hidden && L.hidden.size)) return false;
+    if (this.clipOn && this.clipOn()) return false;
+    if (this.remoteOn) this._unadopt(true);
+    this.spine.state.update(dt);
+    this.following = L;
+    return true;
+  }
+
+  /** Posed here, now (a follower whose state left its group's at the draw): what _update does after the clock. */
+  _poseLocal() {
+    const sp = this.spine, sk = sp && sp.skeleton;
+    if (!sk) return;
+    this.defer = GPU_SKIN.deform && !!this.dTl && sk === this.sk;
+    try { sp.state.apply(sk); } finally { this.defer = false; }
+    sk.updateWorldTransform();
+    this._show();
   }
 
   /** The skeleton's pose as it is now to the screen: into the store for the GPU, or pixi-spine's own slot loop. */
@@ -907,6 +1110,7 @@ export class GpuSkin {
    * the model is the worker's; nothing to do otherwise.
    */
   op(kind, a, b) {
+    this.ops++;
     if (!this.remoteOn) return;
     this.rem.op(this, kind, a, b);
     // an answer posed before the change: dropped — but for one slot's attachment, which is put on top of it (_take): a
@@ -1272,20 +1476,27 @@ export class GpuSkin {
 
   draw(renderer) {
     if (!this.on) return;
+    // ([CUSTOM 2026-12-31] a follower shows its group's first member's pose while their states are the same; else posed now)
+    let src = this;
+    if (this.following) {
+      const L = this.following;
+      if (L.spine && L.on && !L.broken && L.mesh === this.mesh && sameState(this, L) && !(L.hidden && L.hidden.size) && !L.clipN) src = L;
+      else { this.following = null; try { this._poseLocal(); } catch (e) { this.broken = true; } if (!this.on) return; }
+    }
     const P = this.P, sp = this.spine;
     // WebGL 1 has no float texel fetch: pixi-spine draws this model from now on (and this very frame)
     if (renderer.context && renderer.context.webGLVersion !== 2) { this._giveUp(); return; }
-    if (this.dirty || !this.entry || this.entry.dead) this._resolve();
-    const e = this.entry;
+    if (src.dirty || !src.entry || src.entry.dead) src._resolve();
+    const e = src.entry;
     if (!e.geom || !e.segs.length) return;
     const sh = shared(P), u = sh.uniforms, mesh = this.mesh;
-    renderer.batch.flush();
+    // ([CUSTOM 2026-12-31] the batcher is flushed below, by the path that draws at once: a collected draw keeps the run)
     u.translationMatrix = sp.transform.worldTransform;
     u.uData = this.store.texture();
     if (mesh.keyBlock >= 0 && keys) u.uKeys = keys.texture();
     const t = sp.tintRgb;
     u.uTint[0] = t ? t[0] : 1; u.uTint[1] = t ? t[1] : 1; u.uTint[2] = t ? t[2] : 1; u.uTint[3] = sp.worldAlpha;
-    u.uBase[0] = this.block; u.uBase[1] = this.block + 2 * mesh.nb;
+    u.uBase[0] = src.block; u.uBase[1] = src.block + 2 * mesh.nb;
     u.uBias = this.bias;
     const pmTable = P.utils.premultiplyBlendMode;
     // a driver that will not link the shader (checked once per GL context): pixi-spine's drawing instead of nothing
@@ -1293,6 +1504,7 @@ export class GpuSkin {
       let ok = false;
       try {
         u.uSampler = e.segs[0].tex;
+        renderer.batch.flush();
         renderer.shader.bind(sh);
         const glp = sh.program.glPrograms[renderer.CONTEXT_UID];
         ok = !!glp && !!renderer.gl.getProgramParameter(glp.program, renderer.gl.LINK_STATUS);
@@ -1303,6 +1515,19 @@ export class GpuSkin {
     // [CUSTOM 2026-12-01] the part asked for, its clipped runs inside their masks (the ranges are of the whole pose:
     // not with slots hidden from it — a model has one or the other)
     const ranged = (this.clipN > 0 || (this.seps && this.part >= 0)) && !(this.hidden && this.hidden.size) && e.off;
+    // ([CUSTOM 2026-12-31] one texture page and blend, no parts or clips: collected — SkinBatch draws a run of the
+    // same index buffer as one instanced draw)
+    if (!ranged && e.segs.length === 1 && SKIN_BATCH.enabled) {
+      const B = skinBatch(renderer), wt = sp.transform.worldTransform;
+      renderer.batch.setObjectRenderer(B);
+      B.add({
+        P, e, data: u.uData, keys: mesh.keyBlock >= 0 && keys ? u.uKeys : null, bias: this.bias,
+        m: [wt.a, wt.b, wt.c, wt.d, wt.tx, wt.ty], t: [u.uTint[0], u.uTint[1], u.uTint[2], u.uTint[3]],
+        b0: u.uBase[0], b1: u.uBase[1],
+      });
+      return;
+    }
+    renderer.batch.flush();
     if (!ranged) {
       for (let i = 0; i < e.segs.length; i++) {
         const s = e.segs[i];
@@ -1361,6 +1586,7 @@ export class GpuSkin {
   destroy() {
     const sp = this.spine;
     if (!sp) return;
+    this.share(null);
     if (this.remoteOn) { this.remoteOn = 0; try { this.rem.remove(this); } catch { /* the worker is gone */ } }
     this.rOk = false;
     try { this.cpuDeform(); } catch { /* the model is going */ }

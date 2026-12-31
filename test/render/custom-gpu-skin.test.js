@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SkinStore, buildSkinData, GpuSkin, attachGpuSkin, GPU_SKIN, STORE_W, INF, skinStore, keyStore, gpuSkinStats } from '../../public/js/render/gpuSkin.js';
+import { SkinStore, buildSkinData, GpuSkin, attachGpuSkin, GPU_SKIN, SKIN_BATCH, STORE_W, INF, skinStore, keyStore, gpuSkinStats } from '../../public/js/render/gpuSkin.js';
 
 const VF = 37;
 
@@ -774,4 +774,98 @@ test('2026-12-02: a model made with `remote` is posed here until the worker take
   skin.destroy();
   assert.deepEqual(calls, ['remove']);
   skin.mesh?.destroy?.();
+});
+
+// [CUSTOM 2026-12-31] (owner: "the upcoming enemies preview has many units that are mostly identical, any way to save
+// there" → "Both") a run of consecutive models with the same index buffer and one texture page / blend draws as one
+// instanced draw, the instances in render order (their world matrices, tints, texel bases from the instance texture); a
+// model alone in its run, another renderer between, or a mask flush ends the run — the draws as before.
+test('SkinBatch: a run of the same one-page model is one instanced draw; alone, or broken by another renderer: as before', () => {
+  const P = fakeP(), d = skeletonData();
+  GPU_SKIN.enabled = true; GPU_SKIN.unsupported = false; SKIN_BATCH.enabled = true;
+  const hidden = new Set([1, 2]);   // the region alone: one texture page, one blend
+  const mk = (x) => { const f = fakeSpine(P, d); f.spine.transform.worldTransform.tx = x; const sk = attachGpuSkin(P, f.spine, { hidden }); f.spine.update(0); return { ...f, sk }; };
+  const A = mk(10), B = mk(20), C = mk(30);
+  const calls = [];
+  const empty = { start() {}, stop() {}, flush() {} };
+  const renderer = {
+    context: { webGLVersion: 2 },
+    batch: {
+      cur: empty,
+      setObjectRenderer(r) { if (this.cur === r) return; this.cur.stop(); this.cur = r; r.start(); },
+      flush() { this.setObjectRenderer(empty); },
+    },
+    shader: { bind(sh) { calls.push(['bind', sh.uniforms.uInstTex ? 'inst' : 'plain', sh.uniforms.translationMatrix ? sh.uniforms.translationMatrix.tx : null]); } },
+    state: { set() {} },
+    geometry: { bind(g) { calls.push(['geom', g.instanced === true]); }, draw(mode, count, start, n) { calls.push(['draw', count, start, n ?? 1]); } },
+  };
+  A.spine._render(renderer); B.spine._render(renderer); C.spine._render(renderer);
+  assert.deepEqual(calls, [], 'collected, not drawn yet');
+  renderer.batch.flush();
+  assert.deepEqual(calls.filter((c) => c[0] === 'draw'), [['draw', 6, 0, 3]], 'one draw, three instances');
+  assert.equal(calls.find((c) => c[0] === 'bind')[1], 'inst');
+  // a run broken by another renderer (a sprite batch between): A alone, then B, C as one
+  calls.length = 0;
+  const other = { start() {}, stop() { calls.push(['other']); }, flush() {} };
+  A.spine._render(renderer); renderer.batch.setObjectRenderer(other); B.spine._render(renderer); C.spine._render(renderer); renderer.batch.flush();
+  assert.deepEqual(calls.filter((c) => c[0] !== 'geom').map((c) => (c[0] === 'bind' ? c[1] : c[0] === 'draw' ? `draw×${c[3]}` : c[0])), ['plain', 'draw×1', 'other', 'inst', 'draw×2']);
+  const plain = calls.find((c) => c[0] === 'bind' && c[1] === 'plain');
+  assert.equal(plain[2], 10, 'the lone model with its own matrix');
+  // off: every model draws at once, as before
+  SKIN_BATCH.enabled = false; calls.length = 0;
+  A.spine._render(renderer); B.spine._render(renderer);
+  assert.deepEqual(calls.filter((c) => c[0] === 'draw'), [['draw', 6, 0, 1], ['draw', 6, 0, 1]]);
+  SKIN_BATCH.enabled = true;
+  for (const m of [A, B, C]) m.sk.destroy();
+});
+
+test('the instanced shader is the plain one with the per-model uniforms read per instance', () => {
+  const src = readFileSync(new URL('../../public/js/render/gpuSkin.js', import.meta.url), 'utf8');
+  assert.match(src, /mat3 translationMatrix = mat3\(i0\.x, i0\.y, 0\.0, i0\.z, i0\.w, 0\.0, i1\.x, i1\.y, 1\.0\);/);
+  assert.match(src, /int ik = \(int\(uInst \+ 0\.5\) \+ gl_InstanceID\) \* 3;/);
+});
+
+// [CUSTOM 2026-12-31] (owner: "the upcoming enemies preview has many units that are mostly identical, any way to save
+// there" → "Both") models of one share group in the same animation state show the first member's pose: a follower's
+// update moves only its clock, its draw uses the leader's texel block; a state that differs → posed itself at the draw.
+test('share: the follower draws the leader\'s pose while their states match, and poses itself when they part', () => {
+  const P = fakeP(), d = skeletonData();
+  GPU_SKIN.enabled = true; GPU_SKIN.unsupported = false; SKIN_BATCH.enabled = false;
+  const mk = () => {
+    const f = fakeSpine(P, d);
+    const anim = { name: 'Idle' };
+    const tr = { animation: anim, trackTime: 0, loop: true, timeScale: 1, alpha: 1, mixingFrom: null, animationStart: 0, animationEnd: 1, trackEnd: Infinity, delay: 0, additive: false, mixBlend: 2 };
+    f.spine.state = { tracks: [tr], timeScale: 1, update(dt) { tr.trackTime += dt; f.log.push('state'); }, apply() { f.log.push('apply'); } };
+    f.spine.state.tr = tr; f.spine.state.anim = anim;
+    f.skel = f.spine.skeleton; f.skel.skin = null;
+    return f;
+  };
+  const A = mk(), B = mk();
+  B.spine.state.tr.animation = A.spine.state.anim;   // (the same skeleton data: the same Animation objects)
+  const a = attachGpuSkin(P, A.spine, {}), b = attachGpuSkin(P, B.spine, {});
+  a.share('pen:x'); b.share('pen:x');
+  A.spine.update(0); B.spine.update(0);   // (the first update poses each: a follower needs a pose of its own first)
+  B.log.length = 0;
+  A.spine.update(0.1); B.spine.update(0.1);
+  assert.equal(b.following, a);
+  assert.deepEqual(B.log, ['state'], 'the follower: its clock only — no apply, no bones');
+  const binds = [];
+  const renderer = { context: { webGLVersion: 2 }, batch: { flush() {} }, shader: { bind(sh) { binds.push(sh.uniforms.uBase[0]); } }, state: { set() {} }, geometry: { bind() {}, draw() {} } };
+  B.spine._render(renderer);
+  assert.equal(binds[0], a.block, 'drawn from the leader\'s block');
+  // the states part (another time): posed itself at the draw, from its own block
+  B.spine.state.tr.trackTime += 0.05;
+  binds.length = 0; B.log.length = 0;
+  B.spine._render(renderer);
+  assert.ok(B.log.includes('apply') && B.log.includes('bones'), 'posed at once');
+  assert.equal(binds[0], b.block);
+  assert.equal(b.following, null);
+  // a hand-set skin or attachment on one of them only: no sharing
+  B.spine.state.tr.trackTime = A.spine.state.tr.trackTime;
+  B.spine.update(0); b.op(1, 0, null);
+  A.spine.update(0); B.spine.update(0);
+  binds.length = 0; B.spine._render(renderer);
+  assert.equal(binds[0], b.block);
+  SKIN_BATCH.enabled = true;
+  a.destroy(); b.destroy();
 });

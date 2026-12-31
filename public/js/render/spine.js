@@ -1864,11 +1864,19 @@ export class SpineActor {
    * @returns {[number, number, number, number] | null}
    */
   poseRect() {
-    const skel = this.spine && this.spine.skeleton;
+    // ([CUSTOM 2026-12-31] a model showing its share group's pose — render/gpuSkin.js GpuSkin.share — measures that pose:
+    // the leader's skeleton and deform, its own is not posed while it follows)
+    const lead = this.gpu && this.gpu.following && this.gpu.following.spine ? this.gpu.following : null;
+    const skel = lead ? lead.spine.skeleton : this.spine && this.spine.skeleton;
     if (!skel || !Array.isArray(skel.drawOrder)) return null;
     try {
       // ([CUSTOM 2026-12-01] a deform the GPU skin only noted is read from its two keyframes — exact, nothing replayed)
-      const g = this.gpu;
+      const g = lead || this.gpu;
+      if (lead) {
+        const wvL = g.dTl ? (slot, att, out) => g.worldVertices(slot, att, out) : null;
+        const rL = poseRect(skel, emptyRect(), this._poseBuf || (this._poseBuf = { v: new Float32Array(64) }), wvL);
+        return rectOk(rL) ? rL : null;
+      }
       const wv = g && g.dTl ? (this._wv || (this._wv = (slot, att, out) => g.worldVertices(slot, att, out))) : null;
       const r = poseRect(skel, emptyRect(), this._poseBuf || (this._poseBuf = { v: new Float32Array(64) }), wv);
       return rectOk(r) ? r : null;
