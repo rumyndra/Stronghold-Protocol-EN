@@ -721,6 +721,13 @@ A heal shot (an operator's projectile on an ally) plays its projectile's own hit
 (render/ofx battle.js `_healShotHit`; 古米's ration sunbr_skill_01_hit), as the game plays a projectile's hit effects when
 it reaches its target; the generic heal glow stays off (officialHeal). A chain healer's comes from its chain (`_openChain`).
 
+Power: the unit shadows batch — a shadow carries its unit's occlusion mask only when a silhouette's box reaches it
+(units.js `_occlude`, `polyBoxHits`), and the masked ones draw after the plain ones (`batchShadows`; one dark texture,
+normal blending: the same colour in any order) — about 30 draw calls a frame in a busy bench fight became about 10. The
+effects' vertex stream (render/ofx/stream.js `_upload`) sends custom 1 / 2 only for what reads them (a `cs` material:
+both; a ground-clip batch: custom 2 on its own vertex spans, `vertexSpans`) and its indices as 16-bit up to 65,535
+vertices: the air vents' wind trails, rebuilt every frame, went from ~606 KB to ~319 KB a frame on the GPU bus.
+
 Connection recovery sits above the AI-away overlay and below global modals (§30.8), so a replaced session can
 be reclaimed by pointer while away. This does not change the stacking behavior of modals nested inside a screen.
 

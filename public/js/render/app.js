@@ -157,7 +157,7 @@ import { Camera, presetCamera, lerpCamera, easeInOutCubic, pickTile, pickTileSol
 import { SnapshotBuffer, frameTime } from './interp.js';
 import { BattlePresentation } from './battlePresentation.js';
 import { TileField } from './tiles.js';
-import { UnitView, ItemView, DeviceView, FORMS, syncView } from './units.js';
+import { UnitView, ItemView, DeviceView, FORMS, syncView, batchShadows } from './units.js';
 import { FxSystem, ensureDamageFonts, projSpeed } from './fx.js';
 import { PluginFxPlayer } from './vfx/pluginPlayer.js';
 import { GFX_DEFAULT, gfxOf, sanitizeGraphics } from '../graphics.js';
@@ -2960,6 +2960,7 @@ export async function createFieldView(host, options = {}) {
         ofx.update(fieldDt, cam);
       }
       const tU2 = perfHud ? performance.now() : 0;
+      batchShadows(layers.shadow);
       tiles.update(dt);
       fx.update(fieldDt);
       stepClipBounds();

@@ -74,7 +74,9 @@ export function countGl(gl, tag = null) {
   // (bufferData(target, data, usage, srcOffset, length): only `length` elements go up — the effects' shared stream,
   // render/ofx/stream.js [CUSTOM 2026-12-01])
   wrap('bufferData', (a) => (typeof a[1] === 'number' ? a[1] : a.length >= 5 && a[1] && a[1].BYTES_PER_ELEMENT ? (a[4] | 0) * a[1].BYTES_PER_ELEMENT : sz(a[1])));
-  wrap('bufferSubData', (a) => sz(a[2]));
+  // ([CUSTOM 2026-12-31] bufferSubData(target, dstOffset, data, srcOffset, length): only `length` elements go up, the rest of
+  // the array from srcOffset without it — the effects' ground-clip spans, render/ofx/stream.js _upload)
+  wrap('bufferSubData', (a) => (a[2] && a[2].BYTES_PER_ELEMENT && a.length >= 4 ? (a.length >= 5 && a[4] ? a[4] | 0 : (a[2].length - (a[3] | 0))) * a[2].BYTES_PER_ELEMENT : sz(a[2])));
   const img = (a) => { const s = a[a.length - 1]; if (s && s.byteLength) return s.byteLength; const w = s && (s.width || s.videoWidth), h = s && (s.height || s.videoHeight); return w && h ? w * h * 4 : 0; };
   wrap('texImage2D', img); wrap('texSubImage2D', (a) => {
     // (texSubImage2D(target, level, x, y, w, h, format, type, data, offset): a typed array with an offset — the skin store's rows)

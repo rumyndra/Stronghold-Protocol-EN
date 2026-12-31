@@ -361,6 +361,10 @@ export class RemotePlayer extends OfxPlayer {
     s.idx = new Uint32Array(m.idx); s.rec = new Float32Array(m.rec);
     s.capV = s.pos.length >> 1; s.capR = (s.rec.length >> 2);
     s.nv = m.nv; s.ni = m.ni; s.nrec = m.nrec;
+    // ([CUSTOM 2026-12-31] the custom streams the worker's frame needs uploaded — stream.js OfxStream._upload; both when
+    // it does not say)
+    s.useC1 = m.uc === undefined || (m.uc & 1) !== 0; s.useC2 = m.uc === undefined || (m.uc & 2) !== 0;
+    s.c2R.length = 0;   // (the ground-clip batches' index ranges, from the rows below)
     s.frame++;
     s.dirty = true;
     const frame = s.frame, ri = m.ri, rf = m.rf, rp = m.rp, rb = m.rb, fronts = this.fronts;
@@ -373,6 +377,7 @@ export class RemotePlayer extends OfxPlayer {
       const b = fr && fr.batches[ri[o + 1]];
       if (!b) continue;
       b.i0 = ri[o + 2]; b.vn = ri[o + 3]; b.p0 = ri[o + 4]; b.pn = pn; b.m0 = ri[o + 6]; b.mn = ri[o + 7]; b.clip = ri[o + 8];
+      if (b.clip && b.vn > 0) s.c2R.push(b.i0, b.vn);
       b.time = rf[f]; b.alpha = rf[f + 1]; b.gn0 = rf[f + 2]; b.gn1 = rf[f + 3];
       if (pi >= 0) b.pp.set(rp.subarray(pi * PP, pi * PP + PP));
       if (bi >= 0) { const own = b.own || (b.own = { data: new Float32Array(BLK), ver: 0 }); own.data.set(rb.subarray(bi * BLK, bi * BLK + BLK)); own.ver++; b.block = own; }

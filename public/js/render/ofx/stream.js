@@ -34,6 +34,26 @@ import { MIN_DEPTH as CAM_MIN_DEPTH } from '../projection.js';
 /** 设置「画面预设」 特效快速绘制 (public/js/graphics.js fxFast; render/app.js applyGpuFeatures): effects started after a change. */
 export const OFX_FAST = { enabled: true };
 
+/**
+ * [CUSTOM 2026-12-31] The vertex spans [first, end) the index ranges `R` (flat [i0, count, …]) of `idx` reach, merged
+ * where they touch or overlap (OfxStream._upload: a ground-clip batch's custom 2). Indices at or past `nv` are ignored.
+ */
+export function vertexSpans(idx, R, nv) {
+  const sp = [];
+  for (let r = 0; r + 1 < R.length; r += 2) {
+    let lo = Infinity, hi = -1;
+    for (let i = R[r], e = R[r] + R[r + 1]; i < e; i++) { const v = idx[i]; if (v < nv) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+    if (hi >= lo) sp.push([lo, hi + 1]);
+  }
+  sp.sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const s of sp) {
+    const l = out[out.length - 1];
+    if (l && s[0] <= l[1]) { if (s[1] > l[1]) l[1] = s[1]; } else out.push([s[0], s[1]]);
+  }
+  return out;
+}
+
 /** Texels a row of the record texture; texels of a mesh instance's record. */
 export const REC_W = 1024, MESH_TEXELS = 7;
 /** vec4s of a material's uniform block (packBlock), floats of a particle system's own parameters (uP). */
@@ -399,6 +419,8 @@ export class SBatch {
     this.vn = s.ni - this.i0;
     this.time = time; this.alpha = u.uAlpha; this.clip = u.uClip > 0.5 ? 1 : 0;
     if (this.clip) { this.gtex = u.uGround.baseTexture || u.uGround; this.gn0 = u.uGroundN[0]; this.gn1 = u.uGroundN[1]; }
+    // (the custom streams this frame's vertices need on the GPU: OfxStream._upload)
+    if (this.vn > 0) { if (this.cs) s.useC1 = s.useC2 = true; else if (this.clip) s.c2R.push(this.i0, this.vn); }
     this.frame = s.frame;
     if (this.vn === 0 && this.pn === 0 && this.mn === 0) return;
     if (this.dyn) {
@@ -466,6 +488,21 @@ export class OfxStream {
     this.capV = 0; this.nv = 0; this.ni = 0;
     this.pos = this.uv = this.col = this.c1 = this.c2 = null;
     this.idx = new Uint32Array(6144);
+    // [CUSTOM 2026-12-31] (owner: "what tricks can we do to optimize it better, generate less heat and use less battery while maintaining quality and performance" → "1 and 2")
+    // what a frame uploads: of the five vertex arrays (64 bytes a vertex) custom 1 and 2 are half, and the fragment shader
+    // reads them only for a material with the custom streams (vC1 / vC2: `cs`) or the ground clip (vC2) — the air vents'
+    // wind streaks, particle trails rebuilt every frame (~3,600 vertices in a busy bench fight, ~600 KB a frame with the
+    // indices), use neither. A frame whose drawn batches need neither (useC1 / useC2, from SBatch.end or the worker's frame)
+    // leaves them as they were on the GPU, which nothing reads; their buffers only grow (zeroed) to stay as long as the
+    // stream, so no draw reads past their end. A ground-clip batch without the custom streams needs custom 2 on its own
+    // vertices only (c2R: its index range, flat [i0, count, …]; the vertices its indices reach go up — ~14 % of that
+    // fight's). The indices go as 16-bit when the frame's stream has at most 65,535 vertices (every index below that),
+    // else 32-bit. The picture is the same to the bit.
+    this.useC1 = true; this.useC2 = true;
+    this.c2R = [];
+    this.bufLen = [0, 0, 0, 0, 0];
+    this.idx16 = new Uint16Array(6144);
+    this.idxType = 0; this.idxB = 4;
     this._growV(2048);
     // the records (texels)
     this.capR = 4096; this.nrec = 0;
@@ -536,6 +573,7 @@ export class OfxStream {
   begin(cam, rows) {
     this.frame++;
     this.nv = 0; this.ni = 0; this.nrec = 0;
+    this.useC1 = false; this.useC2 = false; this.c2R.length = 0;
     if (rows) { this.cam.set(rows); this.view[0] = cam.cx; this.view[1] = cam.cy; this.view[2] = cam._k; this.camVer++; }
   }
 
@@ -554,6 +592,7 @@ export class OfxStream {
     this.progs = [null, null, null];
     // the stream's buffers and vertex array (attribute locations: the linked program's)
     this.bufs = [gl.createBuffer(), gl.createBuffer(), gl.createBuffer(), gl.createBuffer(), gl.createBuffer()];
+    this.bufLen = [0, 0, 0, 0, 0]; this.idxType = 0; this.idxB = 4;   // ([CUSTOM 2026-12-31] new buffers: nothing on them yet)
     this.ibuf = gl.createBuffer();
     this.svao = null;
     this.pvao = gl.createVertexArray();   // (the particles' draws read no vertex attribute)
@@ -669,10 +708,29 @@ export class OfxStream {
     this.dirty = false;
     this.stats.uploads++;
     if (this.ni > 0 && this.svao) {
-      const nv = this.nv, A = [this.pos, this.uv, this.col, this.c1, this.c2], K = [2, 2, 4, 4, 4];
-      for (let k = 0; k < 5; k++) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bufs[k]); gl.bufferData(gl.ARRAY_BUFFER, A[k], gl.STREAM_DRAW, 0, nv * K[k]); }
+      const nv = this.nv, A = [this.pos, this.uv, this.col, this.c1, this.c2], K = [2, 2, 4, 4, 4], L = this.bufLen;
+      for (let k = 0; k < 5; k++) {
+        const bytes = nv * K[k] * 4;
+        const need = k < 3 || (k === 3 ? this.useC1 : this.useC2);
+        if (need) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bufs[k]); gl.bufferData(gl.ARRAY_BUFFER, A[k], gl.STREAM_DRAW, 0, nv * K[k]); L[k] = bytes; continue; }
+        if (L[k] < bytes) { const n = Math.max(bytes, L[k] * 2); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufs[k]); gl.bufferData(gl.ARRAY_BUFFER, n, gl.STREAM_DRAW); L[k] = n; }
+        if (k === 4 && this.c2R.length) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.bufs[4]);
+          for (const [v0, v1] of vertexSpans(this.idx, this.c2R, nv)) gl.bufferSubData(gl.ARRAY_BUFFER, v0 * 16, this.c2, v0 * 4, (v1 - v0) * 4);
+        }
+      }
       if (this.vao !== this.svao) { gl.bindVertexArray(this.svao); this.vao = this.svao; }
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idx, gl.STREAM_DRAW, 0, this.ni);
+      if (nv <= 65535) {
+        const ni = this.ni, I = this.idx;
+        if (this.idx16.length < ni) { let c = this.idx16.length; while (c < ni) c *= 2; this.idx16 = new Uint16Array(c); }
+        const J = this.idx16;
+        for (let i = 0; i < ni; i++) J[i] = I[i];
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, J, gl.STREAM_DRAW, 0, ni);
+        this.idxType = gl.UNSIGNED_SHORT; this.idxB = 2;
+      } else {
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idx, gl.STREAM_DRAW, 0, this.ni);
+        this.idxType = gl.UNSIGNED_INT; this.idxB = 4;
+      }
       this.upV = true;
     } else this.upV = this.ni === 0;
     if (this.nrec > 0) {
@@ -749,7 +807,7 @@ export class OfxStream {
         if (b.clip && (p.g0 !== b.gn0 || p.g1 !== b.gn1)) { p.g0 = b.gn0; p.g1 = b.gn1; gl.uniform4f(p.uG, b.gn0, b.gn1, 0, 0); }
         if (pass === 0) {
           if (this.vao !== this.svao) { gl.bindVertexArray(this.svao); this.vao = this.svao; }
-          gl.drawElements(gl.TRIANGLES, b.vn, gl.UNSIGNED_INT, b.i0 * 4);
+          gl.drawElements(gl.TRIANGLES, b.vn, this.idxType || gl.UNSIGNED_INT, b.i0 * this.idxB);
         } else {
           const rb = this.recTex[this.recCur].base;
           if (this.recDirty || T[UNIT_REC] !== rb) { this.recDirty = false; renderer.texture.bind(rb, UNIT_REC); }

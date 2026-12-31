@@ -820,6 +820,41 @@ const NO_CLIPS = new Set();
  * Keep `obj` in the right layer: the surface container of block row round(y) when it lies on a raised top at
  * height `z` (drawn after that row's blocks), else `fallback`. Reparents only on change.
  */
+/**
+ * [CUSTOM 2026-12-31] Does the box of the flat polygon `pts` [x0, y0, x1, y1, …] meet the box [x0, x1] × [y0, y1]? (a
+ * shadow and an occluding silhouette: UnitView._occlude)
+ */
+export function polyBoxHits(pts, x0, x1, y0, y1) {
+  let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+  for (let i = 0; i + 1 < pts.length; i += 2) {
+    const x = pts[i], y = pts[i + 1];
+    if (x < a) a = x; if (x > b) b = x; if (y < c) c = y; if (y > d) d = y;
+  }
+  return a < x1 && b > x0 && c < y1 && d > y0;
+}
+
+/**
+ * [CUSTOM 2026-12-31] (owner: "what tricks can we do to optimize it better, generate less heat and use less battery while
+ * maintaining quality and performance" → "1 and 2") the shadow layer's masked shadows (a piece in front cuts them:
+ * units.js _occlude) after the others, in their order: Pixi draws a run of plain sprites of one texture as one batch,
+ * and a masked one between them broke the run (a busy fight: ~30 draw calls for 25 shadows). The same pixels: every
+ * shadow is the one dark texture blended normally, and such layers give the same colour in any order.
+ */
+export function batchShadows(layer) {
+  const ch = layer.children;
+  let masked = false, need = false;
+  for (let i = 0; i < ch.length; i++) {
+    if (ch[i].mask) masked = true;
+    else if (masked) { need = true; break; }
+  }
+  if (!need) return;
+  const plain = [], cut = [];
+  for (const c of ch) (c.mask ? cut : plain).push(c);
+  ch.length = 0;
+  for (const c of plain) ch.push(c);
+  for (const c of cut) ch.push(c);
+}
+
 export function placeOnGround(ctx, obj, fallback, y, z) {
   let layer = fallback;
   if (z > RAISED_Z && ctx.surfaceLayer) layer = ctx.surfaceLayer(Math.round(y)) || fallback;
@@ -3011,7 +3046,7 @@ export class UnitView {
    */
   _occlude(cam, bx, by, s) {
     const occ = this.ctx.occlusion;
-    let hulls = null, rect = null;
+    let hulls = null, rect = null, sh = null, shw = 0, shh = 0;
     // ([CUSTOM 2026-11-29] owner: "flying enemies fly over it … Not covered") a flying unit (held in the air: `hover`) is
     // never cut by the pieces under it
     // ([CUSTOM 2026-11-29] owner: the waiting enemies' bodies "hidden by an invisible something" — the upcoming wave stands
@@ -3021,8 +3056,8 @@ export class UnitView {
       // (down to just under the feet, or the shadow's lower edge: a piece whose top is drawn lower than that covers nothing
       // of the unit — the units on the ground behind a high-ground row — and leaves it unmasked)
       const k = Math.max(1, this.modelK || 1) * (this.isBoss ? 1.6 : 1);
-      const sh = this.shadow.visible ? this.shadow : null;
-      const shw = sh ? Math.abs(sh.scale.x * (sh.texture?.width || 0)) / 2 + 2 : 0, shh = sh ? Math.abs(sh.scale.y * (sh.texture?.height || 0)) / 2 + 2 : 0;
+      sh = this.shadow.visible ? this.shadow : null;
+      shw = sh ? Math.abs(sh.scale.x * (sh.texture?.width || 0)) / 2 + 2 : 0; shh = sh ? Math.abs(sh.scale.y * (sh.texture?.height || 0)) / 2 + 2 : 0;
       const wide = { x0: bx - s * 1.2 * k, x1: bx + s * 1.2 * k, y0: Math.min(this.screen.top, by - s) - s * 0.5, y1: Math.max(by + s * 0.12 * k, sh ? sh.position.y + shh : -Infinity) };
       hulls = occ.hullsFor(cam, this.x + (this.hoverX || 0), this.y + (this.hoverY || 0), this.z + this.hover, wide);
       if (hulls.length) {
@@ -3071,8 +3106,15 @@ export class UnitView {
     if (!this._occOn || this.root.mask !== g) {
       this._occOn = true;
       this.root.mask = g;
-      this.shadow.mask = g;
     }
+    // [CUSTOM 2026-12-31] (owner: "what tricks can we do to optimize it better, generate less heat and use less battery while
+    // maintaining quality and performance" → "1 and 2") the shadow takes the mask only when a silhouette's box reaches it:
+    // the mask is the rect (which holds the shadow) minus those silhouettes, so a shadow clear of them draws the same
+    // without it — and an unmasked shadow batches with the others (batchShadows, below), where each masked one cost
+    // a stencil push, a pop and a broken batch
+    const cut = !!(sh && hulls.some((pts) => polyBoxHits(pts, sh.position.x - shw, sh.position.x + shw, sh.position.y - shh, sh.position.y + shh)));
+    const want = cut ? g : null;
+    if (this.shadow.mask !== want) this.shadow.mask = want;
   }
 
   /**

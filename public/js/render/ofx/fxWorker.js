@@ -185,7 +185,8 @@ function pack(seq) {
   for (const [id, inst] of insts) if (inst.dead) { insts.delete(id); dead.push(id); }
   const ri = rowI.slice(0, n * ROW_I), rf = rowF.slice(0, n * ROW_F), rp = rowP.slice(0, np * PP), rb = rowB.slice(0, nb * BLK);
   const s = stream;
-  const m = { t: 'frame', seq, nv: s.nv, ni: s.ni, nrec: s.nrec, pos: s.pos.buffer, uv: s.uv.buffer, col: s.col.buffer, c1: s.c1.buffer, c2: s.c2.buffer,
+  // ([CUSTOM 2026-12-31] uc: the custom streams this frame's vertices need — stream.js OfxStream._upload: 1 custom 1, 2 custom 2)
+  const m = { t: 'frame', seq, uc: (s.useC1 ? 1 : 0) | (s.useC2 ? 2 : 0), nv: s.nv, ni: s.ni, nrec: s.nrec, pos: s.pos.buffer, uv: s.uv.buffer, col: s.col.buffer, c1: s.c1.buffer, c2: s.c2.buffer,
     idx: s.idx.buffer, rec: s.rec.buffer, n, ri, rf, rp, rb, blocks, made, dead: dead.splice(0), ms: workMs, count: insts.size };
   // (the arrays' sizes, read before they go: a handed-over array has none)
   const idxN = s.idx.length, recN = s.rec.length;
